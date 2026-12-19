@@ -1,0 +1,64 @@
+import { useAppTheme } from "./ThemeContext";
+
+// Colours measured directly from the redesign PDF (light mode is an exact
+// match). Dark mode reuses the app's existing dark tokens so the theme switch
+// keeps working.
+export function useDesign() {
+  const { theme } = useAppTheme();
+  if (theme.mode === "dark") {
+    return {
+      dark: true,
+      surface: theme.surface,
+      ink: theme.textPrimary,
+      text2: theme.textSecondary,
+      muted: theme.textSecondary,
+      border: theme.border,
+      borderSoft: theme.border,
+      canvasAlt: theme.surfaceAlt,
+      teal: theme.primary,
+      tealTint: theme.primary + "1A",
+      redTint: theme.accent + "26",
+      red: theme.accent,
+      indigo: theme.secondary,
+      dot: theme.border,
+      segment: theme.surfaceAlt,
+      divider: theme.border,
+      onTeal: theme.textInverse,
+      stripeA: theme.surfaceAlt,
+      stripeB: theme.surface,
+      warnBg: "#3A2E12", warnBorder: "#5C4A1E", warnIcon: "#E0A040", warnText: "#F0D9A8",
+      infoBg: theme.surfaceAlt, infoBorder: theme.border, infoIcon: theme.secondary, infoText: theme.textSecondary,
+      okBg: "#12301F", okBorder: "#245A3B", okIcon: "#4CC38A", okText: "#BFE8D2",
+      green: "#4CC38A", track: theme.border, amberTint: "#3A2E12", amber: "#E0A040", scrim: "rgba(0,0,0,0.6)", cardBg: theme.surfaceAlt,
+      glow: theme.glow, buttonTop: theme.buttonTop, buttonBottom: theme.buttonBottom, buttonEdge: theme.buttonEdge,
+      logoTop: theme.logoTop, logoBottom: theme.logoBottom, canvas: theme.bg,
+    };
+  }
+  return {
+    dark: false,
+    surface: "#FFFFFF",
+    ink: "#122C28",
+    text2: "#546966",
+    muted: "#647B77",
+    border: "#D3DEDA",
+    borderSoft: "#DFE9E5",
+    canvasAlt: "#F1FAF7",
+    teal: "#0A7A66",
+    tealTint: "#E3F5F0",
+    redTint: "#FDECEF",
+    red: "#D12B45",
+    indigo: "#4A57C9",
+    dot: "#BFCDC8",
+    segment: "#F8FAF9",
+    divider: "#E6EEEB",
+    onTeal: "#FFFFFF",
+    stripeA: "#F1FAF7",
+    stripeB: "#E6F4EF",
+    warnBg: "#FDF8EA", warnBorder: "#F0DFB0", warnIcon: "#9A6207", warnText: "#5C4508",
+    infoBg: "#EEF0FC", infoBorder: "#D3D9F2", infoIcon: "#4A57C9", infoText: "#2C3872",
+    okBg: "#E8F7F0", okBorder: "#BFE3D2", okIcon: "#0C785E", okText: "#0F5B3C",
+    green: "#0C785E", track: "#DFE9E5", amberTint: "#FDF8EA", amber: "#9A6207", scrim: "rgba(16,32,28,0.6)", cardBg: "#F1FAF7",
+    glow: "#D3F4ED", buttonTop: "#0D8772", buttonBottom: "#0B806B", buttonEdge: "#003B31",
+    logoTop: "#2EC4AA", logoBottom: "#1EA891", canvas: "#F1FAF7",
+  };
+}

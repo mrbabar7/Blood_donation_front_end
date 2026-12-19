@@ -1,0 +1,173 @@
+import axios from "axios";
+import { API_URL } from "../config";
+import {
+  TOKEN_KEY,
+  getAccessToken,
+  getAccessTokenFresh,
+  getRefreshToken,
+  saveTokens,
+  clearTokens,
+} from "../services/sessionStorage";
+import { onRequestSent } from "./requestSharing";
+
+export { TOKEN_KEY };
+
+let currentApiLanguage: "en" | "ur" = "en";
+export function setCurrentApiLanguage(lang: "en" | "ur") {
+  currentApiLanguage = lang;
+}
+
+export const apiClient = axios.create({
+  baseURL: API_URL,
+  timeout: 15000,
+  headers: { "Content-Type": "application/json" },
+});
+
+type UnauthorizedHandler = () => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
+  unauthorizedHandler = handler;
+}
+
+const CREDENTIAL_ENDPOINTS = [
+  "/auth/login",
+  "/auth/signup",
+  "/auth/verify-otp",
+  "/auth/resend-otp",
+  "/auth/forgot",
+  "/auth/reset",
+  "/auth/phone",
+  "/auth/logout",
+  "/auth/refresh",
+  "/auth/google",
+];
+
+const bareClient = axios.create({
+  baseURL: API_URL,
+  timeout: 15000,
+  headers: { "Content-Type": "application/json" },
+});
+
+export type RefreshOutcome = "ok" | "dead" | "transient" | "superseded";
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+async function performRefresh(): Promise<RefreshOutcome> {
+  const refreshToken = await getRefreshToken();
+
+  if (!refreshToken) return "dead";
+  try {
+    const res = await bareClient.post("/auth/refresh", { refreshToken });
+    const d = res.data;
+    if (!d?.token || !d?.refreshToken) return "transient";
+
+    if ((await getRefreshToken()) !== refreshToken) return "superseded";
+    await saveTokens({
+      access: d.token,
+      refresh: d.refreshToken,
+      sessionExpiresAt: d.sessionExpiresAt ?? undefined,
+    });
+    return "ok";
+  } catch (err: any) {
+    const status = err?.response?.status;
+    if (status === 401 || status === 403 || status === 400) {
+      if ((await getRefreshToken()) === refreshToken) await clearTokens();
+      return "dead";
+    }
+    return "transient";
+  }
+}
+
+export function refreshSessionNow(): Promise<RefreshOutcome> {
+  if (!refreshInFlight) {
+    refreshInFlight = performRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+apiClient.interceptors.request.use(async (config) => {
+  onRequestSent(config.method);
+  const token = await getAccessToken();
+  if (token) {
+    config.headers = config.headers ?? {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  config.headers = config.headers ?? {};
+  config.headers["X-Lang"] = currentApiLanguage;
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => {
+    onRequestSent(response.config?.method);
+    return response;
+  },
+  async (error) => {
+    const status = error?.response?.status;
+    const cfg = error?.config;
+    // Same on failure: a timeout / dropped connection can still have committed server-side.
+    onRequestSent(cfg?.method);
+    const url: string = cfg?.url ?? "";
+    // Only treat it as an expired session if this request actually carried a
+    // bearer token — a 401 on a guest/credential call must not log anyone out.
+    const headers = cfg?.headers;
+    const sentAuth: string | null =
+      (headers?.get ? headers.get("Authorization") : headers?.Authorization) ||
+      null;
+    const isCredentialCall = CREDENTIAL_ENDPOINTS.some((path) =>
+      url.includes(path),
+    );
+    if (status === 401 && sentAuth && !isCredentialCall) {
+      if (cfg && !cfg._authRetried) {
+        // First 401 for this request: try to renew the session and replay it
+        // ONCE. `_authRetried` guarantees there is never a refresh/retry loop.
+        cfg._authRetried = true;
+        const sentToken = sentAuth.replace(/^Bearer\s+/i, "");
+        // Uncached on purpose: this decides whether the session is renewed, so
+        // it is checked against what is really stored (see sessionStorage.ts).
+        const current = await getAccessTokenFresh();
+        // Another request already refreshed while this one was in flight.
+        const alreadyRenewed = !!current && current !== sentToken;
+        const outcome: RefreshOutcome = alreadyRenewed
+          ? "ok"
+          : await refreshSessionNow();
+        if (outcome === "ok") return apiClient(cfg); // request interceptor attaches the new token
+        if (outcome === "dead") unauthorizedHandler?.();
+        // transient / superseded: reject without logging out. Tag it so callers
+        // that validate a session (app start) can tell
+        // "couldn't reach the server" from "session is invalid".
+        if (outcome === "transient") error.refreshFailedTransiently = true;
+      } else {
+        // Replayed request still unauthorized: the session really is gone.
+        unauthorizedHandler?.();
+      }
+    }
+    // Always re-reject so the calling screen's own catch/finally still runs
+    // (loading spinners stop, apiError() still works).
+    return Promise.reject(error);
+  },
+);
+
+export function apiError(err: any): { message: string; field?: string } {
+  const data = err?.response?.data;
+  if (
+    data?.message &&
+    data?.error &&
+    typeof data.error === "string" &&
+    data.error !== data.message
+  ) {
+    return { message: `${data.message}: ${data.error}`, field: data.field };
+  }
+  if (data?.message) return { message: data.message, field: data.field };
+  if (data?.error) return { message: data.error, field: data.field };
+  if (err?.message) return { message: err.message };
+  return {
+    message:
+      currentApiLanguage === "ur"
+        ? "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔"
+        : "Something went wrong. Please try again.",
+  };
+}

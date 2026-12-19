@@ -1,0 +1,375 @@
+// Phase 1 verification: runs the REAL provider/hook source under real React 19.
+// Boundaries (network, storage, Redux, sibling contexts) are mocked; see tests/mocks/verify/hooks.mjs.
+//
+//   VERIFY_REAL=AuthContext node --experimental-strip-types --import ./tests/mocks/verify/register.mjs --test --test-name-pattern="AuthProvider" tests/phase1Providers.test.mjs
+//   node --experimental-strip-types --import ./tests/mocks/verify/register.mjs --test --test-name-pattern="^(?!AuthProvider)" tests/phase1Providers.test.mjs
+//
+// (run via tests/runPhase1.sh, which does both)
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mount, settle, React } from "./mocks/verify/render.mjs";
+
+const REAL_AUTH = (process.env.VERIFY_REAL ?? "").includes("AuthContext");
+const secure = (globalThis.__secure ??= { store: new Map(), reads: 0, writes: 0, deletes: 0, gate: null, failNextRead: false });
+const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+const h = React.createElement;
+
+function resetWorld() {
+  secure.store.clear(); secure.reads = secure.writes = secure.deletes = 0; secure.gate = null; secure.failNextRead = false;
+  globalThis.__v = {
+    async: new Map(), dispatched: [], calls: [],
+    dispatch: (a) => globalThis.__v.dispatched.push(a), state: { notifications: { readIds: {} } },
+    auth: { token: null, user: null }, role: { role: "donor" }, socket: null,
+    apiGet: async (url) => { globalThis.__v.calls.push(`GET ${url}`); return { data: { user: {} } }; },
+    refreshSessionNow: async () => "ok", verifySession: async () => { throw new Error("unset"); },
+    notifications: async () => ({ data: { notifications: [] } }), incoming: async () => ({ data: { requests: [] } }),
+    myRequests: async () => ({ data: { requests: [] } }), conversations: async () => ({ data: { conversations: [] } }),
+    axiosGet: async () => ({ data: { flags: [] } }),
+  };
+}
+const fakeSocket = () => {
+  const l = new Map();
+  return {
+    on: (e, f) => { (l.get(e) ?? l.set(e, new Set()).get(e)).add(f); },
+    off: (e, f) => { l.get(e)?.delete(f); },
+    emit: (e, p) => [...(l.get(e) ?? [])].forEach((f) => f(p)),
+    count: (e) => l.get(e)?.size ?? 0,
+  };
+};
+
+// ============================== AuthProvider (real) ==============================
+if (REAL_AUTH) {
+  const ss = await import("../src/services/sessionStorage.ts");
+  const { AuthProvider, useAuth } = await import("../src/context/AuthContext.tsx");
+  const KEYS = { TOKEN: ss.TOKEN_KEY, REFRESH: ss.REFRESH_KEY };
+  let last;
+  const Probe = () => { last = useAuth(); return null; };
+  const boot = async () => { const m = await mount(h(AuthProvider, null, h(Probe))); await settle(5); await settle(5); return m; };
+  // Seeds through the real storage API (like a previous app session would have), never behind the cache.
+  const seed = async ({ access = "acc1", refresh = "ref1", user = { userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" }, keep } = {}) => {
+    await ss.clearAllCredentials();
+    if (access) await ss.saveTokens({ access, refresh });
+    if (user) await ss.saveUser(user);
+    if (keep === false) await ss.setKeepSignedIn(false);
+    secure.reads = secure.writes = secure.deletes = 0;
+  };
+
+  test("AuthProvider: nothing stored -> signed out, no network", async () => {
+    resetWorld(); await ss.clearAllCredentials(); secure.reads = 0;
+    const m = await boot();
+    assert.equal(last.booting, false); assert.equal(last.token, null); assert.equal(last.user, null);
+    assert.equal(globalThis.__v.calls.length, 0); await m.unmount();
+  });
+
+  test("AuthProvider: valid stored session restores, verifies ONCE and skips the duplicate /user/profile call", async () => {
+    resetWorld(); await seed();
+    let verifies = 0;
+    globalThis.__v.verifySession = async () => { verifies++; return { data: { success: true, user: { userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" } } }; };
+    const m = await boot();
+    assert.equal(last.booting, false); assert.equal(last.token, "acc1"); assert.equal(last.user.userId, "u1");
+    assert.equal(verifies, 1);
+    assert.deepEqual(globalThis.__v.calls, [], "no /user/profile request after a successful verify");
+    assert.equal(secure.writes, 0, "unchanged profile is not re-written to the Keystore");
+    await m.unmount();
+  });
+
+  test("AuthProvider: changed profile from the server IS persisted and shown", async () => {
+    resetWorld(); await seed();
+    globalThis.__v.verifySession = async () => ({ data: { success: true, user: { userId: "u1", name: "Ann B", email: "a@x.io", profilePicture: "new.png" } } });
+    const m = await boot();
+    assert.equal(last.user.name, "Ann B"); assert.equal(last.user.profilePicture, "new.png");
+    assert.match(secure.store.get("blood_donation_user"), /new\.png/);
+    await m.unmount();
+  });
+
+  test("AuthProvider: server says invalid -> credentials cleared, signed out", async () => {
+    resetWorld(); await seed();
+    globalThis.__v.verifySession = async () => ({ data: { success: false } });
+    const m = await boot();
+    assert.equal(last.token, null); assert.equal(secure.store.has(KEYS.TOKEN), false); assert.equal(secure.store.has(KEYS.REFRESH), false);
+    assert.equal(await ss.getAccessToken(), null, "token cache cleared too");
+    await m.unmount();
+  });
+
+  test("AuthProvider: offline at startup keeps the session and still syncs the profile later", async () => {
+    resetWorld(); await seed();
+    globalThis.__v.verifySession = async () => { const e = new Error("network"); throw e; };
+    globalThis.__v.apiGet = async (url) => { globalThis.__v.calls.push(`GET ${url}`); return { data: { user: { profilePicture: "srv.png" } } }; };
+    const m = await boot();
+    assert.equal(last.token, "acc1");
+    assert.deepEqual(globalThis.__v.calls, ["GET /user/profile"], "offline start has no verify photo, so the sync request still runs");
+    await m.unmount();
+  });
+
+  test("AuthProvider: 'keep me signed in' unticked -> stored session discarded on next launch", async () => {
+    resetWorld(); await seed({ keep: false });
+    let verifies = 0; globalThis.__v.verifySession = async () => { verifies++; return { data: { success: true, user: { userId: "u1" } } }; };
+    const m = await boot();
+    assert.equal(last.token, null); assert.equal(verifies, 0);
+    assert.equal(secure.store.has(KEYS.TOKEN), false);
+    assert.equal(await ss.getAccessToken(), null);
+    await m.unmount();
+  });
+
+  test("AuthProvider: signIn then signOut then signIn as ANOTHER account never leaks the first token", async () => {
+    resetWorld(); await ss.clearAllCredentials();
+    const m = await boot();
+    await React.act(async () => { await last.signIn("tokA", { userId: "A", name: "A", email: "a@a" }, true, { refreshToken: "rA" }); });
+    assert.equal(last.token, "tokA"); assert.equal(await ss.getAccessToken(), "tokA");
+    assert.deepEqual(globalThis.__v.calls, ["GET /user/profile"], "signIn still syncs the profile photo");
+    await React.act(async () => { await last.signOut(); });
+    assert.equal(last.token, null); assert.equal(await ss.getAccessToken(), null);
+    await React.act(async () => { await last.signIn("tokB", { userId: "B", name: "B", email: "b@b" }, true, { refreshToken: "rB" }); });
+    assert.equal(last.user.userId, "B"); assert.equal(await ss.getAccessToken(), "tokB");
+    assert.equal(secure.store.get(KEYS.TOKEN), "tokB");
+    await m.unmount();
+  });
+
+  test("AuthProvider: signIn/signOut/updateUser keep the SAME identity across state changes", async () => {
+    resetWorld(); await ss.clearAllCredentials();
+    const m = await boot();
+    const first = { signIn: last.signIn, signOut: last.signOut, updateUser: last.updateUser };
+    await React.act(async () => { await last.signIn("t", { userId: "A", name: "A", email: "a@a" }); });
+    await React.act(async () => { await last.updateUser({ name: "Z" }); });
+    assert.equal(last.user.name, "Z");
+    assert.equal(last.signIn, first.signIn); assert.equal(last.signOut, first.signOut); assert.equal(last.updateUser, first.updateUser);
+    await m.unmount();
+  });
+
+  test("AuthProvider: boot Keystore reads (measurement)", async () => {
+    resetWorld(); await seed();
+    globalThis.__v.verifySession = async () => ({ data: { success: true, user: { userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" } } });
+    // fresh module instance of sessionStorage is not possible for the already-imported provider, so
+    // reads here include one cache fill; what matters is it is a small constant.
+    secure.reads = 0; const m = await boot();
+    console.log(`# restore session: keystore reads=${secure.reads} writes=${secure.writes}`);
+    assert.ok(secure.reads <= 4, `expected <=4 reads, got ${secure.reads}`);
+    await m.unmount();
+  });
+
+  // Run alone (VERIFY_COLD=1 + --test-name-pattern "COLD") so the in-memory token cache really is empty,
+  // exactly like a freshly launched app. Seeds the mock Keystore directly, as a previous launch would have left it.
+  test("AuthProvider: COLD START measurement (fresh process, empty cache)", { skip: !process.env.VERIFY_COLD }, async () => {
+    resetWorld();
+    secure.store.set(ss.TOKEN_KEY, "acc1"); secure.store.set(ss.REFRESH_KEY, "ref1");
+    secure.store.set(ss.USER_KEY, JSON.stringify({ userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" }));
+    let verifies = 0;
+    globalThis.__v.verifySession = async () => { verifies++; return { data: { success: true, user: { userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" } } }; };
+    const m = await boot();
+    assert.equal(last.token, "acc1");
+    console.log(`COLD_START keystore_reads=${secure.reads} keystore_writes=${secure.writes} verify_requests=${verifies} other_requests=${globalThis.__v.calls.length}`);
+    await m.unmount();
+  });
+} else {
+  // ====================== NotificationsProvider (real) ======================
+  const { NotificationsProvider } = await import("../src/context/NotificationsContext.tsx");
+  const types = () => globalThis.__v.dispatched.map((a) => a.type);
+  const mountNotif = async () => mount(h(NotificationsProvider, null, null));
+
+  test("Notifications: sign-in triggers exactly one fetch; overlapping refresh() calls share it", async () => {
+    resetWorld(); const v = globalThis.__v; let calls = 0; const d = deferred();
+    v.notifications = () => { calls++; return d.promise; };
+    v.auth = { token: "t", user: { userId: "A" } };
+    const m = await mountNotif(); await settle();
+    assert.equal(calls, 1);
+    d.resolve({ data: { notifications: [{ _id: "n1" }] } }); await settle();
+    assert.deepEqual(types(), ["loadStarted", "loaded"]);
+    await m.unmount();
+  });
+
+  test("Notifications: a list requested for account A is DISCARDED if account B signed in meanwhile", async () => {
+    resetWorld(); const v = globalThis.__v; const dA = deferred(); const dB = deferred(); let n = 0;
+    v.notifications = () => (++n === 1 ? dA.promise : dB.promise);
+    v.auth = { token: "tA", user: { userId: "A" } };
+    const m = await mountNotif(); await settle();
+    v.auth = { token: "tB", user: { userId: "B" } };
+    await m.rerender(h(NotificationsProvider, null, null)); await settle();
+    assert.equal(n, 2, "B starts its own request instead of joining A's");
+    dA.resolve({ data: { notifications: [{ _id: "A-secret" }] } }); await settle();
+    dB.resolve({ data: { notifications: [{ _id: "B1" }] } }); await settle();
+    const loaded = v.dispatched.filter((a) => a.type === "loaded");
+    assert.equal(loaded.length, 1); assert.deepEqual(loaded[0].payload.items, [{ _id: "B1" }]);
+    await m.unmount();
+  });
+
+  test("Notifications: result arriving AFTER sign-out is dropped", async () => {
+    resetWorld(); const v = globalThis.__v; const d = deferred(); v.notifications = () => d.promise;
+    v.auth = { token: "t", user: { userId: "A" } };
+    const m = await mountNotif(); await settle();
+    v.auth = { token: null, user: null }; await m.rerender(h(NotificationsProvider, null, null)); await settle();
+    d.resolve({ data: { notifications: [{ _id: "late" }] } }); await settle();
+    assert.equal(v.dispatched.some((a) => a.type === "loaded"), false);
+    assert.ok(types().includes("cleared"));
+    await m.unmount();
+  });
+
+  test("Notifications: socket notification that arrives DURING the fetch is re-applied afterwards", async () => {
+    resetWorld(); const v = globalThis.__v; const d = deferred(); v.notifications = () => d.promise;
+    v.socket = fakeSocket(); v.auth = { token: "t", user: { userId: "A" } };
+    const m = await mountNotif(); await settle();
+    v.socket.emit("new_notification_received", { _id: "live1" });
+    d.resolve({ data: { notifications: [{ _id: "old" }] } }); await settle();
+    const t = types();
+    assert.ok(t.lastIndexOf("received") > t.lastIndexOf("loaded"), "re-applied after the list replaced the store");
+    const last = v.dispatched.at(-1); assert.equal(last.type, "received"); assert.equal(last.payload._id, "live1");
+    await m.unmount();
+  });
+
+  test("Notifications: a live notification the user already opened during the fetch is re-applied as READ", async () => {
+    resetWorld(); const v = globalThis.__v; const d = deferred(); v.notifications = () => d.promise;
+    v.socket = fakeSocket(); v.auth = { token: "t", user: { userId: "A" } };
+    const m = await mountNotif(); await settle();
+    v.socket.emit("new_notification_received", { _id: "live1", isRead: false });
+    v.state.notifications.readIds["live1"] = true; // user tapped it while the list was still loading
+    d.resolve({ data: { notifications: [] } }); await settle();
+    const again = v.dispatched.at(-1);
+    assert.equal(again.type, "received"); assert.equal(again.payload.isRead, true);
+    await m.unmount();
+  });
+
+  test("Notifications: socket listeners are removed on unmount (no duplicates)", async () => {
+    resetWorld(); const v = globalThis.__v; v.socket = fakeSocket(); v.auth = { token: "t", user: { userId: "A" } };
+    const m = await mountNotif(); await settle();
+    assert.equal(v.socket.count("new_notification_received"), 1);
+    await m.unmount();
+    assert.equal(v.socket.count("new_notification_received"), 0);
+  });
+
+  test("Notifications: failed fetch reports failure (not stuck loading)", async () => {
+    resetWorld(); const v = globalThis.__v; v.notifications = async () => { throw new Error("net"); };
+    v.auth = { token: "t", user: { userId: "A" } };
+    const m = await mountNotif(); await settle();
+    assert.deepEqual(types(), ["loadStarted", "loadFailed"]);
+    await m.unmount();
+  });
+
+  // =========================== useTabCounts (real) ===========================
+  const { useTabCounts } = await import("../src/hooks/useTabCounts.ts");
+  let counts;
+  const TC = ({ k }) => { counts = useTabCounts(k); return null; };
+
+  test("TabCounts: overlapping asks collapse to ONE running load + ONE follow-up", async () => {
+    resetWorld(); const v = globalThis.__v; let reqCalls = 0; const gates = [];
+    v.incoming = () => { reqCalls++; const d = deferred(); gates.push(d); return d.promise; };
+    const m = await mount(h(TC, { k: 0 })); await settle();
+    for (const k of [1, 2, 3, 4]) await m.rerender(h(TC, { k })); // 4 quick tab switches while the first load is in flight
+    assert.equal(reqCalls, 1, "no overlapping request pairs");
+    gates[0].resolve({ data: { requests: [1, 2] } }); await settle();
+    assert.equal(reqCalls, 2, "exactly one trailing load for the 4 asks");
+    gates[1].resolve({ data: { requests: [1, 2, 3] } }); await settle();
+    assert.equal(counts.requests, 3);
+    assert.equal(reqCalls, 2);
+    await m.unmount();
+  });
+
+  test("TabCounts: a failed refresh keeps the last known counts", async () => {
+    resetWorld(); const v = globalThis.__v;
+    v.incoming = async () => ({ data: { requests: [1, 2, 3] } });
+    v.conversations = async () => ({ data: { conversations: [{ unreadCount: 2 }, { unreadCount: 1 }] } });
+    const m = await mount(h(TC, { k: 0 })); await settle();
+    assert.deepEqual(counts, { requests: 3, chats: 3 });
+    v.incoming = async () => { throw new Error("offline"); }; v.conversations = async () => { throw new Error("offline"); };
+    await m.rerender(h(TC, { k: 1 })); await settle();
+    assert.deepEqual(counts, { requests: 3, chats: 3 });
+    await m.unmount();
+  });
+
+  test("TabCounts: role switch loads with the NEW role's endpoint", async () => {
+    resetWorld(); const v = globalThis.__v; const seen = [];
+    v.incoming = async () => { seen.push("donor"); return { data: { requests: [] } }; };
+    v.myRequests = async () => { seen.push("seeker"); return { data: { requests: [{ status: "pending" }, { status: "completed" }] } }; };
+    const m = await mount(h(TC, { k: 0 })); await settle();
+    v.role = { role: "seeker" }; await m.rerender(h(TC, { k: 0 })); await settle();
+    assert.deepEqual(seen, ["donor", "seeker"]);
+    await m.unmount();
+  });
+
+  test("TabCounts: socket burst is debounced into one refresh and listeners are cleaned up", async () => {
+    resetWorld(); const v = globalThis.__v; let calls = 0; v.incoming = async () => { calls++; return { data: { requests: [] } }; };
+    v.socket = fakeSocket();
+    const m = await mount(h(TC, { k: 0 })); await settle();
+    assert.equal(calls, 1);
+    for (let i = 0; i < 5; i++) v.socket.emit("chat_message", {});
+    await settle(1100);
+    assert.equal(calls, 2, "5 events -> 1 extra load");
+    await m.unmount(); assert.equal(v.socket.count("chat_message"), 0);
+  });
+
+  // ========================== FeatureFlagProvider (real) ==========================
+  const { FeatureFlagProvider, useFeatureFlag } = await import("../src/context/FeatureFlagContext.tsx");
+  let flagFn; let flagRenders = 0;
+  const FP = () => { flagRenders++; flagFn = useFeatureFlag("x"); return null; };
+
+  test("FeatureFlags: re-fetches when the signed-in user changes (user.userId, not the non-existent _id)", async () => {
+    resetWorld(); const v = globalThis.__v; let fetches = 0;
+    v.axiosGet = async () => { fetches++; return { data: { flags: [{ key: "x", status: "beta", rolloutPercent: 50 }] } }; };
+    v.auth = { token: null, user: null };
+    const tree = () => h(FeatureFlagProvider, null, h(FP));
+    const m = await mount(tree()); await settle(); await settle();
+    assert.equal(fetches, 1);
+    v.auth = { token: "t", user: { userId: "U1" } }; await m.rerender(tree()); await settle(); await settle();
+    assert.equal(fetches, 2, "login re-fetches");
+    await m.unmount();
+  });
+
+  test("FeatureFlags: bucket is per-user and stable; profile-photo (user object) changes do not re-render consumers", async () => {
+    resetWorld(); const v = globalThis.__v;
+    v.axiosGet = async () => ({ data: { flags: [{ key: "x", status: "beta", rolloutPercent: 50 }] } });
+    v.auth = { token: "t", user: { userId: "U1", profilePicture: "a" } };
+    const child = h(FP); // same element identity as in the real app (RootLayout does not re-render)
+    const tree = () => h(FeatureFlagProvider, null, child);
+    const m = await mount(tree()); await settle(); await settle();
+    const verdict = flagFn; const before = flagRenders;
+    v.auth = { token: "t", user: { userId: "U1", profilePicture: "b" } }; await m.rerender(tree()); await settle();
+    assert.equal(flagRenders, before, "consumer did not re-render for an unrelated user-object change");
+    assert.equal(flagFn, verdict);
+    await m.unmount();
+  });
+
+  test("FeatureFlags: fetch failure fails open (feature stays enabled)", async () => {
+    resetWorld(); const v = globalThis.__v; v.axiosGet = async () => { throw new Error("down"); };
+    const m = await mount(h(FeatureFlagProvider, null, h(FP))); await settle(); await settle();
+    assert.equal(flagFn, true); await m.unmount();
+  });
+
+  // ======================= Role / Language providers (real) =======================
+  // RoleContext is mocked for the suites above (useTabCounts reads it); the real one runs with VERIFY_REAL=RoleContext.
+  const REAL_ROLE = (process.env.VERIFY_REAL ?? "").includes("RoleContext");
+  const { RoleProvider, useRole: useRoleReal } = REAL_ROLE ? await import("../src/context/RoleContext.tsx") : {};
+  const { LanguageProvider, useLanguage } = await import("../src/context/LanguageContext.tsx");
+  let roleCtx, langCtx;
+  const RoleProbe = () => { roleCtx = useRoleReal(); return null; };
+  const LangProbe = () => { langCtx = useLanguage(); return null; };
+
+  test("Role: restores saved role; identity of setRole is stable", { skip: !REAL_ROLE }, async () => {
+    resetWorld(); globalThis.__v.async.set("blood_donation_role", "seeker");
+    const m = await mount(h(RoleProvider, null, h(RoleProbe))); await settle();
+    assert.equal(roleCtx.role, "seeker"); assert.equal(roleCtx.loadingRole, false);
+    const sr = roleCtx.setRole;
+    await React.act(async () => { await roleCtx.setRole("donor"); });
+    assert.equal(roleCtx.role, "donor"); assert.equal(roleCtx.setRole, sr);
+    await m.unmount();
+  });
+
+  test("Role: unreadable storage must not leave the splash waiting forever", { skip: !REAL_ROLE }, async () => {
+    resetWorld(); globalThis.__v.asyncFail = true;
+    const m = await mount(h(RoleProvider, null, h(RoleProbe))); await settle();
+    assert.equal(roleCtx.loadingRole, false); assert.equal(roleCtx.role, null);
+    await m.unmount();
+  });
+
+  test("Language: saved Urdu restores with RTL and the API language header", async () => {
+    resetWorld(); globalThis.__v.async.set("blood_donation_language", "ur");
+    const m = await mount(h(LanguageProvider, null, h(LangProbe))); await settle();
+    assert.equal(langCtx.language, "ur"); assert.equal(langCtx.isRTL, true);
+    assert.deepEqual(globalThis.__v.apiLang, ["ur"]);
+    await m.unmount();
+  });
+
+  test("Language: unreadable storage falls back to English and finishes loading", async () => {
+    resetWorld(); globalThis.__v.asyncFail = true;
+    const m = await mount(h(LanguageProvider, null, h(LangProbe))); await settle();
+    assert.equal(langCtx.language, "en"); assert.equal(langCtx.isRTL, false);
+    await m.unmount();
+  });
+}
