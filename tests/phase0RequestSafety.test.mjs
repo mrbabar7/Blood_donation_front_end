@@ -1,4 +1,4 @@
-// Run with: node --experimental-strip-types --test tests/phase0RequestSafety.test.ts (from the repo root)
+// Run with: node --experimental-strip-types --test tests/phase0RequestSafety.test.mjs (from the repo root)
 // Phase 0 (Request Lifecycle): version handshake and update-required handling (D-5),
 // plus wiring checks for the contact placeholder and Hide from my list (D-3).
 import { test } from "node:test";
@@ -12,7 +12,7 @@ import {
   safeUpdateUrl,
 } from "../src/api/appVersion.ts";
 
-const read = (p: string): string => readFileSync(`${process.cwd()}/${p}`, "utf8");
+const read = (p) => readFileSync(`${process.cwd()}/${p}`, "utf8");
 
 test("version headers carry the app version and platform (android and ios)", () => {
   assert.deepEqual(appVersionHeaders("1.2.0", "android"), {
