@@ -87,3 +87,10 @@ test("hiding is labelled 'Hide from my list' and never calls a delete endpoint",
   assert.match(seeker, /\/history\/requests\/\$\{requestId\}\/hide/);
   assert.doesNotMatch(seeker, /delete-request|clear-history|delete-rejected/);
 });
+
+test("seeker sees a placeholder, not a blank, while the donor's phone is withheld", () => {
+  const screen = read("app/donor-profile/[id].tsx");
+  assert.match(screen, /donor\.mobileNumber \?[\s\S]{0,800}contactAfterArrangementForSeeker/);
+  const tr = read("src/i18n/translations.ts");
+  assert.equal(tr.match(/contactAfterArrangementForSeeker:/g)?.length, 2, "English and Urdu");
+});

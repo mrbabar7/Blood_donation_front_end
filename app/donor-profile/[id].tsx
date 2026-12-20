@@ -700,15 +700,29 @@ export default function DonorProfile() {
               >
                 {t("contactLabel")}
               </Text>
-              <Text
-                style={{
-                  ...textStyle("bodyLarge", "semibold", "mono"),
-                  color: d.ink,
-                  textAlign: align,
-                }}
-              >
-                {donor.mobileNumber}
-              </Text>
+              {donor.mobileNumber ? (
+                <Text
+                  style={{
+                    ...textStyle("bodyLarge", "semibold", "mono"),
+                    color: d.ink,
+                    textAlign: align,
+                  }}
+                >
+                  {donor.mobileNumber}
+                </Text>
+              ) : (
+                // The donor's number is only shared once the arrangement is
+                // confirmed (enforced by the server); chat works meanwhile.
+                <Text
+                  style={{
+                    ...textStyle("bodySmall"),
+                    color: d.muted,
+                    textAlign: align,
+                  }}
+                >
+                  {t("contactAfterArrangementForSeeker")}
+                </Text>
+              )}
             </DCard>
             <LargeButton
               label={t("chatWithDonor")}

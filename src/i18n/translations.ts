@@ -1173,6 +1173,8 @@ export const translations = {
     updateRequiredLater: "Later",
     lcContactAfterArrangement:
       "The seeker's phone number and address are shared once the arrangement is confirmed. Until then, use chat or an in-app call.",
+    contactAfterArrangementForSeeker:
+      "The donor's phone number is shared once the arrangement is confirmed. Until then, use chat or an in-app call.",
     submitRatingLabel: "Submit rating",
     noDonorsFoundTitle: "No donors nearby",
     retryLabel: "Retry",
@@ -3036,6 +3038,8 @@ export const translations = {
     updateRequiredLater: "بعد میں",
     lcContactAfterArrangement:
       "انتظام کی تصدیق کے بعد درخواست گزار کا فون نمبر اور پتہ شیئر کیا جاتا ہے۔ تب تک چیٹ یا ایپ کے اندر کال استعمال کریں۔",
+    contactAfterArrangementForSeeker:
+      "انتظام کی تصدیق کے بعد عطیہ دہندہ کا فون نمبر شیئر کیا جاتا ہے۔ تب تک چیٹ یا ایپ کے اندر کال استعمال کریں۔",
     submitRatingLabel: "درجہ جمع کرائیں",
     noDonorsFoundTitle: "قریب کوئی عطیہ دہندہ نہیں",
     retryLabel: "دوبارہ کوشش",
