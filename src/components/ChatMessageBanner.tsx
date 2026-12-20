@@ -21,6 +21,7 @@ import { chatApi, ChatMessage } from "../api/chat";
 import { userApi, NotificationPrefs, QuietHours } from "../api/user";
 import { bannerPreview } from "../utils/chatPreview";
 import { isActiveChat, registerBannerChannel } from "../utils/chatPresence";
+import { enqueueChatTap } from "../utils/notificationRouting";
 import { radii, typography } from "../theme/tokens";
 import { textScale, textStyle, sansWeight } from "../theme/typography";
 import Icon from "./Icon";
@@ -455,17 +456,13 @@ export default function ChatMessageBannerHost() {
   }, [clearHideTimer]);
 
   // ---- interactions -------------------------------------------------------
+  // Tapping the banner goes through the same central router as every other
+  // chat notification (access re-checked with the server before opening).
   const open = useCallback(() => {
     const item = currentRef.current;
     if (!item) return;
     hide();
-    const target = { pathname: "/chat/[requestId]", params: { requestId: item.requestId } };
-    const path = pathnameRef.current || "";
-    // Already inside a (different) conversation: swap it instead of stacking
-    // chat screens, so Back still returns to where the user came from.
-    const inOtherChat = path.startsWith("/chat/") && !path.startsWith("/chat/shared-location");
-    if (inOtherChat) routerRef.current.replace(target as any);
-    else routerRef.current.push(target as any);
+    enqueueChatTap({ type: "chat", requestId: item.requestId, senderId: item.senderId }, "banner");
   }, [hide]);
 
   if (!current) return null;

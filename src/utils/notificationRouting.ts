@@ -133,20 +133,119 @@ export function resolveRouteTarget(
   return requestsListTarget(role, ctx.requestId, ctx.status);
 }
 
+export type TapSource = "push" | "cold-start" | "inbox" | "banner";
+
 export type NotificationTap = {
+  kind?: "request";
   payload: RoutingPayload;
-  source: "push" | "cold-start" | "inbox";
+  source: TapSource;
 };
 
-let pending: NotificationTap[] = [];
+// --- Chat notifications --------------------------------------------------------
+// Every chat entry point (foreground in-app banner, OS banner tap, background
+// tap, cold-start tap, FCM-displayed tap) is normalised here and queued for
+// <NotificationRouter/>, which waits for sign-in, the navigator and the end of
+// the launch splash, re-checks access with the server, and only then opens
+// the conversation.
+
+export type ChatRoutingPayload = {
+  requestId: string;
+  peerUserId?: string;
+  notificationId?: string;
+};
+
+export type ChatNotificationTap = {
+  kind: "chat";
+  chat: ChatRoutingPayload;
+  source: TapSource;
+};
+
+export type AnyNotificationTap = NotificationTap | ChatNotificationTap;
+
+const CHAT_TYPES = new Set(["chat", "chat_message"]);
+
+const parseParams = (raw: any): Record<string, any> => {
+  if (!raw) return {};
+  if (typeof raw === "object") return raw;
+  if (typeof raw === "string") {
+    try {
+      const v = JSON.parse(raw);
+      return v && typeof v === "object" ? v : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+};
+
+/**
+ * Chat push / banner payloads. Accepts the current server shape
+ * `{ type: "chat", chatRoomId, senderId, link, params }` and the additive v2
+ * shape `{ type: "chat_message", requestId, peerUserId }`.
+ */
+export function parseChatNotificationPayload(raw: any): ChatRoutingPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  if (!CHAT_TYPES.has(str(raw.type))) return null;
+  const params = parseParams(raw.params);
+  const requestId = str(raw.requestId || raw.chatRoomId || params.requestId);
+  if (!OBJECT_ID.test(requestId)) return null;
+  const peer = str(raw.peerUserId || raw.senderId);
+  const notificationId = str(raw.notificationId);
+  return {
+    requestId,
+    ...(OBJECT_ID.test(peer) ? { peerUserId: peer } : {}),
+    ...(OBJECT_ID.test(notificationId) ? { notificationId } : {}),
+  };
+}
+
+export type ChatAccessOutcome = "open" | "unavailable" | "error";
+
+/** What the live access check (GET /chat/:requestId/messages) means for navigation. */
+export function chatAccessOutcome(result: { status?: number } | null): ChatAccessOutcome {
+  if (!result) return "error";
+  const status = result.status ?? 0;
+  if (status >= 200 && status < 300) return "open";
+  if (status === 403 || status === 404) return "unavailable";
+  return "error";
+}
+
+export const chatTarget = (requestId: string): RouteTarget => ({
+  pathname: "/chat/[requestId]",
+  params: { requestId },
+});
+export const chatsListTarget = (): RouteTarget => ({ pathname: "/(tabs)/chats", params: {} });
+
+/**
+ * The launch splash (app/index.tsx) replaces the whole stack once its
+ * animation ends. Nothing may navigate before that, or the destination is
+ * thrown away. The splash route is "/".
+ */
+export const isLaunchSettled = (pathname: string | null | undefined) =>
+  !!pathname && pathname !== "/";
+
+let pending: AnyNotificationTap[] = [];
 const listeners = new Set<() => void>();
 const recentlySeen = new Map<string, number>();
 const DUPLICATE_WINDOW_MS = 8000;
 const LAST_HANDLED_KEY = "last_handled_notification_id";
 
+export function enqueueChatTap(raw: any, source: TapSource): boolean {
+  const chat = parseChatNotificationPayload(raw);
+  if (!chat) return false;
+  const key = chat.notificationId || `chat:${chat.requestId}`;
+  const now = Date.now();
+  const last = recentlySeen.get(key);
+  // The same tap can reach us twice (listener + cold-start, expo + FCM).
+  if (last !== undefined && now - last < DUPLICATE_WINDOW_MS && source !== "banner") return true;
+  recentlySeen.set(key, now);
+  pending.push({ kind: "chat", chat, source });
+  listeners.forEach((l) => l());
+  return true;
+}
+
 export function enqueueNotificationTap(
   raw: any,
-  source: NotificationTap["source"],
+  source: TapSource,
 ): boolean {
   const payload = parseNotificationPayload(raw);
   if (!payload) return false;
@@ -160,7 +259,7 @@ export function enqueueNotificationTap(
   recentlySeen.set(key, now);
 
   const push = () => {
-    pending.push({ payload, source });
+    pending.push({ kind: "request", payload, source });
     listeners.forEach((l) => l());
   };
 
@@ -176,7 +275,7 @@ export function enqueueNotificationTap(
   return true;
 }
 
-export const takeNextNotificationTap = (): NotificationTap | undefined =>
+export const takeNextNotificationTap = (): AnyNotificationTap | undefined =>
   pending.shift();
 export const hasPendingNotificationTaps = () => pending.length > 0;
 export const clearPendingNotificationTaps = () => {

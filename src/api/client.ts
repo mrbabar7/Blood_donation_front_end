@@ -17,10 +17,19 @@ export function setCurrentApiLanguage(lang: "en" | "ur") {
   currentApiLanguage = lang;
 }
 
+// Tells the server this build authenticates its live (Socket.IO) connection,
+// so it is not shown the "update required for Chat and Calls" notice that
+// older builds get.
+export const CLIENT_REALTIME_HEADER = "X-Client-Realtime";
+export const CLIENT_REALTIME_VERSION = "auth-v1";
+
 export const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 15000,
-  headers: { "Content-Type": "application/json" },
+  headers: {
+    "Content-Type": "application/json",
+    [CLIENT_REALTIME_HEADER]: CLIENT_REALTIME_VERSION,
+  },
 });
 
 type UnauthorizedHandler = () => void;

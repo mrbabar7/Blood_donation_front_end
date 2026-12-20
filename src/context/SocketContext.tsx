@@ -844,11 +844,13 @@ import Constants from "expo-constants";
 import { API_URL_SOCKETS } from "../config";
 import { useAuth } from "./AuthContext";
 import { authApi } from "../api/auth";
+import { refreshSessionNow, CLIENT_REALTIME_VERSION } from "../api/client";
+import { getAccessToken } from "../services/sessionStorage";
 import { useLanguage } from "./LanguageContext";
 import { APP_NAME } from "../constants/brand";
 import { bumpDataVersion, onServerEvent } from "../api/requestSharing";
 import { isKnownRoute } from "../utils/notificationLinks";
-import { enqueueNotificationTap } from "../utils/notificationRouting";
+import { enqueueNotificationTap, enqueueChatTap } from "../utils/notificationRouting";
 import {
   enqueueCallTap,
   cancelCallNotificationsForRequest,
@@ -1294,12 +1296,75 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     // Same reconnect behaviour as before, but when the network is down the
     // retry delay now grows up to 30s (it used to keep hammering every ~5s,
     // which keeps the radio awake the whole time someone has no signal).
+    // The server refuses any live connection that does not authenticate in
+    // the handshake, and derives who we are from the token alone. `auth` is a
+    // function so every (re)connect sends the CURRENT access token (the REST
+    // client may have refreshed it since the socket was created).
     const socket = io(API_URL_SOCKETS, {
       transports: ["websocket"],
       reconnectionDelay: 1000,
       reconnectionDelayMax: 30000,
+      auth: (cb: (data: object) => void) => {
+        getAccessToken()
+          .catch(() => null)
+          .then((accessToken) =>
+            cb({
+              token: accessToken || "",
+              appVersion: Constants.expoConfig?.version || "",
+              client: CLIENT_REALTIME_VERSION,
+            }),
+          );
+      },
     });
     socketRef.current = socket;
+
+    // A refused handshake (or the server ending the socket when the access
+    // token expires) is NOT retried by socket.io on its own. Refresh the
+    // session once, then reconnect; back off while the server is unreachable.
+    // A revoked session is left alone: the REST client signs the user out.
+    let authRetryTimer: ReturnType<typeof setTimeout> | null = null;
+    let authRetryDelay = 2000;
+    let sessionRevoked = false;
+    const clearAuthRetry = () => {
+      if (authRetryTimer) {
+        clearTimeout(authRetryTimer);
+        authRetryTimer = null;
+      }
+    };
+    const reconnectWithFreshToken = (refresh: boolean) => {
+      if (sessionRevoked || authRetryTimer) return;
+      authRetryTimer = setTimeout(async () => {
+        authRetryTimer = null;
+        let outcome: string = "ok";
+        if (refresh) outcome = await refreshSessionNow().catch(() => "transient");
+        if (outcome === "dead") return; // signed out by the API layer
+        if (!socket.connected && AppState.currentState === "active") socket.connect();
+        authRetryDelay = Math.min(authRetryDelay * 2, 30000);
+      }, authRetryDelay);
+    };
+    socket.on("connect_error", (err: any) => {
+      if (socket.active) return; // transport problem: socket.io keeps retrying itself
+      const code = err?.data?.code;
+      if (code === "SESSION_REVOKED" || code === "SESSION_EXPIRED" || code === "ACCOUNT_SUSPENDED") {
+        // Let the REST layer confirm and sign out (it refreshes once first).
+        void refreshSessionNow().then((o) => {
+          if (o === "ok") reconnectWithFreshToken(false);
+        });
+        return;
+      }
+      reconnectWithFreshToken(code === "TOKEN_EXPIRED" || code === "TOKEN_INVALID");
+    });
+    socket.on("session_revoked", () => {
+      sessionRevoked = true;
+    });
+    socket.on("disconnect", (reason: string) => {
+      // "io server disconnect": the server ended the socket (token expiry).
+      if (reason === "io server disconnect" && !sessionRevoked) reconnectWithFreshToken(true);
+    });
+    socket.on("connect", () => {
+      authRetryDelay = 2000;
+      clearAuthRetry();
+    });
 
     // A request-related event means any list fetched earlier may be stale: stop
     // sharing those responses (see api/requestSharing.ts). socket.io runs
@@ -1487,6 +1552,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       clearBgTimer();
       appStateSub.remove();
+      clearAuthRetry();
       socket.disconnect();
     };
   }, [token, user?.userId]);
@@ -1498,6 +1564,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   // last had open. This wires that payload up, covering both a tap while the
   // app is running/backgrounded and a cold start from a tap.
   useEffect(() => {
+    const recentLinkTaps = new Map<string, number>();
     const navigateFromPush = (
       data: any,
       source: "push" | "cold-start" = "push",
@@ -1511,18 +1578,18 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       // <CallNotificationHost/>, which waits for auth + navigator readiness.
       if (enqueueCallTap(data)) return;
       if (enqueueNotificationTap(data, source)) return;
-      // Chat push ({ type: "chat", chatRoomId, senderId }): open the thread
-      // directly. In this app a chat room is the accepted request, so
-      // chatRoomId is the request id and the screen is app/chat/[requestId].tsx.
-      if (data?.type === "chat" && data?.chatRoomId) {
-        router.push({
-          pathname: "/chat/[requestId]",
-          params: { requestId: String(data.chatRoomId) },
-        } as any);
-        return;
-      }
+      // Chat push ({ type: "chat", chatRoomId, senderId }): queued for the
+      // central <NotificationRouter/>, which waits for sign-in, the navigator
+      // and the launch splash, and re-checks access before opening the
+      // conversation. Never navigate directly from here.
+      if (enqueueChatTap(data, source)) return;
       const link = data?.link || data?.url;
       if (!link || typeof link !== "string") return;
+      // The same tap can arrive through expo-notifications AND Firebase.
+      const tapKey = `${link}|${typeof data?.params === "string" ? data.params : JSON.stringify(data?.params ?? "")}`;
+      const seenAt = recentLinkTaps.get(tapKey);
+      if (seenAt !== undefined && Date.now() - seenAt < 8000) return;
+      recentLinkTaps.set(tapKey, Date.now());
       if (!isKnownRoute(link)) {
         console.warn(`[push] Notification points to an unknown route: ${link}`);
         return;
@@ -1603,7 +1670,30 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       }
     });
 
-    return () => sub.remove();
+    // Notifications DISPLAYED by Firebase (not expo-notifications) never reach
+    // the expo listener above: route their taps through the same function.
+    const messaging = getMessagingApi();
+    let unsubFcm: (() => void) | undefined;
+    try {
+      unsubFcm = messaging?.onNotificationOpenedApp?.((msg: any) => {
+        if (msg?.data) navigateFromPush(msg.data, "push");
+      });
+      messaging
+        ?.getInitialNotification?.()
+        .then((msg: any) => {
+          if (msg?.data) navigateFromPush(msg.data, "cold-start");
+        })
+        .catch(() => {});
+    } catch (err) {
+      console.warn("[push] could not register Firebase tap handlers", err);
+    }
+
+    return () => {
+      sub.remove();
+      try {
+        unsubFcm?.();
+      } catch {}
+    };
   }, []);
 
   // Ring timeout, foreground overlay side (REQUIREMENT 1.1: "stop the

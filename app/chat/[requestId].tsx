@@ -275,6 +275,18 @@ export default function Chat() {
   } | null>(null);
   const [requestIds, setRequestIds] = useState<string[]>([requestId]);
   const [activeRequestId, setActiveRequestId] = useState<string>(requestId);
+  // Final lifecycle statuses make the conversation read-only (Request
+  // Lifecycle baseline §5.3): history stays visible, the composer and the
+  // call button are hidden. Set by the server (`readOnly`, or CHAT_READ_ONLY
+  // on a refused send).
+  const [readOnly, setReadOnly] = useState(false);
+  const markReadOnlyIf = (err: any) => {
+    if (err?.response?.data?.code === "CHAT_READ_ONLY") {
+      setReadOnly(true);
+      return true;
+    }
+    return false;
+  };
   const requestIdsRef = useRef<string[]>([requestId]);
   useEffect(() => {
     requestIdsRef.current = requestIds;
@@ -475,6 +487,7 @@ export default function Chat() {
         }
         setRequestIds((data.requestIds ?? [requestId]).map(String));
         setActiveRequestId(String(data.activeRequestId ?? requestId));
+        setReadOnly(data.readOnly === true);
 
         const serverMessages: ChatMessage[] = data.messages ?? [];
         const serverHasMore = !!data.pagination?.hasMore;
@@ -981,6 +994,7 @@ export default function Chat() {
       });
       scrollToEndSoon();
     } catch (err: any) {
+      markReadOnlyIf(err);
       // Keep the message visible and retryable instead of removing it.
       setMessages((prev) =>
         prev.map((m) =>
@@ -1083,6 +1097,7 @@ export default function Chat() {
       scrollToEndSoon();
       deliver(local._id);
     } catch (err: any) {
+      if (markReadOnlyIf(err)) return;
       alert(t("messageNotSent"), apiError(err).message);
     }
   };
@@ -1570,7 +1585,7 @@ export default function Chat() {
           onPress={startCall}
           hitSlop={10}
           accessibilityLabel={t("startVoiceCallAccessibilityLabel")}
-          style={{ marginRight: 14, width: 38, height: 38, borderRadius: 13, overflow: "hidden", alignItems: "center", justifyContent: "center", display: callingEnabled ? "flex" : "none" }}
+          style={{ marginRight: 14, width: 38, height: 38, borderRadius: 13, overflow: "hidden", alignItems: "center", justifyContent: "center", display: callingEnabled && !readOnly ? "flex" : "none" }}
         >
           <LinearGradient pointerEvents="none" colors={["#30BEAB", "#1EA891"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Icon name="call-outline" size="medium" color="#FFFFFF" />
@@ -2323,6 +2338,26 @@ export default function Chat() {
         </View>
       )}
 
+      {readOnly ? (
+        <View
+          accessibilityRole="text"
+          style={[
+            styles.inputRow,
+            {
+              borderColor: theme.border,
+              backgroundColor: theme.surface,
+              paddingBottom: Math.max(insets.bottom, 12),
+              paddingTop: 12,
+              justifyContent: "center",
+            },
+          ]}
+        >
+          <Icon name="lock-closed-outline" size="small" tone="secondary" />
+          <Text style={{ color: theme.textSecondary, marginLeft: 8, flexShrink: 1, ...textScale("label") }}>
+            {t("chatReadOnlyNotice")}
+          </Text>
+        </View>
+      ) : (
       <View
         style={[
           styles.inputRow,
@@ -2375,6 +2410,7 @@ export default function Chat() {
           <Icon name="send" size="small" tone="white" />
         </Pressable>
       </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
