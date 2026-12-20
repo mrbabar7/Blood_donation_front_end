@@ -183,4 +183,12 @@ export const seekerApi = {
     apiClient.post<{ success: boolean; renotified: number; skipped: number; alreadyProcessed: boolean }>(
       "/seeker/renotify-released",
     ),
+  // "Hide from My List" (owner decision D-3) for a finished request. Only the
+  // caller's own list changes: the request, its history and the donor's copy are
+  // kept. Active requests are refused (409 REQUEST_STILL_ACTIVE).
+  hideFromMyList: (requestId: string) =>
+    apiClient.post<{ success: boolean; hidden: boolean; alreadyHidden?: boolean; message?: string }>(
+      `/history/requests/${requestId}/hide`,
+      { as: "seeker" },
+    ),
 };

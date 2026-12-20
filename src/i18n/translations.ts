@@ -1164,6 +1164,15 @@ export const translations = {
     sessionExpiredTitle: "Session Expired",
     sessionExpiredMessage:
       "Your session has expired for security reasons. Please log in again.",
+    updateRequiredTitle: "Update required",
+    updateRequiredMessage:
+      "This version of the app can no longer send or respond to blood requests. Please update to continue.",
+    updateRequiredMessageVersion:
+      "This version of the app can no longer send or respond to blood requests. Please update to version {version} or later to continue.",
+    updateRequiredButton: "Update now",
+    updateRequiredLater: "Later",
+    lcContactAfterArrangement:
+      "The seeker's phone number and address are shared once the arrangement is confirmed. Until then, use chat or an in-app call.",
     submitRatingLabel: "Submit rating",
     noDonorsFoundTitle: "No donors nearby",
     retryLabel: "Retry",
@@ -1833,8 +1842,8 @@ export const translations = {
     lcExpiredCardBody: "This request expired before it was accepted.",
     lcCreatedOn: "Created: {date}",
     lcExpiryTime: "Expiry time: {date}",
-    lcDismiss: "Dismiss",
-    lcDismissedToast: "Request cleared.",
+    lcDismiss: "Hide from my list",
+    lcDismissedToast: "Hidden from your list. The request history is kept.",
     lcUnableToast: "Your message was sent to the seeker.",
     lcReportedToast: "Report submitted",
     lcActionFailed: "Couldn't update this request. Please try again.",
@@ -3018,6 +3027,15 @@ export const translations = {
     sessionExpiredTitle: "سیشن ختم ہو گیا",
     sessionExpiredMessage:
       "سیکیورٹی کی وجہ سے آپ کا سیشن ختم ہو گیا ہے۔ براہ کرم دوبارہ لاگ اِن کریں۔",
+    updateRequiredTitle: "اپ ڈیٹ ضروری ہے",
+    updateRequiredMessage:
+      "ایپ کا یہ ورژن اب خون کی درخواستیں بھیج یا ان کا جواب نہیں دے سکتا۔ جاری رکھنے کے لیے براہ کرم ایپ اپ ڈیٹ کریں۔",
+    updateRequiredMessageVersion:
+      "ایپ کا یہ ورژن اب خون کی درخواستیں بھیج یا ان کا جواب نہیں دے سکتا۔ جاری رکھنے کے لیے براہ کرم ورژن {version} یا اس سے نیا انسٹال کریں۔",
+    updateRequiredButton: "ابھی اپ ڈیٹ کریں",
+    updateRequiredLater: "بعد میں",
+    lcContactAfterArrangement:
+      "انتظام کی تصدیق کے بعد درخواست گزار کا فون نمبر اور پتہ شیئر کیا جاتا ہے۔ تب تک چیٹ یا ایپ کے اندر کال استعمال کریں۔",
     submitRatingLabel: "درجہ جمع کرائیں",
     noDonorsFoundTitle: "قریب کوئی عطیہ دہندہ نہیں",
     retryLabel: "دوبارہ کوشش",
@@ -3698,8 +3716,8 @@ export const translations = {
     lcExpiredCardBody: "یہ درخواست قبول ہونے سے پہلے ختم ہو گئی۔",
     lcCreatedOn: "بنائی گئی: {date}",
     lcExpiryTime: "میعاد ختم ہونے کا وقت: {date}",
-    lcDismiss: "ہٹائیں",
-    lcDismissedToast: "درخواست ہٹا دی گئی۔",
+    lcDismiss: "میری فہرست سے چھپائیں",
+    lcDismissedToast: "آپ کی فہرست سے چھپا دی گئی۔ درخواست کی تاریخ محفوظ ہے۔",
     lcUnableToast: "آپ کا پیغام سیکر کو بھیج دیا گیا۔",
     lcReportedToast: "رپورٹ جمع ہو گئی",
     lcActionFailed:
