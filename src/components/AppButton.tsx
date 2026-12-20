@@ -39,7 +39,8 @@ import { createPressLock } from "../utils/pressLock";
 type Props = {
   label: string;
   onPress: () => void | Promise<unknown>;
-  variant?: "primary" | "outline" | "red";
+  /** "redOutline": outlined with red text, for actions that end something. */
+  variant?: "primary" | "outline" | "red" | "redOutline";
   isLoading?: boolean;
   /** Shown instead of `label` while loading, e.g. "Logging in…". */
   loadingLabel?: string;
@@ -83,12 +84,12 @@ export default function AppButton({
     lock.run(onPress);
   }, [inactive, onPress, lock]);
 
-  const filled = variant !== "outline";
+  const filled = variant !== "outline" && variant !== "redOutline";
   // Primary = teal gradient face; red = rose gradient (no bottom edge/border);
   // outline = white (surface) block with a soft border.
   const faceTop = variant === "primary" ? d.buttonTop : variant === "red" ? "#EA5D72" : "transparent";
   const faceBottom = variant === "primary" ? d.buttonBottom : variant === "red" ? d.red : "transparent";
-  const fg = filled ? d.onTeal : d.ink;
+  const fg = filled ? d.onTeal : variant === "redOutline" ? d.red : d.ink;
   const shownLabel = isLoading && loadingLabel ? loadingLabel : label;
   const gap = isRTL ? "marginLeft" : "marginRight";
 

@@ -19,6 +19,7 @@ import { useDonorRequests } from "../../src/context/DonorRequestsContext";
 import Skeleton from "../../src/components/Skeleton";
 import KeyboardFormView from "../../src/components/KeyboardFormView";
 import { seekerApi } from "../../src/api/seeker";
+import { fetchRequestEngine, type RequestEngine } from "../../src/api/requests";
 import { addressApi, Address, AddressInput } from "../../src/api/address";
 import { miscApi } from "../../src/api/misc";
 import {
@@ -257,7 +258,25 @@ export default function DonorProfile() {
     }, [loadAddresses]),
   );
 
+  // Which engine sends new requests: the server's answer only (TB-5). While the
+  // REQUEST_LIFECYCLE_V2 switch is off it is "legacy" and this screen is unchanged.
+  const [engine, setEngine] = useState<RequestEngine>("legacy");
+  useEffect(() => {
+    let alive = true;
+    fetchRequestEngine().then((e) => alive && setEngine(e));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const startSend = () => {
+    if (engine === "v2" && donor) {
+      router.push({
+        pathname: "/lifecycle/new",
+        params: { donorId: id, donorName: donor.fullName ?? "", bloodGroup: donor.bloodType },
+      });
+      return;
+    }
     setNewAddress((f) => ({ ...f, fullName: f.fullName || user?.name || "" }));
     setConfirming(true);
   };

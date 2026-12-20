@@ -1,0 +1,147 @@
+// Phase 1, Step 3 (app): display rules of the new Request Lifecycle card (boards
+// 02, 07, 16) and the new request flow wiring.
+// Run: node --experimental-strip-types --test tests/lifecycleCardModel.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as m from "../src/utils/lifecycleCardModel.ts";
+
+const read = (p) => readFileSync(`${process.cwd()}/${p}`, "utf8");
+const translations = read("src/i18n/translations.ts");
+const hasBoth = (k) => (translations.match(new RegExp(`\\b${k}:`, "g")) || []).length === 2;
+
+const H = 3600 * 1000;
+const NOW = Date.UTC(2026, 0, 5, 4, 0, 0); // 09:00 PKT
+const card = (over = {}) => ({
+  id: "c1",
+  engine: "v2",
+  role: "donor",
+  method: "simple",
+  requestId: "r1",
+  unitId: "u1",
+  bloodGroup: "O+",
+  stage: "pending",
+  label: null,
+  holdReasons: [],
+  final: null,
+  deadline: { kind: "t1", at: new Date(NOW + 5 * H).toISOString(), pktTime: "2:00 PM", pktDate: "2026-01-05", remainingMs: 5 * H },
+  validity: { hours: 24, unlimited: false },
+  allowedActions: [
+    { action: "accept", enabled: true, reason: null },
+    { action: "cant_help_now", enabled: true, reason: null },
+  ],
+  chatState: "none",
+  version: 0,
+  createdAt: null,
+  acceptedAt: null,
+  contactShared: false,
+  seeker: { id: "s", name: "Ali", phone: "" },
+  location: { province: "Punjab", city: "Lahore", addressLine: "" },
+  donor: { id: "d" },
+  ...over,
+});
+
+test("countdown: '[What] by [PKT] · [time left]', per role, red under 3 hours", () => {
+  const c = m.countdown(card(), NOW);
+  assert.deepEqual(c, { whatKey: "lc2CdRespondBy", when: "2:00 PM", left: "5h", urgent: false, overdue: false });
+  assert.equal(m.countdown(card({ role: "seeker" }), NOW).whatKey, "lc2CdValidUntil");
+  assert.equal(m.countdown(card(), NOW + 2.5 * H).urgent, true);
+  assert.equal(m.countdown(card(), NOW + 6 * H).overdue, true);
+  // another PKT day shows the date
+  const later = card({ deadline: { kind: "post_accept", at: new Date(NOW + 30 * H).toISOString(), pktTime: "3:00 PM", pktDate: "2026-01-06", remainingMs: 30 * H } });
+  assert.equal(m.countdown(later, NOW).when, "6 Jan, 3:00 PM");
+  assert.equal(m.countdown(later, NOW).left, "1d 6h");
+  assert.equal(m.countdown(later, NOW).whatKey, "lc2CdChooseBy");
+  assert.equal(m.countdown(card({ deadline: null }), NOW), null);
+  assert.equal(m.countdown(card({ deadline: { ...card().deadline, kind: "mystery" } }), NOW), null);
+});
+
+test("formatLeft", () => {
+  assert.equal(m.formatLeft(0), "<1m");
+  assert.equal(m.formatLeft(45 * 60000), "45m");
+  assert.equal(m.formatLeft(7 * H + 20 * 60000), "7h 20m");
+  assert.equal(m.formatLeft(2 * H), "2h");
+  assert.equal(m.formatLeft(52 * H), "2d 4h");
+  assert.equal(m.formatLeft(-5), "<1m");
+});
+
+test("primary action follows K.1 / K.2; ending actions are red", () => {
+  assert.equal(m.primaryAction(card()), "accept");
+  assert.equal(m.primaryAction(card({ role: "seeker", allowedActions: [{ action: "cancel_request", enabled: true, reason: null }] })), null);
+  // decision window: Accept disabled, so no filled button for the donor
+  assert.equal(m.primaryAction(card({ allowedActions: [{ action: "accept", enabled: false, reason: "DECISION_WINDOW" }, { action: "cant_help_now", enabled: true, reason: null }] })), null);
+  const heldSeeker = card({ role: "seeker", holdReasons: ["donor_busy"], allowedActions: [{ action: "no_longer_need", enabled: true, reason: null }] });
+  assert.equal(m.primaryAction(heldSeeker), "no_longer_need");
+  assert.equal(m.isEndingAction("cant_help_now"), true);
+  assert.equal(m.isEndingAction("accept"), false);
+});
+
+test("disabled reasons", () => {
+  assert.equal(m.disabledReasonKey({ action: "accept", enabled: false, reason: "DECISION_WINDOW" }), "lc2WhyAcceptDecision");
+  assert.equal(m.disabledReasonKey({ action: "choose", enabled: false, reason: "DECISION_WINDOW" }), "lc2WhyChooseDecision");
+  assert.equal(m.disabledReasonKey({ action: "extend_24h", enabled: false, reason: "LIFETIME_7_DAYS" }), "lc2WhyLifetime7Days");
+  assert.equal(m.disabledReasonKey({ action: "accept", enabled: true, reason: null }), null);
+});
+
+test("chat line and next line", () => {
+  assert.equal(m.chatLineKey(card()), "lc2ChatNotYet");
+  assert.equal(m.chatLineKey(card({ chatState: "open", stage: "accepted" })), "lc2ChatOpen");
+  assert.equal(m.chatLineKey(card({ chatState: "read_only", final: { status: "withdrawn" } })), "lc2ChatReadOnly");
+  assert.equal(m.chatLineKey(card({ stage: "accepted", holdReasons: ["donor_busy"] })), "lc2ChatHeld");
+  assert.equal(m.chatLineKey(card({ stage: null, final: { status: "rejected" } })), "lc2ChatNone");
+  assert.equal(m.nextLineKey(card()), "lc2MovePendingDonor");
+  assert.equal(m.nextLineKey(card({ role: "seeker" })), "lc2WaitDonorResponds");
+  assert.equal(m.nextLineKey(card({ label: "waiting_for_seeker_decision" })), "lc2WaitSeekerDecides");
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: "accepted" })), "lc2WaitDonorChooses");
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "rejected" } })), "lc2NextFindAnother");
+  assert.equal(m.nextLineKey(card({ stage: null, final: { status: "rejected" } })), null);
+});
+
+test("server refusals map to strings; anything unknown is 'This request has changed.'", () => {
+  assert.equal(m.errorKey("REJECTION_BLOCK"), "lc2ErrRejectionBlock");
+  assert.equal(m.errorKey("ALREADY_REQUESTED"), "lc2ErrAlreadyRequested");
+  assert.equal(m.errorKey("REQUEST_CHANGED"), "lc2ErrRequestChanged");
+  assert.equal(m.errorKey("SOMETHING_NEW"), "lc2ErrRequestChanged");
+  assert.equal(m.errorKey(null), "lc2ErrRequestChanged");
+});
+
+test("validity choices: 24 hours, 2 to 7 days, Unlimited", () => {
+  assert.deepEqual(m.VALIDITY_CHOICES.map((c) => c.hours), [24, 48, 72, 96, 120, 144, 168, null]);
+  assert.equal(m.VALIDITY_CHOICES.at(-1).unlimited, true);
+});
+
+test("every key the card and the flow can show has English and an Urdu draft", () => {
+  const actions = ["accept", "cant_help_now", "cancel_request", "choose", "no_longer_need", "keep", "extend_24h", "make_unlimited", "remove", "find_more_donors", "release", "confirm_arrangement", "cancel_arrangement", "cancel_selection", "cant_proceed", "extend_start_time", "donation_started", "mark_complete", "remind_seeker", "checkin_still_needed", "checkin_no_longer_needed"];
+  const keys = new Set(actions.map(m.actionLabelKey));
+  ["DECISION_WINDOW", "LIFETIME_7_DAYS", "MAX_EXTENSIONS", "TOO_EARLY", "RECENTLY_REMINDED"].forEach((r) => {
+    keys.add(m.disabledReasonKey({ action: "accept", enabled: false, reason: r }));
+    keys.add(m.disabledReasonKey({ action: "choose", enabled: false, reason: r }));
+  });
+  for (const kind of ["t1", "pending_decision", "post_accept", "a2", "t2", "t3", "d9"]) {
+    for (const role of ["seeker", "donor"]) {
+      keys.add(m.countdown(card({ role, deadline: { ...card().deadline, kind } }), NOW).whatKey);
+    }
+  }
+  ["REQUEST_CHANGED", "ALREADY_REQUESTED", "REJECTION_BLOCK", "DONOR_COMMITTED", "DONOR_UNAVAILABLE", "DONOR_RESTING", "DONOR_RESTRICTED", "DONOR_SUSPENDED", "BLOCKED", "SEEKER_BLOCKED", "ADDRESS_REQUIRED", "INVALID_VALIDITY", "NOTES_TOO_LONG"].forEach((c) => keys.add(m.errorKey(c)));
+  ["lc2ChatOpen", "lc2ChatReadOnly", "lc2ChatNotYet", "lc2ChatHeld", "lc2ChatNone", "lc2StageOf", "lc2CdLeft", "lc2CdNoExpiry", "lc2LabelWaitingForSeekerDecision", "lc2LabelCommittedElsewhere"].forEach((k) => keys.add(k));
+  for (const src of ["src/components/LifecycleRequestCard.tsx", "app/lifecycle/new.tsx", "app/lifecycle/card/[cardId].tsx", "src/utils/lifecycleCardModel.ts"]) {
+    for (const [, k] of read(src).matchAll(/"(lc2[A-Za-z0-9]+)"/g)) keys.add(k);
+  }
+  const missing = [...keys].filter((k) => !hasBoth(k));
+  assert.deepEqual(missing, []);
+});
+
+test("wiring: the new flow opens only on the server's 'v2' answer; calls carry a key and the card version", () => {
+  const profile = read("app/donor-profile/[id].tsx");
+  assert.match(profile, /fetchRequestEngine\(\)/);
+  assert.match(profile, /if \(engine === "v2" && donor\)/);
+  assert.match(profile, /useState<RequestEngine>\("legacy"\)/); // legacy until the server says otherwise
+  const api = read("src/api/requests.ts");
+  assert.match(api, /"Idempotency-Key": key/);
+  const screen = read("app/lifecycle/card/[cardId].tsx");
+  assert.match(screen, /\{ version: card\.version \}/);
+  assert.match(screen, /if \(refusal\.card\) setCard\(refusal\.card\)/); // live state after a refusal
+  const flow = read("app/lifecycle/new.tsx");
+  assert.match(flow, /method: "simple"/);
+  assert.doesNotMatch(flow, /bloodGroup: .*setBloodGroup/); // the blood group comes from the donor and is not edited
+});
