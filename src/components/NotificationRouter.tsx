@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useRouter, useRootNavigationState } from "expo-router";
+import { usePathname, useRouter, useRootNavigationState } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { useRole } from "../context/RoleContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
 import { useNotificationActions } from "../context/NotificationsContext";
 import { donorApi } from "../api/donor";
+import { chatApi } from "../api/chat";
+import { apiError } from "../api/client";
 import {
+  AnyNotificationTap,
+  ChatNotificationTap,
   NotificationRole,
   NotificationTap,
+  chatAccessOutcome,
+  chatTarget,
+  chatsListTarget,
+  isLaunchSettled,
   RequestContext,
   clearPendingNotificationTaps,
   rememberHandledNotification,
@@ -32,8 +40,20 @@ export default function NotificationRouter() {
   const live = useRef({ role, setRole, router });
   live.current = { role, setRole, router };
 
+  const pathname = usePathname();
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+
+  // Authentication and session restore must finish, the navigator must be
+  // mounted, and the launch splash must have handed over (it replaces the
+  // whole stack, which would throw a destination away) before anything opens.
   const ready =
-    !booting && !!token && !!user && !loadingRole && !!navState?.key;
+    !booting &&
+    !!token &&
+    !!user &&
+    !loadingRole &&
+    !!navState?.key &&
+    isLaunchSettled(pathname);
 
   const open = useCallback(
     (
@@ -49,8 +69,53 @@ export default function NotificationRouter() {
     [markReadByRequest],
   );
 
+  // Chat: re-check with the server that this conversation is still open to
+  // this user (participant, not blocked, chat readable) before navigating. A
+  // read-only conversation still opens; the screen shows it as read-only.
+  const handleChat = useCallback(
+    async (tap: ChatNotificationTap) => {
+      const { chat } = tap;
+      rememberHandledNotification(chat.notificationId);
+      if (chat.notificationId) markRead(chat.notificationId);
+      let status: number | undefined;
+      let failure: any = null;
+      try {
+        const res = await chatApi.getThreadPage(chat.requestId, { limit: 1 });
+        status = res.status;
+      } catch (err: any) {
+        failure = err;
+        status = err?.response?.status;
+      }
+      const outcome = chatAccessOutcome(status === undefined ? null : { status });
+      const path = pathRef.current || "";
+      if (outcome === "open") {
+        const target = chatTarget(chat.requestId);
+        // Already inside a (different) conversation: swap it instead of
+        // stacking chat screens, so Back still returns to where the user was.
+        const inOtherChat = path.startsWith("/chat/") && !path.startsWith("/chat/shared-location");
+        if (inOtherChat) live.current.router.replace(target as any);
+        else live.current.router.push(target as any);
+        return;
+      }
+      alert(
+        t("chatUnavailable"),
+        outcome === "unavailable" ? apiError(failure).message : t("requestOpenFailedBody"),
+      );
+      if (!path.startsWith("/chats")) {
+        const list = chatsListTarget();
+        live.current.router.navigate({ pathname: list.pathname as any, params: list.params } as any);
+      }
+    },
+    [alert, markRead, t],
+  );
+
   const handle = useCallback(
-    async (tap: NotificationTap) => {
+    async (anyTap: AnyNotificationTap) => {
+      if (anyTap.kind === "chat") {
+        await handleChat(anyTap);
+        return;
+      }
+      const tap = anyTap as NotificationTap;
       const { payload } = tap;
       rememberHandledNotification(payload.notificationId);
       if (payload.notificationId) markRead(payload.notificationId);
@@ -124,7 +189,7 @@ export default function NotificationRouter() {
         ],
       );
     },
-    [alert, markRead, open, t],
+    [alert, markRead, open, t, handleChat],
   );
 
   const drain = useCallback(async () => {

@@ -20,6 +20,10 @@ export type MessagingApi = {
   requestPermission: () => Promise<any>;
   registerDeviceForRemoteMessages: () => Promise<any>;
   getToken: () => Promise<string>;
+  /** Tap on a notification Firebase displayed while the app was in the background. */
+  onNotificationOpenedApp?: (handler: (msg: any) => any) => () => void;
+  /** The Firebase-displayed notification that cold-started the app, if any. */
+  getInitialNotification?: () => Promise<any>;
   AuthorizationStatus: { AUTHORIZED: any; PROVISIONAL: any };
 };
 
@@ -52,6 +56,8 @@ export function getMessagingApi(): MessagingApi | null {
         requestPermission: () => call("requestPermission"),
         registerDeviceForRemoteMessages: () => call("registerDeviceForRemoteMessages"),
         getToken: () => call("getToken"),
+        onNotificationOpenedApp: (h) => call("onNotificationOpenedApp", h),
+        getInitialNotification: () => call("getInitialNotification"),
         AuthorizationStatus: mod.AuthorizationStatus ?? mod.default?.AuthorizationStatus ?? { AUTHORIZED: 1, PROVISIONAL: 2 },
       };
     } else if (typeof mod.default === "function") {
@@ -64,6 +70,8 @@ export function getMessagingApi(): MessagingApi | null {
         requestPermission: () => ns().requestPermission(),
         registerDeviceForRemoteMessages: () => ns().registerDeviceForRemoteMessages(),
         getToken: () => ns().getToken(),
+        onNotificationOpenedApp: (h) => ns().onNotificationOpenedApp(h),
+        getInitialNotification: () => ns().getInitialNotification(),
         AuthorizationStatus: ns.AuthorizationStatus ?? { AUTHORIZED: 1, PROVISIONAL: 2 },
       };
     } else {
