@@ -141,6 +141,7 @@ import ChatMessageBannerHost from "../src/components/ChatMessageBanner";
 import GlobalCallHost from "../src/components/GlobalCallHost";
 import CallNotificationHost from "../src/components/CallNotificationHost";
 import SessionExpiryHost from "../src/components/SessionExpiryHost";
+import UpdateRequiredHost from "../src/components/UpdateRequiredHost";
 import { ReduxProvider, SessionBridge } from "../src/store/StoreProvider";
 import { useAppFonts } from "../src/theme/useAppFonts";
 import {
@@ -227,6 +228,8 @@ export default function RootLayout() {
                             <CallNotificationHost />
 
                             <SessionExpiryHost />
+
+                            <UpdateRequiredHost />
 
                             <NotificationRouter />
                             <EmailRequestLinkRouter />

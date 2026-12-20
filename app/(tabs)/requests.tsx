@@ -1887,6 +1887,20 @@ export default function Requests() {
                 />
               </View>
             )}
+            {!phone && (
+              // Seeker contact details are only shared after Arrangement
+              // Confirmed (FD §15); say so instead of leaving a gap.
+              <Text
+                style={{
+                  ...textStyle("bodySmall"),
+                  color: d.warnText,
+                  marginTop: 8,
+                  textAlign: align,
+                }}
+              >
+                {t("lcContactAfterArrangement")}
+              </Text>
+            )}
           </View>
         )}
       </View>

@@ -1,4 +1,6 @@
 import axios from "axios";
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 import { API_URL } from "../config";
 import {
   TOKEN_KEY,
@@ -9,6 +11,11 @@ import {
   clearTokens,
 } from "../services/sessionStorage";
 import { onRequestSent } from "./requestSharing";
+import {
+  appVersionHeaders,
+  updateRequiredInfo,
+  type UpdateRequiredInfo,
+} from "./appVersion";
 
 export { TOKEN_KEY };
 
@@ -23,14 +30,28 @@ export function setCurrentApiLanguage(lang: "en" | "ur") {
 export const CLIENT_REALTIME_HEADER = "X-Client-Realtime";
 export const CLIENT_REALTIME_VERSION = "auth-v1";
 
+// App version + platform on every call (D-5): the server refuses request
+// actions from builds below the configured minimum with HTTP 426.
+export const APP_VERSION_HEADERS = appVersionHeaders(
+  Constants.expoConfig?.version,
+  Platform.OS,
+);
+
 export const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 15000,
   headers: {
     "Content-Type": "application/json",
     [CLIENT_REALTIME_HEADER]: CLIENT_REALTIME_VERSION,
+    ...APP_VERSION_HEADERS,
   },
 });
+
+type UpdateRequiredHandler = (info: UpdateRequiredInfo) => void;
+let updateRequiredHandler: UpdateRequiredHandler | null = null;
+export function setUpdateRequiredHandler(handler: UpdateRequiredHandler | null) {
+  updateRequiredHandler = handler;
+}
 
 type UnauthorizedHandler = () => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
@@ -119,6 +140,8 @@ apiClient.interceptors.response.use(
     const cfg = error?.config;
     // Same on failure: a timeout / dropped connection can still have committed server-side.
     onRequestSent(cfg?.method);
+    const updateInfo = updateRequiredInfo(error);
+    if (updateInfo) updateRequiredHandler?.(updateInfo);
     const url: string = cfg?.url ?? "";
     // Only treat it as an expired session if this request actually carried a
     // bearer token — a 401 on a guest/credential call must not log anyone out.
