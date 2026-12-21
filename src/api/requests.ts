@@ -98,7 +98,70 @@ const listParams = (q: LcListQuery) => {
   return p;
 };
 
+// ------------------------------------------------------------------ Streak Parent Campaign (FD 11; H)
+export type LcCampaignUnit = {
+  id: string;
+  number: number;
+  state: "filled" | "in_progress" | "open";
+  offerUntil: string | null;
+  current: LcCardView | null;
+  attempts: { number: number; cardId: string; donorId: string; createdAt: string | null; stage: string | null; final: { status: string; at: string | null } | null }[];
+  removable: boolean;
+};
+export type LcCampaign = {
+  id: string;
+  method: "streak";
+  bloodGroup: string;
+  status: "active" | "awaiting_decision" | "closing" | "fulfilled" | "partially_fulfilled" | "not_fulfilled";
+  unitsTotal: number;
+  counts: { completed: number; in_progress: number; open: number };
+  cd: string | null;
+  unlimited: boolean;
+  decisionDueAt: string | null;
+  checkIn: { nextAt: string | null; promptedAt: string | null; prompts: number } | null;
+  endedAt: string | null;
+  finalAt: string | null;
+  location: { city: string; province: string } | null;
+  notes: string;
+  createdAt: string | null;
+  units: LcCampaignUnit[];
+  version: number;
+  allowed: {
+    extend: boolean;
+    makeUnlimited: boolean;
+    end: boolean;
+    adjust: boolean;
+    increase: boolean;
+    increaseReason: string | null;
+    decrease: boolean;
+    findAnother: boolean;
+    findAnotherReason: string | null;
+    checkIn: boolean;
+  };
+};
+export type LcSuggestedDonor = {
+  _id: string;
+  fullName: string;
+  bloodType: string;
+  district: string;
+  province: string;
+  lifecycle: { openCardId: null; rejectionBlockUntil: null; pending: number; accepted: number };
+};
+export type CreateStreakBody = { method: "streak"; bloodGroup: string; units: number; date?: string | null; donorIds: string[]; notes?: string; addressId?: string };
+type CampaignAnswer = { success: boolean; campaign: LcCampaign; renewed?: number; addedUnitIds?: string[]; removedUnitIds?: string[] };
+
 export const requestsV2Api = {
+  createStreak: (body: CreateStreakBody, key: string) =>
+    apiClient.post<{ success: boolean; request: { id: string }; sent: string[]; skipped: { donorId: string; code: string }[]; campaign: LcCampaign }>("/v2/requests", body, keyed(key)),
+  getCampaign: (requestId: string) => apiClient.get<CampaignAnswer>(`/v2/campaigns/${requestId}`),
+  campaignAction: (requestId: string, action: string, body: Record<string, unknown>, key: string) =>
+    apiClient.post<CampaignAnswer>(`/v2/campaigns/${requestId}/actions/${action}`, body, keyed(key)),
+  findAnotherDonor: (requestId: string, unitId: string, donorId: string, key: string) =>
+    apiClient.post<CardAnswer>(`/v2/campaigns/${requestId}/units/${unitId}/donor`, { donorId }, keyed(key)),
+  suggestions: (q: { requestId?: string; bloodGroup?: string; city?: string; count: number; skip?: number; exclude?: string[] }) =>
+    apiClient.get<{ success: boolean; donors: LcSuggestedDonor[]; total: number; nextSkip: number | null }>("/v2/suggestions", {
+      params: { ...q, exclude: q.exclude && q.exclude.length ? q.exclude.join(",") : undefined },
+    }),
   listCards: (q: LcListQuery) => apiClient.get<LcListPage>("/v2/cards", { params: listParams(q) }),
   reportProblem: (cardId: string, text: string, key: string) =>
     apiClient.post<{ success: boolean; ticketId: string }>(`/v2/cards/${cardId}/problem-report`, { text }, keyed(key)),

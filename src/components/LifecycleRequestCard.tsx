@@ -14,6 +14,7 @@ import type { TranslationKey } from "../i18n/translations";
 import { presentCard, stageNameKey, type LcCardState } from "../utils/lifecyclePresentation";
 import {
   buttonLabelKey,
+  campaignLine,
   chatLineKey,
   failureLabelKey,
   countdown,
@@ -40,6 +41,7 @@ type Props = {
 const LABEL_KEYS: Record<string, string> = {
   waiting_for_seeker_decision: "lc2LabelWaitingForSeekerDecision",
   committed_elsewhere: "lc2LabelCommittedElsewhere",
+  frozen_campaign: "lc2LabelFrozenCampaign",
 };
 // Footer actions the card offers besides the server's (the screen handles them).
 export type CardExtra = { key: string; labelKey: string; onPress: () => void };
@@ -101,8 +103,11 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
             </AppText>
           ) : null}
         </View>
-        <AppText variant="caption" style={{ color: d.muted }}>
+        <AppText variant="caption" style={{ color: d.muted }} testID="lc-method-tag">
           {tr(`lc2Method${card.method === "simple" ? "Simple" : card.method === "streak" ? "Streak" : "Appointment"}`)}
+          {campaignLine(card)
+            ? ` · ${tr("lc2UnitOfN").replace("{n}", String(campaignLine(card)!.unit)).replace("{total}", String(campaignLine(card)!.total))}`
+            : ""}
         </AppText>
       </View>
 

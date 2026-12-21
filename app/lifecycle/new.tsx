@@ -1,7 +1,7 @@
-// New request: method and Simple details (board 07). Opened from a donor's profile
-// only while the server says the new engine is on (fetchRequestEngine). Phase 1
-// serves the Simple method; Streak and Appointment are shown and disabled with a
-// reason until their phases.
+// New request: method and details (board 07). Opened from a donor's profile only
+// while the server says the new engine is on (fetchRequestEngine). Simple asks one
+// donor; Streak opens a campaign of 2-20 Units with the profile donor first and
+// suggested donors for the rest (C2 p.20). Appointment stays disabled until its phase.
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -18,9 +18,11 @@ import { apiError } from "../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../src/api/requests";
 import { errorKey, VALIDITY_CHOICES } from "../../src/utils/lifecycleCardModel";
 import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
+import { campaignDateChoices, MAX_UNITS, MIN_UNITS, shortDay } from "../../src/utils/lifecycleCampaignModel";
+import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
 
 export default function NewLifecycleRequest() {
-  const params = useLocalSearchParams<{ donorId: string; donorName?: string; bloodGroup: string; requestId?: string }>();
+  const params = useLocalSearchParams<{ donorId: string; donorName?: string; bloodGroup: string; requestId?: string; method?: string }>();
   const router = useRouter();
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -29,7 +31,13 @@ export default function NewLifecycleRequest() {
   const align = isRTL ? "right" : "left";
   const row = isRTL ? "row-reverse" : "row";
 
+  const [method, setMethod] = useState<"simple" | "streak">(params.method === "streak" ? "streak" : "simple");
   const [validity, setValidity] = useState(VALIDITY_CHOICES[0]);
+  // Streak: number of Units, Campaign Deadline date (null = 24 hours) and the other donors
+  const [units, setUnits] = useState(MIN_UNITS);
+  const [date, setDate] = useState<string | null>(null);
+  const [dates] = useState(() => campaignDateChoices(Date.now(), 14));
+  const [others, setOthers] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressId, setAddressId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -73,12 +81,46 @@ export default function NewLifecycleRequest() {
     }
   };
 
+  const submitStreak = async () => {
+    if (!key.current) key.current = newIdempotencyKey();
+    setSending(true);
+    try {
+      const res = await requestsV2Api.createStreak(
+        {
+          method: "streak",
+          bloodGroup: String(params.bloodGroup),
+          units,
+          date,
+          donorIds: [String(params.donorId), ...others].slice(0, units),
+          notes: notes.trim(),
+          addressId: addressId ?? undefined,
+        },
+        key.current,
+      );
+      key.current = null;
+      const requestId = res.data.request.id;
+      router.replace({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId } });
+      // Some chosen donors could not be asked (e.g. they just took another request)
+      if (res.data.skipped?.length) alert(t("lc2StreakSkippedTitle"), t("lc2StreakSkippedBody").replace("{n}", String(res.data.skipped.length)));
+    } catch (err: any) {
+      if (!err?.response?.status) {
+        alert(t("errorTitle"), apiError(err).message);
+        return;
+      }
+      key.current = null;
+      alert(t("errorTitle"), tr(errorKey(lifecycleRefusal(err).code)));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const submit = async () => {
     if (addTo) return submitAdd(addTo);
     if (!addressId) {
       alert(t("lc2ErrAddressRequired"));
       return;
     }
+    if (method === "streak") return submitStreak();
     if (!key.current) key.current = newIdempotencyKey();
     setSending(true);
     try {
@@ -129,8 +171,8 @@ export default function NewLifecycleRequest() {
 
         {!addTo ? (
         <Section title={t("lc2NewMethod")}>
-          <Choice testID="lc-method-simple" label={t("lc2MethodSimple")} desc={t("lc2MethodSimpleDesc")} selected />
-          <Choice label={t("lc2MethodStreak")} desc={`${t("lc2MethodStreakDesc")} ${t("lc2MethodLater")}`} selected={false} disabled />
+          <Choice testID="lc-method-simple" label={t("lc2MethodSimple")} desc={t("lc2MethodSimpleDesc")} selected={method === "simple"} onPress={() => setMethod("simple")} />
+          <Choice testID="lc-method-streak" label={t("lc2MethodStreak")} desc={t("lc2MethodStreakDesc")} selected={method === "streak"} onPress={() => setMethod("streak")} />
           <Choice label={t("lc2MethodAppointment")} desc={`${t("lc2MethodAppointmentDesc")} ${t("lc2MethodLater")}`} selected={false} disabled />
         </Section>
         ) : null}
@@ -142,8 +184,53 @@ export default function NewLifecycleRequest() {
           </View>
         </Section>
 
+        {!addTo && method === "streak" ? (
+          <>
+            <Section title={t("lc2Units")}>
+              <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
+                <Stepper testID="lc-units-minus" icon="-" disabled={units <= MIN_UNITS} onPress={() => setUnits((n) => Math.max(MIN_UNITS, n - 1))} />
+                <AppText testID="lc-units" variant="h3" weight="semibold" style={{ color: d.ink, minWidth: 32, textAlign: "center" }}>{String(units)}</AppText>
+                <Stepper testID="lc-units-plus" icon="+" disabled={units >= MAX_UNITS} onPress={() => setUnits((n) => Math.min(MAX_UNITS, n + 1))} />
+              </View>
+              <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2UnitsHint")}</AppText>
+            </Section>
+            <Section title={t("lc2CampaignDate")}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
+                {[null, ...dates].map((k) => {
+                  const on = k === date;
+                  return (
+                    <Pressable
+                      key={k ?? "none"}
+                      testID={`lc-date-${k ?? "none"}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => setDate(k)}
+                      style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : d.surface }}
+                    >
+                      <AppText variant="label" weight={on ? "semibold" : "regular"} style={{ color: on ? d.teal : d.ink }}>{k ? shortDay(k) : t("lc2CampaignNoDate")}</AppText>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2CampaignDateHint")}</AppText>
+            </Section>
+            <Section title={t("lc2OtherDonors").replace("{n}", String(units - 1))}>
+              <LifecycleDonorPicker
+                mode="multi"
+                count={units - 1}
+                bloodGroup={String(params.bloodGroup)}
+                city={addresses.find((a) => a._id === addressId)?.city}
+                exclude={[String(params.donorId)]}
+                onChange={setOthers}
+              />
+              <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2OtherDonorsHint")}</AppText>
+            </Section>
+          </>
+        ) : null}
+
         {!addTo ? (
         <>
+        {method === "simple" ? (
         <Section title={t("lc2Validity")}>
           <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
             {VALIDITY_CHOICES.map((c) => {
@@ -164,6 +251,7 @@ export default function NewLifecycleRequest() {
           </View>
           {validity.unlimited ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ValidityUnlimitedHint")}</AppText> : null}
         </Section>
+        ) : null}
 
         <Section title={t("lc2Location")}>
           {addresses.map((a) => (
@@ -220,6 +308,22 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <AppText variant="label" weight="semibold" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>{title}</AppText>
       {children}
     </View>
+  );
+}
+
+function Stepper({ icon, disabled, onPress, testID }: { icon: string; disabled: boolean; onPress: () => void; testID: string }) {
+  const d = useDesign();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: d.border, alignItems: "center", justifyContent: "center", backgroundColor: disabled ? d.segment : d.surface, opacity: disabled ? 0.5 : 1 }}
+    >
+      <AppText variant="h3" weight="semibold" style={{ color: d.ink }}>{icon}</AppText>
+    </Pressable>
   );
 }
 

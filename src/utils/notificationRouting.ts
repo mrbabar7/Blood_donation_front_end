@@ -165,7 +165,8 @@ export type ChatNotificationTap = {
 // open the card itself; an ended card opens its history view on the same
 // screen (Q-NOT-6, Q-NOT-7). The server decides which side the user is on.
 
-export type CardRoutingPayload = { cardId: string; notificationId?: string };
+// A Streak campaign notification (screen "Campaign") opens the campaign instead.
+export type CardRoutingPayload = { cardId: string; notificationId?: string; campaignId?: string };
 
 export type CardNotificationTap = {
   kind: "card";
@@ -179,16 +180,22 @@ export function parseCardNotificationPayload(raw: any): CardRoutingPayload | nul
   if (!raw || typeof raw !== "object") return null;
   if (str(raw.engine) !== "v2") return null;
   const params = parseParams(raw.params);
+  const notificationId = str(raw.notificationId);
+  const note = OBJECT_ID.test(notificationId) ? { notificationId } : {};
+  if (str(raw.screen) === "Campaign") {
+    const campaignId = str(raw.requestId || params.requestId);
+    if (!OBJECT_ID.test(campaignId)) return null;
+    return { cardId: "", campaignId, ...note };
+  }
   const cardId = str(raw.cardId || params.cardId);
   if (!OBJECT_ID.test(cardId)) return null;
-  const notificationId = str(raw.notificationId);
-  return { cardId, ...(OBJECT_ID.test(notificationId) ? { notificationId } : {}) };
+  return { cardId, ...note };
 }
 
-export const cardTarget = (cardId: string): RouteTarget => ({
-  pathname: "/lifecycle/card/[cardId]",
-  params: { cardId },
-});
+export const cardTarget = (cardId: string, campaignId?: string): RouteTarget =>
+  campaignId
+    ? { pathname: "/lifecycle/campaign/[requestId]", params: { requestId: campaignId } }
+    : { pathname: "/lifecycle/card/[cardId]", params: { cardId } };
 
 const CHAT_TYPES = new Set(["chat", "chat_message"]);
 
@@ -274,7 +281,7 @@ export function enqueueChatTap(raw: any, source: TapSource): boolean {
 export function enqueueCardTap(raw: any, source: TapSource): boolean {
   const card = parseCardNotificationPayload(raw);
   if (!card) return false;
-  const key = card.notificationId || `card:${card.cardId}:${str(raw?.event)}`;
+  const key = card.notificationId || `card:${card.cardId || card.campaignId}:${str(raw?.event)}`;
   const now = Date.now();
   const last = recentlySeen.get(key);
   if (last !== undefined && now - last < DUPLICATE_WINDOW_MS) return true;

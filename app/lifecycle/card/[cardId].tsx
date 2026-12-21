@@ -210,7 +210,7 @@ export default function LifecycleCardScreen() {
   // Add Another Donor for This Unit / Find Another Donor: the seeker picks a donor in
   // the usual search; that donor's profile then adds the card to this request.
   const offer = card ? addDonorOffer(card) : null;
-  const extras = card && offer
+  const extras: { key: string; labelKey: string; onPress: () => void }[] = card && offer
     ? [
         {
           key: offer,
@@ -222,6 +222,11 @@ export default function LifecycleCardScreen() {
         },
       ]
     : [];
+  // Streak: the seeker's card links back to its campaign (H.2)
+  if (card?.campaign && card.role === "seeker") {
+    const requestId = card.campaign.requestId;
+    extras.push({ key: "campaign", labelKey: "lc2OpenCampaign", onPress: () => router.push({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId } } as any) });
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>

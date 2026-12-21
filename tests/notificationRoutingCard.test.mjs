@@ -44,3 +44,11 @@ test("the same tap arriving twice (expo + FCM) is queued once; legacy taps still
   assert.equal(enqueueNotificationTap({ type: "request_accepted", role: "seeker", requestId: "e".repeat(24), requestType: "direct" }, "push"), true);
   assert.equal(takeNextNotificationTap()?.kind, "request");
 });
+
+test("a Streak campaign notification opens the campaign screen", () => {
+  const REQ = "e".repeat(24);
+  const p = parseCardNotificationPayload({ engine: "v2", screen: "Campaign", event: "campaign_decision", requestId: REQ, params: { requestId: REQ }, notificationId: NOTE });
+  assert.deepEqual(p, { cardId: "", campaignId: REQ, notificationId: NOTE });
+  assert.deepEqual(cardTarget(p.cardId, p.campaignId), { pathname: "/lifecycle/campaign/[requestId]", params: { requestId: REQ } });
+  assert.equal(parseCardNotificationPayload({ engine: "v2", screen: "Campaign", requestId: "bad" }), null);
+});

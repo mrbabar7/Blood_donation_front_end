@@ -122,9 +122,9 @@ export default function NotificationRouter() {
         const { card } = anyTap;
         rememberHandledNotification(card.notificationId);
         if (card.notificationId) markRead(card.notificationId);
-        const target = cardTarget(card.cardId);
+        const target = cardTarget(card.cardId, card.campaignId);
         const path = pathRef.current || "";
-        if (path.startsWith("/lifecycle/card/")) live.current.router.replace(target as any);
+        if (path.startsWith(card.campaignId ? "/lifecycle/campaign/" : "/lifecycle/card/")) live.current.router.replace(target as any);
         else live.current.router.push(target as any);
         return;
       }

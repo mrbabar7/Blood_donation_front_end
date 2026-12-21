@@ -42,9 +42,21 @@ export type LcCardView = {
   failure?: { reportedBy: LcRole; reportedAt: string; byMe: boolean; answeredAt: string | null } | null;
   /** Needs Attention, the Admin outcome and appeals (G.7, G.8). */
   case?: LcCaseInfo | null;
+  /** Streak: "Unit n of N · campaign", the CD and the campaign status (E, G.5, H). */
+  campaign?: LcCardCampaign | null;
   seeker: { id: string; name: string; phone: string };
   location: { province: string; city: string; addressLine: string };
   donor: { id: string; name?: string; bloodType?: string; phone?: string };
+};
+
+export type LcCardCampaign = {
+  requestId: string;
+  status: string;
+  unitNumber: number | null;
+  unitsTotal: number;
+  cd: string | null;
+  unlimited: boolean;
+  decisionDueAt: string | null;
 };
 
 export type LcCaseInfo = {
@@ -80,6 +92,8 @@ export function primaryAction(card: LcCardView): string | null {
 export function disabledReasonKey(a: LcAction): string | null {
   if (a.enabled || !a.reason) return null;
   if (a.reason === "DECISION_WINDOW") return a.action === "choose" ? "lc2WhyChooseDecision" : "lc2WhyAcceptDecision";
+  // Streak frozen at the CD (K.1): "Accept returns if the campaign is extended"
+  if (a.reason === "CAMPAIGN_FROZEN") return a.action === "accept" ? "lc2WhyAcceptFrozen" : a.action === "keep" ? "lc2WhyKeepFrozen" : "lc2WhyChooseFrozen";
   return `lc2Why${camel(a.reason.toLowerCase())}`;
 }
 
@@ -94,6 +108,9 @@ const WHAT: Record<string, { seeker: string; donor: string }> = {
   d9: { seeker: "lc2CdReviewFrom", donor: "lc2CdReviewFrom" },
   // 24h reply window after a failure report: the reporter waits, the other party replies
   fail: { seeker: "lc2CdReplyBy", donor: "lc2CdReplyBy" },
+  // Streak: a Pending card shows the shared Campaign Deadline; frozen cards the decision
+  cd: { seeker: "lc2CdCampaignDeadline", donor: "lc2CdCampaignDeadline" },
+  campaign_decision: { seeker: "lc2CdCampaignDecisionDue", donor: "lc2CdCampaignDecisionDue" },
 };
 
 /** "2d 4h", "7h 20m", "45m", "<1m". */
@@ -162,6 +179,7 @@ export function nextLineKey(card: LcCardView): string | null {
     if (card.role !== "seeker") return "lc2WaitDonorResponds";
     return card.checkIn.prompts >= 2 ? "lc2CheckinSecond" : "lc2CheckinAsk";
   }
+  if (card.label === "frozen_campaign") return card.role === "seeker" ? "lc2MoveCampaignDecision" : "lc2WaitCampaignDecision";
   if (card.stage === "pending") {
     if (decision) return card.role === "seeker" ? "lc2MovePendingDecision" : "lc2WaitSeekerDecides";
     return card.role === "seeker" ? "lc2WaitDonorResponds" : "lc2MovePendingDonor";
@@ -202,6 +220,18 @@ export function errorKey(code: string | undefined | null): string {
     "STATEMENT_GIVEN",
     "APPEAL_GIVEN",
     "APPEAL_WINDOW_ENDED",
+    // Streak (FD 11)
+    "INVALID_UNITS",
+    "INVALID_CAMPAIGN_DATE",
+    "NO_DONOR_AVAILABLE",
+    "CAMPAIGN_DECISION_PENDING",
+    "CAMPAIGN_NOT_ACTIVE",
+    "ADJUST_NEEDS_12H",
+    "UNIT_NOT_REMOVABLE",
+    "UNIT_HAS_CARD",
+    "TOO_MANY_DONORS",
+    "DONOR_REQUIRED",
+    "MAX_UNITS",
   ];
   if (code && known.includes(code)) return `lc2Err${camel(code.toLowerCase())}`;
   return "lc2ErrRequestChanged";
@@ -217,6 +247,13 @@ export const VALIDITY_CHOICES: { key: string; hours: number | null; unlimited: b
 /** Actions confirmed before sending: everything that ends something, plus Release and Choose. */
 const CONFIRMED = new Set(["release", "choose", "cancel_selection", "confirm_arrangement", "donation_started", "mark_complete", "i_have_donated"]);
 export const needsConfirm = (action: string) => ENDING.has(action) || CONFIRMED.has(action);
+
+/** Streak card line: "Unit 2 of 5 · Campaign" (E, G.5). Null for other methods. */
+export function campaignLine(card: LcCardView): { unit: number; total: number } | null {
+  const c = card.campaign;
+  if (card.method !== "streak" || !c || !c.unitNumber) return null;
+  return { unit: c.unitNumber, total: c.unitsTotal };
+}
 
 /** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
 export function addDonorOffer(card: LcCardView): "find" | "add" | null {
