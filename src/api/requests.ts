@@ -90,7 +90,21 @@ export const requestsV2Api = {
     apiClient.post<CardAnswer>(`/v2/requests/${requestId}/donors`, { donorId }, keyed(key)),
   releaseAll: (key: string) => apiClient.post<{ success: boolean; released: string[] }>("/v2/donor/release-all", {}, keyed(key)),
   getCard: (cardId: string) => apiClient.get<CardAnswer>(`/v2/cards/${cardId}`),
-  act: (cardId: string, action: string, body: { version: number; reason?: string }, key: string) =>
+  // Needs Attention evidence, Admin outcome appeals and restrictions (G.7, G.8)
+  addEvidence: (cardId: string, file: { uri: string; name: string; type: string }, key: string) => {
+    const form = new FormData();
+    form.append("file", file as any);
+    return apiClient.post<{ success: boolean; evidenceId: string }>(`/v2/cards/${cardId}/evidence`, form, {
+      ...keyed(key),
+      headers: { ...keyed(key).headers, "Content-Type": "multipart/form-data" },
+      timeout: 60000,
+    });
+  },
+  appeal: (cardId: string, reason: string, key: string) => apiClient.post<{ success: boolean }>(`/v2/cards/${cardId}/appeal`, { reason }, keyed(key)),
+  restrictions: () => apiClient.get<{ success: boolean; restrictions: { id: string; role: string; until: string; appeal: { status: string } | null }[] }>("/v2/restrictions"),
+  appealRestriction: (restrictionId: string, reason: string, key: string) =>
+    apiClient.post<{ success: boolean }>(`/v2/restrictions/${restrictionId}/appeal`, { reason }, keyed(key)),
+  act: (cardId: string, action: string, body: { version: number; reason?: string; details?: string }, key: string) =>
     apiClient.post<CardAnswer>(`/v2/cards/${cardId}/actions/${action}`, body, keyed(key)),
 };
 

@@ -13,8 +13,9 @@ import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
 import { presentCard, stageNameKey, type LcCardState } from "../utils/lifecyclePresentation";
 import {
-  actionLabelKey,
+  buttonLabelKey,
   chatLineKey,
+  failureLabelKey,
   countdown,
   disabledReasonKey,
   formatLeft,
@@ -105,10 +106,10 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
         </AppText>
       </View>
 
-      {card.label && LABEL_KEYS[card.label] ? (
-        <View style={{ alignSelf: isRTL ? "flex-end" : "flex-start", backgroundColor: d.segment, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-          <AppText variant="caption" style={{ color: d.text2 }}>
-            {tr(LABEL_KEYS[card.label])}
+      {card.label && (LABEL_KEYS[card.label] || card.label === "failure_reported") ? (
+        <View style={{ alignSelf: isRTL ? "flex-end" : "flex-start", backgroundColor: card.label === "failure_reported" ? d.amberTint : d.segment, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+          <AppText variant="caption" style={{ color: d.text2 }} testID="lc-label">
+            {tr(card.label === "failure_reported" ? failureLabelKey(card) : LABEL_KEYS[card.label])}
           </AppText>
         </View>
       ) : null}
@@ -198,7 +199,7 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
               <View key={a.action} style={{ gap: 4 }}>
                 <AppButton
                   testID={`lc-action-${a.action}`}
-                  label={tr(actionLabelKey(a.action))}
+                  label={tr(buttonLabelKey(card, a.action))}
                   variant={variant}
                   height={46}
                   disabled={!a.enabled || (!!busyAction && busyAction !== a.action)}

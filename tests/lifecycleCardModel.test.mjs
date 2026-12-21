@@ -139,7 +139,7 @@ test("wiring: the new flow opens only on the server's 'v2' answer; calls carry a
   const api = read("src/api/requests.ts");
   assert.match(api, /"Idempotency-Key": key/);
   const screen = read("app/lifecycle/card/[cardId].tsx");
-  assert.match(screen, /\{ version: card\.version \}/);
+  assert.match(screen, /\{ version: card\.version[ ,]/);
   assert.match(screen, /if \(refusal\.card\) setCard\(refusal\.card\)/); // live state after a refusal
   const flow = read("app/lifecycle/new.tsx");
   assert.match(flow, /method: "simple"/);
@@ -224,4 +224,60 @@ test("windows: decision lines, check-in prompts, Find More Donors opens the sear
   assert.equal(m.primaryAction(card({ role: "seeker", allowedActions: ["extend_24h", "make_unlimited", "remove", "find_more_donors"].map((a) => ({ action: a, enabled: true, reason: null })) })), "extend_24h");
   assert.equal(m.primaryAction(card({ role: "seeker", stage: "accepted", allowedActions: [{ action: "keep", enabled: false, reason: "LIFETIME_7_DAYS" }, { action: "no_longer_need", enabled: true, reason: null }] })), null);
   assert.match(read("app/lifecycle/card/[cardId].tsx"), /next\?\.includes\("add_another_donor"\)/);
+});
+
+// ------------------------------------------------------------------ failure, Needs Attention, outcome (G.6 to G.8)
+test("failure report: the responder sees Agree / Disagree labels and a reply countdown; the reporter waits", () => {
+  const base = { stage: "donation_started", label: "failure_reported", deadline: { kind: "fail", at: new Date(NOW + 20 * H).toISOString(), pktTime: "1:00 AM", pktDate: "2026-01-06", remainingMs: 20 * H } };
+  const responder = card({ ...base, role: "donor", failure: { reportedBy: "seeker", reportedAt: new Date(NOW).toISOString(), byMe: false, answeredAt: null } });
+  assert.equal(m.buttonLabelKey(responder, "cant_proceed"), "lc2AgreeCantProceed");
+  assert.equal(m.buttonLabelKey(responder, "i_have_donated"), "lc2DisagreeIHaveDonated");
+  assert.equal(m.nextLineKey(responder), "lc2MoveFailureReply");
+  assert.equal(m.countdown(responder, NOW).whatKey, "lc2CdReplyBy");
+  assert.equal(m.failureLabelKey(responder), "lc2LabelFailureReportedWaitDonor");
+  const reporter = card({ ...base, role: "seeker", failure: { reportedBy: "seeker", reportedAt: new Date(NOW).toISOString(), byMe: true, answeredAt: null } });
+  assert.equal(m.nextLineKey(reporter), "lc2WaitFailureReply");
+  assert.equal(m.countdown(reporter, NOW).whatKey, "lc2CdOtherRepliesBy");
+  const seekerReply = card({ ...base, role: "seeker", failure: { reportedBy: "donor", reportedAt: new Date(NOW).toISOString(), byMe: false, answeredAt: null } });
+  assert.equal(m.buttonLabelKey(seekerReply, "donation_didnt_happen"), "lc2AgreeDidntHappen");
+  assert.equal(m.buttonLabelKey(seekerReply, "mark_complete"), "lc2DisagreeMarkComplete");
+  assert.equal(m.isEndingAction("donation_didnt_happen"), true);
+});
+
+test("Needs Attention: buttons are statements; a sent statement changes the next line", () => {
+  const na = card({ stage: "needs_attention", role: "seeker", deadline: null, allowedActions: [{ action: "mark_complete", enabled: true, reason: null }, { action: "donation_didnt_happen", enabled: true, reason: null }] });
+  assert.equal(m.isStatementAction(na, "mark_complete"), true);
+  assert.equal(m.buttonLabelKey(na, "mark_complete"), "lc2StmtHappenedSeeker");
+  assert.equal(m.statementLabelKey("cant_proceed"), "lc2StmtNotHappenedDonor");
+  assert.equal(m.nextLineKey(na), "lc2NeedsAttentionNote");
+  const sent = { ...na, case: { status: "open", outcome: null, appeal: { deadline: null, canAppeal: false, mine: null }, myStatement: { kind: "happened", via: "mark_complete", details: "", at: null }, otherStatementGiven: false, restriction: null } };
+  assert.equal(m.nextLineKey(sent), "lc2NeedsAttentionSent");
+  assert.equal(m.disabledReasonKey({ action: "mark_complete", enabled: false, reason: "STATEMENT_GIVEN" }), "lc2WhyStatementGiven");
+  assert.equal(m.isStatementAction(card({ stage: "donation_started" }), "mark_complete"), false);
+});
+
+test("Admin outcome: what it means per role, appeal days left, Find Another Donor for the seeker", () => {
+  const caseInfo = (status, deadlineMs, canAppeal = true) => ({ status: "closed", outcome: { status, at: new Date(NOW).toISOString(), appealedFrom: null }, appeal: { deadline: new Date(deadlineMs).toISOString(), canAppeal, mine: null }, myStatement: null, otherStatementGiven: false, restriction: null });
+  const seeker = card({ role: "seeker", stage: null, deadline: null, final: { status: "closed_unverified", at: null, by: "admin" }, case: caseInfo("closed_unverified", NOW + 7 * 24 * H) });
+  assert.equal(m.outcomeMeaningKey(seeker), "lc2OutcomeUnverifiedSeeker");
+  assert.equal(m.appealDaysLeft(seeker, NOW), 7);
+  assert.equal(m.appealDaysLeft(seeker, NOW + 6.5 * 24 * H), 1);
+  assert.equal(m.appealDaysLeft(seeker, NOW + 8 * 24 * H), null);
+  assert.equal(m.addDonorOffer(seeker), "find");
+  const donor = card({ role: "donor", stage: null, deadline: null, final: { status: "completed_admin_verified", at: null, by: "admin" }, case: caseInfo("completed_admin_verified", NOW + 24 * H, false) });
+  assert.equal(m.outcomeMeaningKey(donor), "lc2OutcomeCompletedDonor");
+  assert.equal(m.appealDaysLeft(donor, NOW), null);
+  assert.equal(m.nextLineKey(donor), "lc2NextRestDonor");
+});
+
+test("every new failure, statement, outcome and appeal string exists in English and Urdu", () => {
+  const keys = [
+    "lc2ActDonationDidntHappen", "lc2ActIHaveDonated", "lc2AgreeDidntHappen", "lc2AgreeCantProceed", "lc2DisagreeMarkComplete", "lc2DisagreeIHaveDonated",
+    "lc2LabelFailureReportedWaitDonor", "lc2LabelFailureReportedWaitSeeker", "lc2CdReplyBy", "lc2CdOtherRepliesBy", "lc2WaitFailureReply", "lc2MoveFailureReply",
+    "lc2NeedsAttentionSent", "lc2StmtChip", "lc2StmtContext", "lc2StmtPrivacy", "lc2StmtWarning", "lc2StmtSend", "lc2StmtHappenedSeeker", "lc2StmtNotHappenedSeeker",
+    "lc2StmtHappenedDonor", "lc2StmtNotHappenedDonor", "lc2OutcomeTitle", "lc2OutcomeMeaning", "lc2OutcomeCompletedSeeker", "lc2OutcomeCompletedDonor",
+    "lc2OutcomeNotCompletedSeeker", "lc2OutcomeNotCompletedDonor", "lc2OutcomeUnverifiedSeeker", "lc2OutcomeUnverifiedDonor", "lc2AppealDaysLeft", "lc2AppealWarning",
+    "lc2AppealSent", "lc2RestrictionTitle", "lc2RestrictionSeeker", "lc2RestrictionDonor", "lc2ErrSeekerRestricted", "lc2WhyStatementGiven",
+  ];
+  for (const k of keys) assert.ok(hasBoth(k), k);
 });

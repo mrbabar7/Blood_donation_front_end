@@ -19,7 +19,8 @@ import { useAlert } from "../../../src/context/AlertContext";
 import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../../src/api/requests";
-import { actionLabelKey, addDonorOffer, errorKey, isEndingAction, needsConfirm, type LcCardView } from "../../../src/utils/lifecycleCardModel";
+import { addDonorOffer, buttonLabelKey, errorKey, isEndingAction, isStatementAction, needsConfirm, type LcCardView } from "../../../src/utils/lifecycleCardModel";
+import { AppealSheet, CasePanel, StatementSheet, type PickedFile } from "../../../src/components/LifecycleCasePanels";
 import { setAddTarget } from "../../../src/utils/lifecycleAddTarget";
 
 export default function LifecycleCardScreen() {
@@ -56,14 +57,16 @@ export default function LifecycleCardScreen() {
     }, [load]),
   );
 
-  const send = async (action: string) => {
-    if (!card) return;
+  const send = async (action: string, details?: string) => {
+    if (!card) return false;
     if (!pending.current || pending.current.action !== action) pending.current = { action, key: newIdempotencyKey() };
     setBusy(action);
+    let sent = false;
     try {
-      const res = await requestsV2Api.act(card.id, action, { version: card.version }, pending.current.key);
+      const res = await requestsV2Api.act(card.id, action, { version: card.version, ...(details ? { details } : {}) }, pending.current.key);
       pending.current = null;
       setCard(res.data.card);
+      sent = true;
       // Find More Donors: the seeker picks another donor for the same Unit
       if (res.data.next?.includes("add_another_donor")) {
         setAddTarget(res.data.card.requestId, res.data.card.bloodGroup);
@@ -74,7 +77,7 @@ export default function LifecycleCardScreen() {
       if (!status) {
         // No answer (offline): keep the key so a retry of this tap is not applied twice.
         alert(t("errorTitle"), apiError(err).message);
-        return;
+        return false;
       }
       pending.current = null;
       const refusal = lifecycleRefusal(err);
@@ -84,6 +87,7 @@ export default function LifecycleCardScreen() {
     } finally {
       setBusy(null);
     }
+    return sent;
   };
 
   const CONFIRM_BODY: Record<string, string> = {
@@ -95,13 +99,67 @@ export default function LifecycleCardScreen() {
     mark_complete: "lc2ConfirmMarkComplete",
     cant_proceed: "lc2ConfirmCantProceed",
     cancel_arrangement: "lc2ConfirmCancelArrangement",
+    donation_didnt_happen: "lc2ConfirmDonationDidntHappen",
+    i_have_donated: "lc2ConfirmIHaveDonated",
+  };
+  const confirmBody = (action: string) => {
+    // After Donation Started, Can't Proceed is a failure report (FD 12), not the arrangement ending
+    if (action === "cant_proceed" && card?.stage === "donation_started") return card.failure ? undefined : tr("lc2ConfirmDonationDidntHappen");
+    if (action === "mark_complete" && card?.failure) return tr("lc2ConfirmIHaveDonated");
+    return CONFIRM_BODY[action] ? tr(CONFIRM_BODY[action]) : undefined;
   };
   const onAction = (action: string) => {
+    if (card && isStatementAction(card, action)) return setStatementFor(action);
     if (!needsConfirm(action)) return send(action);
-    alert(tr(actionLabelKey(action)), CONFIRM_BODY[action] ? tr(CONFIRM_BODY[action]) : undefined, [
+    const label = card ? tr(buttonLabelKey(card, action)) : action;
+    alert(label, confirmBody(action), [
       { text: t("cancel"), style: "cancel" },
-      { text: tr(actionLabelKey(action)), style: isEndingAction(action) ? "destructive" : "default", onPress: () => send(action) },
+      { text: label, style: isEndingAction(action) ? "destructive" : "default", onPress: () => send(action) },
     ]);
+  };
+
+  // Needs Attention statement (board 27): the statement, then the optional photo.
+  const [statementFor, setStatementFor] = useState<string | null>(null);
+  const uploadEvidence = async (file: PickedFile) => {
+    if (!card) return false;
+    try {
+      await requestsV2Api.addEvidence(card.id, file, newIdempotencyKey());
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const sendStatement = async (action: string, details: string, file: PickedFile | null) => {
+    const ok = await send(action, details);
+    if (!ok) return;
+    setStatementFor(null);
+    if (file && !(await uploadEvidence(file))) alert(t("errorTitle"), t("lc2StmtEvidenceFailed"));
+    else alert(t("lc2StmtSent"), t("lc2NeedsAttentionSent"));
+  };
+
+  // Appeal of the Admin outcome or of a restriction (board 28)
+  const [appealing, setAppealing] = useState<null | "outcome" | "restriction">(null);
+  const [appealBusy, setAppealBusy] = useState(false);
+  const appealKey = useRef<string | null>(null);
+  const sendAppeal = async (reason: string, file: PickedFile | null) => {
+    if (!card || !appealing) return;
+    if (!appealKey.current) appealKey.current = newIdempotencyKey();
+    setAppealBusy(true);
+    try {
+      if (appealing === "outcome") await requestsV2Api.appeal(card.id, reason, appealKey.current);
+      else if (card.case?.restriction) await requestsV2Api.appealRestriction(card.case.restriction.id, reason, appealKey.current);
+      appealKey.current = null;
+      if (file && appealing === "outcome") await uploadEvidence(file);
+      setAppealing(null);
+      alert(t("lc2AppealSent"), t("lc2AppealSentBody"));
+      load();
+    } catch (err: any) {
+      if (err?.response?.status) appealKey.current = null;
+      const refusal = lifecycleRefusal(err);
+      alert(t("errorTitle"), refusal.code ? tr(errorKey(refusal.code)) : apiError(err).message);
+    } finally {
+      setAppealBusy(false);
+    }
   };
 
   // Report a Problem (RL-95): a Support Inbox ticket linked to this card. It never
@@ -163,13 +221,34 @@ export default function LifecycleCardScreen() {
               onHelp={() => router.push("/help-center")}
               onReportProblem={() => setReportOpen(true)}
             />
-          ) : failed ? (
+          ) : null}
+          {card ? (
+            <CasePanel card={card} nowMs={Date.now()} onAppeal={() => setAppealing("outcome")} onAppealRestriction={() => setAppealing("restriction")} />
+          ) : !card && failed ? (
             <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 40 }}>
               {t("lc2ErrRequestChanged")}
             </AppText>
           ) : null}
         </ScrollView>
       )}
+      {card ? (
+        <StatementSheet
+          card={card}
+          action={statementFor}
+          visible={!!statementFor}
+          busy={!!busy}
+          onClose={() => setStatementFor(null)}
+          onSend={sendStatement}
+        />
+      ) : null}
+      <AppealSheet
+        visible={!!appealing}
+        busy={appealBusy}
+        title={appealing === "restriction" ? t("lc2RestrictionAppeal") : t("lc2AppealTitle")}
+        withPhoto={appealing === "outcome"}
+        onClose={() => setAppealing(null)}
+        onSend={sendAppeal}
+      />
       <Modal visible={reportOpen} transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setReportOpen(false)} />
         <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 }}>
