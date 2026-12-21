@@ -45,6 +45,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { cardDepth } from "../theme/depth";
 import GradientTile from "../components/GradientTile";
 import ModeSwitch from "../components/ModeSwitch";
+import LifecycleAvailabilitySwitch from "../components/LifecycleAvailabilitySwitch";
 import AnimatedNumber from "../components/AnimatedNumber";
 import Svg, {
   Path,
@@ -105,6 +106,7 @@ type DonorProfile = {
   fullName: string;
   bloodType: string;
   isAvailable: boolean;
+  availabilitySwitch?: boolean | null;
   lastDonationDate: string | null;
   nextAvailableDate: string | null;
   district?: string;
@@ -949,6 +951,10 @@ export default function DonorDashboard() {
             </View>
           </DCard>
         )}
+
+        {/* New Request Lifecycle: Available for new requests (board 10). Renders
+            nothing unless the server answers engine "v2". */}
+        {statusState === "ready" ? <LifecycleAvailabilitySwitch donor={donor} onChanged={retryStatus} /> : null}
 
         <View style={[styles.statsRow, { flexDirection: rowDir }]}>
           <StatTile

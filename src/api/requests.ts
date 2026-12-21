@@ -30,7 +30,55 @@ export const newIdempotencyKey = () =>
 
 const keyed = (key: string) => ({ headers: { "Idempotency-Key": key } });
 
+// Step 8: Requests Active / History and the Home dock (server-decided, D-55 B).
+export type LcListItem = LcCardView & { needsYou: boolean; historyGroup: string | null };
+export type LcListPage = {
+  success: boolean;
+  tab: "active" | "history";
+  chip: string;
+  sort: string;
+  tabs: { active: number; history: number };
+  chips: { chip: string; count: number }[];
+  total: number;
+  items: LcListItem[];
+  nextCursor: string | null;
+};
+export type LcListQuery = {
+  role: "seeker" | "donor";
+  tab: "active" | "history";
+  chip?: string | null;
+  sort?: string | null;
+  method?: string;
+  days?: number | null;
+  cursor?: string | null;
+  limit?: number;
+};
+export type LcHomeSummary = {
+  success: boolean;
+  role: "seeker" | "donor";
+  activeCount: number;
+  needsYouCount: number;
+  top: LcListItem | null;
+  needsYou: string[];
+  commitment: LcListItem | null;
+  groups: { needs_you: LcListItem[]; in_progress: LcListItem[]; on_hold: LcListItem[] };
+  tiles: { needs_reply: number; waiting_on_seeker: number; on_hold: number; completed: number } | null;
+};
+
+const listParams = (q: LcListQuery) => {
+  const p: Record<string, string> = { role: q.role, tab: q.tab };
+  if (q.chip) p.chip = q.chip;
+  if (q.sort) p.sort = q.sort;
+  if (q.method) p.method = q.method;
+  if (q.days) p.days = String(q.days);
+  if (q.cursor) p.cursor = q.cursor;
+  if (q.limit) p.limit = String(q.limit);
+  return p;
+};
+
 export const requestsV2Api = {
+  listCards: (q: LcListQuery) => apiClient.get<LcListPage>("/v2/cards", { params: listParams(q) }),
+  home: (role: "seeker" | "donor") => apiClient.get<LcHomeSummary>("/v2/home", { params: { role } }),
   engine: () => apiClient.get<{ success: boolean; engine: RequestEngine }>("/v2/engine"),
   createRequest: (body: CreateSimpleRequestBody, key: string) =>
     apiClient.post<CardAnswer & { request: { id: string; unitId: string } }>("/v2/requests", body, keyed(key)),

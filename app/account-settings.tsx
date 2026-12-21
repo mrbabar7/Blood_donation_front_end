@@ -858,6 +858,7 @@ import { useAlert } from "../src/context/AlertContext";
 import ScreenLoader from "../src/components/ScreenLoader";
 
 import DeleteAccountModal from "../src/components/DeleteAccountModal";
+import { accountDeletionRefused } from "../src/utils/lifecycleListModel";
 
 import { AuthHeader } from "../src/components/AuthKit";
 
@@ -1259,6 +1260,18 @@ export default function AccountSettings() {
     } catch (err: any) {
       setDeleteModalVisible(false);
 
+      // New Request Lifecycle (RL-51, K.4): refused while committed, with the
+      // owner's wording from the server and a link to that request.
+      const refused = accountDeletionRefused(err);
+      if (refused) {
+        alert(t("couldntDeleteAccount"), refused.message || t("lc2DeleteCommitted"), [
+          { text: t("cancel"), style: "cancel" },
+          ...(refused.cardId
+            ? [{ text: t("lc2OpenRequest"), onPress: () => router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: refused.cardId as string } } as any) }]
+            : []),
+        ]);
+        return;
+      }
       alert(t("couldntDeleteAccount"), apiError(err).message);
     } finally {
       setDeleting(false);
