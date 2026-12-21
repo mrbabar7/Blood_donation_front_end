@@ -134,3 +134,17 @@ export function lifecycleCardState(
   if (lc?.rejectionBlockUntil && Date.parse(lc.rejectionBlockUntil) > nowMs) return "blocked";
   return "send";
 }
+
+/**
+ * Discovery line under a donor (UI/UX D, board 04): "Seekability 70% · 2 pending ·
+ * 1 accepted". The percentage is left out when the server hides it (null).
+ */
+export function lifecycleLine(
+  x: { pending: number; accepted: number; seekability?: number | null },
+  t: (k: string) => string,
+): string {
+  const parts: string[] = [];
+  if (x.seekability != null) parts.push(t("lc2Seekability").replace("{n}", String(x.seekability)));
+  if (x.pending || x.accepted) parts.push(t("lc2CountsLine").replace("{p}", String(x.pending)).replace("{a}", String(x.accepted)));
+  return parts.join(" · ");
+}

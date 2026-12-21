@@ -82,3 +82,10 @@ test("new screen keys exist in English and Urdu", () => {
     "lc2GuideTitle",
   ]) assert.ok(hasBoth(k), k);
 });
+
+test("discovery line: Seekability % when shown, then the pending and accepted counts", () => {
+  const t = (k) => ({ lc2Seekability: "Seekability {n}%", lc2CountsLine: "{p} pending · {a} accepted" })[k];
+  assert.equal(m.lifecycleLine({ pending: 2, accepted: 1, seekability: 70 }, t), "Seekability 70% · 2 pending · 1 accepted");
+  assert.equal(m.lifecycleLine({ pending: 0, accepted: 0, seekability: 100 }, t), "Seekability 100%");
+  assert.equal(m.lifecycleLine({ pending: 1, accepted: 0, seekability: null }, t), "1 pending · 0 accepted");
+});

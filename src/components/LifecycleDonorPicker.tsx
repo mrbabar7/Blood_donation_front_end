@@ -13,6 +13,7 @@ import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
 import { requestsV2Api, type LcSuggestedDonor } from "../api/requests";
 import { showMore, type Pick } from "../utils/lifecycleCampaignModel";
+import { lifecycleLine } from "../utils/lifecycleListModel";
 
 type Props = {
   mode: "multi" | "single";
@@ -123,7 +124,7 @@ export default function LifecycleDonorPicker({ mode, count, requestId, bloodGrou
             <View style={{ flex: 1 }}>
               <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{x.fullName}</AppText>
               <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={1}>
-                {[x.district, tr("lc2CountsLine").replace("{p}", String(x.lifecycle.pending)).replace("{a}", String(x.lifecycle.accepted))].filter(Boolean).join(" · ")}
+                {[x.district, lifecycleLine(x.lifecycle, tr)].filter(Boolean).join(" · ")}
               </AppText>
             </View>
           </Pressable>

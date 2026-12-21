@@ -1,4 +1,5 @@
 import React from "react";
+import { lifecycleLine } from "../utils/lifecycleListModel";
 import {
   View,
   Text,
@@ -46,7 +47,7 @@ export type DonorRowData = {
   daysRemaining?: number;
   isSubscribed?: boolean;
   /** New Request Lifecycle state for this seeker (server, switch on only). */
-  lifecycle?: { openCardId: string | null; rejectionBlockUntil: string | null; pending: number; accepted: number } | null;
+  lifecycle?: { openCardId: string | null; rejectionBlockUntil: string | null; pending: number; accepted: number; open?: number; seekability?: number | null } | null;
 };
 
 /** With the new Request Lifecycle on: View profile + the state button (UI/UX D). */
@@ -333,9 +334,9 @@ const DonorRow = React.memo(function DonorRow({
               {statusLabel}
             </Text>
           </View>
-          {lifecycle && donor.lifecycle && (donor.lifecycle.pending || donor.lifecycle.accepted) ? (
-            <Text numberOfLines={1} style={[styles.donorStatus, { color: d.text2, marginTop: 2, textAlign: isRTL ? "right" : "left" }]}>
-              {t("lc2CountsLine").replace("{p}", String(donor.lifecycle.pending)).replace("{a}", String(donor.lifecycle.accepted))}
+          {lifecycle && donor.lifecycle && (donor.lifecycle.pending || donor.lifecycle.accepted || donor.lifecycle.seekability != null) ? (
+            <Text testID="donor-seekability" numberOfLines={1} style={[styles.donorStatus, { color: d.text2, marginTop: 2, textAlign: isRTL ? "right" : "left" }]}>
+              {lifecycleLine(donor.lifecycle, (k) => t(k as any))}
             </Text>
           ) : null}
         </View>

@@ -145,7 +145,7 @@ export type LcSuggestedDonor = {
   bloodType: string;
   district: string;
   province: string;
-  lifecycle: { openCardId: null; rejectionBlockUntil: null; pending: number; accepted: number };
+  lifecycle: { openCardId: null; rejectionBlockUntil: null; pending: number; accepted: number; open: number; seekability: number | null };
 };
 export type CreateStreakBody = { method: "streak"; bloodGroup: string; units: number; date?: string | null; donorIds: string[]; notes?: string; addressId?: string };
 type CampaignAnswer = { success: boolean; campaign: LcCampaign; renewed?: number; addedUnitIds?: string[]; removedUnitIds?: string[] };
