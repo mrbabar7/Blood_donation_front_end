@@ -35,6 +35,8 @@ export type LcCardView = {
   createdAt: string | null;
   acceptedAt: string | null;
   contactShared: boolean;
+  /** Report a Problem is offered from Accepted onward (RL-95). */
+  canReportProblem?: boolean;
   notes?: string;
   seeker: { id: string; name: string; phone: string };
   location: { province: string; city: string; addressLine: string };

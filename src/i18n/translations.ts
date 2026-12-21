@@ -1388,6 +1388,12 @@ export const translations = {
     lc2SwitchOffTitle: "You still have active requests",
     lc2SwitchOffOpenCards: "You're hidden from new requests, but your {n} active requests continue. Please answer them.",
     lc2SwitchLocked: "You can't turn off availability while you are committed to a request.",
+    lc2ReportProblem: "Report a Problem",
+    lc2ReportHint: "Tell our team what went wrong. This doesn't change the request. You'll get a reply in Help Center chat.",
+    lc2ReportPlaceholder: "Describe the problem",
+    lc2ReportSend: "Send to Support",
+    lc2ReportSentTitle: "Report sent",
+    lc2ReportSentBody: "Our team will reply in your Help Center chat.",
     lcContactAfterArrangement:
       "The seeker's phone number and address are shared once the arrangement is confirmed. Until then, use chat or an in-app call.",
     contactAfterArrangementForSeeker:
@@ -3470,6 +3476,12 @@ export const translations = {
     lc2SwitchOffTitle: "آپ کی فعال درخواستیں باقی ہیں",
     lc2SwitchOffOpenCards: "آپ نئی درخواستوں سے چھپ گئے ہیں، لیکن آپ کی {n} فعال درخواستیں جاری ہیں۔ براہ کرم ان کا جواب دیں۔",
     lc2SwitchLocked: "جب آپ کسی درخواست کے لیے پابند ہوں تو دستیابی بند نہیں کر سکتے۔",
+    lc2ReportProblem: "Report a Problem",
+    lc2ReportHint: "ہماری ٹیم کو بتائیں کہ کیا غلط ہوا۔ اس سے درخواست تبدیل نہیں ہوتی۔ جواب Help Center چیٹ میں ملے گا۔",
+    lc2ReportPlaceholder: "مسئلہ بیان کریں",
+    lc2ReportSend: "سپورٹ کو بھیجیں",
+    lc2ReportSentTitle: "رپورٹ بھیج دی گئی",
+    lc2ReportSentBody: "ہماری ٹیم آپ کی Help Center چیٹ میں جواب دے گی۔",
     lcContactAfterArrangement:
       "انتظام کی تصدیق کے بعد درخواست گزار کا فون نمبر اور پتہ شیئر کیا جاتا ہے۔ تب تک چیٹ یا ایپ کے اندر کال استعمال کریں۔",
     contactAfterArrangementForSeeker:

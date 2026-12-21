@@ -3,7 +3,7 @@
 // the countdown and every button come from the server (D-22). Tapping a button calls
 // `onAction`; the screen sends it and refreshes the card with the server's answer.
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import AppText from "./AppText";
 import AppButton from "./AppButton";
 import Icon from "./Icon";
@@ -31,6 +31,9 @@ type Props = {
   onAction: (action: string) => void | Promise<unknown>;
   /** Navigation buttons under the actions, e.g. Find Another Donor. */
   extras?: CardExtra[];
+  /** Footer links (UI/UX G.5): Help on every card, Report a Problem from Accepted onward. */
+  onHelp?: () => void;
+  onReportProblem?: () => void;
 };
 
 const LABEL_KEYS: Record<string, string> = {
@@ -50,7 +53,7 @@ function useNow() {
   return now;
 }
 
-export default function LifecycleRequestCard({ card, busyAction = null, onAction, extras = [] }: Props) {
+export default function LifecycleRequestCard({ card, busyAction = null, onAction, extras = [], onHelp, onReportProblem }: Props) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
@@ -220,10 +223,20 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
         <AppButton key={x.key} testID={`lc-extra-${x.key}`} label={tr(x.labelKey)} variant="outline" height={46} onPress={x.onPress} />
       ))}
 
-      {/* Footer: chat state */}
-      <View style={{ flexDirection: row, alignItems: "center", gap: 6, borderTopWidth: 1, borderTopColor: d.divider, paddingTop: 8 }}>
+      {/* Footer: Help, Report a Problem (from Accepted onward), chat state */}
+      <View style={{ flexDirection: row, alignItems: "center", gap: 6, borderTopWidth: 1, borderTopColor: d.divider, paddingTop: 8, flexWrap: "wrap" }}>
         <Icon name="chatbubble-ellipses-outline" size={14} tone="secondary" />
-        <AppText variant="caption" style={{ color: d.muted }}>{tr(chatLineKey(card))}</AppText>
+        <AppText variant="caption" style={{ color: d.muted, flex: 1 }}>{tr(chatLineKey(card))}</AppText>
+        {onHelp ? (
+          <Pressable testID="lc-help" accessibilityRole="link" onPress={onHelp} hitSlop={8}>
+            <AppText variant="caption" weight="semibold" style={{ color: d.teal }}>{tr("lc2Help")}</AppText>
+          </Pressable>
+        ) : null}
+        {onReportProblem && card.canReportProblem ? (
+          <Pressable testID="lc-report" accessibilityRole="link" onPress={onReportProblem} hitSlop={8}>
+            <AppText variant="caption" weight="semibold" style={{ color: d.teal }}>{tr("lc2ReportProblem")}</AppText>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

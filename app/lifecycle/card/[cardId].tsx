@@ -6,7 +6,8 @@
 // version the user saw. A refusal shows "This request has changed." and the card
 // is replaced with the live state the server returns (UI/UX K.4).
 import React, { useCallback, useRef, useState } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
+import AppButton from "../../../src/components/AppButton";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import ScreenLoader from "../../../src/components/ScreenLoader";
@@ -103,6 +104,30 @@ export default function LifecycleCardScreen() {
     ]);
   };
 
+  // Report a Problem (RL-95): a Support Inbox ticket linked to this card. It never
+  // changes the request. One key per report, reused if the network drops.
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportText, setReportText] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const reportKey = useRef<string | null>(null);
+  const sendReport = async () => {
+    if (!card || !reportText.trim()) return;
+    if (!reportKey.current) reportKey.current = newIdempotencyKey();
+    setReporting(true);
+    try {
+      await requestsV2Api.reportProblem(card.id, reportText.trim(), reportKey.current);
+      reportKey.current = null;
+      setReportOpen(false);
+      setReportText("");
+      alert(t("lc2ReportSentTitle"), t("lc2ReportSentBody"));
+    } catch (err: any) {
+      if (err?.response?.status) reportKey.current = null;
+      alert(t("errorTitle"), apiError(err).message);
+    } finally {
+      setReporting(false);
+    }
+  };
+
   // Add Another Donor for This Unit / Find Another Donor: the seeker picks a donor in
   // the usual search; that donor's profile then adds the card to this request.
   const offer = card ? addDonorOffer(card) : null;
@@ -130,7 +155,14 @@ export default function LifecycleCardScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
         >
           {card ? (
-            <LifecycleRequestCard card={card} busyAction={busy} onAction={onAction} extras={extras} />
+            <LifecycleRequestCard
+              card={card}
+              busyAction={busy}
+              onAction={onAction}
+              extras={extras}
+              onHelp={() => router.push("/help-center")}
+              onReportProblem={() => setReportOpen(true)}
+            />
           ) : failed ? (
             <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 40 }}>
               {t("lc2ErrRequestChanged")}
@@ -138,6 +170,24 @@ export default function LifecycleCardScreen() {
           ) : null}
         </ScrollView>
       )}
+      <Modal visible={reportOpen} transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setReportOpen(false)} />
+        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 }}>
+          <AppText variant="h3" weight="semibold" style={{ color: d.ink }}>{t("lc2ReportProblem")}</AppText>
+          <AppText variant="bodySmall" style={{ color: d.muted }}>{t("lc2ReportHint")}</AppText>
+          <TextInput
+            testID="lc-report-text"
+            value={reportText}
+            onChangeText={setReportText}
+            multiline
+            maxLength={2000}
+            placeholder={t("lc2ReportPlaceholder")}
+            placeholderTextColor={d.muted}
+            style={{ minHeight: 110, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 12, color: d.ink, textAlignVertical: "top" }}
+          />
+          <AppButton label={t("lc2ReportSend")} onPress={sendReport} isLoading={reporting} disabled={!reportText.trim()} testID="lc-report-send" />
+        </View>
+      </Modal>
     </View>
   );
 }

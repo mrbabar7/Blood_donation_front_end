@@ -84,3 +84,12 @@ test("the Requests tab, Home dock and switch only appear with the server's v2 an
   const sw = read("src/components/LifecycleAvailabilitySwitch.tsx");
   assert.match(sw, /engine !== "v2"/);
 });
+
+test("Step 9: Help on every card, Report a Problem only when the server allows it, strings in both languages", () => {
+  for (const k of ["lc2Help", "lc2ReportProblem", "lc2ReportHint", "lc2ReportPlaceholder", "lc2ReportSend", "lc2ReportSentTitle", "lc2ReportSentBody"]) assert.ok(hasBoth(k), k);
+  const cardSrc = read("src/components/LifecycleRequestCard.tsx");
+  assert.match(cardSrc, /onReportProblem && card\.canReportProblem/);
+  const screen = read("app/lifecycle/card/[cardId].tsx");
+  assert.match(screen, /requestsV2Api\.reportProblem\(card\.id, reportText\.trim\(\), reportKey\.current\)/);
+  assert.match(read("src/api/requests.ts"), /\/v2\/cards\/\$\{cardId\}\/problem-report/);
+});

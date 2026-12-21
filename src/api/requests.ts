@@ -78,6 +78,8 @@ const listParams = (q: LcListQuery) => {
 
 export const requestsV2Api = {
   listCards: (q: LcListQuery) => apiClient.get<LcListPage>("/v2/cards", { params: listParams(q) }),
+  reportProblem: (cardId: string, text: string, key: string) =>
+    apiClient.post<{ success: boolean; ticketId: string }>(`/v2/cards/${cardId}/problem-report`, { text }, keyed(key)),
   home: (role: "seeker" | "donor") => apiClient.get<LcHomeSummary>("/v2/home", { params: { role } }),
   engine: () => apiClient.get<{ success: boolean; engine: RequestEngine }>("/v2/engine"),
   createRequest: (body: CreateSimpleRequestBody, key: string) =>
