@@ -63,6 +63,11 @@ export default function LifecycleCardScreen() {
       const res = await requestsV2Api.act(card.id, action, { version: card.version }, pending.current.key);
       pending.current = null;
       setCard(res.data.card);
+      // Find More Donors: the seeker picks another donor for the same Unit
+      if (res.data.next?.includes("add_another_donor")) {
+        setAddTarget(res.data.card.requestId, res.data.card.bloodGroup);
+        router.push("/guided-search");
+      }
     } catch (err: any) {
       const status = err?.response?.status;
       if (!status) {

@@ -30,6 +30,8 @@ export type LcCardView = {
   version: number;
   t3ExtensionsLeft?: number;
   needsAttentionAt?: string | null;
+  /** Unlimited check-in waiting for the seeker's answer (board 29). */
+  checkIn?: { promptedAt: string; prompts: number } | null;
   createdAt: string | null;
   acceptedAt: string | null;
   contactShared: boolean;
@@ -138,6 +140,10 @@ export function nextLineKey(card: LcCardView): string | null {
     return "lc2HeldUnitArranged";
   }
   const decision = card.label === "waiting_for_seeker_decision";
+  if (card.stage === "pending" && card.checkIn) {
+    if (card.role !== "seeker") return "lc2WaitDonorResponds";
+    return card.checkIn.prompts >= 2 ? "lc2CheckinSecond" : "lc2CheckinAsk";
+  }
   if (card.stage === "pending") {
     if (decision) return card.role === "seeker" ? "lc2MovePendingDecision" : "lc2WaitSeekerDecides";
     return card.role === "seeker" ? "lc2WaitDonorResponds" : "lc2MovePendingDonor";

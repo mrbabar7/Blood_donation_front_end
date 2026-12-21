@@ -212,3 +212,16 @@ test("contact: the phone row needs contactShared from the server", () => {
   const src = read("src/components/LifecycleRequestCard.tsx");
   assert.match(src, /card\.contactShared && otherPhone/);
 });
+
+// ---------------------------------------------------------------- Step 6
+test("windows: decision lines, check-in prompts, Find More Donors opens the search", () => {
+  assert.equal(m.nextLineKey(card({ role: "seeker", label: "waiting_for_seeker_decision" })), "lc2MovePendingDecision");
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: "accepted", label: "waiting_for_seeker_decision" })), "lc2MoveAcceptedDecision");
+  assert.equal(m.nextLineKey(card({ role: "seeker", deadline: null, checkIn: { promptedAt: "x", prompts: 1 } })), "lc2CheckinAsk");
+  assert.equal(m.nextLineKey(card({ role: "seeker", deadline: null, checkIn: { promptedAt: "x", prompts: 2 } })), "lc2CheckinSecond");
+  assert.equal(m.nextLineKey(card({ deadline: null, checkIn: { promptedAt: "x", prompts: 1 } })), "lc2WaitDonorResponds");
+  assert.equal(m.countdown(card({ role: "seeker", deadline: { ...card().deadline, kind: "pending_decision" } }), NOW).whatKey, "lc2CdDecideBy");
+  assert.equal(m.primaryAction(card({ role: "seeker", allowedActions: ["extend_24h", "make_unlimited", "remove", "find_more_donors"].map((a) => ({ action: a, enabled: true, reason: null })) })), "extend_24h");
+  assert.equal(m.primaryAction(card({ role: "seeker", stage: "accepted", allowedActions: [{ action: "keep", enabled: false, reason: "LIFETIME_7_DAYS" }, { action: "no_longer_need", enabled: true, reason: null }] })), null);
+  assert.match(read("app/lifecycle/card/[cardId].tsx"), /next\?\.includes\("add_another_donor"\)/);
+});
