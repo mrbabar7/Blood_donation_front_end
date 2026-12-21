@@ -2,8 +2,9 @@
 // Shown only while the server answers engine "v2" and the user has an active card.
 // It sits in its own band above the tab bar (never over Home content), never opens
 // by itself, and shows only what the server returns. Tapping a row opens the card.
-import React, { useCallback, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Modal, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import AppText from "./AppText";
 import AppButton from "./AppButton";
@@ -15,7 +16,10 @@ import { useAlert } from "../context/AlertContext";
 import type { TranslationKey } from "../i18n/translations";
 import { apiError } from "../api/client";
 import { fetchRequestEngine, newIdempotencyKey, requestsV2Api, type LcHomeSummary, type LcListItem } from "../api/requests";
-import { dockContent } from "../utils/lifecycleListModel";
+import { dockContent, dockItems, swipeIndex } from "../utils/lifecycleListModel";
+import { publishHome } from "../utils/lifecycleHomeStore";
+import SeekerCoachMarks from "./SeekerCoachMarks";
+import { useAuth } from "../context/AuthContext";
 
 const REFRESH_MS = 60 * 1000;
 
@@ -30,6 +34,17 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const [open, setOpen] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const releaseKey = useRef<string | null>(null);
+  const { user } = useAuth();
+  const dockCoachRef = useRef<View>(null);
+  // The dock step waits until the existing Seeker Home sequence has run, so two
+  // guidance overlays never show at once.
+  const [homeCoachDone, setHomeCoachDone] = useState(false);
+  useEffect(() => {
+    if (role !== "seeker" || !summary || homeCoachDone) return;
+    AsyncStorage.getItem(`@blood-donation/coach/seeker-home/${user?.userId ?? "guest"}`)
+      .then((v) => setHomeCoachDone(v === "1"))
+      .catch(() => {});
+  }, [role, summary, homeCoachDone, user?.userId]);
 
   // While the switch is off the dock checks the engine on focus only, so legacy
   // users add no background traffic.
@@ -39,10 +54,12 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       isV2.current = (await fetchRequestEngine()) === "v2";
       if (!isV2.current) {
         setSummary(null);
+        publishHome(role, null);
         return;
       }
       const res = await requestsV2Api.home(role);
       setSummary(res.data);
+      publishHome(role, res.data);
     } catch {
       /* keep the last answer; the next refresh retries */
     }
@@ -58,7 +75,21 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
     }, [load]),
   );
 
-  const dock = summary ? dockContent(summary, Date.now()) : null;
+  // Sideways swipe steps through the "Needs you" items (F); dots show position.
+  const [index, setIndex] = useState(0);
+  const items = summary ? dockItems(summary) : [];
+  const at = Math.min(index, Math.max(0, items.length - 1));
+  const countRef = useRef(0);
+  countRef.current = items.length;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderRelease: (_e, g) => setIndex((i) => swipeIndex(i, countRef.current, g.dx, isRTL)),
+      }),
+    [isRTL],
+  );
+  const dock = summary ? dockContent(summary, Date.now(), items[at] || null) : null;
   if (!dock || !summary) return null;
 
   const row = isRTL ? "row-reverse" : "row";
@@ -112,11 +143,14 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
 
   return (
     <>
+      <View ref={dockCoachRef} collapsable={false}>
       <Pressable
         testID="lc-dock"
         accessibilityRole="button"
         accessibilityLabel={`${dock.activeCount} ${tr("lc2DockActive")}, ${dock.needsYouCount} ${tr("lc2DockNeedYou")}`}
+        accessibilityHint={items.length > 1 ? tr("lc2DockSwipeHint") : undefined}
         onPress={() => setOpen(true)}
+        {...pan.panHandlers}
         style={{ backgroundColor: "#122C28", marginHorizontal: 12, marginBottom: 8, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexDirection: row, alignItems: "center", gap: 10, maxWidth: 560, alignSelf: "center", width: "100%" }}
       >
         <View style={{ flex: 1, gap: 2 }}>
@@ -133,6 +167,13 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
               {tr("lc2DockLeftBy").replace("{left}", dock.countdown.left).replace("{when}", dock.countdown.when)}
             </AppText>
           ) : null}
+          {items.length > 1 ? (
+            <View testID="lc-dock-dots" style={{ flexDirection: row, gap: 4, marginTop: 2 }}>
+              {items.map((it, i) => (
+                <View key={it.id} style={{ width: i === at ? 12 : 5, height: 5, borderRadius: 3, backgroundColor: i === at ? "#fff" : "rgba(255,255,255,0.4)" }} />
+              ))}
+            </View>
+          ) : null}
         </View>
         {dock.needsYouCount ? (
           <View style={{ backgroundColor: d.red, borderRadius: 10, minWidth: 20, paddingHorizontal: 6, paddingVertical: 2, alignItems: "center" }}>
@@ -141,6 +182,16 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
         ) : null}
         <Icon name="chevron-up" size={20} color="#fff" />
       </Pressable>
+      </View>
+      {/* Seeker Home step on the dock (J.1), only once a first request exists:
+          the dock itself renders only while the seeker has an active card. */}
+      {role === "seeker" ? (
+        <SeekerCoachMarks
+          active={homeCoachDone && dock.activeCount > 0}
+          storageKey={`@blood-donation/coach/lc-dock/${user?.userId ?? "guest"}`}
+          steps={[{ title: tr("lc2CoachDockTitle"), description: tr("lc2CoachDockBody"), targetRef: dockCoachRef }]}
+        />
+      ) : null}
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable testID="lc-dock-scrim" style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setOpen(false)} />

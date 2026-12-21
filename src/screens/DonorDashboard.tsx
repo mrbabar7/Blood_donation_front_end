@@ -46,6 +46,8 @@ import { cardDepth } from "../theme/depth";
 import GradientTile from "../components/GradientTile";
 import ModeSwitch from "../components/ModeSwitch";
 import LifecycleAvailabilitySwitch from "../components/LifecycleAvailabilitySwitch";
+import LifecycleDonorHome from "../components/LifecycleDonorHome";
+import { useLifecycleHome } from "../utils/lifecycleHomeStore";
 import AnimatedNumber from "../components/AnimatedNumber";
 import Svg, {
   Path,
@@ -378,6 +380,7 @@ function Accordion({
 
 export default function DonorDashboard() {
   const { t, isRTL, language } = useLanguage();
+  const lcHome = useLifecycleHome("donor");
   const { user } = useAuth();
   const router = useRouter();
   const socket = useSocket();
@@ -956,6 +959,11 @@ export default function DonorDashboard() {
             nothing unless the server answers engine "v2". */}
         {statusState === "ready" ? <LifecycleAvailabilitySwitch donor={donor} onChanged={retryStatus} /> : null}
 
+        {/* New Request Lifecycle (E): four tiles, Needs your reply, Waiting on the
+            seeker, completed summary. Replaces the stat tiles while the switch is on. */}
+        <LifecycleDonorHome />
+
+        {!lcHome ? (
         <View style={[styles.statsRow, { flexDirection: rowDir }]}>
           <StatTile
             tint={d.amber}
@@ -991,6 +999,7 @@ export default function DonorDashboard() {
             label={t("statusLabelWord")}
           />
         </View>
+        ) : null}
 
         <View style={{ height: 5 }} />
         <SectionLabel style={{ marginBottom: 10 }}>

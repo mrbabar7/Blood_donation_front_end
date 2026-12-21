@@ -25,6 +25,7 @@ import { textStyle, inputStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 import GradientTile from "../src/components/GradientTile";
 import FadeUp from "../src/components/FadeUp";
+import { fetchRequestEngine } from "../src/api/requests";
 
 type FAQItem = {
   q: string;
@@ -208,6 +209,16 @@ export default function HelpCenter() {
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
   const router = useRouter();
+  // "How requests work" (board 23) is listed only while the server serves the
+  // new request engine.
+  const [lcGuide, setLcGuide] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetchRequestEngine().then((e) => alive && setLcGuide(e === "v2"));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const insets = useSafeAreaInsets();
 
   const align = isRTL ? "right" : "left";
@@ -701,6 +712,24 @@ export default function HelpCenter() {
               </View>
             </View>
           </FadeUp>
+        ) : null}
+
+        {!query && lcGuide ? (
+          <Pressable
+            testID="hc-lc-guide"
+            accessibilityRole="button"
+            onPress={() => router.push("/lifecycle/guide" as any)}
+            style={{ flexDirection: rowDir, alignItems: "center", gap: 12, backgroundColor: d.surface, borderColor: d.border, borderWidth: 1, borderRadius: 18, padding: 14, marginBottom: 16 }}
+          >
+            <GradientTile kind="teal" size={40}>
+              <Icon name="book-outline" size="medium" color="#FFFFFF" />
+            </GradientTile>
+            <View style={{ flex: 1 }}>
+              <Text style={{ ...textStyle("body", "semibold"), color: d.ink, textAlign: align }}>{t("lc2GuideTitle")}</Text>
+              <Text style={{ ...textStyle("caption"), color: d.muted, textAlign: align }}>{t("lc2GuideHelpLine")}</Text>
+            </View>
+            <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size="small" color={d.muted} />
+          </Pressable>
         ) : null}
 
         {!!query && (

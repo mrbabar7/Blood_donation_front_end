@@ -10,6 +10,7 @@ import { SmallButton, StatusPill } from "./DesignKit";
 import { cardDepth } from "../theme/depth";
 import InitialsAvatar from "./InitialsAvatar";
 import { useDesign } from "../theme/redesign";
+import { lifecycleCardState } from "../utils/lifecycleListModel";
 import { useLanguage } from "../context/LanguageContext";
 import { textStyle } from "../theme/typography";
 import Icon from "./Icon";
@@ -44,6 +45,15 @@ export type DonorRowData = {
   nextAvailableDate?: string | null;
   daysRemaining?: number;
   isSubscribed?: boolean;
+  /** New Request Lifecycle state for this seeker (server, switch on only). */
+  lifecycle?: { openCardId: string | null; rejectionBlockUntil: string | null; pending: number; accepted: number } | null;
+};
+
+/** With the new Request Lifecycle on: View profile + the state button (UI/UX D). */
+export type DonorRowLifecycle = {
+  onViewProfile: (donor: DonorRowData) => void;
+  onSend: (donor: DonorRowData) => void;
+  onOpenCard: (cardId: string) => void;
 };
 
 // Resting panel: sits under the name, aligned with the text column
@@ -68,6 +78,7 @@ const DonorRow = React.memo(function DonorRow({
   districtLabel,
   onToggleAvailabilityNotify,
   availabilityBusy = false,
+  lifecycle,
 }: {
   donor: DonorRowData;
   index: number;
@@ -84,6 +95,8 @@ const DonorRow = React.memo(function DonorRow({
   onToggleAvailabilityNotify?: (donor: DonorRowData) => void;
   /** This donor's subscribe/unsubscribe call is in flight. */
   availabilityBusy?: boolean;
+  /** Set while the server answers engine "v2": the new discovery card states. */
+  lifecycle?: DonorRowLifecycle;
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -219,11 +232,12 @@ const DonorRow = React.memo(function DonorRow({
     }
   };
 
-  const action = renderAction();
+  const lcState = lifecycle ? lifecycleCardState(donor, Date.now()) : null;
+  const action = lifecycle ? null : renderAction();
   // Every resting donor used to end up here with NO action at all (blank area).
   // The cases that return null above are exactly the resting ones, so they get
   // the availability panel instead; every other state keeps its own action.
-  const showAvailabilityPanel = action === null && !donor.isAvailable;
+  const showAvailabilityPanel = (lifecycle ? lcState === "resting" : action === null) && !donor.isAvailable;
   const restingWithWindow = showAvailabilityPanel && isRestingDonor(donor);
 
   const first = index === 0;
@@ -319,6 +333,11 @@ const DonorRow = React.memo(function DonorRow({
               {statusLabel}
             </Text>
           </View>
+          {lifecycle && donor.lifecycle && (donor.lifecycle.pending || donor.lifecycle.accepted) ? (
+            <Text numberOfLines={1} style={[styles.donorStatus, { color: d.text2, marginTop: 2, textAlign: isRTL ? "right" : "left" }]}>
+              {t("lc2CountsLine").replace("{p}", String(donor.lifecycle.pending)).replace("{a}", String(donor.lifecycle.accepted))}
+            </Text>
+          ) : null}
         </View>
         {action ? <View style={{ flexShrink: 0 }}>{action}</View> : null}
       </View>
@@ -369,9 +388,40 @@ const DonorRow = React.memo(function DonorRow({
           </View>
         </View>
       ) : null}
+      {lifecycle && lcState ? (
+        <LifecycleActions donor={donor} state={lcState} handlers={lifecycle} />
+      ) : null}
     </Inner>
   );
 });
+
+// View profile + Send request / Open request / disabled Send request with its reason (UI/UX D).
+function LifecycleActions({ donor, state, handlers }: { donor: DonorRowData; state: "open" | "blocked" | "resting" | "send"; handlers: DonorRowLifecycle }) {
+  const d = useDesign();
+  const { t, isRTL } = useLanguage();
+  const first = (donor.fullName || "").trim().split(/\s+/)[0] || donor.fullName;
+  let line: string | null = null;
+  if (state === "open") line = t("lc2OpenRequestLine").replace("{name}", first);
+  if (state === "blocked" && donor.lifecycle?.rejectionBlockUntil) {
+    const until = new Date(donor.lifecycle.rejectionBlockUntil);
+    const sameDay = until.toDateString() === new Date().toDateString();
+    const time = until.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    line = t(sameDay ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow").replace("{name}", first).replace("{time}", time);
+  }
+  return (
+    <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 8 }}>
+      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8 }}>
+        <SmallButton label={t("lc2ViewProfile")} variant="outline" height={40} flex onPress={() => handlers.onViewProfile(donor)} />
+        {state === "open" ? (
+          <SmallButton label={t("lc2OpenRequest")} variant="outline" height={40} flex onPress={() => donor.lifecycle?.openCardId && handlers.onOpenCard(donor.lifecycle.openCardId)} />
+        ) : state === "send" || state === "blocked" ? (
+          <SmallButton label={t("lc2SendRequest")} variant="primary" height={40} flex disabled={state === "blocked"} onPress={() => handlers.onSend(donor)} />
+        ) : null}
+      </View>
+      {line ? <Text style={[styles.panelText, { color: d.text2, textAlign: isRTL ? "right" : "left" }]}>{line}</Text> : null}
+    </View>
+  );
+}
 
 // One compact action under the availability rows.
 //  - not subscribed: outline "Notify me when available" with a bell

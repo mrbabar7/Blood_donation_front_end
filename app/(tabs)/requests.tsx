@@ -353,7 +353,7 @@ export default function Requests() {
   const { role } = useRole();
   const { t } = useLanguage();
   const d = useDesign();
-  const params = useLocalSearchParams<{ focus?: string; n?: string }>();
+  const params = useLocalSearchParams<{ focus?: string; n?: string; lcTab?: string; lcChip?: string }>();
   const [engine, setEngine] = useState<RequestEngine>("legacy");
   const [showEarlier, setShowEarlier] = useState(false);
   useFocusEffect(
@@ -372,7 +372,13 @@ export default function Requests() {
     return (
       <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
         <TabHeader title={t(role === "seeker" ? "myRequests" : "lc2RequestsForYou")} />
-        <LifecycleRequestsView key={role ?? "none"} role={role === "donor" ? "donor" : "seeker"} onShowEarlier={() => setShowEarlier(true)} />
+        <LifecycleRequestsView
+          key={`${role ?? "none"}:${params.lcTab ?? ""}:${params.lcChip ?? ""}`}
+          role={role === "donor" ? "donor" : "seeker"}
+          onShowEarlier={() => setShowEarlier(true)}
+          initialTab={params.lcTab === "history" ? "history" : "active"}
+          initialChip={params.lcChip || null}
+        />
       </View>
     );
   }

@@ -42,6 +42,7 @@ export type LcListPage = {
   total: number;
   items: LcListItem[];
   nextCursor: string | null;
+  eligibility?: LcEligibility | null;
 };
 export type LcListQuery = {
   role: "seeker" | "donor";
@@ -50,6 +51,11 @@ export type LcListQuery = {
   sort?: string | null;
   method?: string;
   days?: number | null;
+  /** Pick dates (G.4): YYYY-MM-DD, inclusive. */
+  from?: string | null;
+  to?: string | null;
+  /** Search box (G.1): name, city or blood group. */
+  q?: string | null;
   cursor?: string | null;
   limit?: number;
 };
@@ -63,6 +69,19 @@ export type LcHomeSummary = {
   commitment: LcListItem | null;
   groups: { needs_you: LcListItem[]; in_progress: LcListItem[]; on_hold: LcListItem[] };
   tiles: { needs_reply: number; waiting_on_seeker: number; on_hold: number; completed: number } | null;
+  /** Completed cards of this role (Seeker Home "Fulfilled"). */
+  completedCount?: number;
+  /** Donor eligibility strip (G.1, E); null for seekers. */
+  eligibility?: LcEligibility | null;
+};
+
+export type LcEligibility = {
+  eligible: boolean;
+  restingUntil: string | null;
+  lastDonationDate: string | null;
+  available: boolean;
+  committed: boolean;
+  restrictedUntil: string | null;
 };
 
 const listParams = (q: LcListQuery) => {
@@ -71,6 +90,9 @@ const listParams = (q: LcListQuery) => {
   if (q.sort) p.sort = q.sort;
   if (q.method) p.method = q.method;
   if (q.days) p.days = String(q.days);
+  if (q.from) p.from = `${q.from}T00:00:00+05:00`;
+  if (q.to) p.to = `${q.to}T23:59:59+05:00`;
+  if (q.q) p.q = q.q;
   if (q.cursor) p.cursor = q.cursor;
   if (q.limit) p.limit = String(q.limit);
   return p;

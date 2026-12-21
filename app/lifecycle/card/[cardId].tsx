@@ -5,7 +5,8 @@
 // Every action is sent once per tap with its own Idempotency-Key and the card
 // version the user saw. A refusal shows "This request has changed." and the card
 // is replaced with the live state the server returns (UI/UX K.4).
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import AppButton from "../../../src/components/AppButton";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -22,6 +23,8 @@ import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../../src
 import { addDonorOffer, buttonLabelKey, errorKey, isEndingAction, isStatementAction, needsConfirm, type LcCardView } from "../../../src/utils/lifecycleCardModel";
 import { AppealSheet, CasePanel, StatementSheet, type PickedFile } from "../../../src/components/LifecycleCasePanels";
 import { setAddTarget } from "../../../src/utils/lifecycleAddTarget";
+import { guideScreenFor, guideSeenKey } from "../../../src/utils/lifecycleGuide";
+import { useAuth } from "../../../src/context/AuthContext";
 
 export default function LifecycleCardScreen() {
   const { cardId } = useLocalSearchParams<{ cardId: string }>();
@@ -56,6 +59,24 @@ export default function LifecycleCardScreen() {
       load();
     }, [load]),
   );
+
+  // The "How requests work" guide opens once, from the first request sent or
+  // received (J.2), on the side the user is on.
+  const { user } = useAuth();
+  const guideChecked = useRef(false);
+  const cardRole = card?.role;
+  useEffect(() => {
+    if (!cardRole || guideChecked.current) return;
+    guideChecked.current = true;
+    const key = guideSeenKey(user?.userId);
+    AsyncStorage.getItem(key)
+      .then((seen) => {
+        if (seen === "1") return;
+        void AsyncStorage.setItem(key, "1");
+        router.push({ pathname: "/lifecycle/guide", params: { side: cardRole } } as any);
+      })
+      .catch(() => {});
+  }, [cardRole, user?.userId, router]);
 
   const send = async (action: string, details?: string) => {
     if (!card) return false;
@@ -218,7 +239,7 @@ export default function LifecycleCardScreen() {
               busyAction={busy}
               onAction={onAction}
               extras={extras}
-              onHelp={() => router.push("/help-center")}
+              onHelp={() => router.push({ pathname: "/lifecycle/guide", params: { screen: String(guideScreenFor(card.role, card.stage, !!card.final)) } } as any)}
               onReportProblem={() => setReportOpen(true)}
             />
           ) : null}

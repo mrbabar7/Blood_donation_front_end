@@ -7,6 +7,7 @@ import { bloodGroups } from "../src/theme/tokens";
 import { Card as DCard, DetailHeader, LargeButton, SectionLabel, Toggle } from "../src/components/DesignKit";
 import Dropdown from "../src/components/Dropdown";
 import DonorRow from "../src/components/DonorRow";
+import { useLifecycleDiscovery } from "../src/hooks/useLifecycleDiscovery";
 import SeekerCoachMarks from "../src/components/SeekerCoachMarks";
 import { useAvailabilityNotify, AvailabilityPatch } from "../src/hooks/useAvailabilityNotify";
 import AppModal from "../src/components/AppModal";
@@ -68,6 +69,7 @@ export default function GuidedSearch() {
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
   const router = useRouter();
+  const lifecycleButtons = useLifecycleDiscovery();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const bloodGroupCoachRef = useRef<View>(null);
@@ -327,6 +329,7 @@ export default function GuidedSearch() {
                 onComplete={() => router.push({ pathname: "/donor-profile/[id]", params: { id: donor._id } })}
                 onToggleAvailabilityNotify={availability.toggle}
                 availabilityBusy={!!availability.busy[donor._id]}
+                lifecycle={lifecycleButtons}
               />
             ))
           )}
