@@ -80,7 +80,8 @@ test("the Requests tab, Home dock and switch only appear with the server's v2 an
   const tab = read("app/(tabs)/requests.tsx");
   assert.match(tab, /engine === "v2" && !showEarlier/);
   const dock = read("src/components/LifecycleDock.tsx");
-  assert.match(dock, /fetchRequestEngine\(\)\) !== "v2"/);
+  assert.match(dock, /isV2.current = \(await fetchRequestEngine\(\)\) === "v2"/);
+  assert.match(dock, /if \(isV2.current\) load\(\)/);
   const sw = read("src/components/LifecycleAvailabilitySwitch.tsx");
   assert.match(sw, /engine !== "v2"/);
 });
