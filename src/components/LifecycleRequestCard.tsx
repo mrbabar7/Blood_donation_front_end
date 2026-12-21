@@ -202,6 +202,11 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
                   isLoading={busyAction === a.action}
                   onPress={() => onAction(a.action)}
                 />
+                {a.action === "extend_start_time" && a.enabled && card.t3ExtensionsLeft != null ? (
+                  <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>
+                    {t("lc2ExtensionsLeft").replace("{n}", String(card.t3ExtensionsLeft))}
+                  </AppText>
+                ) : null}
                 {why ? (
                   <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(why)}</AppText>
                 ) : null}

@@ -184,3 +184,31 @@ test("wiring: the donor profile adds to the request only through a fresh target;
   assert.match(cardSrc, /card\.paused \?/);
   assert.match(read("src/api/requests.ts"), /\/v2\/donor\/release-all/);
 });
+
+// ---------------------------------------------------------------- Step 5
+test("arrangement and donation: next lines per stage and role; completion lines; confirmations", () => {
+  const at = (stage, role) => m.nextLineKey(card({ stage, role }));
+  assert.equal(at("seeker_selected", "seeker"), "lc2MoveConfirm");
+  assert.equal(at("seeker_selected", "donor"), "lc2WaitSeekerConfirms");
+  assert.equal(at("arrangement_confirmed", "donor"), "lc2MoveStartDonation");
+  assert.equal(at("arrangement_confirmed", "seeker"), "lc2WaitDonorStarts");
+  assert.equal(at("donation_started", "seeker"), "lc2MoveMarkComplete");
+  assert.equal(at("needs_attention", "donor"), "lc2NeedsAttentionNote");
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "completed_seeker_confirmed" } })), "lc2NextThanks");
+  assert.equal(m.nextLineKey(card({ stage: null, final: { status: "completed_seeker_confirmed" } })), "lc2NextRestDonor");
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "arrangement_cancelled" } })), "lc2NextFindAnother");
+  for (const a of ["confirm_arrangement", "donation_started", "mark_complete", "cant_proceed", "cancel_arrangement"]) assert.equal(m.needsConfirm(a), true, a);
+  assert.equal(m.needsConfirm("extend_start_time"), false);
+  assert.equal(m.needsConfirm("remind_seeker"), false);
+  // primary per stage (K.1)
+  const only = (stage, role, actions) => m.primaryAction(card({ stage, role, allowedActions: actions.map((a) => ({ action: a, enabled: true, reason: null })) }));
+  assert.equal(only("seeker_selected", "seeker", ["confirm_arrangement", "cancel_arrangement"]), "confirm_arrangement");
+  assert.equal(only("arrangement_confirmed", "donor", ["donation_started", "cant_proceed"]), "donation_started");
+  assert.equal(only("arrangement_confirmed", "seeker", ["cancel_arrangement", "extend_start_time"]), null);
+  assert.equal(only("donation_started", "seeker", ["mark_complete"]), "mark_complete");
+});
+
+test("contact: the phone row needs contactShared from the server", () => {
+  const src = read("src/components/LifecycleRequestCard.tsx");
+  assert.match(src, /card\.contactShared && otherPhone/);
+});

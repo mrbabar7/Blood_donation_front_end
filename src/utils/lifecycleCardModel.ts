@@ -28,6 +28,8 @@ export type LcCardView = {
   allowedActions: LcAction[];
   chatState: "open" | "read_only" | "none";
   version: number;
+  t3ExtensionsLeft?: number;
+  needsAttentionAt?: string | null;
   createdAt: string | null;
   acceptedAt: string | null;
   contactShared: boolean;
@@ -123,8 +125,13 @@ export function chatLineKey(card: LcCardView): string {
 /** "Your move:" / "Waiting:" / "Next:" sentence (G.5) for the states served so far. */
 export function nextLineKey(card: LcCardView): string | null {
   if (card.final) {
+    if (card.final.status === "completed_seeker_confirmed" || card.final.status === "completed_admin_verified") {
+      return card.role === "seeker" ? "lc2NextThanks" : "lc2NextRestDonor";
+    }
     if (card.role !== "seeker") return null;
-    return ["rejected", "withdrawn", "expired", "released"].includes(card.final.status) ? "lc2NextFindAnother" : null;
+    return ["rejected", "withdrawn", "expired", "released", "arrangement_cancelled", "confirmation_time_ended", "donation_not_started"].includes(card.final.status)
+      ? "lc2NextFindAnother"
+      : null;
   }
   if (card.holdReasons.length) {
     if (card.holdReasons.includes("donor_busy")) return card.role === "seeker" ? "lc2HeldDonorBusySeeker" : "lc2HeldDonorBusyDonor";
@@ -139,7 +146,14 @@ export function nextLineKey(card: LcCardView): string | null {
     if (decision) return card.role === "seeker" ? "lc2MoveAcceptedDecision" : "lc2WaitSeekerDecides";
     return card.role === "seeker" ? "lc2WaitDonorChooses" : "lc2MoveAcceptedDonor";
   }
-  return null;
+  const byStage: Record<string, [string, string]> = {
+    seeker_selected: ["lc2MoveConfirm", "lc2WaitSeekerConfirms"],
+    arrangement_confirmed: ["lc2WaitDonorStarts", "lc2MoveStartDonation"],
+    donation_started: ["lc2MoveMarkComplete", "lc2WaitSeekerCompletes"],
+    needs_attention: ["lc2NeedsAttentionNote", "lc2NeedsAttentionNote"],
+  };
+  const pair = card.stage ? byStage[card.stage] : undefined;
+  return pair ? (card.role === "seeker" ? pair[0] : pair[1]) : null;
 }
 
 /** Translation key for a server refusal code; "This request has changed." by default (K.4). */
@@ -171,7 +185,8 @@ export const VALIDITY_CHOICES: { key: string; hours: number | null; unlimited: b
 ];
 
 /** Actions confirmed before sending: everything that ends something, plus Release and Choose. */
-export const needsConfirm = (action: string) => ENDING.has(action) || action === "release" || action === "choose" || action === "cancel_selection";
+const CONFIRMED = new Set(["release", "choose", "cancel_selection", "confirm_arrangement", "donation_started", "mark_complete"]);
+export const needsConfirm = (action: string) => ENDING.has(action) || CONFIRMED.has(action);
 
 /** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
 export function addDonorOffer(card: LcCardView): "find" | "add" | null {

@@ -84,6 +84,11 @@ export default function LifecycleCardScreen() {
     choose: "lc2ConfirmChoose",
     release: "lc2ConfirmRelease",
     cancel_selection: "lc2ConfirmCancelSelection",
+    confirm_arrangement: "lc2ConfirmConfirmArrangement",
+    donation_started: "lc2ConfirmDonationStarted",
+    mark_complete: "lc2ConfirmMarkComplete",
+    cant_proceed: "lc2ConfirmCantProceed",
+    cancel_arrangement: "lc2ConfirmCancelArrangement",
   };
   const onAction = (action: string) => {
     if (!needsConfirm(action)) return send(action);
