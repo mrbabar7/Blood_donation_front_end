@@ -8,6 +8,7 @@ import { Card as DCard, DetailHeader, LargeButton, SectionLabel, Toggle } from "
 import Dropdown from "../src/components/Dropdown";
 import DonorRow from "../src/components/DonorRow";
 import { useLifecycleDiscovery } from "../src/hooks/useLifecycleDiscovery";
+import { getStartMethod, isStartMethod, setStartMethod, START_METHODS, type StartMethod } from "../src/utils/lifecycleStartMethod";
 import SeekerCoachMarks from "../src/components/SeekerCoachMarks";
 import { useAvailabilityNotify, AvailabilityPatch } from "../src/hooks/useAvailabilityNotify";
 import AppModal from "../src/components/AppModal";
@@ -77,7 +78,17 @@ export default function GuidedSearch() {
   const manualAreaCoachRef = useRef<View>(null);
   // Optional presets (from a resting donor's profile -> "Find similar donors"):
   // same blood group in the same area, searched immediately.
-  const { preBlood, preProvince, preCity } = useLocalSearchParams<{ preBlood?: string; preProvince?: string; preCity?: string }>();
+  const { preBlood, preProvince, preCity, method: methodParam } = useLocalSearchParams<{ preBlood?: string; preProvince?: string; preCity?: string; method?: string }>();
+  // New engine: the method step comes first (UI/UX D, boards 07, 09); Send request on a
+  // result then opens the New request flow with this method preselected.
+  const [method, setMethodState] = useState<StartMethod>(() => (isStartMethod(methodParam) ? methodParam : getStartMethod() ?? "simple"));
+  const chooseMethod = (m: StartMethod) => {
+    setMethodState(m);
+    setStartMethod(m);
+  };
+  useEffect(() => {
+    if (lifecycleButtons) setStartMethod(method);
+  }, [lifecycleButtons, method]);
   const liveLocationEnabled = useFeatureFlag("live_location_search");
   const { notifying, mergeStatuses, sendDirectRequest, clearPendingNotify } = useDonorRequests();
   const align = isRTL ? ("right" as const) : ("left" as const);
@@ -385,6 +396,34 @@ export default function GuidedSearch() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
+          {lifecycleButtons ? (
+            <View testID="gs-method-step" style={{ marginBottom: 18 }}>
+              {sectionHeader(t("lc2NewMethod"))}
+              {START_METHODS.map((m) => {
+                const on = m === method;
+                return (
+                  <Pressable
+                    key={m}
+                    testID={`gs-method-${m}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => chooseMethod(m)}
+                    style={{ borderWidth: on ? 2 : 1, borderColor: on ? d.teal : d.border, backgroundColor: d.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44, marginBottom: 8 }}
+                  >
+                    <Text style={{ ...textStyle("body"), fontFamily: F.sansSemi, color: d.ink, textAlign: align }}>
+                      {t(m === "simple" ? "lc2MethodSimple" : m === "streak" ? "lc2MethodStreak" : "lc2MethodAppointment")}
+                    </Text>
+                    <Text style={{ ...textStyle("bodySmall"), color: d.text2, textAlign: align }}>
+                      {t(m === "simple" ? "lc2MethodSimpleDesc" : m === "streak" ? "lc2MethodStreakDesc" : "lc2MethodAppointmentDesc")}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {method === "appointment" ? (
+                <Text style={{ ...textStyle("caption"), color: d.muted, textAlign: align }}>{t("lc2StartAppointmentNote")}</Text>
+              ) : null}
+            </View>
+          ) : null}
           <SectionLabel style={{ marginBottom: 12 }}>{t("gsChangeYourFilters")}</SectionLabel>
           {/* Compensation-based donors: off unless the seeker switches it on; applies to BOTH search paths. */}
           <View style={{ flexDirection: rowDir, alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>

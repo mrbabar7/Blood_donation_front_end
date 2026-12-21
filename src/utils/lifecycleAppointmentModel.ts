@@ -7,7 +7,6 @@ const DAY = 24 * H;
 const PKT = 5 * H;
 export const MIN_BEFORE_CUTOFF = 6 * H; // D-17, Q-APT-3
 export const CHOOSE_OPENS_BEFORE = 48 * H; // D-14
-export const MAX_APPT_UNITS = 20;
 
 /** The fixed times of a YYYY-MM-DD date in PKT (Q-APT-4), as epoch ms. */
 export function appointmentTimes(dateKey: string) {

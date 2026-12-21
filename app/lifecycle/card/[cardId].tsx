@@ -20,7 +20,7 @@ import { useAlert } from "../../../src/context/AlertContext";
 import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../../src/api/requests";
-import { addDonorOffer, buttonLabelKey, errorKey, isEndingAction, isStatementAction, needsConfirm, type LcCardView } from "../../../src/utils/lifecycleCardModel";
+import { addDonorOffer, buttonLabelKey, canEditRequest, errorKey, isEndingAction, isStatementAction, needsConfirm, type LcCardView } from "../../../src/utils/lifecycleCardModel";
 import { AppealSheet, CasePanel, StatementSheet, type PickedFile } from "../../../src/components/LifecycleCasePanels";
 import { setAddTarget } from "../../../src/utils/lifecycleAddTarget";
 import { guideScreenFor, guideSeenKey } from "../../../src/utils/lifecycleGuide";
@@ -222,6 +222,10 @@ export default function LifecycleCardScreen() {
         },
       ]
     : [];
+  // RL-77: the seeker can change the notes and the location while the card is live
+  if (card && canEditRequest(card)) {
+    extras.push({ key: "edit", labelKey: "lc2EditRequest", onPress: () => router.push({ pathname: "/lifecycle/edit/[cardId]", params: { cardId: card.id } } as any) });
+  }
   // Appointment: the seeker's card links to the appointment (timeline, date change, Units)
   if (card?.appointment?.requestId && card.role === "seeker") {
     const requestId = card.appointment.requestId;

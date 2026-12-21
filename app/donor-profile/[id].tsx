@@ -21,6 +21,7 @@ import KeyboardFormView from "../../src/components/KeyboardFormView";
 import { seekerApi } from "../../src/api/seeker";
 import { fetchRequestEngine, type RequestEngine } from "../../src/api/requests";
 import { getAddTarget } from "../../src/utils/lifecycleAddTarget";
+import { getStartMethod } from "../../src/utils/lifecycleStartMethod";
 import { addressApi, Address, AddressInput } from "../../src/api/address";
 import { miscApi } from "../../src/api/misc";
 import {
@@ -277,7 +278,14 @@ export default function DonorProfile() {
       const target = getAddTarget(donor.bloodType);
       router.push({
         pathname: "/lifecycle/new",
-        params: { donorId: id, donorName: donor.fullName ?? "", bloodGroup: donor.bloodType, ...(target ? { requestId: target.requestId } : {}) },
+        params: {
+          donorId: id,
+          donorName: donor.fullName ?? "",
+          bloodGroup: donor.bloodType,
+          ...(target ? { requestId: target.requestId } : {}),
+          // The method chosen in "Start a request" or Guided Search's method step
+          ...(!target && getStartMethod() ? { method: getStartMethod() as string } : {}),
+        },
       });
       return;
     }

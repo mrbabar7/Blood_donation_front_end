@@ -16,6 +16,7 @@ import {
   buttonLabelKey,
   campaignLine,
   appointmentUnitLine,
+  apptConfirmedNotes,
   chatLineKey,
   failureLabelKey,
   countdown,
@@ -26,7 +27,7 @@ import {
   primaryAction,
   type LcCardView,
 } from "../utils/lifecycleCardModel";
-import { shortDay } from "../utils/lifecycleCampaignModel";
+import { pktLabel, shortDay } from "../utils/lifecycleCampaignModel";
 
 type Props = {
   card: LcCardView;
@@ -189,6 +190,12 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
           {tr(next)}
         </AppText>
       ) : null}
+
+      {apptConfirmedNotes(card).map((n) => (
+        <AppText key={n.key} testID={`lc-appt-note-${n.key}`} variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
+          {n.time ? tr(n.key).replace("{time}", pktLabel(n.time)) : tr(n.key)}
+        </AppText>
+      ))}
 
       {card.notes ? (
         <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: d.border, borderRadius: 10, padding: 8 }}>

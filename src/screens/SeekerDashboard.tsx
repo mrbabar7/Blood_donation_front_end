@@ -32,6 +32,7 @@ import {
 } from "../components/DesignKit";
 import DonorRow from "../components/DonorRow";
 import { useLifecycleDiscovery } from "../hooks/useLifecycleDiscovery";
+import LifecycleStartRequest from "../components/LifecycleStartRequest";
 import { useLifecycleHome } from "../utils/lifecycleHomeStore";
 import {
   useAvailabilityNotify,
@@ -1401,6 +1402,8 @@ export default function SeekerDashboard() {
         {/* Order: address -> card (hero + stats) -> directories -> search donors -> donors list.
             Directories (with the Rescue shortcut that always travelled with them) live up here,
             OUTSIDE the donor list, so the donors below are one continuous, uninterrupted list. */}
+        {/* Start a request (new engine only): Simple, Streak, Appointment (board 03) */}
+        {lifecycleButtons ? <LifecycleStartRequest /> : null}
         <DirectoryGrid />
         <RescueEmergency />
 
@@ -1675,6 +1678,7 @@ export default function SeekerDashboard() {
         initial={filters}
         resultCount={totalDonorCount ?? donors.length}
         userId={user?.userId}
+        lifecycle={!!lifecycleButtons}
         onApply={(f) => {
           // A deliberate "Apply": search now, no debounce.
           dispatch(draftFiltersEdited(f));

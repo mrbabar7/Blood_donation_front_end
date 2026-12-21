@@ -19,9 +19,10 @@ import { apiError } from "../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../src/api/requests";
 import { errorKey, VALIDITY_CHOICES } from "../../src/utils/lifecycleCardModel";
 import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
+import { clearStartMethod } from "../../src/utils/lifecycleStartMethod";
 import { campaignDateChoices, MAX_UNITS, MIN_UNITS, shortDay } from "../../src/utils/lifecycleCampaignModel";
 import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
-import { appointmentDays, firstOpenDay, keyTimes, MAX_APPT_UNITS } from "../../src/utils/lifecycleAppointmentModel";
+import { appointmentDays, firstOpenDay, keyTimes } from "../../src/utils/lifecycleAppointmentModel";
 import { pktLabel } from "../../src/utils/lifecycleCampaignModel";
 
 export default function NewLifecycleRequest() {
@@ -108,6 +109,7 @@ export default function NewLifecycleRequest() {
         key.current,
       );
       key.current = null;
+      clearStartMethod();
       const requestId = res.data.request.id;
       router.replace({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId } });
       // Some chosen donors could not be asked (e.g. they just took another request)
@@ -142,6 +144,7 @@ export default function NewLifecycleRequest() {
         key.current,
       );
       key.current = null;
+      clearStartMethod();
       if (apptUnits > 1) router.replace({ pathname: "/lifecycle/appointment/[requestId]", params: { requestId: res.data.request.id } } as any);
       else router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
       if (res.data.skipped?.length) alert(t("lc2StreakSkippedTitle"), t("lc2ApptSkippedBody").replace("{n}", String(res.data.skipped.length)));
@@ -180,6 +183,7 @@ export default function NewLifecycleRequest() {
         key.current,
       );
       key.current = null;
+      clearStartMethod();
       router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
     } catch (err: any) {
       if (!err?.response?.status) {
@@ -312,7 +316,8 @@ export default function NewLifecycleRequest() {
               <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
                 <Stepper testID="lc-appt-units-minus" icon="-" disabled={apptUnits <= 1} onPress={() => setApptUnits((n) => Math.max(1, n - 1))} />
                 <AppText testID="lc-appt-units" variant="h3" weight="semibold" style={{ color: d.ink, minWidth: 32, textAlign: "center" }}>{String(apptUnits)}</AppText>
-                <Stepper testID="lc-appt-units-plus" icon="+" disabled={apptUnits >= MAX_APPT_UNITS} onPress={() => setApptUnits((n) => Math.min(MAX_APPT_UNITS, n + 1))} />
+                {/* One or more Units: the approved specification sets no maximum */}
+                <Stepper testID="lc-appt-units-plus" icon="+" disabled={false} onPress={() => setApptUnits((n) => n + 1)} />
               </View>
               <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptUnitsHint")}</AppText>
             </Section>

@@ -281,3 +281,43 @@ test("every new failure, statement, outcome and appeal string exists in English 
   ];
   for (const k of keys) assert.ok(hasBoth(k), k);
 });
+
+// ---- The four remaining app items (owner approval 21 Dec 2026)
+const base = { role: "seeker", stage: "pending", final: null, holdReasons: [], allowedActions: [], notes: "Bed 7", requestEdit: { version: 3, addressId: "a1" } };
+const appt = { date: "2026-12-30", cutoff: "2026-12-29T19:00:00.000Z", chooseOpensAt: "2026-12-27T19:00:00.000Z", dateEnd: "2026-12-30T19:00:00.000Z", multiUnit: false };
+
+test("RL-77 edit: only the seeker of a live card; the body carries what changed and the version", () => {
+  assert.equal(m.canEditRequest(base), true);
+  assert.equal(m.canEditRequest({ ...base, role: "donor" }), false);
+  assert.equal(m.canEditRequest({ ...base, final: { status: "withdrawn", at: null, by: null } }), false);
+  assert.equal(m.canEditRequest({ ...base, requestEdit: null }), false);
+  assert.equal(m.editRequestBody(base, { notes: "Bed 7 ", addressId: "a1" }), null);
+  assert.deepEqual(m.editRequestBody(base, { notes: "Ward 2", addressId: "a1" }), { notes: "Ward 2", version: 3 });
+  assert.deepEqual(m.editRequestBody(base, { notes: "Bed 7", addressId: "a2" }), { addressId: "a2", version: 3 });
+  assert.deepEqual(m.editRequestBody(base, { notes: "", addressId: "a2" }), { notes: "", addressId: "a2", version: 3 });
+  for (const k of ["lc2EditRequest", "lc2EditHint", "lc2EditSave", "lc2EditSaving", "lc2EditSavedTitle", "lc2EditSavedBody", "lc2EditClosed"]) assert.ok(hasBoth(k), k);
+  const screen = read("app/lifecycle/card/[cardId].tsx");
+  assert.match(screen, /canEditRequest\(card\)/);
+  assert.match(screen, /\/lifecycle\/edit\/\[cardId\]/);
+  assert.match(read("app/lifecycle/edit/[cardId].tsx"), /requestsV2Api\.editRequest\(card\.requestId, body\)/);
+});
+
+test("Appointment, Arrangement Confirmed: the cutoff note for both; the donor's Donation Started by the date end", () => {
+  const c = { ...base, stage: "arrangement_confirmed", appointment: appt };
+  assert.deepEqual(m.apptConfirmedNotes(c), [{ key: "lc2ApptCutoffNoEffect" }]);
+  assert.deepEqual(m.apptConfirmedNotes({ ...c, role: "donor" }), [{ key: "lc2ApptCutoffNoEffect" }, { key: "lc2ApptStartBy", time: appt.dateEnd }]);
+  assert.deepEqual(m.apptConfirmedNotes({ ...c, stage: "accepted" }), []);
+  assert.deepEqual(m.apptConfirmedNotes({ ...c, appointment: null }), []);
+  assert.deepEqual(m.apptConfirmedNotes({ ...c, final: { status: "completed_seeker_confirmed", at: null, by: null } }), []);
+  assert.ok(hasBoth("lc2ApptCutoffNoEffect") && hasBoth("lc2ApptStartBy"));
+  assert.match(translations, /lc2ApptCutoffNoEffect: "The cutoff does not affect a confirmed arrangement\."/);
+});
+
+test("Start a request and Sort by Seekability are wired on the new engine only", () => {
+  const home = read("src/screens/SeekerDashboard.tsx");
+  assert.match(home, /lifecycleButtons \? <LifecycleStartRequest \/> : null/);
+  assert.match(home, /lifecycle=\{!!lifecycleButtons\}/);
+  assert.match(read("src/components/FilterSheet.tsx"), /\{lifecycle \? \(/);
+  assert.match(read("app/guided-search.tsx"), /gs-method-step/);
+  for (const k of ["lc2StartRequest", "lc2StartAppointmentNote", "lc2SortDistance", "lc2SortSeekability", "lc2SortSeekabilityHint"]) assert.ok(hasBoth(k), k);
+});

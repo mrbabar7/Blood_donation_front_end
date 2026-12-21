@@ -38,6 +38,8 @@ export type LcCardView = {
   /** Report a Problem is offered from Accepted onward (RL-95). */
   canReportProblem?: boolean;
   notes?: string;
+  /** RL-77: the request's version and chosen address, for the seeker's edit screen. */
+  requestEdit?: { version: number; addressId: string | null } | null;
   /** Donation Started · failure reported (G.6): who reported and whether it was answered. */
   failure?: { reportedBy: LcRole; reportedAt: string; byMe: boolean; answeredAt: string | null } | null;
   /** Needs Attention, the Admin outcome and appeals (G.7, G.8). */
@@ -280,6 +282,18 @@ export function apptPhase(a: { cutoff: string; dateEnd: string }, nowMs: number)
   return nowMs < Date.parse(a.dateEnd) ? "on_date" : "after";
 }
 
+/**
+ * Appointment, Arrangement Confirmed (I.3): both parties read that the cutoff does
+ * not affect a confirmed arrangement; the donor also reads when Donation Started
+ * must be tapped by (the date end, 24:00 PKT). `time` is the date end to format.
+ */
+export function apptConfirmedNotes(card: Pick<LcCardView, "role" | "stage" | "final" | "appointment">): { key: string; time?: string }[] {
+  if (!card.appointment || card.final || card.stage !== "arrangement_confirmed") return [];
+  const notes: { key: string; time?: string }[] = [{ key: "lc2ApptCutoffNoEffect" }];
+  if (card.role === "donor") notes.push({ key: "lc2ApptStartBy", time: card.appointment.dateEnd });
+  return notes;
+}
+
 /** Appointment card line: "Unit 2 of 3" on a multi-unit request. */
 export function appointmentUnitLine(card: LcCardView): { unit: number; total: number } | null {
   const a = card.appointment;
@@ -292,6 +306,30 @@ export function campaignLine(card: LcCardView): { unit: number; total: number } 
   const c = card.campaign;
   if (card.method !== "streak" || !c || !c.unitNumber) return null;
   return { unit: c.unitNumber, total: c.unitsTotal };
+}
+
+/**
+ * RL-77 "Edit notes and location": the seeker may change only the notes and the
+ * location (never the blood group) while the card is still live.
+ */
+export function canEditRequest(card: Pick<LcCardView, "role" | "final" | "requestEdit">): boolean {
+  return card.role === "seeker" && !card.final && !!card.requestEdit;
+}
+
+/**
+ * The PATCH body for an RL-77 edit: only what changed, with the request version the
+ * seeker saw. Null when nothing changed (Save stays disabled).
+ */
+export function editRequestBody(
+  card: Pick<LcCardView, "notes" | "requestEdit">,
+  draft: { notes: string; addressId: string | null },
+): { notes?: string; addressId?: string; version: number } | null {
+  if (!card.requestEdit) return null;
+  const body: { notes?: string; addressId?: string; version: number } = { version: card.requestEdit.version };
+  const notes = draft.notes.trim();
+  if (notes !== (card.notes ?? "").trim()) body.notes = notes;
+  if (draft.addressId && draft.addressId !== card.requestEdit.addressId) body.addressId = draft.addressId;
+  return body.notes === undefined && body.addressId === undefined ? null : body;
 }
 
 /** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
