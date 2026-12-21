@@ -18,7 +18,8 @@ import { useAlert } from "../../../src/context/AlertContext";
 import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../../src/api/requests";
-import { actionLabelKey, errorKey, isEndingAction, type LcCardView } from "../../../src/utils/lifecycleCardModel";
+import { actionLabelKey, addDonorOffer, errorKey, isEndingAction, needsConfirm, type LcCardView } from "../../../src/utils/lifecycleCardModel";
+import { setAddTarget } from "../../../src/utils/lifecycleAddTarget";
 
 export default function LifecycleCardScreen() {
   const { cardId } = useLocalSearchParams<{ cardId: string }>();
@@ -79,13 +80,34 @@ export default function LifecycleCardScreen() {
     }
   };
 
+  const CONFIRM_BODY: Record<string, string> = {
+    choose: "lc2ConfirmChoose",
+    release: "lc2ConfirmRelease",
+    cancel_selection: "lc2ConfirmCancelSelection",
+  };
   const onAction = (action: string) => {
-    if (!isEndingAction(action)) return send(action);
-    alert(tr(actionLabelKey(action)), undefined, [
+    if (!needsConfirm(action)) return send(action);
+    alert(tr(actionLabelKey(action)), CONFIRM_BODY[action] ? tr(CONFIRM_BODY[action]) : undefined, [
       { text: t("cancel"), style: "cancel" },
-      { text: tr(actionLabelKey(action)), style: "destructive", onPress: () => send(action) },
+      { text: tr(actionLabelKey(action)), style: isEndingAction(action) ? "destructive" : "default", onPress: () => send(action) },
     ]);
   };
+
+  // Add Another Donor for This Unit / Find Another Donor: the seeker picks a donor in
+  // the usual search; that donor's profile then adds the card to this request.
+  const offer = card ? addDonorOffer(card) : null;
+  const extras = card && offer
+    ? [
+        {
+          key: offer,
+          labelKey: offer === "find" ? "lc2FindAnotherDonor" : "lc2AddAnotherDonor",
+          onPress: () => {
+            setAddTarget(card.requestId, card.bloodGroup);
+            router.push("/guided-search");
+          },
+        },
+      ]
+    : [];
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
@@ -98,7 +120,7 @@ export default function LifecycleCardScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
         >
           {card ? (
-            <LifecycleRequestCard card={card} busyAction={busy} onAction={onAction} />
+            <LifecycleRequestCard card={card} busyAction={busy} onAction={onAction} extras={extras} />
           ) : failed ? (
             <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 40 }}>
               {t("lc2ErrRequestChanged")}

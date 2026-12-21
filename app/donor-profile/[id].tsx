@@ -20,6 +20,7 @@ import Skeleton from "../../src/components/Skeleton";
 import KeyboardFormView from "../../src/components/KeyboardFormView";
 import { seekerApi } from "../../src/api/seeker";
 import { fetchRequestEngine, type RequestEngine } from "../../src/api/requests";
+import { getAddTarget } from "../../src/utils/lifecycleAddTarget";
 import { addressApi, Address, AddressInput } from "../../src/api/address";
 import { miscApi } from "../../src/api/misc";
 import {
@@ -271,9 +272,12 @@ export default function DonorProfile() {
 
   const startSend = () => {
     if (engine === "v2" && donor) {
+      // Adding a donor to an existing request (Add / Find Another Donor), if the
+      // seeker came here from that request's card.
+      const target = getAddTarget(donor.bloodType);
       router.push({
         pathname: "/lifecycle/new",
-        params: { donorId: id, donorName: donor.fullName ?? "", bloodGroup: donor.bloodType },
+        params: { donorId: id, donorName: donor.fullName ?? "", bloodGroup: donor.bloodType, ...(target ? { requestId: target.requestId } : {}) },
       });
       return;
     }

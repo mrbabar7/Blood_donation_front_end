@@ -17,6 +17,7 @@ import {
   chatLineKey,
   countdown,
   disabledReasonKey,
+  formatLeft,
   isEndingAction,
   nextLineKey,
   primaryAction,
@@ -28,12 +29,16 @@ type Props = {
   /** The action being sent, if any: its button shows the busy state. */
   busyAction?: string | null;
   onAction: (action: string) => void | Promise<unknown>;
+  /** Navigation buttons under the actions, e.g. Find Another Donor. */
+  extras?: CardExtra[];
 };
 
 const LABEL_KEYS: Record<string, string> = {
   waiting_for_seeker_decision: "lc2LabelWaitingForSeekerDecision",
   committed_elsewhere: "lc2LabelCommittedElsewhere",
 };
+// Footer actions the card offers besides the server's (the screen handles them).
+export type CardExtra = { key: string; labelKey: string; onPress: () => void };
 
 // The countdown text updates once a minute.
 function useNow() {
@@ -45,7 +50,7 @@ function useNow() {
   return now;
 }
 
-export default function LifecycleRequestCard({ card, busyAction = null, onAction }: Props) {
+export default function LifecycleRequestCard({ card, busyAction = null, onAction, extras = [] }: Props) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
@@ -150,6 +155,13 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
             {`${tr(cd.whatKey)} ${cd.when} · ${t("lc2CdLeft").replace("{time}", cd.left)}`}
           </AppText>
         </View>
+      ) : card.paused ? (
+        <View style={{ flexDirection: row, alignItems: "center", gap: 6 }}>
+          <Icon name="pause-circle-outline" size={16} tone="secondary" />
+          <AppText variant="label" style={{ color: d.text2 }}>
+            {t("lc2Paused").replace("{time}", formatLeft(card.paused.remainingMs))}
+          </AppText>
+        </View>
       ) : !finalCard && !look.held && card.validity?.unlimited && card.stage === "pending" ? (
         <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>
           {t("lc2CdNoExpiry")}
@@ -198,6 +210,10 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
           })}
         </View>
       ) : null}
+
+      {extras.map((x) => (
+        <AppButton key={x.key} testID={`lc-extra-${x.key}`} label={tr(x.labelKey)} variant="outline" height={46} onPress={x.onPress} />
+      ))}
 
       {/* Footer: chat state */}
       <View style={{ flexDirection: row, alignItems: "center", gap: 6, borderTopWidth: 1, borderTopColor: d.divider, paddingTop: 8 }}>

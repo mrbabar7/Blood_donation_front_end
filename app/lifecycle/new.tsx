@@ -17,9 +17,10 @@ import { addressApi, type Address } from "../../src/api/address";
 import { apiError } from "../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../src/api/requests";
 import { errorKey, VALIDITY_CHOICES } from "../../src/utils/lifecycleCardModel";
+import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
 
 export default function NewLifecycleRequest() {
-  const params = useLocalSearchParams<{ donorId: string; donorName?: string; bloodGroup: string }>();
+  const params = useLocalSearchParams<{ donorId: string; donorName?: string; bloodGroup: string; requestId?: string }>();
   const router = useRouter();
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -34,6 +35,8 @@ export default function NewLifecycleRequest() {
   const [notes, setNotes] = useState("");
   const [sending, setSending] = useState(false);
   const key = useRef<string | null>(null);
+  // Add / Find Another Donor: the card joins the seeker's existing request (same Unit).
+  const [addTo, setAddTo] = useState<string | null>(params.requestId ? String(params.requestId) : null);
 
   useEffect(() => {
     addressApi
@@ -50,7 +53,28 @@ export default function NewLifecycleRequest() {
   const validityLabel = (c: (typeof VALIDITY_CHOICES)[number]) =>
     c.unlimited ? t("lc2ValidityUnlimited") : c.hours === 24 ? t("lc2Validity24h") : t("lc2ValidityDays").replace("{n}", String((c.hours ?? 0) / 24));
 
+  const submitAdd = async (requestId: string) => {
+    if (!key.current) key.current = newIdempotencyKey();
+    setSending(true);
+    try {
+      const res = await requestsV2Api.addDonor(requestId, String(params.donorId), key.current);
+      key.current = null;
+      clearAddTarget();
+      router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
+    } catch (err: any) {
+      if (!err?.response?.status) {
+        alert(t("errorTitle"), apiError(err).message);
+        return;
+      }
+      key.current = null;
+      alert(t("errorTitle"), tr(errorKey(lifecycleRefusal(err).code)));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const submit = async () => {
+    if (addTo) return submitAdd(addTo);
     if (!addressId) {
       alert(t("lc2ErrAddressRequired"));
       return;
@@ -87,11 +111,29 @@ export default function NewLifecycleRequest() {
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <AuthHeader title={t("lc2NewTitle")} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 18 }} keyboardShouldPersistTaps="handled">
+        {addTo ? (
+          <View style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
+            <AppText variant="body" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t("lc2AddingToRequest")}</AppText>
+            <AppButton
+              testID="lc-add-instead-new"
+              label={t("lc2SendAsNew")}
+              variant="outline"
+              height={44}
+              onPress={() => {
+                clearAddTarget();
+                setAddTo(null);
+              }}
+            />
+          </View>
+        ) : null}
+
+        {!addTo ? (
         <Section title={t("lc2NewMethod")}>
           <Choice testID="lc-method-simple" label={t("lc2MethodSimple")} desc={t("lc2MethodSimpleDesc")} selected />
           <Choice label={t("lc2MethodStreak")} desc={`${t("lc2MethodStreakDesc")} ${t("lc2MethodLater")}`} selected={false} disabled />
           <Choice label={t("lc2MethodAppointment")} desc={`${t("lc2MethodAppointmentDesc")} ${t("lc2MethodLater")}`} selected={false} disabled />
         </Section>
+        ) : null}
 
         <Section title={t("lc2Donor")}>
           <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
@@ -100,6 +142,8 @@ export default function NewLifecycleRequest() {
           </View>
         </Section>
 
+        {!addTo ? (
+        <>
         <Section title={t("lc2Validity")}>
           <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
             {VALIDITY_CHOICES.map((c) => {
@@ -149,6 +193,9 @@ export default function NewLifecycleRequest() {
             style={{ minHeight: 80, borderWidth: 1, borderColor: d.border, borderRadius: 14, padding: 12, color: d.ink, backgroundColor: d.surface, textAlign: align, textAlignVertical: "top" }}
           />
         </Section>
+
+        </>
+        ) : null}
 
         <View style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 }}>
           <AppText variant="label" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t("lc2WhatNext")}</AppText>

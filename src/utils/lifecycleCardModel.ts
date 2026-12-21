@@ -22,6 +22,8 @@ export type LcCardView = {
   holdReasons: string[];
   final: { status: string; at: string | null; by: string | null } | null;
   deadline: LcDeadline;
+  /** While held: the countdown time kept ("Paused · [time] kept"). */
+  paused?: { remainingMs: number } | null;
   validity: { hours: number | null; unlimited: boolean } | null;
   allowedActions: LcAction[];
   chatState: "open" | "read_only" | "none";
@@ -124,7 +126,10 @@ export function nextLineKey(card: LcCardView): string | null {
     if (card.role !== "seeker") return null;
     return ["rejected", "withdrawn", "expired", "released"].includes(card.final.status) ? "lc2NextFindAnother" : null;
   }
-  if (card.holdReasons.length) return null;
+  if (card.holdReasons.length) {
+    if (card.holdReasons.includes("donor_busy")) return card.role === "seeker" ? "lc2HeldDonorBusySeeker" : "lc2HeldDonorBusyDonor";
+    return "lc2HeldUnitArranged";
+  }
   const decision = card.label === "waiting_for_seeker_decision";
   if (card.stage === "pending") {
     if (decision) return card.role === "seeker" ? "lc2MovePendingDecision" : "lc2WaitSeekerDecides";
@@ -152,6 +157,7 @@ export function errorKey(code: string | undefined | null): string {
     "ADDRESS_REQUIRED",
     "INVALID_VALIDITY",
     "NOTES_TOO_LONG",
+    "UNIT_CLOSED",
   ];
   if (code && known.includes(code)) return `lc2Err${camel(code.toLowerCase())}`;
   return "lc2ErrRequestChanged";
@@ -163,3 +169,14 @@ export const VALIDITY_CHOICES: { key: string; hours: number | null; unlimited: b
   ...[2, 3, 4, 5, 6, 7].map((d) => ({ key: `${d}d`, hours: d * 24, unlimited: false })),
   { key: "unlimited", hours: null, unlimited: true },
 ];
+
+/** Actions confirmed before sending: everything that ends something, plus Release and Choose. */
+export const needsConfirm = (action: string) => ENDING.has(action) || action === "release" || action === "choose" || action === "cancel_selection";
+
+/** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
+export function addDonorOffer(card: LcCardView): "find" | "add" | null {
+  if (card.role !== "seeker" || card.method !== "simple") return null;
+  if (card.final) return nextLineKey(card) === "lc2NextFindAnother" ? "find" : null;
+  if (card.holdReasons.includes("donor_busy")) return "find";
+  return card.stage === "pending" || card.stage === "accepted" ? "add" : null;
+}

@@ -36,6 +36,9 @@ export const requestsV2Api = {
     apiClient.post<CardAnswer & { request: { id: string; unitId: string } }>("/v2/requests", body, keyed(key)),
   editRequest: (requestId: string, body: { notes?: string; addressId?: string; version?: number }) =>
     apiClient.patch(`/v2/requests/${requestId}`, body),
+  addDonor: (requestId: string, donorId: string, key: string) =>
+    apiClient.post<CardAnswer>(`/v2/requests/${requestId}/donors`, { donorId }, keyed(key)),
+  releaseAll: (key: string) => apiClient.post<{ success: boolean; released: string[] }>("/v2/donor/release-all", {}, keyed(key)),
   getCard: (cardId: string) => apiClient.get<CardAnswer>(`/v2/cards/${cardId}`),
   act: (cardId: string, action: string, body: { version: number; reason?: string }, key: string) =>
     apiClient.post<CardAnswer>(`/v2/cards/${cardId}/actions/${action}`, body, keyed(key)),

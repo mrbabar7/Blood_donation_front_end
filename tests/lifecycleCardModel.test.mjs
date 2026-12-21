@@ -145,3 +145,42 @@ test("wiring: the new flow opens only on the server's 'v2' answer; calls carry a
   assert.match(flow, /method: "simple"/);
   assert.doesNotMatch(flow, /bloodGroup: .*setBloodGroup/); // the blood group comes from the donor and is not edited
 });
+
+// ---------------------------------------------------------------- Step 4
+test("held cards: next line per hold and role; confirmations; Find / Add Another Donor offer", () => {
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: "accepted", holdReasons: ["donor_busy"] })), "lc2HeldDonorBusySeeker");
+  assert.equal(m.nextLineKey(card({ stage: "accepted", holdReasons: ["donor_busy"] })), "lc2HeldDonorBusyDonor");
+  assert.equal(m.nextLineKey(card({ stage: "accepted", holdReasons: ["unit_being_arranged"] })), "lc2HeldUnitArranged");
+  assert.equal(m.nextLineKey(card({ role: "seeker", holdReasons: ["donor_busy", "unit_being_arranged"] })), "lc2HeldDonorBusySeeker");
+  for (const a of ["choose", "release", "cancel_selection", "cant_help_now", "cancel_request", "no_longer_need"]) assert.equal(m.needsConfirm(a), true, a);
+  assert.equal(m.needsConfirm("accept"), false);
+  assert.equal(m.addDonorOffer(card({ role: "seeker" })), "add");
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: "accepted", holdReasons: ["donor_busy"] })), "find");
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "released" } })), "find");
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "cancelled_by_seeker" } })), null);
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: "seeker_selected" })), null);
+  assert.equal(m.addDonorOffer(card()), null); // donors never get it
+});
+
+test("add-donor target: fresh for 30 minutes and only for the same blood group", async () => {
+  const t = await import("../src/utils/lifecycleAddTarget.ts");
+  t.setAddTarget("req1", "O+", 1000);
+  assert.equal(t.getAddTarget("A+", 2000), null);
+  assert.equal(t.getAddTarget("O+", 2000).requestId, "req1");
+  assert.equal(t.getAddTarget("O+", 1000 + 31 * 60 * 1000), null); // expired and cleared
+  assert.equal(t.getAddTarget("O+", 2000), null);
+  t.setAddTarget("req2", "O+", 0);
+  t.clearAddTarget();
+  assert.equal(t.getAddTarget("O+", 1), null);
+});
+
+test("wiring: the donor profile adds to the request only through a fresh target; held time is shown", () => {
+  const profile = read("app/donor-profile/[id].tsx");
+  assert.match(profile, /const target = getAddTarget\(donor\.bloodType\)/);
+  const flow = read("app/lifecycle/new.tsx");
+  assert.match(flow, /requestsV2Api\.addDonor\(requestId/);
+  assert.match(flow, /clearAddTarget\(\)/);
+  const cardSrc = read("src/components/LifecycleRequestCard.tsx");
+  assert.match(cardSrc, /card\.paused \?/);
+  assert.match(read("src/api/requests.ts"), /\/v2\/donor\/release-all/);
+});
