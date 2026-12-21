@@ -1,4 +1,4 @@
-// Run with:  node --experimental-strip-types --import ./tests/mocks/chat/register.mjs --test tests/notificationRoutingCard.test.ts
+// Run with:  node --experimental-strip-types --import ./tests/mocks/chat/register.mjs --test tests/notificationRoutingCard.test.mjs
 // Phase 1 Step 7: new Request Lifecycle notifications open the card (Q-NOT-6, Q-NOT-7).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ test("a new-engine tap is queued as a card tap and opens the card screen", () =>
   assert.equal(enqueueNotificationTap({ engine: "v2", cardId: CARD, event: "rem_t3", notificationId: NOTE }, "inbox"), true);
   const tap = takeNextNotificationTap();
   assert.equal(tap?.kind, "card");
-  assert.deepEqual((tap as any).card, { cardId: CARD, notificationId: NOTE });
+  assert.deepEqual(tap.card, { cardId: CARD, notificationId: NOTE });
   assert.deepEqual(cardTarget(CARD), { pathname: "/lifecycle/card/[cardId]", params: { cardId: CARD } });
 });
 
