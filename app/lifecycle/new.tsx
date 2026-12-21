@@ -1,7 +1,8 @@
 // New request: method and details (board 07). Opened from a donor's profile only
 // while the server says the new engine is on (fetchRequestEngine). Simple asks one
 // donor; Streak opens a campaign of 2-20 Units with the profile donor first and
-// suggested donors for the rest (C2 p.20). Appointment stays disabled until its phase.
+// suggested donors for the rest (C2 p.20). Appointment sets a date with one or more
+// Units (board 20, UI/UX I.1).
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -20,6 +21,8 @@ import { errorKey, VALIDITY_CHOICES } from "../../src/utils/lifecycleCardModel";
 import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
 import { campaignDateChoices, MAX_UNITS, MIN_UNITS, shortDay } from "../../src/utils/lifecycleCampaignModel";
 import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
+import { appointmentDays, firstOpenDay, keyTimes, MAX_APPT_UNITS } from "../../src/utils/lifecycleAppointmentModel";
+import { pktLabel } from "../../src/utils/lifecycleCampaignModel";
 
 export default function NewLifecycleRequest() {
   const params = useLocalSearchParams<{ donorId: string; donorName?: string; bloodGroup: string; requestId?: string; method?: string }>();
@@ -31,7 +34,14 @@ export default function NewLifecycleRequest() {
   const align = isRTL ? "right" : "left";
   const row = isRTL ? "row-reverse" : "row";
 
-  const [method, setMethod] = useState<"simple" | "streak">(params.method === "streak" ? "streak" : "simple");
+  const [method, setMethod] = useState<"simple" | "streak" | "appointment">(
+    params.method === "streak" ? "streak" : params.method === "appointment" ? "appointment" : "simple",
+  );
+  // Appointment: the date (PKT) and the Units (1 or more)
+  const [apptDays] = useState(() => appointmentDays(Date.now(), 28));
+  const [apptDate, setApptDate] = useState<string | null>(() => firstOpenDay(Date.now()));
+  const [tooSoonDay, setTooSoonDay] = useState<string | null>(null);
+  const [apptUnits, setApptUnits] = useState(1);
   const [validity, setValidity] = useState(VALIDITY_CHOICES[0]);
   // Streak: number of Units, Campaign Deadline date (null = 24 hours) and the other donors
   const [units, setUnits] = useState(MIN_UNITS);
@@ -114,6 +124,39 @@ export default function NewLifecycleRequest() {
     }
   };
 
+  const submitAppointment = async () => {
+    if (!apptDate) return;
+    if (!key.current) key.current = newIdempotencyKey();
+    setSending(true);
+    try {
+      const res = await requestsV2Api.createAppointment(
+        {
+          method: "appointment",
+          bloodGroup: String(params.bloodGroup),
+          date: apptDate,
+          units: apptUnits,
+          donorIds: [String(params.donorId), ...others].slice(0, apptUnits),
+          notes: notes.trim(),
+          addressId: addressId ?? undefined,
+        },
+        key.current,
+      );
+      key.current = null;
+      if (apptUnits > 1) router.replace({ pathname: "/lifecycle/appointment/[requestId]", params: { requestId: res.data.request.id } } as any);
+      else router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
+      if (res.data.skipped?.length) alert(t("lc2StreakSkippedTitle"), t("lc2ApptSkippedBody").replace("{n}", String(res.data.skipped.length)));
+    } catch (err: any) {
+      if (!err?.response?.status) {
+        alert(t("errorTitle"), apiError(err).message);
+        return;
+      }
+      key.current = null;
+      alert(t("errorTitle"), tr(errorKey(lifecycleRefusal(err).code)));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const submit = async () => {
     if (addTo) return submitAdd(addTo);
     if (!addressId) {
@@ -121,6 +164,7 @@ export default function NewLifecycleRequest() {
       return;
     }
     if (method === "streak") return submitStreak();
+    if (method === "appointment") return submitAppointment();
     if (!key.current) key.current = newIdempotencyKey();
     setSending(true);
     try {
@@ -173,7 +217,7 @@ export default function NewLifecycleRequest() {
         <Section title={t("lc2NewMethod")}>
           <Choice testID="lc-method-simple" label={t("lc2MethodSimple")} desc={t("lc2MethodSimpleDesc")} selected={method === "simple"} onPress={() => setMethod("simple")} />
           <Choice testID="lc-method-streak" label={t("lc2MethodStreak")} desc={t("lc2MethodStreakDesc")} selected={method === "streak"} onPress={() => setMethod("streak")} />
-          <Choice label={t("lc2MethodAppointment")} desc={`${t("lc2MethodAppointmentDesc")} ${t("lc2MethodLater")}`} selected={false} disabled />
+          <Choice testID="lc-method-appointment" label={t("lc2MethodAppointment")} desc={t("lc2MethodAppointmentDesc")} selected={method === "appointment"} onPress={() => setMethod("appointment")} />
         </Section>
         ) : null}
 
@@ -225,6 +269,78 @@ export default function NewLifecycleRequest() {
               />
               <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2OtherDonorsHint")}</AppText>
             </Section>
+          </>
+        ) : null}
+
+        {!addTo && method === "appointment" ? (
+          <>
+            <Section title={t("lc2ApptDate")}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
+                {apptDays.map((day) => {
+                  const on = day.key === apptDate;
+                  return (
+                    <Pressable
+                      key={day.key}
+                      testID={`lc-appt-day-${day.key}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on, disabled: day.past }}
+                      disabled={day.past}
+                      onPress={() => {
+                        if (day.tooSoon) {
+                          setTooSoonDay(day.key);
+                          return;
+                        }
+                        setTooSoonDay(null);
+                        setApptDate(day.key);
+                      }}
+                      style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : day.past || day.tooSoon ? d.segment : d.surface, opacity: day.past ? 0.45 : 1 }}
+                    >
+                      <AppText variant="label" weight={on ? "semibold" : "regular"} style={{ color: on ? d.teal : d.ink, textDecorationLine: day.past ? "line-through" : "none" }}>{shortDay(day.key)}</AppText>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              {tooSoonDay ? (
+                <View testID="lc-appt-too-soon" style={{ backgroundColor: d.warnBg, borderColor: d.warnBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
+                  <AppText variant="bodySmall" style={{ color: d.warnText, textAlign: align }}>{t("lc2ApptTooSoon").replace("{date}", shortDay(tooSoonDay))}</AppText>
+                  <AppButton testID="lc-appt-use-simple" label={t("lc2ApptUseSimple")} variant="outline" height={40} onPress={() => { setTooSoonDay(null); setMethod("simple"); }} />
+                </View>
+              ) : null}
+              <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptNoSlot")}</AppText>
+            </Section>
+            <Section title={t("lc2Units")}>
+              <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
+                <Stepper testID="lc-appt-units-minus" icon="-" disabled={apptUnits <= 1} onPress={() => setApptUnits((n) => Math.max(1, n - 1))} />
+                <AppText testID="lc-appt-units" variant="h3" weight="semibold" style={{ color: d.ink, minWidth: 32, textAlign: "center" }}>{String(apptUnits)}</AppText>
+                <Stepper testID="lc-appt-units-plus" icon="+" disabled={apptUnits >= MAX_APPT_UNITS} onPress={() => setApptUnits((n) => Math.min(MAX_APPT_UNITS, n + 1))} />
+              </View>
+              <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptUnitsHint")}</AppText>
+            </Section>
+            {apptDate ? (
+              <View testID="lc-appt-key-times" style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 }}>
+                <AppText variant="label" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptKeyTimes")}</AppText>
+                <AppText variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptFromSending")}</AppText>
+                {keyTimes(apptDate).map((k) => (
+                  <AppText key={k.key} variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>
+                    {tr(k.key).replace("{when}", pktLabel(new Date(k.at).toISOString()))}
+                  </AppText>
+                ))}
+                <AppText variant="caption" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptChangeDateHint")}</AppText>
+              </View>
+            ) : null}
+            {apptUnits > 1 ? (
+              <Section title={t("lc2OtherDonors").replace("{n}", String(apptUnits - 1))}>
+                <LifecycleDonorPicker
+                  mode="multi"
+                  count={apptUnits - 1}
+                  bloodGroup={String(params.bloodGroup)}
+                  city={addresses.find((a) => a._id === addressId)?.city}
+                  exclude={[String(params.donorId)]}
+                  onChange={setOthers}
+                />
+                <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2OtherDonorsHint")}</AppText>
+              </Section>
+            ) : null}
           </>
         ) : null}
 

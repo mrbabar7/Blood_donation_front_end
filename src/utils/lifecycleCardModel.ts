@@ -44,9 +44,22 @@ export type LcCardView = {
   case?: LcCaseInfo | null;
   /** Streak: "Unit n of N · campaign", the CD and the campaign status (E, G.5, H). */
   campaign?: LcCardCampaign | null;
+  /** Appointment: the date and its fixed PKT times (I.1 to I.4); "Unit n of N" when multi-unit. */
+  appointment?: LcCardAppointment | null;
   seeker: { id: string; name: string; phone: string };
   location: { province: string; city: string; addressLine: string };
   donor: { id: string; name?: string; bloodType?: string; phone?: string };
+};
+
+export type LcCardAppointment = {
+  date: string;
+  cutoff: string;
+  chooseOpensAt: string;
+  dateEnd: string;
+  multiUnit: boolean;
+  requestId?: string;
+  unitNumber?: number | null;
+  unitsTotal?: number;
 };
 
 export type LcCardCampaign = {
@@ -111,6 +124,10 @@ const WHAT: Record<string, { seeker: string; donor: string }> = {
   // Streak: a Pending card shows the shared Campaign Deadline; frozen cards the decision
   cd: { seeker: "lc2CdCampaignDeadline", donor: "lc2CdCampaignDeadline" },
   campaign_decision: { seeker: "lc2CdCampaignDecisionDue", donor: "lc2CdCampaignDecisionDue" },
+  // Appointment (I.3): T4, "Choose opens", then the cutoff where choosing closes
+  t4: { seeker: "lc2CdValidUntil", donor: "lc2CdRespondBy" },
+  choose_opens: { seeker: "lc2CdChooseOpens", donor: "lc2CdChooseOpens" },
+  cutoff: { seeker: "lc2CdChoosingCloses", donor: "lc2CdChoosingCloses" },
 };
 
 /** "2d 4h", "7h 20m", "45m", "<1m". */
@@ -166,11 +183,15 @@ export function nextLineKey(card: LcCardView): string | null {
       return card.role === "seeker" ? "lc2NextThanks" : "lc2NextRestDonor";
     }
     if (card.role !== "seeker") return null;
+    if (card.final.status === "appointment_date_passed") return "lc2NextApptDatePassed";
+    if (card.final.status === "appointment_window_closed") return "lc2NextApptNewRequest";
     return ["rejected", "withdrawn", "expired", "released", "arrangement_cancelled", "confirmation_time_ended", "donation_not_started", "donation_not_completed", "closed_unverified"].includes(card.final.status)
       ? "lc2NextFindAnother"
       : null;
   }
   if (card.holdReasons.length) {
+    // Appointment held at the cutoff (N-9): stays held until it clears or the date ends
+    if (card.appointment && apptPhase(card.appointment, Date.now()) !== "before") return "lc2ApptHeldAfterCutoff";
     if (card.holdReasons.includes("donor_busy")) return card.role === "seeker" ? "lc2HeldDonorBusySeeker" : "lc2HeldDonorBusyDonor";
     return "lc2HeldUnitArranged";
   }
@@ -232,6 +253,11 @@ export function errorKey(code: string | undefined | null): string {
     "TOO_MANY_DONORS",
     "DONOR_REQUIRED",
     "MAX_UNITS",
+    // Appointment (FD 10)
+    "INVALID_APPOINTMENT_DATE",
+    "APPOINTMENT_TOO_SOON",
+    "APPOINTMENT_ACCEPTED",
+    "UNIT_REQUIRED",
   ];
   if (code && known.includes(code)) return `lc2Err${camel(code.toLowerCase())}`;
   return "lc2ErrRequestChanged";
@@ -248,6 +274,19 @@ export const VALIDITY_CHOICES: { key: string; hours: number | null; unlimited: b
 const CONFIRMED = new Set(["release", "choose", "cancel_selection", "confirm_arrangement", "donation_started", "mark_complete", "i_have_donated"]);
 export const needsConfirm = (action: string) => ENDING.has(action) || CONFIRMED.has(action);
 
+/** Where an appointment is now: before the cutoff, on the date, or after the date. */
+export function apptPhase(a: { cutoff: string; dateEnd: string }, nowMs: number): "before" | "on_date" | "after" {
+  if (nowMs < Date.parse(a.cutoff)) return "before";
+  return nowMs < Date.parse(a.dateEnd) ? "on_date" : "after";
+}
+
+/** Appointment card line: "Unit 2 of 3" on a multi-unit request. */
+export function appointmentUnitLine(card: LcCardView): { unit: number; total: number } | null {
+  const a = card.appointment;
+  if (card.method !== "appointment" || !a || !a.multiUnit || !a.unitNumber || !a.unitsTotal) return null;
+  return { unit: a.unitNumber, total: a.unitsTotal };
+}
+
 /** Streak card line: "Unit 2 of 5 · Campaign" (E, G.5). Null for other methods. */
 export function campaignLine(card: LcCardView): { unit: number; total: number } | null {
   const c = card.campaign;
@@ -257,7 +296,13 @@ export function campaignLine(card: LcCardView): { unit: number; total: number } 
 
 /** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
 export function addDonorOffer(card: LcCardView): "find" | "add" | null {
-  if (card.role !== "seeker" || card.method !== "simple") return null;
+  if (card.role !== "seeker") return null;
+  // Single-unit Appointment takes several candidates as Simple does (Q-APT-6), not within
+  // 6h of the cutoff (Q-APT-3); a multi-unit one refills Units from the appointment screen.
+  if (card.method === "appointment") {
+    const a = card.appointment;
+    if (!a || a.multiUnit || Date.parse(a.cutoff) - Date.now() <= 6 * 3600 * 1000) return null;
+  } else if (card.method !== "simple") return null;
   if (card.final) return nextLineKey(card) === "lc2NextFindAnother" ? "find" : null;
   if (card.holdReasons.includes("donor_busy")) return "find";
   return card.stage === "pending" || card.stage === "accepted" ? "add" : null;

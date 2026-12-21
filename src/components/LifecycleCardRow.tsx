@@ -10,7 +10,7 @@ import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
-import { actionLabelKey, campaignLine, countdown, formatLeft, nextLineKey, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
+import { actionLabelKey, appointmentUnitLine, campaignLine, countdown, formatLeft, nextLineKey, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
 import { shortName } from "../utils/lifecycleListModel";
 
 function useNow() {
@@ -80,6 +80,11 @@ export default function LifecycleCardRow({
           <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>
             {shortName(other) || tr(card.role === "seeker" ? "lc2Donor" : "lc2RequestCard")}
           </AppText>
+          {appointmentUnitLine(card) ? (
+            <AppText variant="caption" style={{ color: d.text2, textAlign: align }} numberOfLines={1}>
+              {tr("lc2UnitOfN").replace("{n}", String(appointmentUnitLine(card)!.unit)).replace("{total}", String(appointmentUnitLine(card)!.total))}
+            </AppText>
+          ) : null}
           {campaignLine(card) ? (
             <AppText variant="caption" style={{ color: d.text2, textAlign: align }} numberOfLines={1}>
               {tr("lc2UnitOfNCampaign").replace("{n}", String(campaignLine(card)!.unit)).replace("{total}", String(campaignLine(card)!.total))}

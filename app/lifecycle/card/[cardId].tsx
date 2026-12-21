@@ -222,6 +222,11 @@ export default function LifecycleCardScreen() {
         },
       ]
     : [];
+  // Appointment with several Units: the seeker's card links to the appointment (I.3)
+  if (card?.appointment?.multiUnit && card.appointment.requestId && card.role === "seeker") {
+    const requestId = card.appointment.requestId;
+    extras.push({ key: "appointment", labelKey: "lc2OpenAppointment", onPress: () => router.push({ pathname: "/lifecycle/appointment/[requestId]", params: { requestId } } as any) });
+  }
   // Streak: the seeker's card links back to its campaign (H.2)
   if (card?.campaign && card.role === "seeker") {
     const requestId = card.campaign.requestId;

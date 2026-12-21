@@ -15,6 +15,7 @@ import { presentCard, stageNameKey, type LcCardState } from "../utils/lifecycleP
 import {
   buttonLabelKey,
   campaignLine,
+  appointmentUnitLine,
   chatLineKey,
   failureLabelKey,
   countdown,
@@ -25,6 +26,7 @@ import {
   primaryAction,
   type LcCardView,
 } from "../utils/lifecycleCardModel";
+import { shortDay } from "../utils/lifecycleCampaignModel";
 
 type Props = {
   card: LcCardView;
@@ -108,6 +110,11 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
           {campaignLine(card)
             ? ` · ${tr("lc2UnitOfN").replace("{n}", String(campaignLine(card)!.unit)).replace("{total}", String(campaignLine(card)!.total))}`
             : ""}
+          {appointmentUnitLine(card)
+            ? ` · ${tr("lc2UnitOfN").replace("{n}", String(appointmentUnitLine(card)!.unit)).replace("{total}", String(appointmentUnitLine(card)!.total))}`
+            : ""}
+          {/* Appointment cards add the date (G.5) */}
+          {card.appointment ? ` · ${shortDay(card.appointment.date)}` : ""}
         </AppText>
       </View>
 

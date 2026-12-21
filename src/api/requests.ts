@@ -150,7 +150,42 @@ export type LcSuggestedDonor = {
 export type CreateStreakBody = { method: "streak"; bloodGroup: string; units: number; date?: string | null; donorIds: string[]; notes?: string; addressId?: string };
 type CampaignAnswer = { success: boolean; campaign: LcCampaign; renewed?: number; addedUnitIds?: string[]; removedUnitIds?: string[] };
 
+// ------------------------------------------------------------------ Appointment (FD 10; I)
+export type LcAppointmentUnit = {
+  id: string;
+  number: number;
+  state: "filled" | "in_progress" | "open";
+  cards: LcCardView[];
+  attempts: LcCampaignUnit["attempts"];
+};
+export type LcAppointment = {
+  id: string;
+  method: "appointment";
+  bloodGroup: string;
+  date: string;
+  cutoff: string;
+  chooseOpensAt: string;
+  dateEnd: string;
+  multiUnit: boolean;
+  unitsTotal: number;
+  counts: { completed: number; in_progress: number; open: number };
+  location: { city: string; province: string } | null;
+  notes: string;
+  createdAt: string | null;
+  units: LcAppointmentUnit[];
+  version: number;
+  allowed: { changeDate: boolean; changeDateReason: string | null; findAnother: boolean; findAnotherReason: string | null };
+};
+export type CreateAppointmentBody = { method: "appointment"; bloodGroup: string; date: string; units: number; donorIds: string[]; notes?: string; addressId?: string };
+
 export const requestsV2Api = {
+  createAppointment: (body: CreateAppointmentBody, key: string) =>
+    apiClient.post<{ success: boolean; request: { id: string }; card: LcCardView; sent: string[]; skipped: { donorId: string; code: string }[]; appointment: LcAppointment }>("/v2/requests", body, keyed(key)),
+  getAppointment: (requestId: string) => apiClient.get<{ success: boolean; appointment: LcAppointment }>(`/v2/appointments/${requestId}`),
+  changeAppointmentDate: (requestId: string, date: string, version: number, key: string) =>
+    apiClient.post<{ success: boolean; appointment: LcAppointment }>(`/v2/appointments/${requestId}/date`, { date, version }, keyed(key)),
+  findAppointmentDonor: (requestId: string, unitId: string, donorId: string, key: string) =>
+    apiClient.post<CardAnswer>(`/v2/appointments/${requestId}/units/${unitId}/donor`, { donorId }, keyed(key)),
   createStreak: (body: CreateStreakBody, key: string) =>
     apiClient.post<{ success: boolean; request: { id: string }; sent: string[]; skipped: { donorId: string; code: string }[]; campaign: LcCampaign }>("/v2/requests", body, keyed(key)),
   getCampaign: (requestId: string) => apiClient.get<CampaignAnswer>(`/v2/campaigns/${requestId}`),
