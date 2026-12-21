@@ -160,7 +160,35 @@ export type ChatNotificationTap = {
   source: TapSource;
 };
 
-export type AnyNotificationTap = NotificationTap | ChatNotificationTap;
+// --- New Request Lifecycle cards (engine "v2") --------------------------------
+// Push and In-App rows of the new engine carry `{ engine: "v2", cardId }` and
+// open the card itself; an ended card opens its history view on the same
+// screen (Q-NOT-6, Q-NOT-7). The server decides which side the user is on.
+
+export type CardRoutingPayload = { cardId: string; notificationId?: string };
+
+export type CardNotificationTap = {
+  kind: "card";
+  card: CardRoutingPayload;
+  source: TapSource;
+};
+
+export type AnyNotificationTap = NotificationTap | ChatNotificationTap | CardNotificationTap;
+
+export function parseCardNotificationPayload(raw: any): CardRoutingPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  if (str(raw.engine) !== "v2") return null;
+  const params = parseParams(raw.params);
+  const cardId = str(raw.cardId || params.cardId);
+  if (!OBJECT_ID.test(cardId)) return null;
+  const notificationId = str(raw.notificationId);
+  return { cardId, ...(OBJECT_ID.test(notificationId) ? { notificationId } : {}) };
+}
+
+export const cardTarget = (cardId: string): RouteTarget => ({
+  pathname: "/lifecycle/card/[cardId]",
+  params: { cardId },
+});
 
 const CHAT_TYPES = new Set(["chat", "chat_message"]);
 
@@ -243,10 +271,25 @@ export function enqueueChatTap(raw: any, source: TapSource): boolean {
   return true;
 }
 
+export function enqueueCardTap(raw: any, source: TapSource): boolean {
+  const card = parseCardNotificationPayload(raw);
+  if (!card) return false;
+  const key = card.notificationId || `card:${card.cardId}:${str(raw?.event)}`;
+  const now = Date.now();
+  const last = recentlySeen.get(key);
+  if (last !== undefined && now - last < DUPLICATE_WINDOW_MS) return true;
+  recentlySeen.set(key, now);
+  pending.push({ kind: "card", card, source });
+  listeners.forEach((l) => l());
+  return true;
+}
+
 export function enqueueNotificationTap(
   raw: any,
   source: TapSource,
 ): boolean {
+  // New-engine cards first: their payloads never carry the legacy routing fields.
+  if (enqueueCardTap(raw, source)) return true;
   const payload = parseNotificationPayload(raw);
   if (!payload) return false;
 

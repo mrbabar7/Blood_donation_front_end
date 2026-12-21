@@ -15,6 +15,7 @@ import {
   NotificationTap,
   chatAccessOutcome,
   chatTarget,
+  cardTarget,
   chatsListTarget,
   isLaunchSettled,
   RequestContext,
@@ -113,6 +114,18 @@ export default function NotificationRouter() {
     async (anyTap: AnyNotificationTap) => {
       if (anyTap.kind === "chat") {
         await handleChat(anyTap);
+        return;
+      }
+      if (anyTap.kind === "card") {
+        // New Request Lifecycle: open the card; the card screen loads it fresh and
+        // shows the history view once it has ended (or a message if it's gone).
+        const { card } = anyTap;
+        rememberHandledNotification(card.notificationId);
+        if (card.notificationId) markRead(card.notificationId);
+        const target = cardTarget(card.cardId);
+        const path = pathRef.current || "";
+        if (path.startsWith("/lifecycle/card/")) live.current.router.replace(target as any);
+        else live.current.router.push(target as any);
         return;
       }
       const tap = anyTap as NotificationTap;
