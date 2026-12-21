@@ -31,9 +31,13 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const [releasing, setReleasing] = useState(false);
   const releaseKey = useRef<string | null>(null);
 
+  // While the switch is off the dock checks the engine on focus only, so legacy
+  // users add no background traffic.
+  const isV2 = useRef(false);
   const load = useCallback(async () => {
     try {
-      if ((await fetchRequestEngine()) !== "v2") {
+      isV2.current = (await fetchRequestEngine()) === "v2";
+      if (!isV2.current) {
         setSummary(null);
         return;
       }
@@ -47,7 +51,9 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   useFocusEffect(
     useCallback(() => {
       load();
-      const id = setInterval(load, REFRESH_MS);
+      const id = setInterval(() => {
+        if (isV2.current) load();
+      }, REFRESH_MS);
       return () => clearInterval(id);
     }, [load]),
   );
