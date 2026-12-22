@@ -294,6 +294,11 @@ function DashboardScreen() {
           </>
         )}
 
+        <View style={[styles.links, { flexDirection: rowDir }]}>
+          <SmallButton label={t("teamTitle")} icon="groups" onPress={openTeam} height={36} />
+          <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
+        </View>
+
         <View style={[styles.tiles, { flexDirection: rowDir }]}>
           {dash.reservations && <Tile label={t("tilePending")} value={dash.reservations.pending} tone={dash.reservations.pending ? d.red : undefined} sub={dash.reservations.oldestPendingAt ? t("oldestTemplate", { ago: ago(dash.reservations.oldestPendingAt) }) : undefined} />}
           {dash.reservations && <Tile label={t("tileConfirmedToday")} value={dash.reservations.confirmedToday} sub={dash.reservations.declinedToday ? t("declinedTemplate", { n: dash.reservations.declinedToday }) : undefined} />}
@@ -488,6 +493,7 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
   alertRow: { alignItems: "center", gap: 10, paddingVertical: 12 },
   tiles: { flexWrap: "wrap", gap: 10, marginBottom: 12 },
+  links: { flexWrap: "wrap", gap: 8, marginBottom: 12 },
   tileWrap: { flexGrow: 1, flexBasis: "45%" },
   tile: { padding: 14, flex: 1 },
   tileValue: { ...textStyle("h2") },

@@ -55,12 +55,12 @@ export function requestMeta(status: string, youAreNewOwner = false): RequestMeta
 
 export const isOpenRequest = (status: string) => ["draft", "awaiting_acceptance", "submitted"].includes(status);
 
-export function requestTypeKey(type: string): "reqTypeRenewal" | "reqTypeTransfer" {
-  return type === "ownership_transfer" ? "reqTypeTransfer" : "reqTypeRenewal";
+export function requestTypeKey(type: string): "reqTypeRenewal" | "reqTypeTransfer" | "reqTypeNewBranch" {
+  return type === "ownership_transfer" ? "reqTypeTransfer" : type === "new_branch" ? "reqTypeNewBranch" : "reqTypeRenewal";
 }
 
 export const FILE_LABEL_KEY = {
-  licence: "fileRenewedLicence",
+  licence: "fileLicenceCopy",
   cnic_front: "fileCnicFront",
   cnic_back: "fileCnicBack",
   ownership_document: "fileOwnershipDocument",
@@ -77,7 +77,8 @@ export function requestActions(
   const none = { edit: false, submit: false, cancel: false, accept: false, decline: false, uploadAsTarget: false };
   if (!r) return none;
   const target = !!r.youAreNewOwner;
-  const renewalDraft = r.type === "licence_renewal" && r.status === "draft";
+  // A new branch is prepared like a renewal; `canRenew` then means branch.manage.
+  const renewalDraft = (r.type === "licence_renewal" || r.type === "new_branch") && r.status === "draft";
   const transferWaiting = r.type === "ownership_transfer" && r.status === "awaiting_acceptance";
   return {
     edit: renewalDraft && !!viewer.canRenew,
@@ -143,7 +144,7 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
 } {
   const d = a.data ?? {};
   const name = a.actorName || "";
-  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "" };
+  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? "" };
   const KEYS: Record<string, string> = {
     reservation_received: "actReservationReceived",
     reservation_confirmed: "actReservationConfirmed",
@@ -166,6 +167,19 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     ownership_transfer_approved: "actTransferApproved",
     ownership_transfer_rejected: "actTransferRejected",
     ownership_transfer_cancelled: "actTransferCancelled",
+    member_invited: "actMemberInvited",
+    member_joined: "actMemberJoined",
+    invitation_declined: "actInvitationDeclined",
+    member_changed: "actMemberChanged",
+    member_removed: "actMemberRemoved",
+    member_left_self: "actMemberLeftSelf",
+    new_branch_started: "actNewBranchStarted",
+    new_branch_submitted: "actNewBranchSubmitted",
+    new_branch_approved: "actNewBranchApproved",
+    new_branch_rejected: "actNewBranchRejected",
+    new_branch_cancelled: "actNewBranchCancelled",
+    branch_updated: "actBranchUpdated",
+    branch_closed: "actBranchClosed",
   };
   let key = KEYS[a.type] ?? "actOther";
   // Entries by a member read "Ali confirmed…"; without a name they read without one.
@@ -202,4 +216,79 @@ export function branchSummary(ids: string[] | null | undefined, branches: { id: 
   if (!ids || ids.length === 0) return allLabel;
   const names = ids.map((id) => branches.find((b) => b.id === id)?.name).filter(Boolean) as string[];
   return names.length ? names.join(", ") : allLabel;
+}
+
+// ---- branches (F5) ----------------------------------------------------------------------
+
+export type BranchForm = {
+  name: string;
+  phone: string;
+  province: string;
+  city: string;
+  fullAddress: string;
+  location: { latitude: number; longitude: number } | null;
+  open24h: boolean;
+  opensAt: string;
+  closesAt: string;
+  operatingDays: string[];
+};
+
+const clock = (m: number | null | undefined) =>
+  m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+function parseHHMM(text: string): number | null {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text ?? "");
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h > 23 || min > 59 ? null : h * 60 + min;
+}
+
+export function branchFormFrom(b: Partial<{
+  name: string; phone: string; province: string; city: string; fullAddress: string;
+  address: { province?: string; city?: string; fullAddress?: string };
+  location: { latitude: number; longitude: number } | null;
+  open24h: boolean; openMinutes: number | null; closeMinutes: number | null; operatingDays: string[];
+}> | null | undefined): BranchForm {
+  const x = b ?? {};
+  return {
+    name: x.name ?? "",
+    phone: x.phone ?? "",
+    province: x.province ?? x.address?.province ?? "Punjab",
+    city: x.city ?? x.address?.city ?? "",
+    fullAddress: x.fullAddress ?? x.address?.fullAddress ?? "",
+    location: x.location ?? null,
+    open24h: !!x.open24h,
+    opensAt: clock(x.openMinutes),
+    closesAt: clock(x.closeMinutes),
+    operatingDays: x.operatingDays ?? [],
+  };
+}
+
+/**
+ * The payload for the server from the form, and local errors (keyed like the server's)
+ * for times that can't be read. `fields` limits it to what the screen edits.
+ */
+export function branchPayload(f: BranchForm, fields: (keyof BranchForm)[]): { payload: Record<string, unknown>; errors: Record<string, string> } {
+  const payload: Record<string, unknown> = {};
+  const errors: Record<string, string> = {};
+  for (const k of fields) {
+    if (k === "opensAt" || k === "closesAt") continue;
+    if (k === "open24h") payload.open24h = f.open24h;
+    else payload[k] = typeof f[k] === "string" ? (f[k] as string).trim() : f[k];
+  }
+  if (fields.includes("opensAt") && !f.open24h) {
+    const open = f.opensAt.trim() ? parseHHMM(f.opensAt) : null;
+    const close = f.closesAt.trim() ? parseHHMM(f.closesAt) : null;
+    if (f.opensAt.trim() && open === null) errors.openMinutes = "invalidTime";
+    if (f.closesAt.trim() && close === null) errors.closeMinutes = "invalidTime";
+    payload.openMinutes = open;
+    payload.closeMinutes = close;
+  }
+  return { payload, errors };
+}
+
+/** "09:00 to 21:00", or "" when either is missing. */
+export function formatClockRange(open: number | null | undefined, close: number | null | undefined): string {
+  return open == null || close == null ? "" : `${clock(open)} to ${clock(close)}`;
 }

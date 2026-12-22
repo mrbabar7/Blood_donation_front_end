@@ -134,7 +134,7 @@ export type WorkspaceOrganization = {
   mainBranch: { id: string; name: string; licence: { number: string; expiryDate: string } } | null;
 };
 
-export type RequestType = "licence_renewal" | "ownership_transfer";
+export type RequestType = "licence_renewal" | "ownership_transfer" | "new_branch";
 export type RequestStatus = "draft" | "awaiting_acceptance" | "submitted" | "approved" | "rejected" | "cancelled" | "declined";
 export type RequestFileKind = "licence" | "cnic_front" | "cnic_back" | "ownership_document";
 
@@ -152,6 +152,8 @@ export type OrganizationRequest = {
   youAreNewOwner: boolean;
   youStartedIt: boolean;
   data: {
+    branch?: { name?: string; phone?: string; province?: string; city?: string; fullAddress?: string; location?: { latitude: number; longitude: number } | null; open24h?: boolean; openMinutes?: number | null; closeMinutes?: number | null; operatingDays?: string[] };
+    licence?: { number?: string; issueDate?: string; expiryDate?: string };
     number?: string; issueDate?: string; expiryDate?: string;
     note?: string; formerOwnerStays?: boolean;
     newOwner?: { fullName?: string; designation?: string; cnic?: string };
@@ -335,6 +337,28 @@ export type Team = {
   yourBranchIds: string[];
 };
 
+export type OrgBranch = {
+  id: string;
+  name: string;
+  isMain: boolean;
+  status: "active" | "closed" | string;
+  phone: string;
+  address: { province: string; city: string; fullAddress: string };
+  location: { latitude: number; longitude: number };
+  open24h: boolean;
+  openMinutes: number | null;
+  closeMinutes: number | null;
+  operatingDays: string[];
+  licence: { number: string; authorityName: string; issueDate: string; expiryDate: string };
+  listed: boolean;
+  hiddenReason: string;
+  closedAt: string | null;
+  closedReason: string;
+  updatedAt: string;
+  canEdit: boolean;
+  canClose: boolean;
+};
+
 /** Verified organizations: the workspace, licence renewals and ownership transfers (F2). */
 export const workspaceApi = {
   organizations: () =>
@@ -375,6 +399,20 @@ export const workspaceApi = {
 
   declineInvitation: (id: string) => apiClient.post(`${base}/invitations/${id}/decline`),
 
+  branches: (orgId: string) =>
+    apiClient
+      .get<{ branches: OrgBranch[]; pendingBranches: { requestId: string; status: RequestStatus; name: string; city: string }[]; canAdd: boolean }>(`${base}/workspace/${orgId}/branches`)
+      .then((r) => r.data),
+
+  updateBranch: (orgId: string, branchId: string, body: Record<string, unknown>) =>
+    apiClient.put<{ branch: OrgBranch }>(`${base}/workspace/${orgId}/branches/${branchId}`, body).then((r) => r.data.branch),
+
+  closeBranch: (orgId: string, branchId: string, reason: string) =>
+    apiClient.post<{ reservationsClosed: number }>(`${base}/workspace/${orgId}/branches/${branchId}/close`, { reason }).then((r) => r.data),
+
+  startNewBranch: (orgId: string, body: Record<string, unknown> = {}) =>
+    apiClient.post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/new-branch`, body).then((r) => r.data.request),
+
   requests: (orgId: string) =>
     apiClient
       .get<{ requests: OrganizationRequest[] }>(`${base}/workspace/${orgId}/requests`)
@@ -398,7 +436,7 @@ export const workspaceApi = {
   get: (id: string) =>
     apiClient.get<{ request: OrganizationRequest }>(`${base}/requests/${id}`).then((r) => r.data.request),
 
-  update: (id: string, data: { number?: string; issueDate?: string; expiryDate?: string }, revision?: number) =>
+  update: (id: string, data: Record<string, unknown>, revision?: number) =>
     apiClient
       .put<{ request: OrganizationRequest }>(`${base}/requests/${id}`, { ...data, revision })
       .then((r) => r.data.request),

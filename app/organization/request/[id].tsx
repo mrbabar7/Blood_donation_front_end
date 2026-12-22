@@ -22,8 +22,13 @@ import {
 } from "../../../src/organizations/wizard";
 import { FILE_LABEL_KEY, can, requestActions, requestMeta, requestTypeKey } from "../../../src/organizations/workspace";
 import { chooseDocument, takeDocumentPhoto } from "../../../src/organizations/pickFile";
+import BranchFields from "../../../src/organizations/BranchFields";
+import { BranchForm, branchFormFrom, branchPayload, formatClockRange } from "../../../src/organizations/workspace";
 
-// One licence renewal or ownership transfer: fill in and send a renewal, accept or
+const BRANCH_FIELDS: (keyof BranchForm)[] = ["name", "phone", "province", "city", "fullAddress", "location", "open24h", "opensAt", "closesAt", "operatingDays"];
+
+// One licence renewal, ownership transfer or new branch: fill in and send a renewal or a
+// new branch, accept or
 // decline a transfer offered to you, or follow either to its decision.
 function RequestScreen() {
   const d = useDesign();
@@ -41,6 +46,7 @@ function RequestScreen() {
   const [issueDate, setIssueDate] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [branchForm, setBranchForm] = useState<BranchForm>(branchFormFrom(null));
   // acceptance fields
   const [fullName, setFullName] = useState("");
   const [designation, setDesignation] = useState("");
@@ -54,9 +60,11 @@ function RequestScreen() {
   const adopt = useCallback((r: OrganizationRequest, resetForm: boolean) => {
     setReq(r);
     if (resetForm) {
-      setNumber(r.data.number ?? "");
-      setIssueDate(isoToDisplayDate(r.data.issueDate));
-      setExpiryDate(isoToDisplayDate(r.data.expiryDate));
+      const lic = r.type === "new_branch" ? r.data.licence ?? {} : r.data;
+      setNumber(lic.number ?? "");
+      setIssueDate(isoToDisplayDate(lic.issueDate));
+      setExpiryDate(isoToDisplayDate(lic.expiryDate));
+      if (r.type === "new_branch") setBranchForm(branchFormFrom(r.data.branch));
       setDirty(false);
     }
   }, []);
@@ -109,12 +117,22 @@ function RequestScreen() {
     const local: Record<string, string> = {};
     if (issue === null) local.issueDate = t("invalidDate");
     if (expiry === null) local.expiryDate = t("invalidDate");
+    const licence = { number: number.trim(), issueDate: issue ?? "", expiryDate: expiry ?? "" };
+    let body: Record<string, unknown> = licence;
+    if (req.type === "new_branch") {
+      const b = branchPayload(branchForm, BRANCH_FIELDS);
+      Object.assign(local, b.errors);
+      // Blank fields stay unsaved in a draft; the server says what is missing on sending.
+      const branch = Object.fromEntries(Object.entries(b.payload).filter(([, v]) => v !== "" && v !== null && !(Array.isArray(v) && !v.length)));
+      const lic = Object.fromEntries(Object.entries(licence).filter(([, v]) => v !== ""));
+      body = { branch, licence: lic };
+    }
     if (Object.keys(local).length) {
       setErrors(local);
       return null;
     }
     if (!dirty) return req;
-    return run("save", () => workspaceApi.update(req.id, { number: number.trim(), issueDate: issue ?? "", expiryDate: expiry ?? "" }, req.revision), t("couldntSave"), true);
+    return run("save", () => workspaceApi.update(req.id, body, req.revision), t("couldntSave"), true);
   };
 
   const upload = async (kind: RequestFileKind, how: "file" | "photo") => {
@@ -181,11 +199,12 @@ function RequestScreen() {
 
   const meta = requestMeta(req.status, req.youAreNewOwner);
   const actions = requestActions(req, {
-    canRenew: can(org, "licence.renew"),
+    canRenew: can(org, req.type === "new_branch" ? "branch.manage" : "licence.renew"),
     isOwner: org?.role === "owner",
     startedIt: req.youStartedIt,
   });
-  const renewal = req.type === "licence_renewal";
+  const newBranch = req.type === "new_branch";
+  const renewal = req.type === "licence_renewal" || newBranch; // both carry a licence the requester fills in
   const kinds: RequestFileKind[] = renewal ? ["licence"] : ["cnic_front", "cnic_back", "ownership_document"];
   const shownKinds = kinds.filter(
     (k) => k !== "ownership_document" || req.startedByPlatform || req.files.some((f) => f.kind === k),
@@ -210,7 +229,9 @@ function RequestScreen() {
             <StatusPill kind={meta.kind} icon={meta.icon} label={t(meta.labelKey)} />
           </View>
           <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
-            {renewal
+            {newBranch
+              ? t(req.status === "draft" ? "newBranchDraftBody" : req.status === "submitted" ? "newBranchSubmittedBody" : req.status === "approved" ? "newBranchApprovedBody" : "requestClosedBody")
+              : renewal
               ? t(req.status === "draft" ? "renewalDraftBody" : req.status === "submitted" ? "renewalSubmittedBody" : req.status === "approved" ? "renewalApprovedBody" : "requestClosedBody")
               : req.youAreNewOwner
                 ? t(req.status === "awaiting_acceptance" ? "incomingBody" : req.status === "submitted" ? "transferSubmittedBody" : req.status === "approved" ? "transferApprovedYouBody" : "requestClosedBody", { name: req.requestedByName })
@@ -223,9 +244,25 @@ function RequestScreen() {
           ) : null}
         </Card>
 
+        {newBranch && (
+          <Card style={styles.card}>
+            <Text style={[styles.label, { color: d.muted, textAlign: align }]}>{t("branchDetails")}</Text>
+            {actions.edit ? (
+              <BranchFields form={branchForm} onChange={(f) => { setBranchForm(f); setDirty(true); }} errors={errors} verified />
+            ) : (
+              <>
+                {line(t("branchName"), req.data.branch?.name)}
+                {line(t("branchPhone"), req.data.branch?.phone)}
+                {line(t("address"), [req.data.branch?.fullAddress, req.data.branch?.city, req.data.branch?.province].filter(Boolean).join(", "))}
+                {line(t("openingHours"), req.data.branch?.open24h ? t("hours24") : formatClockRange(req.data.branch?.openMinutes, req.data.branch?.closeMinutes))}
+              </>
+            )}
+          </Card>
+        )}
+
         {renewal && (
           <Card style={styles.card}>
-            <Text style={[styles.label, { color: d.muted, textAlign: align }]}>{t("renewedLicence")}</Text>
+            <Text style={[styles.label, { color: d.muted, textAlign: align }]}>{newBranch ? t("licenceSection") : t("renewedLicence")}</Text>
             {actions.edit ? (
               <>
                 <FormField label={t("licenceNumber")} value={number} onChangeText={(v) => { setNumber(v); setDirty(true); }} autoCapitalize="characters" maxLength={40} error={errors.number} />
@@ -241,15 +278,15 @@ function RequestScreen() {
               </>
             ) : (
               <>
-                {line(t("licenceNumber"), req.data.number)}
-                {line(t("issueDate"), isoToDisplayDate(req.data.issueDate))}
-                {line(t("expiryDate"), isoToDisplayDate(req.data.expiryDate))}
+                {line(t("licenceNumber"), newBranch ? req.data.licence?.number : req.data.number)}
+                {line(t("issueDate"), isoToDisplayDate(newBranch ? req.data.licence?.issueDate : req.data.issueDate))}
+                {line(t("expiryDate"), isoToDisplayDate(newBranch ? req.data.licence?.expiryDate : req.data.expiryDate))}
               </>
             )}
           </Card>
         )}
 
-        {!renewal && (
+        {req.type === "ownership_transfer" && (
           <Card style={styles.card}>
             {line(t("fromLabel"), req.requestedByName)}
             {line(t("toLabel"), req.targetName)}

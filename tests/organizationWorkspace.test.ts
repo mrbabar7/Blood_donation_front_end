@@ -92,3 +92,19 @@ test("branch summary", () => {
   assert.equal(branchSummary(["b", "a"], list, "All"), "Gulberg, Main");
   assert.equal(branchSummary(["gone"], list, "All"), "All");
 });
+
+// @ts-ignore TS5097: node runs the .ts file directly
+import { branchFormFrom, branchPayload } from "../src/organizations/workspace.ts";
+
+test("branch form round trip", () => {
+  const f = branchFormFrom({ name: "Gulberg", address: { province: "Punjab", city: "Lahore", fullAddress: "9 Main" }, openMinutes: 540, closeMinutes: 1260, operatingDays: ["Mon"] });
+  assert.equal(f.opensAt, "09:00");
+  assert.equal(f.city, "Lahore");
+  const { payload, errors } = branchPayload({ ...f, phone: " 042 1 " }, ["phone", "open24h", "opensAt", "closesAt", "operatingDays"]);
+  assert.deepEqual(errors, {});
+  assert.deepEqual(payload, { phone: "042 1", open24h: false, operatingDays: ["Mon"], openMinutes: 540, closeMinutes: 1260 });
+  const bad = branchPayload({ ...f, opensAt: "25:00" }, ["opensAt", "closesAt"]);
+  assert.equal(bad.errors.openMinutes, "invalidTime");
+  const allDay = branchPayload({ ...f, open24h: true }, ["open24h", "opensAt", "closesAt"]);
+  assert.deepEqual(allDay.payload, { open24h: true });
+});
