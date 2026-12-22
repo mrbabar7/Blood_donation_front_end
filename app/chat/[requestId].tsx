@@ -55,6 +55,10 @@ import {
 } from "../../src/utils/chatPagination";
 import { readChatCache, removeChatCache, writeChatCache } from "../../src/store/chatCache";
 import ReportSheet from "../../src/components/chat/ReportSheet";
+import DonationRequestCard from "../../src/components/chat/DonationRequestCard";
+import { chatPhotoSource } from "../../src/chat/donationContext";
+import { API_URL } from "../../src/config";
+import { getAccessToken } from "../../src/services/sessionStorage";
 import { donorSeekerReportApi } from "../../src/api/conversations";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
 
@@ -267,6 +271,12 @@ export default function Chat() {
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [menuMessage, setMenuMessage] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
+  // Private photos load with the signed-in person's token.
+  const [photoToken, setPhotoToken] = useState<string | null>(null);
+  useEffect(() => {
+    getAccessToken().then(setPhotoToken).catch(() => {});
+  }, []);
+  const photo = (url: string) => chatPhotoSource(url, String(API_URL || ""), photoToken);
   const { t: orgT } = useOrgText();
 
   const [liveSharing, setLiveSharing] = useState<{
@@ -1113,9 +1123,11 @@ export default function Chat() {
         return alert(t("photoAccessTitle"), t("savePhotoPermissionBody"));
       }
       setSavingImage(true);
-      const filename = url.split("/").pop() || `photo-${Date.now()}.jpg`;
+      const src = photo(url);
+      const last = url.split("/").pop() || "";
+      const filename = /\.(jpe?g|png|webp)$/i.test(last) ? last : `photo-${Date.now()}.jpg`;
       const target = `${FileSystem.cacheDirectory}${filename}`;
-      const { uri } = await FileSystem.downloadAsync(url, target);
+      const { uri } = await FileSystem.downloadAsync(src.uri, target, src.headers ? { headers: src.headers } : undefined);
       await MediaLibrary.saveToLibraryAsync(uri);
       alert(t("photoSavedTitle"), t("photoSavedBody"));
     } catch (err: any) {
@@ -1617,6 +1629,8 @@ export default function Chat() {
         </Pressable>
       </View>
 
+      {!!activeRequestId && <DonationRequestCard requestId={String(activeRequestId)} refreshKey={messages.length} />}
+
       {appRole === "seeker" && lcStatus === "donation_started" && (
         <View
           style={{
@@ -1954,7 +1968,7 @@ export default function Chat() {
                       delayLongPress={350}
                     >
                       <FallbackImage
-                        source={{ uri: item.image!.url }}
+                        source={photo(item.image!.url)}
                         style={styles.chatImage}
                         resizeMode="cover"
                         fallbackStyle={{ alignItems: "center", justifyContent: "center", backgroundColor: "rgba(128,128,128,0.2)" }}
@@ -2220,7 +2234,7 @@ export default function Chat() {
           </View>
           {viewerImage && (
             <FallbackImage
-              source={{ uri: viewerImage }}
+              source={photo(viewerImage)}
               style={styles.viewerImage}
               resizeMode="contain"
               fallbackStyle={{ alignItems: "center", justifyContent: "center" }}
