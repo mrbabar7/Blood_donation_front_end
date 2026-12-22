@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, StyleSheet } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Linking } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import RequireAuth from "../../../src/components/RequireAuth";
@@ -18,7 +18,14 @@ import { textStyle } from "../../../src/theme/typography";
 import { useAlert } from "../../../src/context/AlertContext";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import { organizationsApi, OrganizationApplication } from "../../../src/api/organizations";
-import { DocumentKind, errorMessage, formatBytes, statusMeta } from "../../../src/organizations/wizard";
+import {
+  DocumentKind,
+  correctionLabelKey,
+  errorMessage,
+  formatBytes,
+  formatWhen,
+  statusMeta,
+} from "../../../src/organizations/wizard";
 
 const DOC_TITLE: Record<DocumentKind, OrgTextKey> = {
   licence: "docLicence",
@@ -28,8 +35,9 @@ const DOC_TITLE: Record<DocumentKind, OrgTextKey> = {
   authorization_letter: "docAuthorization",
 };
 
-// Read-only view of a submitted or withdrawn application: where it stands, what happens
-// next, and the documents sent. Drafts open in the wizard instead.
+// Where an application stands: under review (with the video call once it is booked),
+// sent back for changes, verified, suspended, not approved or withdrawn, plus the
+// documents sent. Drafts open in the wizard instead.
 function ApplicationStatus() {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
@@ -108,9 +116,56 @@ function ApplicationStatus() {
     );
   if (!app) return <ScreenLoader />;
 
-  const meta = statusMeta(app.status);
+  const review = app.review;
+  const suspended = app.status === "approved" && review?.organizationStatus === "suspended";
+  const meta = statusMeta(app.status, review?.organizationStatus);
   const name = app.organization.tradingName || app.organization.legalName || t("untitledBloodBank");
+  const underReview = app.status === "submitted" || app.status === "in_review";
+  const video = review?.video ?? null;
   const steps: OrgTextKey[] = ["nextReview", "nextVideo", "nextDecision", "nextAfter"];
+  // The step the applicant is on: the video step once a call is booked or held.
+  const currentStep = video ? 1 : 0;
+
+  const lead: Record<string, string> = {
+    submitted: app.resubmittedAt ? t("resubmittedNote") : t("submittedNote"),
+    in_review: app.resubmittedAt ? t("resubmittedNote") : t("inReviewNote"),
+    changes_requested: t("changesBody"),
+    approved: suspended ? t("suspendedBody") : t("approvedBody"),
+    rejected: t("rejectedApplyAgain"),
+    withdrawn: t("withdrawnNote"),
+  };
+  const title: Record<string, OrgTextKey | null> = {
+    changes_requested: "changesTitle",
+    approved: suspended ? "suspendedTitle" : "approvedTitle",
+    rejected: "rejectedTitle",
+  };
+
+  const openCorrections = () =>
+    router.push({ pathname: "/organization/apply/[id]", params: { id: app.id } });
+
+  const joinCall = async (link: string) => {
+    try {
+      await Linking.openURL(link);
+    } catch {
+      alert(t("videoCallTitle"), link);
+    }
+  };
+
+  const line = (label: string, value: string) => (
+    <View style={[styles.kv, { flexDirection: rowDir }]}>
+      <Text style={[styles.small, { color: d.text2, width: 70, textAlign: align, marginTop: 0 }]}>{label}</Text>
+      <Text style={[styles.bodyTight, { color: d.ink, flex: 1, textAlign: align }]}>{value}</Text>
+    </View>
+  );
+
+  const bullet = (key: string, text: string, icon: "checkCircle" | "priorityHigh" = "checkCircle", color = d.teal) => (
+    <View key={key} style={[styles.bulletRow, { flexDirection: rowDir }]}>
+      <Icon symbol={icon} size={16} color={color} />
+      <Text style={[styles.bodyTight, { color: d.ink, flex: 1, textAlign: align }, isRTL ? { marginRight: 8 } : { marginLeft: 8 }]}>
+        {text}
+      </Text>
+    </View>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
@@ -122,31 +177,120 @@ function ApplicationStatus() {
               <Text style={[styles.h, { color: d.ink, textAlign: align }]}>{name}</Text>
               <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{t("orgTypeBloodBank")}</Text>
             </View>
-            <StatusPill
-              kind={meta.kind}
-              icon={app.status === "submitted" ? "hourglass" : "block"}
-              label={t(meta.labelKey)}
-            />
+            <StatusPill kind={meta.kind} icon={meta.icon} label={t(meta.labelKey)} />
           </View>
-          <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
-            {app.status === "submitted" ? t("submittedNote") : t("withdrawnNote")}
-          </Text>
+          {title[app.status] && (
+            <Text style={[styles.h4, { color: d.ink, textAlign: align }]}>{t(title[app.status]!)}</Text>
+          )}
+          <Text style={[styles.body, { color: d.text2, textAlign: align }]}>{lead[app.status] ?? ""}</Text>
+          {review?.decidedAt && (app.status === "approved" || app.status === "rejected") && (
+            <Text style={[styles.small, { color: d.muted, textAlign: align, marginTop: 8 }]}>
+              {t("decidedOnTemplate", { date: formatWhen(review.decidedAt) })}
+            </Text>
+          )}
         </Card>
 
-        {app.status === "submitted" && (
+        {suspended && review?.suspension?.reason ? (
+          <Card tone="danger" style={styles.card}>
+            {bullet("suspension", review.suspension.reason, "priorityHigh", d.red)}
+          </Card>
+        ) : null}
+
+        {app.status === "rejected" && review?.rejection && (
+          <>
+            <SectionLabel style={styles.section}>{t("rejectedWhy")}</SectionLabel>
+            <Card style={styles.card}>
+              {review.rejection.reasons.map((r, i) => bullet(`r${i}`, r, "priorityHigh", d.red))}
+              {review.rejection.note ? (
+                <>
+                  <Text style={[styles.small, { color: d.text2, textAlign: align, marginTop: 12 }]}>{t("videoFromTeam")}</Text>
+                  <Text style={[styles.bodyTight, { color: d.ink, textAlign: align }]}>{review.rejection.note}</Text>
+                </>
+              ) : null}
+            </Card>
+          </>
+        )}
+
+        {app.status === "changes_requested" && review && (
+          <>
+            <Card tone="soft" style={styles.card}>
+              {review.correctionMessage ? (
+                <Text style={[styles.bodyTight, { color: d.ink, textAlign: align, marginBottom: 6 }]}>
+                  {review.correctionMessage}
+                </Text>
+              ) : null}
+              {review.corrections.map((c, i) => {
+                const key = correctionLabelKey(c);
+                return (
+                  <View key={`${c.section}.${c.field}.${i}`} style={[styles.correction, { borderTopColor: d.divider }]}>
+                    <Text style={[styles.docTitle, { color: d.ink, textAlign: align }]}>
+                      {key ? t(key as OrgTextKey) : c.field}
+                    </Text>
+                    <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{c.reason}</Text>
+                  </View>
+                );
+              })}
+            </Card>
+            <LargeButton label={t("makeChanges")} onPress={openCorrections} style={{ marginBottom: 12 }} />
+          </>
+        )}
+
+        {video && underReview && (
+          <>
+            <SectionLabel style={styles.section}>{t("videoCallTitle")}</SectionLabel>
+            <Card style={styles.card}>
+              {video.status === "scheduled" ? (
+                <>
+                  {line(t("videoWhen"), formatWhen(video.scheduledAt))}
+                  {line(t("videoHow"), video.methodLabel)}
+                  {video.method === "whatsapp_video" && !video.link && (
+                    <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{t("videoWhatsappNote")}</Text>
+                  )}
+                  {video.link ? (
+                    <LargeButton label={t("joinCall")} onPress={() => joinCall(video.link)} style={{ marginTop: 12 }} />
+                  ) : null}
+                  {video.instructions ? (
+                    <>
+                      <Text style={[styles.small, { color: d.text2, textAlign: align, marginTop: 14 }]}>{t("videoFromTeam")}</Text>
+                      <Text style={[styles.bodyTight, { color: d.ink, textAlign: align }]}>{video.instructions}</Text>
+                    </>
+                  ) : null}
+                  <Text style={[styles.docTitle, { color: d.ink, textAlign: align, marginTop: 14 }]}>{t("videoReadyTitle")}</Text>
+                  {bullet("cnic", t("videoReadyCnic"))}
+                  {bullet("licence", t("videoReadyLicence"))}
+                  {bullet("branch", t("videoReadyBranch"))}
+                </>
+              ) : (
+                <Text style={[styles.bodyTight, { color: d.ink, textAlign: align }]}>
+                  {video.status === "passed" ? t("videoPassed") : video.status === "no_show" ? t("videoNoShow") : t("videoFailed")}
+                </Text>
+              )}
+            </Card>
+          </>
+        )}
+
+        {underReview && (
           <>
             <SectionLabel style={styles.section}>{t("whatHappensNext")}</SectionLabel>
             <Card style={styles.card}>
-              {steps.map((k, i) => (
-                <View key={k} style={[styles.stepRow, { flexDirection: rowDir }]}>
-                  <View style={[styles.stepDot, { backgroundColor: i === 0 ? d.teal : d.tealTint }]}>
-                    <Text style={[styles.stepNum, { color: i === 0 ? "#FFFFFF" : d.teal }]}>{i + 1}</Text>
+              {steps.map((k, i) => {
+                const done = i < currentStep;
+                const now = i === currentStep;
+                return (
+                  <View key={k} style={[styles.stepRow, { flexDirection: rowDir }]}>
+                    <View style={[styles.stepDot, { backgroundColor: now || done ? d.teal : d.tealTint }]}>
+                      {done ? (
+                        <Icon symbol="check" size={16} color="#FFFFFF" />
+                      ) : (
+                        <Text style={[styles.stepNum, { color: now ? "#FFFFFF" : d.teal }]}>{i + 1}</Text>
+                      )}
+                    </View>
+                    <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
+                      {t(k)}
+                    </Text>
                   </View>
-                  <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
-                    {t(k)}
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </Card>
           </>
         )}
@@ -165,7 +309,7 @@ function ApplicationStatus() {
                 <Text style={[styles.docTitle, { color: d.ink, textAlign: align }]}>{t(DOC_TITLE[doc.kind])}</Text>
                 <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{formatBytes(doc.bytes)}</Text>
               </View>
-              {app.status === "submitted" && (
+              {app.status !== "withdrawn" && (
                 <SmallButton label={t("viewLabel")} icon="visibility" onPress={() => view(doc.id)} height={34} />
               )}
             </View>
@@ -200,6 +344,11 @@ const styles = StyleSheet.create({
   card: { padding: 16, marginBottom: 12 },
   section: { marginTop: 8, marginBottom: 10 },
   h: { ...textStyle("h3") },
+  h4: { ...textStyle("h4"), marginTop: 12 },
+  bodyTight: { ...textStyle("body") },
+  kv: { paddingVertical: 4, alignItems: "flex-start" },
+  bulletRow: { alignItems: "flex-start", marginTop: 8 },
+  correction: { borderTopWidth: 1, paddingTop: 10, marginTop: 10 },
   small: { ...textStyle("bodySmall"), marginTop: 2 },
   body: { ...textStyle("body"), marginTop: 10 },
   stepRow: { alignItems: "center", paddingVertical: 8 },

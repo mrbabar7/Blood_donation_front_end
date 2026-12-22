@@ -3,10 +3,11 @@ import type {
   ApplicationStatus,
   Day,
   DocumentKind,
+  EditableItem,
   MissingItem,
 } from "../organizations/wizard";
 
-// Organization registration applications (feature F1, server routes/organizationRouter.js).
+// Organization registration applications (features F1 and F2, server routes/organizationRouter.js).
 // Only the person who started an application can read or change it; documents are
 // private and are only opened through short-lived links the server signs.
 
@@ -68,6 +69,25 @@ export type LicenceSection = {
   authority?: { code: string; name: string } | null;
 };
 
+// What the applicant is told about the review (feature F2). Reviewer notes and the
+// checklist stay with the review team; only outcomes and requests reach the applicant.
+export type ApplicantReview = {
+  video: {
+    status: "scheduled" | "passed" | "failed" | "no_show";
+    scheduledAt?: string | null;
+    method?: string;
+    methodLabel: string;
+    link: string;
+    instructions: string;
+  } | null;
+  corrections: { section: string; field: string; reason: string }[];
+  correctionMessage: string;
+  rejection: { reasons: string[]; note: string } | null;
+  decidedAt: string | null;
+  organizationStatus: string | null;
+  suspension: { reason: string; at?: string | null } | null;
+};
+
 export type SectionName = "organization" | "branch" | "representative" | "licence";
 
 export type OrganizationApplication = {
@@ -84,9 +104,13 @@ export type OrganizationApplication = {
   canEdit: boolean;
   canSubmit: boolean;
   canWithdraw: boolean;
+  /** Set while corrections are requested: the only items that can change. */
+  editableItems: EditableItem[] | null;
+  review?: ApplicantReview;
   createdAt?: string;
   updatedAt?: string;
   submittedAt?: string | null;
+  resubmittedAt?: string | null;
   withdrawnAt?: string | null;
 };
 

@@ -29,7 +29,7 @@ import {
   OrganizationApplication,
 } from "../../src/api/organizations";
 import { leaveServicesMode } from "../../src/organizations/appMode";
-import { errorMessage, statusMeta } from "../../src/organizations/wizard";
+import { errorMessage, formatWhen, statusMeta } from "../../src/organizations/wizard";
 
 const MAX_OPEN = 3;
 
@@ -121,11 +121,23 @@ function OtherServicesHome() {
     ]);
   };
 
-  const openCount = (apps ?? []).filter((a) => a.status !== "withdrawn").length;
+  // Counted the way the server counts open applications.
+  const openCount = (apps ?? []).filter((a) =>
+    ["draft", "submitted", "in_review", "changes_requested"].includes(a.status),
+  ).length;
 
   const summary = (app: OrganizationApplication) => {
+    const video = app.review?.video;
+    if ((app.status === "submitted" || app.status === "in_review") && video?.status === "scheduled" && video.scheduledAt)
+      return t("videoOnTemplate", { date: formatWhen(video.scheduledAt) });
     if (app.status === "submitted")
-      return t("submittedOnTemplate", { date: formatDay(app.submittedAt) });
+      return t("submittedOnTemplate", { date: formatDay(app.resubmittedAt || app.submittedAt) });
+    if (app.status === "in_review")
+      return t("inReviewSinceTemplate", { date: formatDay(app.resubmittedAt || app.submittedAt) });
+    if (app.status === "changes_requested") return t("changesRequestedSummary");
+    if (app.status === "approved")
+      return app.review?.organizationStatus === "suspended" ? t("suspendedSummary") : t("approvedSummary");
+    if (app.status === "rejected") return t("rejectedSummary");
     if (app.status === "withdrawn")
       return t("withdrawnOnTemplate", { date: formatDay(app.withdrawnAt) });
     const n = app.missing.length;
@@ -235,7 +247,8 @@ function OtherServicesHome() {
           <>
             <SectionLabel style={styles.section}>{t("yourApplications")}</SectionLabel>
             {(apps ?? []).map((app) => {
-              const meta = statusMeta(app.status);
+              const meta = statusMeta(app.status, app.review?.organizationStatus);
+              const primary = app.status === "draft" || app.status === "changes_requested";
               const name =
                 app.organization.tradingName ||
                 app.organization.legalName ||
@@ -262,7 +275,7 @@ function OtherServicesHome() {
                       </View>
                       <StatusPill
                         kind={meta.kind}
-                        icon={app.status === "submitted" ? "hourglass" : app.status === "draft" ? "editNote" : "block"}
+                        icon={meta.icon}
                         label={t(meta.labelKey)}
                       />
                     </View>
@@ -278,8 +291,14 @@ function OtherServicesHome() {
                         />
                       )}
                       <SmallButton
-                        label={app.status === "draft" ? t("continueLabel") : t("viewLabel")}
-                        variant={app.status === "draft" ? "primary" : "outline"}
+                        label={
+                          app.status === "draft"
+                            ? t("continueLabel")
+                            : app.status === "changes_requested"
+                              ? t("makeChanges")
+                              : t("viewLabel")
+                        }
+                        variant={primary ? "primary" : "outline"}
                         onPress={() => open(app)}
                       />
                     </View>

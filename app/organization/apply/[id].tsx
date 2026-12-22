@@ -45,9 +45,11 @@ import {
   Day,
   DOCUMENT_ORDER,
   DocumentKind,
-  WIZARD_STEPS,
   WizardStep,
+  correctionLabelKey,
+  correctionSteps,
   displayDateToIso,
+  documentOpen,
   documentRequired,
   errorCode,
   errorMessage,
@@ -57,6 +59,8 @@ import {
   formatBytes,
   formatClock,
   formatCnicInput,
+  formFieldOpen,
+  isEditableStatus,
   isoToDisplayDate,
   mimeFromName,
   missingByStep,
@@ -207,13 +211,16 @@ function ApplicationWizard() {
         organizationsApi.get(String(id)),
         organizationsApi.config().catch(() => null),
       ]);
-      if (a.status !== "draft") {
+      if (!isEditableStatus(a.status)) {
         goStatus();
         return;
       }
       adopt(a, true);
       setConfig(c);
-      setStep(firstIncompleteStep(a.missing));
+      // While corrections are requested, start on the first step with something to change.
+      const first = firstIncompleteStep(a.missing);
+      const allowed = correctionSteps(a.editableItems);
+      setStep(allowed.includes(first) ? first : allowed[0]);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -237,7 +244,13 @@ function ApplicationWizard() {
     .map((p) => p.name);
   const authority = app?.licence?.authority ?? null;
   const missing = useMemo(() => missingByStep(app?.missing), [app?.missing]);
-  const stepIndex = WIZARD_STEPS.indexOf(step);
+  // In a draft every step is open; while corrections are requested only the steps
+  // with something sent back (and the review step) are shown.
+  const correcting = app?.status === "changes_requested";
+  const editableItems = app?.editableItems ?? null;
+  const steps = useMemo(() => correctionSteps(app?.editableItems), [app?.editableItems]);
+  const stepIndex = Math.max(steps.indexOf(step), 0);
+  const fieldOpen = (field: keyof Form) => formFieldOpen(editableItems, field);
 
   // Builds the payload for the current step, or the local errors that stop it.
   const payloadFor = (s: WizardStep, f: Form): { data?: object; local: Partial<Record<keyof Form, string>> } => {
@@ -350,8 +363,8 @@ function ApplicationWizard() {
     }
   };
 
-  const next = () => goTo(WIZARD_STEPS[Math.min(stepIndex + 1, WIZARD_STEPS.length - 1)]);
-  const back = () => goTo(WIZARD_STEPS[Math.max(stepIndex - 1, 0)]);
+  const next = () => goTo(steps[Math.min(stepIndex + 1, steps.length - 1)]);
+  const back = () => goTo(steps[Math.max(stepIndex - 1, 0)]);
 
   const saveAndExit = async () => {
     if (await saveStep()) {
@@ -485,7 +498,7 @@ function ApplicationWizard() {
     } catch (err) {
       const code = errorCode(err);
       alert(t("couldntSubmit"), errorMessage(err, t("tryAgain")));
-      if (code === "STALE" || code === "INCOMPLETE" || code === "INVALID") await load();
+      if (code === "STALE" || code === "INCOMPLETE" || code === "INVALID" || code?.startsWith("DUPLICATE")) await load();
       if (code === "NOT_EDITABLE") goStatus();
     } finally {
       setSubmitting(false);
@@ -511,6 +524,7 @@ function ApplicationWizard() {
 
   const organizationStep = (
     <>
+      <Lock open={fieldOpen("legalName")}>
       <FormField
         label={t("legalName")}
         placeholder={t("legalNameHint")}
@@ -519,7 +533,9 @@ function ApplicationWizard() {
         error={err("legalName")}
         maxLength={150}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("tradingName")}>
       <FormField
         label={`${t("tradingName")} (${t("optional")})`}
         placeholder={t("tradingNameHint")}
@@ -528,7 +544,9 @@ function ApplicationWizard() {
         error={err("tradingName")}
         maxLength={150}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("legalForm")}>
       <Dropdown
         label={t("legalForm")}
         placeholder={t("chooseLegalForm")}
@@ -536,12 +554,14 @@ function ApplicationWizard() {
         options={legalForms.map((f) => f.label)}
         onSelect={(label) => set("legalForm", legalForms.find((f) => f.label === label)?.key ?? "")}
       />
+      </Lock>
       <FieldError text={err("legalForm")} />
       {legalForm && !legalForm.registrationRequired ? (
         <Note text={t("governmentNoRegistration")} />
       ) : (
         <>
           <Gap />
+          <Lock open={fieldOpen("registrationNumber")}>
           <FormField
             label={t("registrationNumber")}
             value={form.registrationNumber}
@@ -550,7 +570,9 @@ function ApplicationWizard() {
             autoCapitalize="characters"
             maxLength={60}
           />
+          </Lock>
           <Gap />
+          <Lock open={fieldOpen("registrationAuthority")}>
           <FormField
             label={t("registrationAuthority")}
             placeholder={t("registrationAuthorityHint")}
@@ -559,6 +581,7 @@ function ApplicationWizard() {
             error={err("registrationAuthority")}
             maxLength={120}
           />
+          </Lock>
         </>
       )}
     </>
@@ -566,6 +589,7 @@ function ApplicationWizard() {
 
   const branchStep = (
     <>
+      <Lock open={fieldOpen("branchName")}>
       <FormField
         label={t("branchName")}
         value={form.branchName}
@@ -573,7 +597,9 @@ function ApplicationWizard() {
         error={err("branchName")}
         maxLength={120}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("phone")}>
       <FormField
         label={t("branchPhone")}
         value={form.phone}
@@ -582,7 +608,9 @@ function ApplicationWizard() {
         keyboardType="phone-pad"
         maxLength={20}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("province")}>
       <Dropdown
         label={t("province")}
         value={form.province || null}
@@ -592,9 +620,11 @@ function ApplicationWizard() {
           if (v !== form.province) set("city", "");
         }}
       />
+      </Lock>
       <FieldError text={err("province")} />
       <Note text={t("punjabOnlyNote")} />
       <Gap />
+      <Lock open={fieldOpen("city")}>
       <Dropdown
         label={t("city")}
         placeholder={t("chooseCity")}
@@ -604,8 +634,10 @@ function ApplicationWizard() {
         disabled={!form.province}
         searchable
       />
+      </Lock>
       <FieldError text={err("city")} />
       <Gap />
+      <Lock open={fieldOpen("fullAddress")}>
       <FormField
         label={t("address")}
         value={form.fullAddress}
@@ -613,7 +645,9 @@ function ApplicationWizard() {
         error={err("fullAddress")}
         maxLength={300}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("location")}>
       <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("mapPin")}</Text>
       <Text style={[styles.hint, { color: d.text2, textAlign: align }]}>{t("pinHint")}</Text>
       {form.location && (
@@ -631,8 +665,10 @@ function ApplicationWizard() {
         loading={locating}
         style={{ marginTop: 10, alignSelf: isRTL ? "flex-end" : "flex-start" }}
       />
+      </Lock>
       <FieldError text={err("location")} />
       <Gap />
+      <Lock open={fieldOpen("open24h")}>
       <View style={[styles.toggleRow, { flexDirection: rowDir }]}>
         <Text style={[styles.label, { color: d.ink, flex: 1, textAlign: align }]}>{t("open24h")}</Text>
         <Toggle value={form.open24h} onChange={(v) => set("open24h", v)} />
@@ -664,7 +700,9 @@ function ApplicationWizard() {
         </View>
       )}
       {!form.open24h && <Text style={[styles.hint, { color: d.muted, textAlign: align }]}>{t("timeHint")}</Text>}
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("operatingDays")}>
       <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("openingDays")}</Text>
       <View style={[styles.days, { flexDirection: rowDir }]}>
         {DAYS.map((day) => {
@@ -690,12 +728,14 @@ function ApplicationWizard() {
           );
         })}
       </View>
+      </Lock>
       <FieldError text={err("operatingDays")} />
     </>
   );
 
   const representativeStep = (
     <>
+      <Lock open={fieldOpen("fullName")}>
       <FormField
         label={t("fullName")}
         value={form.fullName}
@@ -703,7 +743,9 @@ function ApplicationWizard() {
         error={err("fullName")}
         maxLength={100}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("designation")}>
       <FormField
         label={t("designation")}
         placeholder={t("designationHint")}
@@ -712,7 +754,9 @@ function ApplicationWizard() {
         error={err("designation")}
         maxLength={80}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("cnic")}>
       <FormField
         label={t("cnic")}
         placeholder="35202-1234567-1"
@@ -722,7 +766,9 @@ function ApplicationWizard() {
         keyboardType="number-pad"
         maxLength={15}
       />
+      </Lock>
       <Gap />
+      <Lock open={fieldOpen("isOwner")}>
       <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("areYouOwner")}</Text>
       <View style={[{ flexDirection: rowDir, gap: 10, marginTop: 8 }]}>
         <SmallButton
@@ -738,6 +784,7 @@ function ApplicationWizard() {
           flex
         />
       </View>
+      </Lock>
       <FieldError text={err("isOwner")} />
       {form.isOwner === false && <Note text={t("authorizationNeeded")} />}
     </>
@@ -748,6 +795,7 @@ function ApplicationWizard() {
     const busy = !!uploading[kind];
     const failed = failedUploads[kind];
     const missingHere = (missing.documents ?? []).some((m) => m.section === "documents" && m.field === kind);
+    const canChange = documentOpen(editableItems, kind);
     return (
       <Card key={kind} tone={missingHere && !doc ? "danger" : "default"} style={styles.docCard}>
         <View style={[{ flexDirection: rowDir, alignItems: "center" }]}>
@@ -775,8 +823,17 @@ function ApplicationWizard() {
             {doc ? (
               <>
                 <SmallButton label={t("viewLabel")} icon="visibility" onPress={() => viewDocument(doc.id)} height={34} />
-                <SmallButton label={t("replace")} onPress={() => chooseFile(kind)} height={34} />
-                <SmallButton label={t("remove")} variant="dangerOutline" onPress={() => removeDocument(doc.id)} height={34} />
+                {canChange && (
+                  <SmallButton
+                    label={t("replace")}
+                    variant={correcting ? "primary" : undefined}
+                    onPress={() => chooseFile(kind)}
+                    height={34}
+                  />
+                )}
+                {canChange && !correcting && (
+                  <SmallButton label={t("remove")} variant="dangerOutline" onPress={() => removeDocument(doc.id)} height={34} />
+                )}
               </>
             ) : failed ? (
               <SmallButton label={t("tryAgain")} variant="primary" onPress={() => upload(kind, failed.file)} height={34} />
@@ -801,6 +858,7 @@ function ApplicationWizard() {
           {authority ? `${authority.name} (${authority.code})` : t("chooseProvinceFirst")}
         </Text>
       </Card>
+      <Lock open={fieldOpen("licenceNumber")}>
       <FormField
         label={t("licenceNumber")}
         value={form.licenceNumber}
@@ -809,9 +867,10 @@ function ApplicationWizard() {
         autoCapitalize="characters"
         maxLength={40}
       />
+      </Lock>
       <Gap />
       <View style={[{ flexDirection: rowDir, gap: 12 }]}>
-        <View style={{ flex: 1 }}>
+        <Lock open={fieldOpen("issueDate")} style={{ flex: 1 }}>
           <FormField
             label={t("issueDate")}
             placeholder={t("dateHint")}
@@ -821,8 +880,8 @@ function ApplicationWizard() {
             keyboardType="numbers-and-punctuation"
             maxLength={10}
           />
-        </View>
-        <View style={{ flex: 1 }}>
+        </Lock>
+        <Lock open={fieldOpen("expiryDate")} style={{ flex: 1 }}>
           <FormField
             label={t("expiryDate")}
             placeholder={t("dateHint")}
@@ -832,7 +891,7 @@ function ApplicationWizard() {
             keyboardType="numbers-and-punctuation"
             maxLength={10}
           />
-        </View>
+        </Lock>
       </View>
       <FieldError text={err("authorityCode" as keyof Form)} />
       <SectionLabel style={{ marginTop: 24 }}>{t("documentsSection")}</SectionLabel>
@@ -859,7 +918,9 @@ function ApplicationWizard() {
     <Card key={s} style={styles.reviewCard}>
       <View style={[{ flexDirection: rowDir, alignItems: "center", marginBottom: 6 }]}>
         <Text style={[styles.docTitle, { color: d.ink, flex: 1, textAlign: align }]}>{t(STEP_TITLE[s])}</Text>
-        <SmallButton label={t("edit")} icon="editPencil" onPress={() => goTo(s)} height={32} />
+        {steps.includes(s) && (
+          <SmallButton label={t("edit")} icon="editPencil" onPress={() => goTo(s)} height={32} />
+        )}
       </View>
       {children}
     </Card>
@@ -950,7 +1011,7 @@ function ApplicationWizard() {
         </Text>
       </Pressable>
       <LargeButton
-        label={submitting ? t("submitting") : t("submitApplication")}
+        label={submitting ? t("submitting") : correcting ? t("sendCorrections") : t("submitApplication")}
         onPress={submit}
         loading={submitting}
         disabled={!declared || !app.canSubmit || submitting}
@@ -971,7 +1032,7 @@ function ApplicationWizard() {
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader
         title={t(STEP_TITLE[step])}
-        subtitle={t("stepOfTemplate", { n: stepIndex + 1, total: WIZARD_STEPS.length })}
+        subtitle={t("stepOfTemplate", { n: stepIndex + 1, total: steps.length })}
         onBack={saveAndExit}
         right={
           <Pressable onPress={saveAndExit} disabled={saving} accessibilityRole="button" hitSlop={8}>
@@ -983,7 +1044,7 @@ function ApplicationWizard() {
         <View
           style={[
             styles.progressFill,
-            { backgroundColor: d.teal, width: `${((stepIndex + 1) / WIZARD_STEPS.length) * 100}%` },
+            { backgroundColor: d.teal, width: `${((stepIndex + 1) / steps.length) * 100}%` },
             isRTL ? { alignSelf: "flex-end" } : null,
           ]}
         />
@@ -994,6 +1055,7 @@ function ApplicationWizard() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {correcting && <CorrectionsBanner app={app} step={step} />}
           {step !== "review" && (missing[step]?.length ?? 0) > 0 && (
             <Text style={[styles.hint, { color: d.text2, textAlign: align, marginTop: 0, marginBottom: 12 }]}>
               {t("stillNeeded")}: {missing[step]!.map((m) => m.message).join(", ")}
@@ -1020,6 +1082,50 @@ function ApplicationWizard() {
         )}
       </KeyboardAvoidingView>
     </View>
+  );
+}
+
+/** Dims and blocks a field that can't change while corrections are requested. */
+function Lock({ open, style, children }: { open: boolean; style?: object; children: React.ReactNode }) {
+  if (open) return style ? <View style={style}>{children}</View> : <>{children}</>;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityState={{ disabled: true }}
+      style={[{ opacity: 0.45 }, style]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** What the reviewer sent back for this step (all of it on the review step). */
+function CorrectionsBanner({ app, step }: { app: OrganizationApplication; step: WizardStep }) {
+  const d = useDesign();
+  const { t, isRTL } = useOrgText();
+  const align = isRTL ? "right" : "left";
+  const items = (app.review?.corrections ?? []).filter((c) => step === "review" || stepForSection(c.section) === step);
+  const message = step === "review" || step === correctionSteps(app.editableItems)[0] ? app.review?.correctionMessage : "";
+  if (!items.length && !message) return null;
+  return (
+    <Card tone="soft" style={{ padding: 14, marginBottom: 16 }}>
+      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center" }}>
+        <Icon symbol="editNote" size="small" color={d.teal} />
+        <Text style={[styles.label, { color: d.ink, flex: 1, textAlign: align }, isRTL ? { marginRight: 8 } : { marginLeft: 8 }]}>
+          {t("correctionsBanner")}
+        </Text>
+      </View>
+      {message ? <Text style={[styles.hint, { color: d.ink, textAlign: align, marginTop: 8 }]}>{message}</Text> : null}
+      {items.map((c, i) => {
+        const key = correctionLabelKey(c);
+        return (
+          <Text key={`${c.section}.${c.field}.${i}`} style={[styles.hint, { color: d.text2, textAlign: align, marginTop: 8 }]}>
+            <Text style={{ color: d.ink, fontWeight: "600" }}>{key ? t(key as OrgTextKey) : c.field}: </Text>
+            {c.reason}
+          </Text>
+        );
+      })}
+    </Card>
   );
 }
 

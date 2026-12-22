@@ -16,6 +16,12 @@ import {
   stepForSection,
   fieldErrors,
   errorMessage,
+  correctionLabelKey,
+  correctionSteps,
+  documentOpen,
+  formFieldOpen,
+  formatWhen,
+  isEditableStatus,
 } from "../src/organizations/wizard.ts";
 
 test("missing items go to the step where they are fixed", () => {
@@ -86,9 +92,14 @@ test("file checks match the server's rules", () => {
 });
 
 test("status labels", () => {
-  assert.deepEqual(statusMeta("draft"), { kind: "warn", labelKey: "orgStatusDraft" });
-  assert.deepEqual(statusMeta("submitted"), { kind: "ok", labelKey: "orgStatusSubmitted" });
-  assert.deepEqual(statusMeta("withdrawn"), { kind: "neutral", labelKey: "orgStatusWithdrawn" });
+  assert.equal(statusMeta("draft").labelKey, "orgStatusDraft");
+  assert.equal(statusMeta("submitted").labelKey, "orgStatusSubmitted");
+  assert.equal(statusMeta("in_review").labelKey, "orgStatusInReview");
+  assert.equal(statusMeta("changes_requested").labelKey, "orgStatusChangesRequested");
+  assert.equal(statusMeta("approved", "verified").labelKey, "orgStatusApproved");
+  assert.equal(statusMeta("approved", "suspended").labelKey, "orgStatusSuspended");
+  assert.equal(statusMeta("rejected").labelKey, "orgStatusRejected");
+  assert.equal(statusMeta("withdrawn").kind, "neutral");
 });
 
 test("server errors are read safely", () => {
@@ -97,4 +108,34 @@ test("server errors are read safely", () => {
   assert.equal(errorMessage(err, "x"), "Licence already registered.");
   assert.deepEqual(fieldErrors(new Error("network")), {});
   assert.equal(errorMessage(new Error("network"), "Try again"), "Try again");
+});
+
+test("while corrections are requested only the sent-back items can change", () => {
+  const items = [
+    { section: "branch", field: "hours" },
+    { section: "licence", field: "number" },
+    { section: "documents", field: "licence" },
+  ];
+  // A draft: everything is open.
+  assert.equal(formFieldOpen(null, "legalName"), true);
+  assert.equal(documentOpen(null, "cnic_front"), true);
+  assert.deepEqual(correctionSteps(null), ["organization", "branch", "representative", "documents", "review"]);
+  // Opening hours come back as one item covering the 24-hour switch and both times.
+  for (const f of ["open24h", "opensAt", "closesAt", "licenceNumber"]) assert.equal(formFieldOpen(items, f), true, f);
+  for (const f of ["legalName", "phone", "cnic", "issueDate", "operatingDays"]) assert.equal(formFieldOpen(items, f), false, f);
+  assert.equal(documentOpen(items, "licence"), true);
+  assert.equal(documentOpen(items, "cnic_front"), false);
+  assert.deepEqual(correctionSteps(items), ["branch", "documents", "review"]);
+  assert.equal(correctionLabelKey({ section: "branch", field: "hours" }), "openingHours");
+  assert.equal(correctionLabelKey({ section: "documents", field: "cnic_back" }), "docCnicBack");
+  assert.equal(correctionLabelKey({ section: "x", field: "y" }), null);
+  assert.equal(isEditableStatus("changes_requested"), true);
+  assert.equal(isEditableStatus("in_review"), false);
+});
+
+test("the video call time is shown as a local date and time", () => {
+  const iso = new Date(2026, 11, 23, 15, 5).toISOString();
+  assert.equal(formatWhen(iso), "23/12/2026, 15:05");
+  assert.equal(formatWhen(""), "");
+  assert.equal(formatWhen("nonsense"), "");
 });

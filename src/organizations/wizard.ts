@@ -125,17 +125,155 @@ export function formatCnicInput(text: string): string {
 
 // ---- status ---------------------------------------------------------------------
 
-export type ApplicationStatus = "draft" | "submitted" | "withdrawn";
+export type ApplicationStatus =
+  | "draft"
+  | "submitted"
+  | "in_review"
+  | "changes_requested"
+  | "approved"
+  | "rejected"
+  | "withdrawn";
+
+export type StatusLabelKey =
+  | "orgStatusDraft"
+  | "orgStatusSubmitted"
+  | "orgStatusInReview"
+  | "orgStatusChangesRequested"
+  | "orgStatusApproved"
+  | "orgStatusRejected"
+  | "orgStatusSuspended"
+  | "orgStatusWithdrawn";
 
 export type StatusMeta = {
   kind: "ok" | "warn" | "neutral";
-  labelKey: "orgStatusDraft" | "orgStatusSubmitted" | "orgStatusWithdrawn";
+  /** A name from src/theme/materialSymbolPaths.ts. */
+  icon: "hourglass" | "editNote" | "verified" | "block" | "cancel" | "warning";
+  labelKey: StatusLabelKey;
 };
 
-export function statusMeta(status: string): StatusMeta {
-  if (status === "submitted") return { kind: "ok", labelKey: "orgStatusSubmitted" };
-  if (status === "withdrawn") return { kind: "neutral", labelKey: "orgStatusWithdrawn" };
-  return { kind: "warn", labelKey: "orgStatusDraft" };
+/**
+ * How an application's status is shown. An approved application whose blood bank was
+ * later suspended (for example, an expired licence) shows as suspended.
+ */
+export function statusMeta(status: string, organizationStatus?: string | null): StatusMeta {
+  if (status === "approved" && organizationStatus === "suspended")
+    return { kind: "warn", icon: "warning", labelKey: "orgStatusSuspended" };
+  switch (status) {
+    case "submitted":
+      return { kind: "ok", icon: "hourglass", labelKey: "orgStatusSubmitted" };
+    case "in_review":
+      return { kind: "ok", icon: "hourglass", labelKey: "orgStatusInReview" };
+    case "changes_requested":
+      return { kind: "warn", icon: "editNote", labelKey: "orgStatusChangesRequested" };
+    case "approved":
+      return { kind: "ok", icon: "verified", labelKey: "orgStatusApproved" };
+    case "rejected":
+      return { kind: "warn", icon: "cancel", labelKey: "orgStatusRejected" };
+    case "withdrawn":
+      return { kind: "neutral", icon: "block", labelKey: "orgStatusWithdrawn" };
+    default:
+      return { kind: "warn", icon: "editNote", labelKey: "orgStatusDraft" };
+  }
+}
+
+/** Statuses the applicant can still change: a draft, or one sent back for corrections. */
+export const isEditableStatus = (status: string) => status === "draft" || status === "changes_requested";
+
+// ---- corrections ------------------------------------------------------------------
+
+export type EditableItem = { section: string; field: string };
+
+/**
+ * Wizard form fields → the server section and field a reviewer can send back.
+ * Opening hours are sent back as one item ("branch.hours").
+ */
+export const FORM_FIELD_ITEM: Record<string, EditableItem> = {
+  legalName: { section: "organization", field: "legalName" },
+  tradingName: { section: "organization", field: "tradingName" },
+  legalForm: { section: "organization", field: "legalForm" },
+  registrationNumber: { section: "organization", field: "registrationNumber" },
+  registrationAuthority: { section: "organization", field: "registrationAuthority" },
+  branchName: { section: "branch", field: "name" },
+  phone: { section: "branch", field: "phone" },
+  province: { section: "branch", field: "province" },
+  city: { section: "branch", field: "city" },
+  fullAddress: { section: "branch", field: "fullAddress" },
+  location: { section: "branch", field: "location" },
+  open24h: { section: "branch", field: "hours" },
+  opensAt: { section: "branch", field: "hours" },
+  closesAt: { section: "branch", field: "hours" },
+  operatingDays: { section: "branch", field: "operatingDays" },
+  fullName: { section: "representative", field: "fullName" },
+  designation: { section: "representative", field: "designation" },
+  cnic: { section: "representative", field: "cnic" },
+  isOwner: { section: "representative", field: "isOwner" },
+  licenceNumber: { section: "licence", field: "number" },
+  issueDate: { section: "licence", field: "issueDate" },
+  expiryDate: { section: "licence", field: "expiryDate" },
+};
+
+/**
+ * Whether a form field may change. Everything can change in a draft (items === null);
+ * while corrections are requested only the items the reviewer sent back can.
+ */
+export function formFieldOpen(items: EditableItem[] | null | undefined, formField: string): boolean {
+  if (!items) return true;
+  const item = FORM_FIELD_ITEM[formField];
+  return !!item && items.some((i) => i.section === item.section && i.field === item.field);
+}
+
+/** Whether a document may be replaced. */
+export function documentOpen(items: EditableItem[] | null | undefined, kind: string): boolean {
+  if (!items) return true;
+  return items.some((i) => i.section === "documents" && i.field === kind);
+}
+
+/** The wizard steps that have something to correct, in order, then the review step. */
+export function correctionSteps(items: EditableItem[] | null | undefined): WizardStep[] {
+  if (!items) return WIZARD_STEPS;
+  const needed = new Set(items.map((i) => stepForSection(i.section)));
+  return WIZARD_STEPS.filter((s) => s === "review" || needed.has(s));
+}
+
+const ITEM_LABEL: Record<string, string> = {
+  "organization.legalName": "legalName",
+  "organization.tradingName": "tradingName",
+  "organization.legalForm": "legalForm",
+  "organization.registrationNumber": "registrationNumber",
+  "organization.registrationAuthority": "registrationAuthority",
+  "branch.name": "branchName",
+  "branch.phone": "branchPhone",
+  "branch.province": "province",
+  "branch.city": "city",
+  "branch.fullAddress": "address",
+  "branch.location": "mapPin",
+  "branch.hours": "openingHours",
+  "branch.operatingDays": "openingDays",
+  "representative.fullName": "fullName",
+  "representative.designation": "designation",
+  "representative.cnic": "cnic",
+  "representative.isOwner": "areYouOwner",
+  "licence.number": "licenceNumber",
+  "licence.issueDate": "issueDate",
+  "licence.expiryDate": "expiryDate",
+  "documents.licence": "docLicence",
+  "documents.legal_registration": "docLegalRegistration",
+  "documents.cnic_front": "docCnicFront",
+  "documents.cnic_back": "docCnicBack",
+  "documents.authorization_letter": "docAuthorization",
+};
+
+/** The translation key that names a sent-back item, or null for an unknown one. */
+export function correctionLabelKey(item: EditableItem): string | null {
+  return ITEM_LABEL[`${item.section}.${item.field}`] ?? null;
+}
+
+/** A date and time in the phone's own time zone: "23/12/2026, 15:00". */
+export function formatWhen(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 // ---- files ----------------------------------------------------------------------
