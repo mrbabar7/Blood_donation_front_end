@@ -230,6 +230,12 @@ const en = {
   suspendedTitle: "Your blood bank is suspended",
   suspendedBody: "It is hidden from search and can't take reservations until this is resolved.",
   decidedOnTemplate: "Decided on {date}",
+
+  // legacy blood bank listings (F2 policy)
+  legacyHidden: "Hidden: register again",
+  legacyBody: "This blood bank was listed with the old form. To show it again and take reservations, register it under Other Services. Our team verifies each blood bank before it goes live.",
+  registerAgain: "Register again",
+  manageInServices: "Manage in Other Services",
 };
 
 export type OrgTextKey = keyof typeof en;
@@ -356,6 +362,9 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   approvedTitle: "آپ کے بلڈ بینک کی تصدیق ہو گئی",
   rejectedTitle: "آپ کی درخواست منظور نہیں ہوئی",
   suspendedTitle: "آپ کا بلڈ بینک معطل ہے",
+  legacyHidden: "چھپا ہوا: دوبارہ رجسٹر کریں",
+  registerAgain: "دوبارہ رجسٹر کریں",
+  manageInServices: "دیگر خدمات میں منظم کریں",
 };
 
 export const organizationText = { en, ur };
