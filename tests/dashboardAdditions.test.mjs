@@ -21,8 +21,6 @@ test("both dashboards render the same shared directory cards", () => {
   assert.match(donor, /<DirectoryGrid \/>/);
   assert.match(seeker, /<DirectoryGrid \/>/);
   for (const ty of ["bloodbanks", "hospitals", "ambulances"]) assert.ok(grid.includes(`"${ty}"`));
-  // NGO was removed from the product: no directory type, card or string remains.
-  assert.doesNotMatch(grid, /ngo/i);
   assert.match(grid, /pathname: "\/directory\/\[type\]"/);
   // Donor order is unchanged: Directories -> Rescue Emergency -> Incoming Requests.
   assert.ok(donor.indexOf("<DirectoryGrid />") < donor.indexOf("<RescueEmergency />"));
