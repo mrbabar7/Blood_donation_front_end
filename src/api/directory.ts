@@ -117,8 +117,6 @@ export const directoryApi = {
 
   remove: (type: OrgType, id: string) => apiClient.delete(deletePath[type](id)),
 
-  updateStock: (bankId: string, stock: { bloodGroup: string; level: "high" | "medium" | "low" | "none" }[]) =>
-    apiClient.put(`/forms/update-bloodbank/${bankId}`, { stock }),
 };
 
 export const orgTypeLabels: Record<OrgType, string> = {

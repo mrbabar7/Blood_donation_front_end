@@ -21,12 +21,11 @@ export type Reservation = {
   canCancel?: boolean;
 };
 
-// Maps to routes/reservationRouter.js — reserve blood at a listed blood bank.
+// Maps to routes/reservationRouter.js: a seeker reserves blood at a verified blood bank.
+// Staff answer in the organization workspace (workspaceApi.reservations).
 export const reservationApi = {
   create: (payload: { bankId: string; bloodGroup: string; units: number; neededBy?: string; note?: string }) =>
     apiClient.post<{ success: boolean; reservation: Reservation }>("/reservations", payload),
   mine: () => apiClient.get<{ success: boolean; reservations: Reservation[] }>("/reservations/mine"),
   cancel: (id: string) => apiClient.put(`/reservations/${id}/cancel`),
-  incoming: () => apiClient.get<{ success: boolean; reservations: Reservation[] }>("/reservations/incoming"),
-  respond: (id: string, action: "confirm" | "decline") => apiClient.put(`/reservations/${id}/respond`, { action }),
 };

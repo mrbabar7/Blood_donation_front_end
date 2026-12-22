@@ -517,25 +517,20 @@ const EntryCard = React.memo(function EntryCard({
               ))}
             </View>
           )}
-          {type === "bloodbanks" && isOwner && (
+          {type === "bloodbanks" && isOwner && !!entry.organizationId && (
             <Pressable
               onPress={() =>
-                entry.organizationId
-                  ? router.push({
-                      pathname: "/organization/inventory/[orgId]",
-                      params: { orgId: entry.organizationId, ...(entry.branchId ? { branchId: entry.branchId } : {}) },
-                    })
-                  : router.push({
-                      pathname: "/manage-stock/[id]",
-                      params: { id: entry._id },
-                    })
+                router.push({
+                  pathname: "/organization/inventory/[orgId]",
+                  params: { orgId: entry.organizationId!, ...(entry.branchId ? { branchId: entry.branchId } : {}) },
+                })
               }
               accessibilityRole="button"
               style={[styles.wideBtn, { backgroundColor: d.amber }]}
             >
               <Icon name="cube-outline" size="medium" tone="white" />
               <Text style={[styles.actionText, { color: "#FFFFFF" }]}>
-                {entry.organizationId ? t("dtManageInventory") : t("manageStockAction")}
+                {t("dtManageInventory")}
               </Text>
             </Pressable>
           )}
@@ -917,7 +912,7 @@ export function DirectoryListScreen() {
         onToggle={() =>
           setExpanded((prev) => (prev === item._id ? null : item._id))
         }
-        isOwner={!guest && (item.organizationId ? myOrgIds.has(item.organizationId) : user?.userId === item.user)}
+        isOwner={!guest && (type === "bloodbanks" ? !!item.organizationId && myOrgIds.has(item.organizationId) : user?.userId === item.user)}
         highlightGroup={bloodGroup}
         pos={pos}
         guest={guest}

@@ -194,10 +194,10 @@ function MyDirectoriesScreen() {
           </Card>
         ) : (
           <>
-            {/* Blood-bank owners can answer reservations people asked them to hold. */}
+            {/* Verified blood banks are run from Other Services (reservations, stock, team). */}
             {hasBank && (
               <Pressable
-                onPress={() => router.push("/bank-reservations")}
+                onPress={() => router.push("/organization")}
                 accessibilityRole="button"
                 style={({ pressed }) => ({
                   opacity: pressed ? 0.9 : 1,

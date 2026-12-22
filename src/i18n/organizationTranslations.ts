@@ -626,6 +626,13 @@ const en = {
   actReservationNoShow: "{name} marked a {group} reservation not collected",
   actReservationCancelled: "A {group} reservation was cancelled by the requester",
   actReservationExpired: "A {group} reservation expired",
+
+  // retired screens (F10)
+  movedTitle: "Blood banks are run from Other Services now",
+  movedInventoryBody: "Stock is kept by each verified blood bank's team in Other Services, with batches and expiry dates. If you run a blood bank, register it to be verified, or ask its owner to invite you.",
+  movedReservationsBody: "Reservations are answered by each verified blood bank's team in Other Services. If you run a blood bank, register it to be verified, or ask its owner to invite you.",
+  registerBloodBank: "Register a blood bank",
+  openOtherServices: "Open Other Services",
 };
 
 export type OrgTextKey = keyof typeof en;
@@ -1219,6 +1226,11 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   actReservationNoShow: "{name} نے {group} کی ریزرویشن پر وصول نہ ہونے کا نشان لگایا",
   actReservationCancelled: "درخواست دہندہ نے {group} کی ریزرویشن منسوخ کی",
   actReservationExpired: "{group} کی ایک ریزرویشن کی میعاد ختم ہو گئی",
+  movedTitle: "بلڈ بینک اب دیگر خدمات سے چلائے جاتے ہیں",
+  movedInventoryBody: "ہر تصدیق شدہ بلڈ بینک کی ٹیم دیگر خدمات میں بیچ اور میعاد کی تاریخوں کے ساتھ اسٹاک رکھتی ہے۔ اگر آپ بلڈ بینک چلاتے ہیں تو تصدیق کے لیے اسے رجسٹر کریں، یا اس کے مالک سے دعوت مانگیں۔",
+  movedReservationsBody: "ہر تصدیق شدہ بلڈ بینک کی ٹیم دیگر خدمات میں ریزرویشنز کا جواب دیتی ہے۔ اگر آپ بلڈ بینک چلاتے ہیں تو تصدیق کے لیے اسے رجسٹر کریں، یا اس کے مالک سے دعوت مانگیں۔",
+  registerBloodBank: "بلڈ بینک رجسٹر کریں",
+  openOtherServices: "دیگر خدمات کھولیں",
 };
 
 export const organizationText = { en, ur };
