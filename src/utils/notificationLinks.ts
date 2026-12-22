@@ -13,6 +13,7 @@ const KNOWN_ROUTE_PREFIXES = [
   "/call/", "/chat/", "/directory/", "/donor-profile/",
   "/manage-stock/", "/organization", "/organization/",
   "/ambulance-trip/", "/ambulance-trips", "/ambulance-request/",
+  "/hospital-request/", "/hospital-requests", "/hospital/",
 ];
 
 export const isKnownRoute = (link: string): boolean =>

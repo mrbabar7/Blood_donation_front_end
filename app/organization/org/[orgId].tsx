@@ -102,6 +102,9 @@ function DashboardScreen() {
   const openFleet = (tab?: "drivers") =>
     router.push({ pathname: "/organization/fleet/[orgId]", params: { orgId: String(orgId), ...(tab ? { tab } : {}) } });
   const openDispatch = () => router.push({ pathname: "/organization/dispatch/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
+  const openCare = (tab?: "beds") => router.push({ pathname: "/organization/care/[orgId]", params: { orgId: String(orgId), ...(tab ? { tab } : {}) } });
+  const openCareRequests = () =>
+    router.push({ pathname: "/organization/care-requests/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
   const openDrive = () => router.push({ pathname: "/organization/drive/[orgId]", params: { orgId: String(orgId) } });
   const openInventory = (branchId?: string | null) =>
     router.push({ pathname: "/organization/inventory/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
@@ -206,6 +209,9 @@ function DashboardScreen() {
     else if (action === "dispatch") openDispatch();
     else if (action === "fleet") openFleet();
     else if (action === "drivers") openFleet("drivers");
+    else if (action === "careRequests") openCareRequests();
+    else if (action === "care") openCare();
+    else if (action === "beds") openCare("beds");
   };
   // Buttons appear only for actions this member can take today. Stock and reservation
   // screens still belong to the listing's owner until F6 and F8 move them here.
@@ -218,10 +224,13 @@ function DashboardScreen() {
     if (action === "team") return can(you, "staff.manage") && !suspended;
     if (action === "dispatch") return can(you, "dispatch.view");
     if (action === "fleet" || action === "drivers") return can(you, "fleet.view");
+    if (action === "careRequests") return can(you, "intake.view");
+    if (action === "care") return can(you, "departments.manage") && !suspended;
+    if (action === "beds") return can(you, "availability.update") && !suspended;
     return false;
   };
   const actionLabel = (a: DashboardAlert) =>
-    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), reservations: t("openReservations"), stock: t("updateStock"), team: t("inviteSomeone"), dispatch: t("openDispatch"), fleet: t("openFleet"), drivers: t("openDrivers") } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
+    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), reservations: t("openReservations"), stock: t("updateStock"), team: t("inviteSomeone"), dispatch: t("openDispatch"), fleet: t("openFleet"), drivers: t("openDrivers"), careRequests: t("openCareRequests"), care: t("openCare"), beds: t("updateBeds") } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
 
   const severityColor = (s: DashboardAlert["severity"]) => (s === "critical" ? d.red : s === "warning" ? "#B26A00" : d.muted);
   const levelColor = (level: string) =>
@@ -316,6 +325,8 @@ function DashboardScreen() {
           {can(you, "dispatch.view") && <SmallButton label={t("dispatchTitle")} icon="emergency" onPress={openDispatch} height={36} />}
           {can(you, "fleet.view") && <SmallButton label={t("fleetTitle")} icon="listAlt" onPress={() => openFleet()} height={36} />}
           {can(you, "trips.drive") && <SmallButton label={t("driveTitle")} icon="locationOn" onPress={openDrive} height={36} />}
+          {can(you, "departments.view") && <SmallButton label={t("careTitle")} icon="apartment" onPress={() => openCare()} height={36} />}
+          {can(you, "intake.view") && <SmallButton label={t("careRequestsTitle")} icon="taskAlt" onPress={openCareRequests} height={36} />}
         </View>
 
         <View style={[styles.tiles, { flexDirection: rowDir }]}>
@@ -326,6 +337,10 @@ function DashboardScreen() {
           {dash.trips && <Tile label={t("tileTripsUnderWay")} value={dash.trips.underWay} sub={t("completedTodayTemplate", { n: dash.trips.completedToday })} onPress={openDispatch} />}
           {dash.fleet && <Tile label={t("tileVehiclesReady")} value={`${dash.fleet.ready}/${dash.fleet.vehicles}`} tone={dash.fleet.vehicles && !dash.fleet.ready ? "#B26A00" : undefined} sub={dash.fleet.unchecked ? t("uncheckedTemplate", { n: dash.fleet.unchecked }) : t("openFleet")} onPress={() => openFleet()} />}
           {dash.fleet && <Tile label={t("tileDriversOnDuty")} value={`${dash.fleet.driversOnDuty}/${dash.fleet.drivers}`} sub={t("openDrivers")} onPress={() => openFleet("drivers")} />}
+          {dash.careRequests && <Tile label={t("tileCareWaiting")} value={dash.careRequests.waiting} tone={dash.careRequests.waiting ? d.red : undefined} sub={dash.careRequests.oldestWaitingAt ? t("oldestTemplate", { ago: ago(dash.careRequests.oldestWaitingAt) }) : t("openCareRequests")} onPress={openCareRequests} />}
+          {dash.careRequests && <Tile label={t("tileCareAccepted")} value={dash.careRequests.accepted} sub={t("receivedTodayTemplate", { n: dash.careRequests.receivedToday })} onPress={openCareRequests} />}
+          {dash.hospital && <Tile label={t("tileBedsFree")} value={`${dash.hospital.bedsFree}/${dash.hospital.bedsTotal}`} tone={dash.hospital.bedsStale || dash.hospital.bedsNotReported ? "#B26A00" : undefined} sub={t("updateBeds")} onPress={() => openCare("beds")} />}
+          {dash.hospital && <Tile label={t("tileServicesAccepting")} value={`${dash.hospital.accepting}/${dash.hospital.services}`} sub={t("departmentsCountTemplate", { n: dash.hospital.departments })} onPress={() => openCare()} />}
           <Tile label={t("tileTeam")} value={dash.team.total} sub={t("viewTeam")} onPress={openTeam} />
         </View>
 

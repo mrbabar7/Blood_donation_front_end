@@ -235,7 +235,7 @@ function OtherServicesHome() {
               {tt("registerBloodBankBody", chosen)}
             </Text>
             <View style={{ gap: 10, marginTop: 14 }}>
-              {(["bloodbank", "ambulance"] as const).map((type) => {
+              {(["bloodbank", "ambulance", "hospital"] as const).map((type) => {
                 const on = chosen === type;
                 return (
                   <Pressable
@@ -246,7 +246,7 @@ function OtherServicesHome() {
                     style={[styles.typeOption, { flexDirection: rowDir, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : d.surface }]}
                   >
                     <View style={[styles.typeTile, { backgroundColor: d.redTint }]}>
-                      {type === "ambulance" ? <Icon name="car-outline" size={22} color={d.red} /> : <Icon symbol="bloodtype" size={22} color={d.red} />}
+                      {type === "ambulance" ? <Icon name="car-outline" size={22} color={d.red} /> : type === "hospital" ? <Icon symbol="apartment" size={22} color={d.red} /> : <Icon symbol="bloodtype" size={22} color={d.red} />}
                     </View>
                     <View style={[{ flex: 1 }, isRTL ? { marginRight: 12 } : { marginLeft: 12 }]}>
                       <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{tt("orgTypeBloodBank", type)}</Text>
@@ -451,7 +451,7 @@ function OtherServicesHome() {
               );
             })}
             {openCount < MAX_OPEN &&
-              (["bloodbank", "ambulance"] as const).map((type) => (
+              (["bloodbank", "ambulance", "hospital"] as const).map((type) => (
                 <LargeButton
                   key={type}
                   label={tt("newApplication", type)}

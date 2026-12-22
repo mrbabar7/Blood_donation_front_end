@@ -26,11 +26,12 @@ import { useGuestLayout } from "../../src/components/GuestLayout";
 import { useLanguage } from "../../src/context/LanguageContext";
 import Skeleton from "../../src/components/Skeleton";
 import ReserveBloodModal from "../../src/components/ReserveBloodModal";
-import { useOrgText } from "../../src/i18n/organizationTranslations";
+import { useOrgText, OrgTextKey } from "../../src/i18n/organizationTranslations";
 import AmbulanceRequestBanner from "../../src/components/AmbulanceRequestBanner";
 import { LinearGradient } from "expo-linear-gradient";
 import { Card, DetailHeader, SmallButton } from "../../src/components/DesignKit";
 import { orgTypeMeta } from "../../src/constants/orgTypeMeta";
+import { CARE_FILTERS, careFilterLabel, careFilterParams } from "../../src/organizations/hospitalFilters";
 import { getOpenStatus } from "../../src/utils/openStatus";
 import { haversineKm, formatKm } from "../../src/utils/distance";
 import { timeAgo } from "../../src/utils/timeAgo";
@@ -498,6 +499,17 @@ const EntryCard = React.memo(function EntryCard({
               </Text>
             </Pressable>
           )}
+          {type === "hospitals" && entry.bookable && (
+            <Pressable
+              onPress={() => (guest ? onLoginRequired() : router.push({ pathname: "/hospital/[listingId]", params: { listingId: entry._id, name: entry.name } }))}
+              accessibilityRole="button"
+              style={[styles.wideBtn, { backgroundColor: d.red, overflow: "hidden" }]}
+            >
+              <LinearGradient pointerEvents="none" colors={["#EA5D72", d.red]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+              <Icon name="medkit-outline" size="medium" tone="white" />
+              <Text style={[styles.actionText, { color: "#FFFFFF" }]}>{orgT("hospitalServicesAction")}</Text>
+            </Pressable>
+          )}
           {type === "ambulances" && entry.bookable && (
             <Pressable
               onPress={() =>
@@ -633,6 +645,7 @@ function FilterChip({
 export function DirectoryListScreen() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
+  const { t: orgT } = useOrgText();
   const router = useRouter();
   const { user } = useAuth();
   // Non-null only inside <GuestLayout> (the /guest/directory flow).
@@ -678,6 +691,8 @@ export function DirectoryListScreen() {
   const [bloodGroup, setBloodGroup] = useState<string | null>(
     typeof group === "string" && BLOOD_GROUPS.includes(group) ? group : null,
   );
+  // Hospitals: a service offered, or a type of bed free now.
+  const [careFilter, setCareFilter] = useState<string | null>(null);
   // Organizations this person works for: their own branches offer "Manage inventory".
   const [myOrgIds, setMyOrgIds] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -743,8 +758,9 @@ export function DirectoryListScreen() {
       ...(pos && nearest ? { sort: "nearest" as const } : {}),
       ...(debouncedQuery ? { search: debouncedQuery } : {}),
       ...(type === "bloodbanks" && bloodGroup ? { bloodGroup } : {}),
+      ...(type === "hospitals" && careFilter ? careFilterParams(careFilter) : {}),
     }),
-    [pos, nearest, debouncedQuery, bloodGroup, type],
+    [pos, nearest, debouncedQuery, bloodGroup, careFilter, type],
   );
 
   // First page: replaces the list (initial load, type / search / filter change, retry).
@@ -752,7 +768,7 @@ export function DirectoryListScreen() {
     const epoch = ++epochRef.current;
     // When only the phone position arrived (distances get added) keep what is on
     // screen instead of flashing the skeleton again.
-    const key = `${type}|${debouncedQuery}|${bloodGroup}|${nearest}`;
+    const key = `${type}|${debouncedQuery}|${bloodGroup}|${careFilter}|${nearest}`;
     const soft = key === lastKeyRef.current;
     lastKeyRef.current = key;
     loadingMoreRef.current = false;
@@ -1044,6 +1060,17 @@ export function DirectoryListScreen() {
             )}
           </View>
           {type === "ambulances" && <AmbulanceRequestBanner signedIn={!guest} />}
+          {type === "hospitals" && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.filterRow, { flexDirection: isRTL ? "row-reverse" : "row", marginTop: 8 }]}
+            >
+              {[null, ...CARE_FILTERS].map((f) => (
+                <FilterChip key={f ?? "any"} d={d} label={f ? orgT(careFilterLabel(f) as OrgTextKey) : orgT("anyService")} on={careFilter === f} onPress={() => setCareFilter(f)} />
+              ))}
+            </ScrollView>
+          )}
           {type === "bloodbanks" && (
             <ScrollView
               horizontal

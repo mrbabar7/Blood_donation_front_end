@@ -82,6 +82,9 @@ export const directoryApi = {
       // Blood banks only: that group's stock is not "none" (minLevel asks for more).
       bloodGroup?: string | null;
       minLevel?: "low" | "medium" | "high";
+      // Hospitals only: offers this service, or has a bed of this type free.
+      service?: string;
+      bed?: string;
     }
   ) => {
     const { cursor, search, hasOPlus, bloodGroup, ...rest } = params ?? {};

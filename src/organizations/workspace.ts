@@ -12,6 +12,8 @@ export const ROLE_LABEL_KEY = {
   front_desk: "roleFrontDesk",
   dispatcher: "roleDispatcher",
   driver: "roleDriver",
+  coordinator: "roleCoordinator",
+  reception: "roleReception",
 } as const;
 
 export function roleLabelKey(role: string): (typeof ROLE_LABEL_KEY)[keyof typeof ROLE_LABEL_KEY] {
@@ -102,7 +104,7 @@ export function daysUntil(iso: string | null | undefined, now: number = Date.now
 
 // ---- dashboard (F3) ---------------------------------------------------------------------
 
-export type AlertAction = "renew" | "openRenewal" | "reservations" | "stock" | "team" | "dispatch" | "fleet" | "drivers" | null;
+export type AlertAction = "renew" | "openRenewal" | "reservations" | "stock" | "team" | "dispatch" | "fleet" | "drivers" | "careRequests" | "care" | "beds" | null;
 export type AlertView = { textKey: string; vars: Record<string, string | number>; icon: PillIcon | "bloodtype" | "groups"; action: AlertAction };
 
 /** How a dashboard alert reads and what its button does. */
@@ -159,6 +161,21 @@ export function alertView(a: { code: string; data?: Record<string, any> }): Aler
       return { textKey: "alertDriverLicenceExpired", vars: { n: d.count ?? 0 }, icon: "warning", action: "drivers" };
     case "NO_DRIVER_ON_DUTY":
       return { textKey: "alertNoDriverOnDuty", vars: {}, icon: "groups", action: "drivers" };
+    // Hospitals.
+    case "CARE_REQUESTS_WAITING":
+      return d.beds
+        ? { textKey: "alertCareWaitingBeds", vars: { n: d.count ?? 0, beds: d.beds }, icon: "warning", action: "careRequests" }
+        : { textKey: "alertCareWaiting", vars: { n: d.count ?? 0 }, icon: "hourglass", action: "careRequests" };
+    case "NO_DEPARTMENTS":
+      return { textKey: "alertNoDepartments", vars: { n: d.count ?? 0 }, icon: "editNote", action: "care" };
+    case "NO_SERVICES":
+      return { textKey: "alertNoServices", vars: {}, icon: "editNote", action: "care" };
+    case "BEDS_NOT_REPORTED":
+      return { textKey: "alertBedsNotReported", vars: { n: d.count ?? 0 }, icon: "editNote", action: "beds" };
+    case "BEDS_STALE":
+      return { textKey: "alertBedsStale", vars: { n: d.count ?? 0, hours: d.hours ?? 12 }, icon: "hourglass", action: "beds" };
+    case "NO_SERVICE_ACCEPTING":
+      return { textKey: "alertNoServiceAccepting", vars: {}, icon: "block", action: "care" };
     default:
       return { textKey: "alertOther", vars: {}, icon: "warning", action: null };
   }
@@ -171,7 +188,7 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
 } {
   const d = a.data ?? {};
   const name = a.actorName || "";
-  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? d.toBranch ?? "", plate: d.plate ?? "", driver: d.driverName ?? "" };
+  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? d.toBranch ?? "", plate: d.plate ?? "", driver: d.driverName ?? "", service: d.service ?? d.name ?? "", free: d.free ?? "" };
   const KEYS: Record<string, string> = {
     reservation_received: "actReservationReceived",
     reservation_confirmed: "actReservationConfirmed",
@@ -234,6 +251,22 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     trip_at_pickup: "actTripAtPickup",
     trip_transporting: "actTripTransporting",
     trip_completed: "actTripCompleted",
+    department_added: "actDepartmentAdded",
+    department_updated: "actDepartmentUpdated",
+    department_removed: "actDepartmentRemoved",
+    service_added: "actServiceAdded",
+    service_updated: "actServiceUpdated",
+    service_removed: "actServiceRemoved",
+    service_availability: "actServiceAvailability",
+    beds_reported: "actBedsReported",
+    care_request_received: "actCareReceived",
+    care_request_accepted: "actCareAccepted",
+    care_request_answered: "actCareAnswered",
+    care_request_declined: "actCareDeclined",
+    care_request_cancelled: "actCareCancelled",
+    care_request_expired: "actCareExpired",
+    care_request_completed: "actCareCompleted",
+    care_request_no_show: "actCareNoShow",
   };
   let key = KEYS[a.type] ?? "actOther";
   // Entries by a member read "Ali confirmed…"; without a name they read without one.
@@ -265,6 +298,8 @@ export const ROLE_DESC_KEY = {
   front_desk: "roleFrontDeskDesc",
   dispatcher: "roleDispatcherDesc",
   driver: "roleDriverDesc",
+  coordinator: "roleCoordinatorDesc",
+  reception: "roleReceptionDesc",
 } as const;
 
 /** "All branches", or the names of the member's branches. */

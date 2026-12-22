@@ -118,7 +118,7 @@ export type OrganizationApplication = {
 /** One of the applicant's listings from the old form, which a new application can replace. */
 export type LegacyListing = { id: string; name: string; address: string; phone: string; createdAt: string; chosen: boolean };
 
-export type MemberRole = "owner" | "manager" | "inventory_officer" | "front_desk" | "dispatcher" | "driver";
+export type MemberRole = "owner" | "manager" | "inventory_officer" | "front_desk" | "dispatcher" | "driver" | "coordinator" | "reception";
 
 /** An organization the signed-in person belongs to (Other Services workspace). */
 export type WorkspaceOrganization = {
@@ -311,6 +311,18 @@ export type Dashboard = {
     licencesExpired: number;
   } | null;
   trips?: { waiting: number; underWay: number; completedToday: number; missedToday: number; oldestWaitingAt: string | null } | null;
+  hospital?: {
+    departments: number;
+    services: number;
+    accepting: number;
+    unavailable: number;
+    bedsTotal: number;
+    bedsFree: number;
+    branchesWithoutDepartments: number;
+    bedsNotReported: number;
+    bedsStale: number;
+  } | null;
+  careRequests?: { waiting: number; waitingBeds: number; oldestWaitingAt: string | null; accepted: number; receivedToday: number; missedToday: number } | null;
   team: { total: number; byRole: Partial<Record<MemberRole, number>> };
   requests: { id: string; type: RequestType; status: RequestStatus }[];
   alerts: DashboardAlert[];
