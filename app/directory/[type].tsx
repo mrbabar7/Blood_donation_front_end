@@ -4,6 +4,7 @@ import {
   Text,
   FlatList,
   ActivityIndicator,
+  ScrollView,
   TextInput,
   Pressable,
   StyleSheet,
@@ -16,6 +17,9 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { directoryApi, OrgType } from "../../src/api/directory";
+import { workspaceApi } from "../../src/api/organizations";
+
+const BLOOD_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 import { useAuth } from "../../src/context/AuthContext";
 import RequireAuth from "../../src/components/RequireAuth";
 import { useGuestLayout } from "../../src/components/GuestLayout";
@@ -55,6 +59,10 @@ type Entry = {
   image?: string;
   updatedAt?: string;
   stock?: { bloodGroup: string; level: string }[];
+  stockUpdatedAt?: string | null;
+  // Verified blood banks (F2 onwards): the organization and branch behind the listing.
+  organizationId?: string | null;
+  branchId?: string | null;
   // Structured hours + coordinates saved by the registration form; `distanceKm`
   // is added by the server (or computed on-device) once the phone's position is known.
   open24h?: boolean;
@@ -144,7 +152,11 @@ const EntryCard = React.memo(function EntryCard({
   onReserve,
   guest,
   onLoginRequired,
+  highlightGroup,
+  pos,
 }: {
+  highlightGroup: string | null;
+  pos: Coords | null;
   guest: boolean;
   onLoginRequired: () => void;
   onReserve: (entry: Entry) => void;
@@ -203,9 +215,24 @@ const EntryCard = React.memo(function EntryCard({
     timeColor = d.muted;
   }
 
-  const stock = (type === "bloodbanks" ? (entry.stock ?? []) : []).filter(
-    (s) => s.level !== "none",
-  );
+  const stock = (type === "bloodbanks" ? (entry.stock ?? []) : [])
+    .filter((s) => s.level !== "none")
+    // The blood group being searched for comes first.
+    .sort((a, b) => Number(b.bloodGroup === highlightGroup) - Number(a.bloodGroup === highlightGroup));
+
+  // Other public branches of the same organization, loaded when the card opens.
+  const [otherBranches, setOtherBranches] = useState<Entry[] | null>(null);
+  useEffect(() => {
+    if (!open || type !== "bloodbanks" || !entry.organizationId || otherBranches) return;
+    let alive = true;
+    directoryApi
+      .bloodBank(entry._id, pos ? { lat: pos.latitude, lng: pos.longitude } : null)
+      .then((r) => alive && setOtherBranches((r.otherBranches ?? []) as Entry[]))
+      .catch(() => alive && setOtherBranches([]));
+    return () => {
+      alive = false;
+    };
+  }, [open, type, entry._id, entry.organizationId, pos, otherBranches]);
   const levelWord = (l: string) =>
     l === "high"
       ? t("levelHigh")
@@ -341,11 +368,11 @@ const EntryCard = React.memo(function EntryCard({
                   <Text style={[styles.stockLabel, { color: d.muted }]}>
                     {t("dtBloodStock").toUpperCase()}
                   </Text>
-                  {!!entry.updatedAt && (
+                  {!!(entry.stockUpdatedAt ?? entry.updatedAt) && (
                     <Text style={[styles.stockUpdated, { color: d.muted }]}>
                       {t("dtUpdated").replace(
                         "{when}",
-                        timeAgo(entry.updatedAt, t),
+                        timeAgo((entry.stockUpdatedAt ?? entry.updatedAt)!, t),
                       )}
                     </Text>
                   )}
@@ -360,12 +387,13 @@ const EntryCard = React.memo(function EntryCard({
               >
                 {stock.map((s) => {
                   const c = levelStyle(s.level, d);
+                  const picked = s.bloodGroup === highlightGroup;
                   return (
                     <View
                       key={s.bloodGroup}
                       style={[
                         styles.chip,
-                        { backgroundColor: c.bg, borderColor: c.border },
+                        { backgroundColor: c.bg, borderColor: picked ? c.text : c.border, borderWidth: picked ? 2 : StyleSheet.hairlineWidth },
                       ]}
                     >
                       <Text
@@ -465,20 +493,49 @@ const EntryCard = React.memo(function EntryCard({
               </Text>
             </Pressable>
           )}
+          {type === "bloodbanks" && open && otherBranches && otherBranches.length > 0 && (
+            <View style={{ marginTop: 12 }}>
+              <Text style={[styles.stockLabel, { color: d.muted, textAlign: align }]}>{t("dtOtherBranches").toUpperCase()}</Text>
+              {otherBranches.map((b) => (
+                <Pressable
+                  key={b._id}
+                  onPress={() =>
+                    Linking.openURL(
+                      `https://maps.google.com/?q=${hasCoords(b.location) ? `${b.location!.latitude},${b.location!.longitude}` : encodeURIComponent(b.addressDetails?.fullAddress ?? b.name)}`,
+                    )
+                  }
+                  accessibilityRole="button"
+                  style={{ flexDirection: rowDir, alignItems: "center", paddingVertical: 6, gap: 8 }}
+                >
+                  <Icon name="location-outline" size="small" tone="secondary" />
+                  <Text style={{ ...textStyle("body"), color: d.ink, flex: 1, textAlign: align }} numberOfLines={1}>
+                    {b.name}
+                    {b.addressDetails?.city ? ` · ${b.addressDetails.city}` : ""}
+                  </Text>
+                  {typeof b.distanceKm === "number" && <Text style={{ ...textStyle("body"), color: d.muted }}>{b.distanceKm} km</Text>}
+                </Pressable>
+              ))}
+            </View>
+          )}
           {type === "bloodbanks" && isOwner && (
             <Pressable
               onPress={() =>
-                router.push({
-                  pathname: "/manage-stock/[id]",
-                  params: { id: entry._id },
-                })
+                entry.organizationId
+                  ? router.push({
+                      pathname: "/organization/inventory/[orgId]",
+                      params: { orgId: entry.organizationId, ...(entry.branchId ? { branchId: entry.branchId } : {}) },
+                    })
+                  : router.push({
+                      pathname: "/manage-stock/[id]",
+                      params: { id: entry._id },
+                    })
               }
               accessibilityRole="button"
               style={[styles.wideBtn, { backgroundColor: d.amber }]}
             >
               <Icon name="cube-outline" size="medium" tone="white" />
               <Text style={[styles.actionText, { color: "#FFFFFF" }]}>
-                {t("manageStockAction")}
+                {entry.organizationId ? t("dtManageInventory") : t("manageStockAction")}
               </Text>
             </Pressable>
           )}
@@ -569,7 +626,7 @@ export function DirectoryListScreen() {
   const guestLayout = useGuestLayout();
   const guest = !!guestLayout;
   const requireLogin = guestLayout?.requireLogin ?? noop;
-  const { type, q } = useLocalSearchParams<{ type: OrgType; q?: string }>();
+  const { type, q, group } = useLocalSearchParams<{ type: OrgType; q?: string; group?: string }>();
   const orgLabel: string =
     {
       bloodbanks: t("orgTypeBloodbanks"),
@@ -603,7 +660,34 @@ export function DirectoryListScreen() {
   const [pos, setPos] = useState<Coords | null>(null);
   const [geoTick, setGeoTick] = useState(0);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [hasOPlus, setHasOPlus] = useState(false);
+  // Blood banks: show only those with this blood group in stock (from a request's group,
+  // or picked here).
+  const [bloodGroup, setBloodGroup] = useState<string | null>(
+    typeof group === "string" && BLOOD_GROUPS.includes(group) ? group : null,
+  );
+  // Organizations this person works for: their own branches offer "Manage inventory".
+  const [myOrgIds, setMyOrgIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (guest || type !== "bloodbanks") return;
+    let alive = true;
+    workspaceApi
+      .organizations()
+      .then(
+        (list) =>
+          alive &&
+          setMyOrgIds(
+            new Set(
+              list
+                .filter((o) => o.permissions.includes("*") || o.permissions.includes("inventory.view"))
+                .map((o) => o.id),
+            ),
+          ),
+      )
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [guest, type]);
 
   // The phone's position, if the person allows it — powers the km on every card
   // and the "Nearest" chip. Denied/unavailable just means no distances.
@@ -645,9 +729,9 @@ export function DirectoryListScreen() {
       ...(pos ? { lat: pos.latitude, lng: pos.longitude } : {}),
       ...(pos && nearest ? { sort: "nearest" as const } : {}),
       ...(debouncedQuery ? { search: debouncedQuery } : {}),
-      ...(type === "bloodbanks" && hasOPlus ? { hasOPlus: true } : {}),
+      ...(type === "bloodbanks" && bloodGroup ? { bloodGroup } : {}),
     }),
-    [pos, nearest, debouncedQuery, hasOPlus, type],
+    [pos, nearest, debouncedQuery, bloodGroup, type],
   );
 
   // First page: replaces the list (initial load, type / search / filter change, retry).
@@ -655,7 +739,7 @@ export function DirectoryListScreen() {
     const epoch = ++epochRef.current;
     // When only the phone position arrived (distances get added) keep what is on
     // screen instead of flashing the skeleton again.
-    const key = `${type}|${debouncedQuery}|${hasOPlus}|${nearest}`;
+    const key = `${type}|${debouncedQuery}|${bloodGroup}|${nearest}`;
     const soft = key === lastKeyRef.current;
     lastKeyRef.current = key;
     loadingMoreRef.current = false;
@@ -833,7 +917,9 @@ export function DirectoryListScreen() {
         onToggle={() =>
           setExpanded((prev) => (prev === item._id ? null : item._id))
         }
-        isOwner={!guest && user?.userId === item.user}
+        isOwner={!guest && (item.organizationId ? myOrgIds.has(item.organizationId) : user?.userId === item.user)}
+        highlightGroup={bloodGroup}
+        pos={pos}
         guest={guest}
         onLoginRequired={requireLogin}
         d={d}
@@ -843,7 +929,7 @@ export function DirectoryListScreen() {
         onReserve={(e) => setReserveFor({ _id: e._id, name: e.name })}
       />
     ),
-    [type, expanded, user?.userId, d, router, t, isRTL, guest, requireLogin],
+    [type, expanded, user?.userId, d, router, t, isRTL, guest, requireLogin, myOrgIds, bloodGroup, pos],
   );
 
   // N = total listings matching the search (from the server). The open-now count is
@@ -935,14 +1021,6 @@ export function DirectoryListScreen() {
               on={verifiedOnly}
               onPress={() => setVerifiedOnly((v) => !v)}
             />
-            {type === "bloodbanks" && (
-              <FilterChip
-                d={d}
-                label={t("dtHasOPlus")}
-                on={hasOPlus}
-                onPress={() => setHasOPlus((v) => !v)}
-              />
-            )}
             {!!pos && (
               <FilterChip
                 d={d}
@@ -952,6 +1030,23 @@ export function DirectoryListScreen() {
               />
             )}
           </View>
+          {type === "bloodbanks" && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.filterRow, { flexDirection: isRTL ? "row-reverse" : "row", marginTop: 8 }]}
+            >
+              {[null, ...BLOOD_GROUPS].map((g) => (
+                <FilterChip
+                  key={g ?? "any"}
+                  d={d}
+                  label={g ? g.replace("-", "−") : t("dtAnyGroup")}
+                  on={bloodGroup === g}
+                  onPress={() => setBloodGroup(g)}
+                />
+              ))}
+            </ScrollView>
+          )}
         </View>
       </View>
 
@@ -1031,7 +1126,7 @@ export function DirectoryListScreen() {
                   textAlign: isRTL ? "right" : "left",
                 }}
               >
-                {t("noEntriesYet")}
+                {type === "bloodbanks" && bloodGroup ? t("dtNoGroupMatch").replace("{group}", bloodGroup) : t("noEntriesYet")}
               </Text>
             </Card>
             )

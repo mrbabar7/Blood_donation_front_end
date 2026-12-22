@@ -79,18 +79,28 @@ export const directoryApi = {
       cursor?: string | null;
       search?: string;
       hasOPlus?: boolean;
+      // Blood banks only: that group's stock is not "none" (minLevel asks for more).
+      bloodGroup?: string | null;
+      minLevel?: "low" | "medium" | "high";
     }
   ) => {
-    const { cursor, search, hasOPlus, ...rest } = params ?? {};
+    const { cursor, search, hasOPlus, bloodGroup, ...rest } = params ?? {};
     return apiClient.get(`/forms/${type}`, {
       params: {
         ...rest,
         ...(cursor ? { cursor } : {}),
         ...(search ? { search } : {}),
         ...(hasOPlus ? { hasOPlus: 1 } : {}),
+        ...(bloodGroup ? { bloodGroup } : {}),
       },
     });
   },
+
+  // One public blood bank and its organization's other public branches (404 when hidden).
+  bloodBank: (id: string, coords?: { lat: number; lng: number } | null) =>
+    apiClient
+      .get<{ success: boolean; data: any; otherBranches: any[] }>(`/forms/bloodbanks/${id}`, { params: coords ?? {} })
+      .then((r) => r.data),
 
   // Tiny payload: how many verified listings each category has (non-blocking, for the
   // "N listed" text on the Directories main screen).
