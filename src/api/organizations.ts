@@ -254,12 +254,69 @@ export const organizationsApi = {
       .then((r) => r.data.application),
 };
 
+export type StockLevel = "high" | "medium" | "low" | "none";
+export type DashboardAlert = {
+  code: string;
+  severity: "critical" | "warning" | "info";
+  branchId?: string;
+  data: Record<string, any>;
+};
+export type ActivityItem = {
+  id: string;
+  type: string;
+  branchId: string | null;
+  actorType: "user" | "admin" | "system";
+  actorName: string;
+  data: Record<string, any>;
+  at: string;
+};
+export type DashboardBranch = {
+  id: string;
+  name: string;
+  city: string;
+  isMain: boolean;
+  status: string;
+  licence: { number: string; expiryDate: string; daysLeft: number };
+  listed: boolean;
+  listingId: string | null;
+  stock: { bloodGroup: string; level: StockLevel }[] | null;
+  stockUpdatedAt: string | null;
+};
+export type Dashboard = {
+  organization: { id: string; type: OrganizationType; name: string; legalName: string; status: string; suspension: WorkspaceOrganization["suspension"]; verifiedAt: string | null };
+  you: { role: MemberRole; permissions: string[]; branchIds: string[] };
+  branchId: string | null;
+  branches: DashboardBranch[];
+  reservations: {
+    pending: number;
+    confirmedToday: number;
+    declinedToday: number;
+    oldestPendingAt: string | null;
+    waiting: { id: string; bloodGroup: string; units: number; requesterName: string; branchId: string | null; createdAt: string }[];
+  } | null;
+  team: { total: number; byRole: Partial<Record<MemberRole, number>> };
+  requests: { id: string; type: RequestType; status: RequestStatus }[];
+  alerts: DashboardAlert[];
+  activity: ActivityItem[];
+  generatedAt: string;
+};
+
 /** Verified organizations: the workspace, licence renewals and ownership transfers (F2). */
 export const workspaceApi = {
   organizations: () =>
     apiClient
       .get<{ organizations: WorkspaceOrganization[] }>(`${base}/workspace`)
       .then((r) => r.data.organizations ?? []),
+
+  dashboard: (orgId: string, branchId?: string | null) =>
+    apiClient
+      .get<{ dashboard: Dashboard }>(`${base}/workspace/${orgId}/dashboard`, { params: branchId ? { branchId } : {} })
+      .then((r) => r.data.dashboard),
+
+  activity: (orgId: string, before?: string | null) =>
+    apiClient
+      .get<{ items: ActivityItem[]; hasMore: boolean }>(`${base}/workspace/${orgId}/activity`, { params: { limit: 20, ...(before ? { before } : {}) } })
+      .then((r) => r.data),
 
   requests: (orgId: string) =>
     apiClient

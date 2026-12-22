@@ -53,3 +53,32 @@ test("daysUntil counts whole days", () => {
   assert.equal(daysUntil("2026-12-20", now), -2);
   assert.equal(daysUntil("", now), null);
 });
+
+// @ts-ignore TS5097: node runs the .ts file directly
+import { activityView, agoView, alertView } from "../src/organizations/workspace.ts";
+
+test("alerts map to text and the right action", () => {
+  assert.equal(alertView({ code: "LICENCE_EXPIRING", data: { days: 9, renewalOpen: false } }).action, "renew");
+  assert.equal(alertView({ code: "LICENCE_EXPIRING", data: { days: 9, renewalOpen: true } }).action, "openRenewal");
+  assert.deepEqual(alertView({ code: "RESERVATIONS_WAITING", data: { count: 3, minutes: 185 } }).vars, { n: 3, h: 3 });
+  assert.equal(alertView({ code: "STOCK_LOW", data: { empty: ["O-"], low: ["B+"] } }).vars.groups, "O-, B+");
+  assert.equal(alertView({ code: "SUSPENDED", data: { reason: "owner_left" } }).textKey, "suspendedOwnerLeft");
+  assert.equal(alertView({ code: "SUSPENDED", data: { reason: "licence_expired" } }).action, "renew");
+  assert.equal(alertView({ code: "NEW_THING" }).textKey, "alertOther");
+});
+
+test("activity entries read with or without a name", () => {
+  assert.equal(activityView({ type: "reservation_confirmed", actorName: "Ali", data: { bloodGroup: "B+" } }).textKey, "actReservationConfirmed");
+  assert.equal(activityView({ type: "reservation_confirmed", actorName: "", data: {} }).textKey, "actReservationConfirmedAnon");
+  assert.equal(activityView({ type: "organization_suspended", data: { reason: "licence_expired" } }).textKey, "actOrgSuspendedLicence");
+  assert.equal(activityView({ type: "brand_new" }).textKey, "actOther");
+});
+
+test("ago", () => {
+  const now = Date.parse("2026-12-22T12:00:00Z");
+  assert.deepEqual(agoView("2026-12-22T11:59:40Z", now), { key: "agoJustNow", n: 0 });
+  assert.deepEqual(agoView("2026-12-22T11:15:00Z", now), { key: "agoMinutes", n: 45 });
+  assert.deepEqual(agoView("2026-12-22T07:00:00Z", now), { key: "agoHours", n: 5 });
+  assert.deepEqual(agoView("2026-12-19T12:00:00Z", now), { key: "agoDays", n: 3 });
+  assert.equal(agoView(null, now), null);
+});

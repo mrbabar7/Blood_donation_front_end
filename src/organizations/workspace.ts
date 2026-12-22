@@ -96,3 +96,94 @@ export function daysUntil(iso: string | null | undefined, now: number = Date.now
   const today = Date.parse(new Date(now).toISOString().slice(0, 10) + "T00:00:00Z");
   return Math.round((end - today) / 86400000);
 }
+
+// ---- dashboard (F3) ---------------------------------------------------------------------
+
+export type AlertAction = "renew" | "openRenewal" | "reservations" | "stock" | "team" | null;
+export type AlertView = { textKey: string; vars: Record<string, string | number>; icon: PillIcon | "bloodtype" | "groups"; action: AlertAction };
+
+/** How a dashboard alert reads and what its button does. */
+export function alertView(a: { code: string; data?: Record<string, any> }): AlertView {
+  const d = a.data ?? {};
+  switch (a.code) {
+    case "SUSPENDED":
+      return { textKey: suspensionKey(d.reason), vars: {}, icon: "warning", action: d.reason === "licence_expired" ? "renew" : null };
+    case "LICENCE_EXPIRED":
+      return { textKey: "alertLicenceExpired", vars: {}, icon: "warning", action: d.renewalOpen ? "openRenewal" : "renew" };
+    case "LICENCE_EXPIRING":
+      return { textKey: "alertLicenceExpiring", vars: { n: d.days ?? 0 }, icon: "hourglass", action: d.renewalOpen ? "openRenewal" : "renew" };
+    case "RENEWAL_NOT_SENT":
+      return { textKey: "alertRenewalNotSent", vars: {}, icon: "editNote", action: "openRenewal" };
+    case "RESERVATIONS_WAITING":
+      return { textKey: "alertReservationsWaiting", vars: { n: d.count ?? 0, h: Math.floor((d.minutes ?? 0) / 60) }, icon: "warning", action: "reservations" };
+    case "RESERVATIONS_PENDING":
+      return { textKey: "alertReservationsPending", vars: { n: d.count ?? 0 }, icon: "hourglass", action: "reservations" };
+    case "STOCK_NEVER_SET":
+      return { textKey: "alertStockNeverSet", vars: {}, icon: "bloodtype", action: "stock" };
+    case "STOCK_STALE":
+      return { textKey: "alertStockStale", vars: { n: d.days ?? 0 }, icon: "bloodtype", action: "stock" };
+    case "STOCK_LOW":
+      return {
+        textKey: "alertStockLow",
+        vars: { groups: [...(d.empty ?? []), ...(d.low ?? [])].join(", ") },
+        icon: "bloodtype",
+        action: "stock",
+      };
+    case "NO_TEAM":
+      return { textKey: "alertNoTeam", vars: {}, icon: "groups", action: "team" };
+    default:
+      return { textKey: "alertOther", vars: {}, icon: "warning", action: null };
+  }
+}
+
+/** Text key and values for one activity feed entry. */
+export function activityView(a: { type: string; actorName?: string; actorType?: string; data?: Record<string, any> }): {
+  textKey: string;
+  vars: Record<string, string | number>;
+} {
+  const d = a.data ?? {};
+  const name = a.actorName || "";
+  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "" };
+  const KEYS: Record<string, string> = {
+    reservation_received: "actReservationReceived",
+    reservation_confirmed: "actReservationConfirmed",
+    reservation_declined: "actReservationDeclined",
+    stock_updated: "actStockUpdated",
+    organization_approved: "actOrgApproved",
+    organization_suspended: d.reason === "licence_expired" ? "actOrgSuspendedLicence" : "actOrgSuspended",
+    organization_reinstated: "actOrgReinstated",
+    organization_licence_expiry_warning: "actLicenceWarning",
+    organization_owner_left: "actOwnerLeft",
+    member_left: "actMemberLeft",
+    licence_renewal_started: "actRenewalStarted",
+    licence_renewal_submitted: "actRenewalSubmitted",
+    licence_renewal_approved: "actRenewalApproved",
+    licence_renewal_rejected: "actRenewalRejected",
+    licence_renewal_cancelled: "actRenewalCancelled",
+    ownership_transfer_started: "actTransferStarted",
+    ownership_transfer_accepted: "actTransferAccepted",
+    ownership_transfer_declined: "actTransferDeclined",
+    ownership_transfer_approved: "actTransferApproved",
+    ownership_transfer_rejected: "actTransferRejected",
+    ownership_transfer_cancelled: "actTransferCancelled",
+  };
+  let key = KEYS[a.type] ?? "actOther";
+  // Entries by a member read "Ali confirmed…"; without a name they read without one.
+  if (!name && ["actReservationConfirmed", "actReservationDeclined", "actStockUpdated", "actRenewalStarted", "actRenewalSubmitted", "actTransferStarted"].includes(key)) key += "Anon";
+  return { textKey: key, vars };
+}
+
+/** "Just now", minutes, hours or days ago, as a text key and number. */
+export function agoView(iso: string | null | undefined, now: number = Date.now()): { key: "agoJustNow" | "agoMinutes" | "agoHours" | "agoDays"; n: number } | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  const mins = Math.max(0, Math.floor((now - t) / 60000));
+  if (mins < 1) return { key: "agoJustNow", n: 0 };
+  if (mins < 60) return { key: "agoMinutes", n: mins };
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return { key: "agoHours", n: hours };
+  return { key: "agoDays", n: Math.floor(hours / 24) };
+}
+
+export const STOCK_LEVEL_KEY = { high: "stockHigh", medium: "stockMedium", low: "stockLow", none: "stockNone" } as const;
