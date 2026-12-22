@@ -6,6 +6,7 @@ import { Card, DetailHeader, LargeButton, SmallButton, StatusPill } from "../../
 import Skeleton from "../../src/components/Skeleton";
 import { useDesign } from "../../src/theme/redesign";
 import { textStyle } from "../../src/theme/typography";
+import { openConversation } from "../../src/chat/openConversation";
 import { useAlert } from "../../src/context/AlertContext";
 import { useOrgText, OrgTextKey } from "../../src/i18n/organizationTranslations";
 import { careRequestsApi, MyCareRequest } from "../../src/api/hospital";
@@ -131,6 +132,7 @@ function RequestScreen() {
                   {req.branch.location ? <SmallButton label={t("directions")} icon="locationOn" onPress={() => directions(req)} /> : null}
                 </View>
               ) : null}
+              <SmallButton label={t("convMessageHospital" as OrgTextKey)} icon="forum" height={34} style={{ alignSelf: start, marginTop: 10 }} onPress={() => openConversation(router, "hospital_request", req.id, null, (m) => alert(t("convCouldntOpen" as OrgTextKey), m), t("tryAgain"))} />
               {req.branch?.address ? <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{req.branch.address}</Text> : null}
             </Card>
 

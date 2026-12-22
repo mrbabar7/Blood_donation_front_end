@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import MessageProviderButton from "../../../src/components/chat/MessageProviderButton";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, SmallButton, StatusPill } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
@@ -284,6 +285,7 @@ function DispatchScreen() {
 
         {!p && (
           <View style={[styles.actions, { flexDirection: rowDir }]}>
+            <MessageProviderButton kind="ambulance_trip" refId={trip.id} as="org" height={34} />
             {!!trip.contactPhone && ["requested", "assigned", "en_route", "at_pickup", "transporting"].includes(trip.status) && (
               <SmallButton label={t("callRequester")} height={34} onPress={() => Linking.openURL(`tel:${trip.contactPhone}`)} />
             )}

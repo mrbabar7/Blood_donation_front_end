@@ -19,6 +19,8 @@ export type Reservation = {
   closedReason?: string;
   bank?: { phone: string; address: string; location: { latitude?: number | null; longitude?: number | null } | null } | null;
   canCancel?: boolean;
+  /** Placed with a verified blood bank branch, so it has a conversation. */
+  organizationBacked?: boolean;
 };
 
 // Maps to routes/reservationRouter.js: a seeker reserves blood at a verified blood bank.

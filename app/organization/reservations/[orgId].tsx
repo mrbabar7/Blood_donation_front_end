@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import MessageProviderButton from "../../../src/components/chat/MessageProviderButton";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, SmallButton, StatusPill, Toggle } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
@@ -181,6 +182,7 @@ function ReservationsScreen() {
 
         {canManage && !p && (r.status === "pending" || r.status === "confirmed") && (
           <View style={[styles.actions, { flexDirection: rowDir }]}>
+            <MessageProviderButton kind="bloodbank_reservation" refId={r.id} as="org" height={34} />
             {!!r.requesterPhone && <SmallButton label={t("callRequester")} height={34} onPress={() => Linking.openURL(`tel:${r.requesterPhone}`)} />}
             {r.status === "pending" && (
               <>

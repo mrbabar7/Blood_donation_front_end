@@ -8,6 +8,7 @@ import Icon from "../../src/components/Icon";
 import Skeleton from "../../src/components/Skeleton";
 import { useDesign } from "../../src/theme/redesign";
 import { textStyle } from "../../src/theme/typography";
+import { openConversation } from "../../src/chat/openConversation";
 import { useAlert } from "../../src/context/AlertContext";
 import { useOrgText, OrgTextKey } from "../../src/i18n/organizationTranslations";
 import { ambulanceTripsApi, MyTrip } from "../../src/api/ambulance";
@@ -180,6 +181,7 @@ function TripScreen() {
           )}
 
           <View style={[styles.actions, { flexDirection: rowDir }]}>
+            <SmallButton label={t("convMessageService" as OrgTextKey)} icon="forum" height={34} variant="primary" onPress={() => openConversation(router, "ambulance_trip", trip.id, null, (m) => alert(t("convCouldntOpen" as OrgTextKey), m), t("tryAgain"))} />
             {trip.station?.phone && trip.status !== "completed" ? <SmallButton label={t("callService")} height={34} onPress={() => Linking.openURL(`tel:${trip.station!.phone}`)} /> : null}
             {trip.canCancel && !cancelling && <SmallButton label={t("cancelRequest")} height={34} variant="dangerOutline" onPress={() => setCancelling(true)} />}
           </View>

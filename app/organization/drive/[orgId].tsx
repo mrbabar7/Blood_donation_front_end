@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, RefreshControl, StyleSheet, Linking, Platform } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
+import MessageProviderButton from "../../../src/components/chat/MessageProviderButton";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SectionLabel, SmallButton, StatusPill, Toggle } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
@@ -202,6 +203,7 @@ function DriveScreen() {
 
                 <View style={[styles.actions, { flexDirection: rowDir }]}>
                   <SmallButton label={t("callRequester")} height={34} onPress={() => Linking.openURL(`tel:${current.contactPhone}`)} />
+                  <MessageProviderButton kind="ambulance_trip" refId={current.id} as="org" height={34} />
                   <SmallButton
                     label={t("directions")}
                     height={34}

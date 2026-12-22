@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import MessageProviderButton from "../../../src/components/chat/MessageProviderButton";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton, StatusPill } from "../../../src/components/DesignKit";
 import Skeleton from "../../../src/components/Skeleton";
@@ -224,6 +225,7 @@ function CareRequestsScreen() {
         {panelFor(r)}
         {!panel || panel.id !== r.id ? (
           <View style={[styles.actions, { flexDirection: rowDir }]}>
+            <MessageProviderButton kind="hospital_request" refId={r.id} as="org" height={34} />
             {r.status === "pending" || r.status === "accepted" ? <SmallButton label={t("callPatient")} icon="phone" height={34} onPress={() => Linking.openURL(`tel:${r.contactPhone.replace(/[^\d+]/g, "")}`)} /> : null}
             {r.actions.includes("accept") && (
               <SmallButton

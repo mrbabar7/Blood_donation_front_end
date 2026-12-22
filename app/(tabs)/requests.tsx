@@ -41,6 +41,7 @@ import { useDesign } from "../../src/theme/redesign";
 import { MaterialSymbolName } from "../../src/theme/materialSymbolPaths";
 import { timeAgo } from "../../src/utils/timeAgo";
 import { reservationApi, Reservation } from "../../src/api/reservations";
+import MessageProviderButton from "../../src/components/chat/MessageProviderButton";
 import { apiError } from "../../src/api/client";
 import {
   Card as DCard,
@@ -1530,7 +1531,7 @@ export default function Requests() {
         {!!r.bank?.address && r.status === "confirmed" && (
           <Text style={[sub(), { marginTop: 6, textAlign: isRTL ? "right" : "left" }]} numberOfLines={2}>{r.bank.address}</Text>
         )}
-        {(canCancel || findOther || (r.status === "confirmed" && r.bank)) && (
+        {(canCancel || findOther || (r.status === "confirmed" && r.bank) || r.organizationBacked) && (
           <View
             style={{
               marginTop: 12,
@@ -1539,6 +1540,7 @@ export default function Requests() {
               gap: 8,
             }}
           >
+            {r.organizationBacked && <MessageProviderButton kind="bloodbank_reservation" refId={r._id} labelKey="convMessageBank" style={{ borderRadius: 10 }} />}
             {r.status === "confirmed" && !!r.bank?.phone && (
               <SmallButton label={t("reqResCall")} height={38} style={{ borderRadius: 10 }} onPress={() => Linking.openURL(`tel:${r.bank!.phone}`)} />
             )}

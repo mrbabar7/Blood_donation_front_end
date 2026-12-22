@@ -54,6 +54,9 @@ import {
   reconcileFirstPage,
 } from "../../src/utils/chatPagination";
 import { readChatCache, removeChatCache, writeChatCache } from "../../src/store/chatCache";
+import ReportSheet from "../../src/components/chat/ReportSheet";
+import { donorSeekerReportApi } from "../../src/api/conversations";
+import { useOrgText } from "../../src/i18n/organizationTranslations";
 
 // ---- WhatsApp-style chat helpers ------------------------------------------
 
@@ -263,6 +266,8 @@ export default function Chat() {
   // message whose long-press menu (reaction bar + Reply/Delete) is open.
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [menuMessage, setMenuMessage] = useState<ChatMessage | null>(null);
+  const [reporting, setReporting] = useState<ChatMessage | null>(null);
+  const { t: orgT } = useOrgText();
 
   const [liveSharing, setLiveSharing] = useState<{
     messageId: string;
@@ -2299,9 +2304,42 @@ export default function Chat() {
                 {t("chatDeleteAction")}
               </Text>
             </Pressable>
+            {!!menuMessage && menuMessage.senderId !== user?.userId && (
+              <Pressable
+                style={styles.menuRow}
+                accessibilityRole="button"
+                onPress={() => {
+                  const m = menuMessage;
+                  setMenuMessage(null);
+                  if (m) setReporting(m);
+                }}
+              >
+                <Icon name="flag-outline" size="medium" tone="secondary" />
+                <Text style={[styles.menuRowText, { color: theme.textPrimary }]}>
+                  {orgT("reportChatMessage")}
+                </Text>
+              </Pressable>
+            )}
           </Pressable>
         </Pressable>
       </Modal>
+
+      <ReportSheet
+        visible={!!reporting}
+        title={orgT("convReportMessage")}
+        onClose={() => setReporting(null)}
+        onSubmit={async (reason, note) => {
+          const m = reporting;
+          if (!m) return;
+          try {
+            await donorSeekerReportApi.report(m.requestId || activeRequestId, m._id, { reason, note });
+          } catch (err: any) {
+            throw new Error(apiError(err).message);
+          }
+          setReporting(null);
+          alert(orgT("convReportedTitle"), orgT("convReportedBody"));
+        }}
+      />
 
       {/* Quoted preview of the message being replied to. */}
       {replyingTo && (
