@@ -87,3 +87,12 @@ test("ambulance dashboard alerts open the right screen", () => {
   assert.equal(activityView({ type: "trip_assigned", actorName: "Ali", data: { plate: "LES-1" } }).vars.plate, "LES-1");
   assert.equal(activityView({ type: "vehicle_verified", data: {} }).textKey, "actVehicleVerified");
 });
+
+test("ambulance notification links are known routes", async () => {
+  // @ts-ignore TS5097
+  const { isKnownRoute } = await import("../src/utils/notificationLinks.ts");
+  assert.equal(isKnownRoute("/ambulance-trip/abc"), true);
+  assert.equal(isKnownRoute("/organization/dispatch/o1?id=t1"), true);
+  assert.equal(isKnownRoute("/organization/drive/o1"), true);
+  assert.equal(isKnownRoute("/ambulance-tripsX"), false);
+});

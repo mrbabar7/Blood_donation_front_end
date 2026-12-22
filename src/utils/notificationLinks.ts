@@ -12,6 +12,7 @@ const KNOWN_ROUTE_PREFIXES = [
   "/help-center", "/guided-search", "/legal/terms", "/legal/privacy",
   "/call/", "/chat/", "/directory/", "/donor-profile/",
   "/manage-stock/", "/organization", "/organization/",
+  "/ambulance-trip/", "/ambulance-trips", "/ambulance-request/",
 ];
 
 export const isKnownRoute = (link: string): boolean =>
