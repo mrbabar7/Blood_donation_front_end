@@ -151,6 +151,7 @@ test("Pakistan date, totals, and the inventory alert and activity entries", () =
   assert.equal(v.vars.branch, "Johar");
 });
 
+// @ts-ignore TS5097: node runs the .ts file directly
 import { holdLeftView, reservationHistoryKey, reservationMeta } from "../src/organizations/workspace.ts";
 
 test("reservation pills, hold time left and history lines", () => {
