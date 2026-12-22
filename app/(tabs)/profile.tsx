@@ -1100,6 +1100,8 @@ import { resolveAreaFromCoords } from "../../src/utils/geo";
 import { textStyle } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
 import UserAvatar from "../../src/components/UserAvatar";
+import { useOrgText } from "../../src/i18n/organizationTranslations";
+import { enterServicesMode } from "../../src/organizations/appMode";
 
 // Premium entrance motion: each major section fades, lifts and settles into place.
 function AnimatedEntrance({
@@ -1330,7 +1332,7 @@ function MenuGroup({
               iconColor={row.color}
               label={row.label}
               value={row.value}
-              onPress={() => router.push(row.to)}
+              onPress={() => (row.onPress ? row.onPress() : router.push(row.to))}
               isRTL={isRTL}
               last={i === rows.length - 1}
             />
@@ -1347,6 +1349,7 @@ export default function Profile() {
   const { user, signOut } = useAuth();
   const { role, setRole } = useRole();
   const { language, t, isRTL } = useLanguage();
+  const { t: orgT } = useOrgText();
   const alert = useAlert();
   const router = useRouter();
 
@@ -2287,10 +2290,15 @@ export default function Profile() {
                 to: "/directories",
               },
               {
+                // Other Services: the person's organization workspace (register and
+                // manage a blood bank). Hospitals and ambulances keep the listing form.
                 icon: "storefront",
                 color: d.red,
-                label: t("registerYourOrg"),
-                to: "/register-organization",
+                label: orgT("switchToServices"),
+                onPress: async () => {
+                  await enterServicesMode();
+                  router.replace("/organization");
+                },
               },
             ]}
           />

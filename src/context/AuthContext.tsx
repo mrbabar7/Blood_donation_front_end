@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import { apiClient, refreshSessionNow } from "../api/client";
+import { leaveServicesMode } from "../organizations/appMode";
 import { AuthUser, authApi } from "../api/auth";
 import {
   getAccessToken,
@@ -219,6 +220,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signOut = useCallback(async () => {
     await startNewPopupSession(); // logout / session expiry ends the popup session
     await clearAllCredentials();
+    await leaveServicesMode(); // the next person on this phone starts in Donor/Seeker mode
     setToken(null);
     setUser(null);
   }, []);

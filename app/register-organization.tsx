@@ -20,12 +20,13 @@ import { useAlert } from "../src/context/AlertContext";
 import { useDesign } from "../src/theme/redesign";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
+import { useOrgText } from "../src/i18n/organizationTranslations";
+import { enterServicesMode } from "../src/organizations/appMode";
 
-// The three supported organization types: two on the first row, one full-width below.
-const typeRows: OrgType[][] = [
-  ["hospitals", "ambulances"],
-  ["bloodbanks"],
-];
+// New listings from this form: hospitals and ambulances. Blood banks now apply through
+// Other Services (verified registration, feature F1); existing blood bank listings can
+// still be edited here.
+const typeRows: OrgType[][] = [["hospitals", "ambulances"]];
 const typeMeta = orgTypeMeta;
 
 // Kept as fixed English enum values intentionally — these are stored verbatim
@@ -105,6 +106,7 @@ const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 function RegisterOrganizationScreen() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
+  const { t: orgT } = useOrgText();
   const alert = useAlert();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -519,6 +521,28 @@ function RegisterOrganizationScreen() {
               })}
             </View>
             ))}
+            <Pressable
+              onPress={async () => {
+                await enterServicesMode();
+                router.replace("/organization");
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.bankLink,
+                { flexDirection: rowDir, borderColor: d.border, backgroundColor: d.surface, opacity: pressed ? 0.9 : 1 },
+              ]}
+            >
+              <View style={[styles.typeTile, { backgroundColor: typeMeta.bloodbanks.color + "1A", marginBottom: 0 }]}>
+                <Icon name={typeMeta.bloodbanks.icon} size="medium" color={typeMeta.bloodbanks.color} />
+              </View>
+              <View style={[{ flex: 1 }, isRTL ? { marginRight: 12 } : { marginLeft: 12 }]}>
+                <Text style={[styles.typeLabel, { color: d.ink, textAlign: align }]}>{orgT("registerBloodBankTitle")}</Text>
+                <Text style={{ ...textStyle("bodySmall"), color: d.text2, textAlign: align }}>{orgT("servicesModeTitle")}</Text>
+              </View>
+              <View style={isRTL ? { transform: [{ scaleX: -1 }] } : undefined}>
+                <Icon symbol="chevronRight" size="medium" tone="secondary" />
+              </View>
+            </Pressable>
           </View>
         )}
 
@@ -824,6 +848,7 @@ const styles = StyleSheet.create({
   typeCard: { flex: 1, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 10, alignItems: "center", minHeight: 104 },
   typeTile: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", marginBottom: 8 },
   typeLabel: { ...textStyle("label", "semibold"), textAlign: "center" },
+  bankLink: { alignItems: "center", borderWidth: 1, borderRadius: 16, padding: 12 },
   typeCheck: { position: "absolute", top: 8 },
   chipWrap: { flexWrap: "wrap" },
   chip: { flexDirection: "row", alignItems: "center", minHeight: 40, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, marginBottom: 8 },

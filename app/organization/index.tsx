@@ -1,0 +1,372 @@
+import React, { useCallback, useState } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+} from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import RequireAuth from "../../src/components/RequireAuth";
+import {
+  Card,
+  LargeButton,
+  SectionLabel,
+  SmallButton,
+  StatusPill,
+} from "../../src/components/DesignKit";
+import Skeleton from "../../src/components/Skeleton";
+import Icon from "../../src/components/Icon";
+import { useDesign } from "../../src/theme/redesign";
+import { textStyle } from "../../src/theme/typography";
+import { useAlert } from "../../src/context/AlertContext";
+import { useRole } from "../../src/context/RoleContext";
+import { useOrgText } from "../../src/i18n/organizationTranslations";
+import {
+  organizationsApi,
+  OrganizationApplication,
+} from "../../src/api/organizations";
+import { leaveServicesMode } from "../../src/organizations/appMode";
+import { errorMessage, statusMeta } from "../../src/organizations/wizard";
+
+const MAX_OPEN = 3;
+
+function formatDay(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+}
+
+// Other Services home: the person's organization workspace. In F1 it holds the
+// Blood Bank registration applications; the organization dashboard arrives with F3.
+function OtherServicesHome() {
+  const d = useDesign();
+  const { t, isRTL } = useOrgText();
+  const router = useRouter();
+  const alert = useAlert();
+  const insets = useSafeAreaInsets();
+  const { role } = useRole();
+  const [apps, setApps] = useState<OrganizationApplication[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const align = isRTL ? "right" : "left";
+  const rowDir = isRTL ? "row-reverse" : "row";
+
+  const load = useCallback(async () => {
+    try {
+      setApps(await organizationsApi.list());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const switchToDonorSeeker = async () => {
+    await leaveServicesMode();
+    router.replace(role ? "/(tabs)/home" : "/role-select");
+  };
+
+  const start = async () => {
+    if (starting) return;
+    setStarting(true);
+    try {
+      const app = await organizationsApi.create("bloodbank");
+      router.push({ pathname: "/organization/apply/[id]", params: { id: app.id } });
+    } catch (err) {
+      alert(t("couldntStartApplication"), errorMessage(err, t("tryAgain")));
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const open = (app: OrganizationApplication) => {
+    if (app.status === "draft")
+      router.push({ pathname: "/organization/apply/[id]", params: { id: app.id } });
+    else
+      router.push({ pathname: "/organization/application/[id]", params: { id: app.id } });
+  };
+
+  const discard = (app: OrganizationApplication) => {
+    alert(t("discardTitle"), t("discardBody"), [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("discardDraft"),
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await organizationsApi.discard(app.id);
+            setApps((prev) => (prev ?? []).filter((a) => a.id !== app.id));
+          } catch (err) {
+            alert(t("couldntDiscard"), errorMessage(err, t("tryAgain")));
+          }
+        },
+      },
+    ]);
+  };
+
+  const openCount = (apps ?? []).filter((a) => a.status !== "withdrawn").length;
+
+  const summary = (app: OrganizationApplication) => {
+    if (app.status === "submitted")
+      return t("submittedOnTemplate", { date: formatDay(app.submittedAt) });
+    if (app.status === "withdrawn")
+      return t("withdrawnOnTemplate", { date: formatDay(app.withdrawnAt) });
+    const n = app.missing.length;
+    return n === 0 ? t("readyToSubmit") : n === 1 ? t("oneItemLeft") : t("itemsLeftTemplate", { n });
+  };
+
+  const needs: string[] = [
+    t("needLicence"),
+    t("needRegistration"),
+    t("needCnic"),
+    t("needAuthorization"),
+    t("needBranch"),
+  ];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 12,
+            backgroundColor: d.surface,
+            borderBottomColor: d.divider,
+            flexDirection: rowDir,
+          },
+        ]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: d.ink, textAlign: align }]}>
+            {t("servicesModeTitle")}
+          </Text>
+          <Text style={[styles.subtitle, { color: d.text2, textAlign: align }]}>
+            {t("servicesModeSubtitle")}
+          </Text>
+        </View>
+        <SmallButton
+          label={t("switchToDonorSeeker")}
+          icon="swapHoriz"
+          onPress={switchToDonorSeeker}
+          height={36}
+        />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        showsVerticalScrollIndicator={false}
+      >
+        {apps === null && !failed ? (
+          [0, 1].map((i) => (
+            <Card key={i} style={styles.card}>
+              <Skeleton width="60%" height={16} style={{ marginBottom: 10 }} />
+              <Skeleton width="85%" height={12} style={{ marginBottom: 8 }} />
+              <Skeleton width={100} height={24} />
+            </Card>
+          ))
+        ) : failed && apps === null ? (
+          <Card style={styles.card}>
+            <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>
+              {t("couldntLoadApplications")}
+            </Text>
+            <SmallButton
+              label={t("tryAgain")}
+              onPress={load}
+              style={{ marginTop: 12, alignSelf: isRTL ? "flex-end" : "flex-start" }}
+            />
+          </Card>
+        ) : apps && apps.length === 0 ? (
+          <Card style={styles.card}>
+            <View style={[styles.heroTile, { backgroundColor: d.redTint }]}>
+              <Icon symbol="bloodtype" size={30} color={d.red} />
+            </View>
+            <Text style={[styles.heroTitle, { color: d.ink, textAlign: align }]}>
+              {t("registerBloodBankTitle")}
+            </Text>
+            <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
+              {t("registerBloodBankBody")}
+            </Text>
+            <Text style={[styles.needTitle, { color: d.ink, textAlign: align }]}>
+              {t("whatYouNeed")}
+            </Text>
+            {needs.map((line) => (
+              <View key={line} style={[styles.needRow, { flexDirection: rowDir }]}>
+                <Icon symbol="checkCircle" size={18} tone="active" />
+                <Text
+                  style={[
+                    styles.needText,
+                    { color: d.text2, textAlign: align },
+                    isRTL ? { marginRight: 8 } : { marginLeft: 8 },
+                  ]}
+                >
+                  {line}
+                </Text>
+              </View>
+            ))}
+            <Text style={[styles.note, { color: d.muted, textAlign: align }]}>
+              {t("punjabOnlyNote")} {t("saveAnytimeNote")}
+            </Text>
+            <LargeButton
+              label={t("startApplication")}
+              onPress={start}
+              loading={starting}
+              style={{ marginTop: 16 }}
+            />
+          </Card>
+        ) : (
+          <>
+            <SectionLabel style={styles.section}>{t("yourApplications")}</SectionLabel>
+            {(apps ?? []).map((app) => {
+              const meta = statusMeta(app.status);
+              const name =
+                app.organization.tradingName ||
+                app.organization.legalName ||
+                t("untitledBloodBank");
+              return (
+                <Pressable
+                  key={app.id}
+                  onPress={() => open(app)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
+                >
+                  <Card style={styles.card}>
+                    <View style={[styles.appTop, { flexDirection: rowDir }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.cardTitle, { color: d.ink, textAlign: align }]}
+                        >
+                          {name}
+                        </Text>
+                        <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
+                          {t("orgTypeBloodBank")}
+                        </Text>
+                      </View>
+                      <StatusPill
+                        kind={meta.kind}
+                        icon={app.status === "submitted" ? "hourglass" : app.status === "draft" ? "editNote" : "block"}
+                        label={t(meta.labelKey)}
+                      />
+                    </View>
+                    <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
+                      {summary(app)}
+                    </Text>
+                    <View style={[styles.actions, { flexDirection: rowDir }]}>
+                      {app.status === "draft" && (
+                        <SmallButton
+                          label={t("discardDraft")}
+                          variant="dangerOutline"
+                          onPress={() => discard(app)}
+                        />
+                      )}
+                      <SmallButton
+                        label={app.status === "draft" ? t("continueLabel") : t("viewLabel")}
+                        variant={app.status === "draft" ? "primary" : "outline"}
+                        onPress={() => open(app)}
+                      />
+                    </View>
+                  </Card>
+                </Pressable>
+              );
+            })}
+            {openCount < MAX_OPEN && (
+              <LargeButton
+                label={t("newApplication")}
+                variant="outline"
+                onPress={start}
+                loading={starting}
+                icon={<Icon symbol="add" size="medium" tone="active" />}
+                style={{ marginTop: 4 }}
+              />
+            )}
+          </>
+        )}
+
+        <Text style={[styles.note, { color: d.muted, textAlign: align, marginTop: 20 }]}>
+          {t("otherTypesNote")}
+        </Text>
+
+        <Pressable
+          onPress={() => router.push("/directories")}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1, marginTop: 16 })}
+        >
+          <Card style={[styles.linkRow, { flexDirection: rowDir }]}>
+            <Icon symbol="search" size="medium" tone="active" />
+            <View style={[{ flex: 1 }, isRTL ? { marginRight: 12 } : { marginLeft: 12 }]}>
+              <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>
+                {t("findServices")}
+              </Text>
+              <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
+                {t("findServicesDesc")}
+              </Text>
+            </View>
+            <View style={isRTL ? { transform: [{ scaleX: -1 }] } : undefined}>
+              <Icon symbol="chevronRight" size="medium" tone="secondary" />
+            </View>
+          </Card>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+export default function OtherServicesHomeScreen() {
+  return (
+    <RequireAuth redirectTo="/login">
+      <OtherServicesHome />
+    </RequireAuth>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    alignItems: "center",
+    gap: 12,
+  },
+  title: { ...textStyle("h2") },
+  subtitle: { ...textStyle("bodySmall"), marginTop: 2 },
+  content: { padding: 20 },
+  section: { marginBottom: 10 },
+  card: { marginBottom: 12, padding: 18 },
+  heroTile: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  heroTitle: { ...textStyle("h3") },
+  body: { ...textStyle("body"), marginTop: 6 },
+  needTitle: { ...textStyle("label", "semibold"), marginTop: 16, marginBottom: 6 },
+  needRow: { alignItems: "flex-start", marginTop: 6 },
+  needText: { flex: 1, ...textStyle("body") },
+  note: { ...textStyle("bodySmall"), marginTop: 14 },
+  appTop: { alignItems: "center", gap: 10 },
+  cardTitle: { ...textStyle("h3") },
+  meta: { ...textStyle("bodySmall"), marginTop: 2 },
+  linkRow: { alignItems: "center", padding: 16 },
+  actions: { justifyContent: "flex-end", gap: 8, marginTop: 12 },
+});
