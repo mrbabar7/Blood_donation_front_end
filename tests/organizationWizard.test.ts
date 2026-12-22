@@ -22,6 +22,8 @@ import {
   formFieldOpen,
   formatWhen,
   isEditableStatus,
+  // Node needs the ".ts" extension to run this file; the app's tsconfig doesn't allow it.
+  // @ts-ignore TS5097
 } from "../src/organizations/wizard.ts";
 
 test("missing items go to the step where they are fixed", () => {
