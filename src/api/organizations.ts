@@ -301,6 +301,40 @@ export type Dashboard = {
   generatedAt: string;
 };
 
+export type TeamMember = {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: MemberRole;
+  branchIds: string[];
+  since: string;
+  you: boolean;
+  canEdit: boolean;
+};
+export type TeamInvitation = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  targetName: string;
+  role: Exclude<MemberRole, "owner">;
+  branchIds: string[];
+  branchNames?: string[];
+  status: "pending" | "accepted" | "declined" | "cancelled" | "expired";
+  invitedByName: string;
+  expiresAt: string;
+  createdAt: string;
+  canCancel?: boolean;
+};
+export type Team = {
+  members: TeamMember[];
+  invitations: TeamInvitation[];
+  canManage: boolean;
+  assignableRoles: Exclude<MemberRole, "owner">[];
+  yourBranchIds: string[];
+};
+
 /** Verified organizations: the workspace, licence renewals and ownership transfers (F2). */
 export const workspaceApi = {
   organizations: () =>
@@ -317,6 +351,29 @@ export const workspaceApi = {
     apiClient
       .get<{ items: ActivityItem[]; hasMore: boolean }>(`${base}/workspace/${orgId}/activity`, { params: { limit: 20, ...(before ? { before } : {}) } })
       .then((r) => r.data),
+
+  team: (orgId: string) => apiClient.get<Team>(`${base}/workspace/${orgId}/team`).then((r) => r.data),
+
+  invite: (orgId: string, body: { contact: string; role: string; branchIds: string[] }) =>
+    apiClient.post<{ invitation: TeamInvitation }>(`${base}/workspace/${orgId}/team/invitations`, body).then((r) => r.data.invitation),
+
+  cancelInvitation: (orgId: string, id: string) =>
+    apiClient.post<{ invitation: TeamInvitation }>(`${base}/workspace/${orgId}/team/invitations/${id}/cancel`).then((r) => r.data.invitation),
+
+  updateMember: (orgId: string, membershipId: string, body: { role?: string; branchIds?: string[] }) =>
+    apiClient.put(`${base}/workspace/${orgId}/team/members/${membershipId}`, body).then((r) => r.data.member),
+
+  removeMember: (orgId: string, membershipId: string) => apiClient.delete(`${base}/workspace/${orgId}/team/members/${membershipId}`),
+
+  leave: (orgId: string) => apiClient.post(`${base}/workspace/${orgId}/leave`),
+
+  myInvitations: () =>
+    apiClient.get<{ invitations: TeamInvitation[] }>(`${base}/invitations`).then((r) => r.data.invitations ?? []),
+
+  acceptInvitation: (id: string) =>
+    apiClient.post<{ organizationId: string; role: MemberRole }>(`${base}/invitations/${id}/accept`).then((r) => r.data),
+
+  declineInvitation: (id: string) => apiClient.post(`${base}/invitations/${id}/decline`),
 
   requests: (orgId: string) =>
     apiClient

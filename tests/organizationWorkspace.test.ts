@@ -82,3 +82,13 @@ test("ago", () => {
   assert.deepEqual(agoView("2026-12-19T12:00:00Z", now), { key: "agoDays", n: 3 });
   assert.equal(agoView(null, now), null);
 });
+
+// @ts-ignore TS5097: node runs the .ts file directly
+import { branchSummary } from "../src/organizations/workspace.ts";
+
+test("branch summary", () => {
+  const list = [{ id: "a", name: "Main" }, { id: "b", name: "Gulberg" }];
+  assert.equal(branchSummary([], list, "All"), "All");
+  assert.equal(branchSummary(["b", "a"], list, "All"), "Gulberg, Main");
+  assert.equal(branchSummary(["gone"], list, "All"), "All");
+});

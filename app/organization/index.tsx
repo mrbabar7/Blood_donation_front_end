@@ -29,6 +29,7 @@ import {
   workspaceApi,
   OrganizationApplication,
   OrganizationRequest,
+  TeamInvitation,
   WorkspaceOrganization,
 } from "../../src/api/organizations";
 import { daysUntil, requestMeta, roleLabelKey, suspensionKey } from "../../src/organizations/workspace";
@@ -57,6 +58,8 @@ function OtherServicesHome() {
   const [apps, setApps] = useState<OrganizationApplication[] | null>(null);
   const [orgs, setOrgs] = useState<WorkspaceOrganization[]>([]);
   const [incoming, setIncoming] = useState<OrganizationRequest[]>([]);
+  const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
+  const [answering, setAnswering] = useState("");
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -66,11 +69,13 @@ function OtherServicesHome() {
   const load = useCallback(async () => {
     try {
       // The workspace and incoming transfers are extras: the page still works without them.
-      const [list, mine, offers] = await Promise.all([
+      const [list, mine, offers, invites] = await Promise.all([
         organizationsApi.list(),
         workspaceApi.organizations().catch(() => null),
         workspaceApi.incoming().catch(() => null),
+        workspaceApi.myInvitations().catch(() => null),
       ]);
+      if (invites) setInvitations(invites);
       setApps(list);
       if (mine) setOrgs(mine);
       if (offers) setIncoming(offers);
@@ -219,7 +224,7 @@ function OtherServicesHome() {
               style={{ marginTop: 12, alignSelf: isRTL ? "flex-end" : "flex-start" }}
             />
           </Card>
-        ) : apps && apps.length === 0 && orgs.length === 0 && incoming.length === 0 ? (
+        ) : apps && apps.length === 0 && orgs.length === 0 && incoming.length === 0 && invitations.length === 0 ? (
           <Card style={styles.card}>
             <View style={[styles.heroTile, { backgroundColor: d.redTint }]}>
               <Icon symbol="bloodtype" size={30} color={d.red} />
@@ -259,6 +264,58 @@ function OtherServicesHome() {
           </Card>
         ) : (
           <>
+            {invitations.map((inv) => (
+              <Card key={inv.id} style={[styles.card, { borderColor: d.teal, borderWidth: 1 }]}>
+                <View style={[styles.appTop, { flexDirection: rowDir }]}>
+                  <Icon symbol="groups" size="medium" color={d.teal} />
+                  <Text style={[styles.cardTitle, { color: d.ink, flex: 1, textAlign: align }]} numberOfLines={2}>
+                    {t("inviteCardTitle", { org: inv.organizationName })}
+                  </Text>
+                </View>
+                <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
+                  {t("inviteCardBody", { name: inv.invitedByName, role: t(roleLabelKey(inv.role)) })}
+                  {inv.branchNames && inv.branchNames.length ? ` ${t("atBranches", { names: inv.branchNames.join(", ") })}` : ""}
+                </Text>
+                <View style={[styles.actions, { flexDirection: rowDir }]}>
+                  <SmallButton
+                    label={t("decline")}
+                    variant="dangerOutline"
+                    loading={answering === `decline:${inv.id}`}
+                    disabled={!!answering}
+                    onPress={async () => {
+                      setAnswering(`decline:${inv.id}`);
+                      try {
+                        await workspaceApi.declineInvitation(inv.id);
+                        await load();
+                      } catch (err) {
+                        alert(t("couldntDecline"), errorMessage(err, t("tryAgain")));
+                      } finally {
+                        setAnswering("");
+                      }
+                    }}
+                  />
+                  <SmallButton
+                    label={t("acceptInvite")}
+                    variant="primary"
+                    loading={answering === `accept:${inv.id}`}
+                    disabled={!!answering}
+                    onPress={async () => {
+                      setAnswering(`accept:${inv.id}`);
+                      try {
+                        const r = await workspaceApi.acceptInvitation(inv.id);
+                        await load();
+                        router.push({ pathname: "/organization/org/[orgId]", params: { orgId: r.organizationId } });
+                      } catch (err) {
+                        alert(t("couldntAccept"), errorMessage(err, t("tryAgain")));
+                        load();
+                      } finally {
+                        setAnswering("");
+                      }
+                    }}
+                  />
+                </View>
+              </Card>
+            ))}
             {incoming.map((r) => (
               <Pressable
                 key={r.id}

@@ -187,3 +187,19 @@ export function agoView(iso: string | null | undefined, now: number = Date.now()
 }
 
 export const STOCK_LEVEL_KEY = { high: "stockHigh", medium: "stockMedium", low: "stockLow", none: "stockNone" } as const;
+
+// ---- team (F4) --------------------------------------------------------------------------
+
+export const ROLE_DESC_KEY = {
+  owner: "roleOwnerDesc",
+  manager: "roleManagerDesc",
+  inventory_officer: "roleInventoryOfficerDesc",
+  front_desk: "roleFrontDeskDesc",
+} as const;
+
+/** "All branches", or the names of the member's branches. */
+export function branchSummary(ids: string[] | null | undefined, branches: { id: string; name: string }[], allLabel: string): string {
+  if (!ids || ids.length === 0) return allLabel;
+  const names = ids.map((id) => branches.find((b) => b.id === id)?.name).filter(Boolean) as string[];
+  return names.length ? names.join(", ") : allLabel;
+}

@@ -96,6 +96,7 @@ function DashboardScreen() {
   };
 
   const openRequest = (id: string) => router.push({ pathname: "/organization/request/[id]", params: { id } });
+  const openTeam = () => router.push({ pathname: "/organization/team/[orgId]", params: { orgId: String(orgId) } });
 
   const startRenewal = async () => {
     if (!dash || busy) return;
@@ -193,6 +194,7 @@ function DashboardScreen() {
     else if (action === "openRenewal" && openRenewal) openRequest(openRenewal.id);
     else if (action === "reservations") router.push("/bank-reservations");
     else if (action === "stock" && branch?.listingId) router.push({ pathname: "/manage-stock/[id]", params: { id: branch.listingId } });
+    else if (action === "team") openTeam();
   };
   // Buttons appear only for actions this member can take today. Stock and reservation
   // screens still belong to the listing's owner until F6 and F8 move them here.
@@ -201,21 +203,24 @@ function DashboardScreen() {
     if (action === "renew") return mayRenew && !openRenewal;
     if (action === "openRenewal") return !!openRenewal;
     if (action === "reservations" || action === "stock") return isOwner && !suspended;
+    if (action === "team") return can(you, "staff.manage") && !suspended;
     return false;
   };
   const actionLabel = (a: DashboardAlert) =>
-    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), reservations: t("openReservations"), stock: t("updateStock"), team: "" } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
+    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), reservations: t("openReservations"), stock: t("updateStock"), team: t("inviteSomeone") } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
 
   const severityColor = (s: DashboardAlert["severity"]) => (s === "critical" ? d.red : s === "warning" ? "#B26A00" : d.muted);
   const levelColor = (level: string) =>
     level === "high" ? { bg: d.okBg, fg: d.okText } : level === "medium" ? { bg: d.tealTint, fg: d.teal } : level === "low" ? { bg: d.warnBg, fg: "#7A4E06" } : { bg: d.redTint, fg: d.red };
 
-  const Tile = ({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: string }) => (
-    <Card style={styles.tile}>
-      <Text style={[styles.tileValue, { color: tone ?? d.ink, textAlign: align }]}>{value}</Text>
-      <Text style={[styles.meta, { color: d.text2, marginTop: 2, textAlign: align }]} numberOfLines={2}>{label}</Text>
-      {sub ? <Text style={[styles.meta, { color: d.muted, marginTop: 2, textAlign: align }]} numberOfLines={1}>{sub}</Text> : null}
-    </Card>
+  const Tile = ({ label, value, sub, tone, onPress }: { label: string; value: string | number; sub?: string; tone?: string; onPress?: () => void }) => (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => [styles.tileWrap, { opacity: pressed ? 0.9 : 1 }]}>
+      <Card style={styles.tile}>
+        <Text style={[styles.tileValue, { color: tone ?? d.ink, textAlign: align }]}>{value}</Text>
+        <Text style={[styles.meta, { color: d.text2, marginTop: 2, textAlign: align }]} numberOfLines={2}>{label}</Text>
+        {sub ? <Text style={[styles.meta, { color: onPress ? d.teal : d.muted, marginTop: 2, textAlign: align }]} numberOfLines={1}>{sub}</Text> : null}
+      </Card>
+    </Pressable>
   );
 
   return (
@@ -293,7 +298,7 @@ function DashboardScreen() {
           {dash.reservations && <Tile label={t("tilePending")} value={dash.reservations.pending} tone={dash.reservations.pending ? d.red : undefined} sub={dash.reservations.oldestPendingAt ? t("oldestTemplate", { ago: ago(dash.reservations.oldestPendingAt) }) : undefined} />}
           {dash.reservations && <Tile label={t("tileConfirmedToday")} value={dash.reservations.confirmedToday} sub={dash.reservations.declinedToday ? t("declinedTemplate", { n: dash.reservations.declinedToday }) : undefined} />}
           {shownBranches.some((b) => b.stock) && <Tile label={t("tileLowGroups")} value={lowGroups} tone={lowGroups ? "#B26A00" : undefined} />}
-          <Tile label={t("tileTeam")} value={dash.team.total} />
+          <Tile label={t("tileTeam")} value={dash.team.total} sub={t("viewTeam")} onPress={openTeam} />
         </View>
 
         {dash.reservations && dash.reservations.waiting.length > 0 && (
@@ -483,7 +488,8 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
   alertRow: { alignItems: "center", gap: 10, paddingVertical: 12 },
   tiles: { flexWrap: "wrap", gap: 10, marginBottom: 12 },
-  tile: { flexGrow: 1, flexBasis: "45%", padding: 14 },
+  tileWrap: { flexGrow: 1, flexBasis: "45%" },
+  tile: { padding: 14, flex: 1 },
   tileValue: { ...textStyle("h2") },
   group: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   groupText: { ...textStyle("label", "semibold") },
