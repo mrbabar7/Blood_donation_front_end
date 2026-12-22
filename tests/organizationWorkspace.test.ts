@@ -150,3 +150,21 @@ test("Pakistan date, totals, and the inventory alert and activity entries", () =
   assert.equal(v.textKey, "actInventoryTransferred");
   assert.equal(v.vars.branch, "Johar");
 });
+
+import { holdLeftView, reservationHistoryKey, reservationMeta } from "../src/organizations/workspace.ts";
+
+test("reservation pills, hold time left and history lines", () => {
+  assert.equal(reservationMeta("pending").labelKey, "resPending");
+  assert.equal(reservationMeta("confirmed").kind, "ok");
+  assert.equal(reservationMeta("no_show").kind, "neutral");
+  const now = Date.parse("2026-12-22T10:00:00Z");
+  assert.deepEqual(holdLeftView("2026-12-22T10:30:00Z", now), { key: "holdMinutesLeft", n: 30 });
+  assert.deepEqual(holdLeftView("2026-12-22T15:10:00Z", now), { key: "holdHoursLeft", n: 5 });
+  assert.deepEqual(holdLeftView("2026-12-22T09:00:00Z", now), { key: "holdEnded", n: 0 });
+  assert.equal(holdLeftView(null, now), null);
+  assert.equal(reservationHistoryKey({ status: "expired", by: "system", note: "hold_ended" }), "histHoldEnded");
+  assert.equal(reservationHistoryKey({ status: "expired", by: "system", note: "not_answered" }), "histNotAnswered");
+  assert.equal(reservationHistoryKey({ status: "cancelled", by: "seeker" }), "histCancelledSeeker");
+  assert.equal(reservationHistoryKey({ status: "cancelled", by: "system" }), "histCancelledClosed");
+  assert.equal(reservationHistoryKey({ status: "fulfilled", by: "staff" }), "histFulfilled");
+});

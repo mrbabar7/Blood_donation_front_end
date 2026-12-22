@@ -1462,14 +1462,34 @@ export default function Requests() {
       r.status === "pending"
         ? { kind: "warn", icon: "hourglass", label: t("reqWaitingPill") }
         : r.status === "confirmed"
-          ? {
-              kind: "ok",
-              icon: "checkCircle",
-              label: t("reqReservationConfirmed"),
-            }
-          : r.status === "declined"
-            ? { kind: "neutral", icon: "cancel", label: t("reqDeclined") }
-            : { kind: "neutral", icon: "cancel", label: t("cancelledStatus") };
+          ? { kind: "ok", icon: "checkCircle", label: t("reqReservationConfirmed") }
+          : r.status === "fulfilled"
+            ? { kind: "ok", icon: "taskAlt", label: t("reqResFulfilled") }
+            : r.status === "declined"
+              ? { kind: "neutral", icon: "cancel", label: t("reqDeclined") }
+              : r.status === "no_show"
+                ? { kind: "neutral", icon: "cancel", label: t("reqResNoShow") }
+                : r.status === "expired"
+                  ? { kind: "neutral", icon: "hourglass", label: t("reqResExpired") }
+                  : { kind: "neutral", icon: "cancel", label: t("cancelledStatus") };
+    // What the blood bank said, in one line.
+    const why =
+      r.status === "declined"
+        ? t(`reqResWhy_${r.declineReason || "other"}` as any)
+        : r.status === "expired"
+          ? t(r.closedReason === "hold_ended" ? "reqResHoldEnded" : "reqResNoAnswer")
+          : "";
+    const heldUntil =
+      r.status === "confirmed" && r.holdUntil
+        ? t("reqResHeldUntil").replace(
+            "{time}",
+            new Date(r.holdUntil).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }),
+          )
+        : "";
+    const canCancel = r.canCancel ?? (r.status === "pending" || r.status === "confirmed");
+    const findOther = r.status === "declined" || r.status === "expired";
+    const loc = r.bank?.location;
+    const hasPin = !!loc && typeof loc.latitude === "number" && typeof loc.longitude === "number";
     return (
       <DCard key={r._id} style={{ marginBottom: 12, padding: 14 }}>
         <View style={{ flexDirection: rowDir, alignItems: "center" }}>
@@ -1502,31 +1522,68 @@ export default function Requests() {
           </View>
           <StatusPill {...pill} />
         </View>
-        {r.status === "pending" && (
+        {!!heldUntil && <Text style={[sub(), { marginTop: 10, color: d.ink, textAlign: isRTL ? "right" : "left" }]}>{heldUntil}</Text>}
+        {!!why && <Text style={[sub(), { marginTop: 10, textAlign: isRTL ? "right" : "left" }]}>{why}</Text>}
+        {!!r.staffNote && (r.status === "confirmed" || r.status === "declined") && (
+          <Text style={[sub(), { marginTop: 6, fontStyle: "italic", textAlign: isRTL ? "right" : "left" }]}>“{r.staffNote}”</Text>
+        )}
+        {!!r.bank?.address && r.status === "confirmed" && (
+          <Text style={[sub(), { marginTop: 6, textAlign: isRTL ? "right" : "left" }]} numberOfLines={2}>{r.bank.address}</Text>
+        )}
+        {(canCancel || findOther || (r.status === "confirmed" && r.bank)) && (
           <View
             style={{
               marginTop: 12,
-              alignItems: isRTL ? "flex-end" : "flex-start",
+              flexDirection: rowDir,
+              flexWrap: "wrap",
+              gap: 8,
             }}
           >
-            <SmallButton
-              label={t("cancelRequestLabel")}
-              variant="outline"
-              height={38}
-              style={{ borderRadius: 10 }}
-              onPress={async () => {
-                try {
-                  await reservationApi.cancel(r._id);
-                  load();
-                } catch (err: any) {
-                  showInfoModal(
-                    "danger",
-                    t("errorTitle"),
-                    apiError(err).message,
-                  );
+            {r.status === "confirmed" && !!r.bank?.phone && (
+              <SmallButton label={t("reqResCall")} height={38} style={{ borderRadius: 10 }} onPress={() => Linking.openURL(`tel:${r.bank!.phone}`)} />
+            )}
+            {r.status === "confirmed" && (hasPin || !!r.bank?.address) && (
+              <SmallButton
+                label={t("reqResDirections")}
+                variant="outline"
+                height={38}
+                style={{ borderRadius: 10 }}
+                onPress={() =>
+                  Linking.openURL(
+                    `https://maps.google.com/?q=${hasPin ? `${loc!.latitude},${loc!.longitude}` : encodeURIComponent(r.bank!.address)}`,
+                  )
                 }
-              }}
-            />
+              />
+            )}
+            {findOther && (
+              <SmallButton
+                label={t("reqResFindOther")}
+                variant="outline"
+                height={38}
+                style={{ borderRadius: 10 }}
+                onPress={() => router.push({ pathname: "/directory/[type]", params: { type: "bloodbanks", group: r.bloodGroup } })}
+              />
+            )}
+            {canCancel && (
+              <SmallButton
+                label={t("cancelRequestLabel")}
+                variant="outline"
+                height={38}
+                style={{ borderRadius: 10 }}
+                onPress={async () => {
+                  try {
+                    await reservationApi.cancel(r._id);
+                    load();
+                  } catch (err: any) {
+                    showInfoModal(
+                      "danger",
+                      t("errorTitle"),
+                      apiError(err).message,
+                    );
+                  }
+                }}
+              />
+            )}
           </View>
         )}
       </DCard>

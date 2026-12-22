@@ -97,6 +97,8 @@ function DashboardScreen() {
 
   const openRequest = (id: string) => router.push({ pathname: "/organization/request/[id]", params: { id } });
   const openTeam = () => router.push({ pathname: "/organization/team/[orgId]", params: { orgId: String(orgId) } });
+  const openReservations = (id?: string) =>
+    router.push({ pathname: "/organization/reservations/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}), ...(id ? { id } : {}) } });
   const openInventory = (branchId?: string | null) =>
     router.push({ pathname: "/organization/inventory/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
 
@@ -194,7 +196,7 @@ function DashboardScreen() {
     const branch = dash.branches.find((b) => b.id === a.branchId) ?? main;
     if (action === "renew") startRenewal();
     else if (action === "openRenewal" && openRenewal) openRequest(openRenewal.id);
-    else if (action === "reservations") router.push("/bank-reservations");
+    else if (action === "reservations") openReservations();
     else if (action === "stock") openInventory(branch?.id);
     else if (action === "team") openTeam();
   };
@@ -204,7 +206,7 @@ function DashboardScreen() {
     const action = alertView(a).action;
     if (action === "renew") return mayRenew && !openRenewal;
     if (action === "openRenewal") return !!openRenewal;
-    if (action === "reservations") return isOwner && !suspended;
+    if (action === "reservations") return can(you, "reservations.view");
     if (action === "stock") return can(you, "inventory.view");
     if (action === "team") return can(you, "staff.manage") && !suspended;
     return false;
@@ -300,11 +302,12 @@ function DashboardScreen() {
         <View style={[styles.links, { flexDirection: rowDir }]}>
           <SmallButton label={t("teamTitle")} icon="groups" onPress={openTeam} height={36} />
           <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
+          {can(you, "reservations.view") && <SmallButton label={t("reservationsTitle")} icon="taskAlt" onPress={() => openReservations()} height={36} />}
           {can(you, "inventory.view") && <SmallButton label={t("inventoryTitle")} icon="bloodtype" onPress={() => openInventory(branchId)} height={36} />}
         </View>
 
         <View style={[styles.tiles, { flexDirection: rowDir }]}>
-          {dash.reservations && <Tile label={t("tilePending")} value={dash.reservations.pending} tone={dash.reservations.pending ? d.red : undefined} sub={dash.reservations.oldestPendingAt ? t("oldestTemplate", { ago: ago(dash.reservations.oldestPendingAt) }) : undefined} />}
+          {dash.reservations && <Tile label={t("tilePending")} value={dash.reservations.pending} tone={dash.reservations.pending ? d.red : undefined} sub={dash.reservations.oldestPendingAt ? t("oldestTemplate", { ago: ago(dash.reservations.oldestPendingAt) }) : undefined} onPress={() => openReservations()} />}
           {dash.reservations && <Tile label={t("tileConfirmedToday")} value={dash.reservations.confirmedToday} sub={dash.reservations.declinedToday ? t("declinedTemplate", { n: dash.reservations.declinedToday }) : undefined} />}
           {shownBranches.some((b) => b.stock) && <Tile label={t("tileLowGroups")} value={lowGroups} tone={lowGroups ? "#B26A00" : undefined} />}
           <Tile label={t("tileTeam")} value={dash.team.total} sub={t("viewTeam")} onPress={openTeam} />
@@ -315,7 +318,7 @@ function DashboardScreen() {
             <SectionLabel style={styles.section}>{t("waitingReservations")}</SectionLabel>
             <Card style={[styles.card, { paddingVertical: 6 }]}>
               {dash.reservations.waiting.map((r, i) => (
-                <View key={r.id} style={[styles.alertRow, { flexDirection: rowDir, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: d.divider }]}>
+                <Pressable key={r.id} onPress={() => openReservations(r.id)} accessibilityRole="button" style={[styles.alertRow, { flexDirection: rowDir, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: d.divider }]}>
                   <View style={[styles.group, { backgroundColor: d.redTint }]}>
                     <Text style={[styles.groupText, { color: d.red }]}>{r.bloodGroup}</Text>
                   </View>
@@ -326,11 +329,9 @@ function DashboardScreen() {
                       {ago(r.createdAt)}
                     </Text>
                   </View>
-                </View>
+                </Pressable>
               ))}
-              {isOwner && !suspended && (
-                <SmallButton label={t("openReservations")} onPress={() => router.push("/bank-reservations")} style={{ alignSelf: start, marginVertical: 10 }} />
-              )}
+              <SmallButton label={t("openReservations")} onPress={() => openReservations()} style={{ alignSelf: start, marginVertical: 10 }} />
             </Card>
           </>
         )}

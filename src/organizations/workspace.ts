@@ -187,6 +187,10 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     inventory_discarded: "actInventoryDiscarded",
     inventory_counted: "actInventoryCounted",
     inventory_transferred: "actInventoryTransferred",
+    reservation_fulfilled: "actReservationFulfilled",
+    reservation_no_show: "actReservationNoShow",
+    reservation_cancelled: "actReservationCancelled",
+    reservation_expired: "actReservationExpired",
   };
   let key = KEYS[a.type] ?? "actOther";
   // Entries by a member read "Ali confirmed…"; without a name they read without one.
@@ -386,3 +390,49 @@ export function pktToday(now: number = Date.now()): string {
 
 /** Total units of one blood group across components. */
 export const groupTotal = (byComponent: Record<string, number>) => Object.values(byComponent).reduce((a, n) => a + n, 0);
+
+// ---- reservations (F8) -------------------------------------------------------------------
+
+export const HOLD_OPTIONS = [2, 6, 12, 24, 48] as const;
+export const DECLINE_REASON_KEY: Record<string, string> = {
+  no_stock: "declineNoStock",
+  not_reachable: "declineNotReachable",
+  needs_doctor_request: "declineDoctorRequest",
+  outside_hours: "declineOutsideHours",
+  other: "declineOther",
+};
+export const RESERVATION_STATUS_KEY: Record<string, string> = {
+  pending: "resPending",
+  confirmed: "resConfirmed",
+  declined: "resDeclined",
+  cancelled: "resCancelled",
+  fulfilled: "resFulfilled",
+  no_show: "resNoShow",
+  expired: "resExpired",
+};
+
+/** Pill for a reservation's status. */
+export function reservationMeta(status: string): { kind: PillKind; icon: PillIcon; labelKey: string } {
+  const labelKey = RESERVATION_STATUS_KEY[status] ?? "resCancelled";
+  if (status === "pending") return { kind: "warn", icon: "hourglass", labelKey };
+  if (status === "confirmed") return { kind: "ok", icon: "verified", labelKey };
+  if (status === "fulfilled") return { kind: "ok", icon: "checkCircle", labelKey };
+  return { kind: "neutral", icon: "cancel", labelKey };
+}
+
+/** How long a hold has left, or that it ran out. */
+export function holdLeftView(holdUntil: string | null | undefined, now: number = Date.now()): { key: "holdEnded" | "holdMinutesLeft" | "holdHoursLeft"; n: number } | null {
+  if (!holdUntil) return null;
+  const ms = Date.parse(holdUntil) - now;
+  if (Number.isNaN(ms)) return null;
+  if (ms <= 0) return { key: "holdEnded", n: 0 };
+  const mins = Math.ceil(ms / 60000);
+  return mins < 60 ? { key: "holdMinutesLeft", n: mins } : { key: "holdHoursLeft", n: Math.floor(mins / 60) };
+}
+
+/** Text key for an entry in a reservation's history. */
+export function reservationHistoryKey(h: { status: string; by: string; note?: string }): string {
+  if (h.status === "expired") return h.note === "hold_ended" ? "histHoldEnded" : "histNotAnswered";
+  if (h.status === "cancelled") return h.by === "seeker" ? "histCancelledSeeker" : "histCancelledClosed";
+  return ({ pending: "histAsked", confirmed: "histConfirmed", declined: "histDeclined", fulfilled: "histFulfilled", no_show: "histNoShow" } as Record<string, string>)[h.status] ?? "histChanged";
+}

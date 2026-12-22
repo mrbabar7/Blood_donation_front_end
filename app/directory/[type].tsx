@@ -1135,6 +1135,7 @@ export function DirectoryListScreen() {
       )}
       <ReserveBloodModal
         bank={reserveFor}
+        initialGroup={bloodGroup}
         onClose={() => setReserveFor(null)}
       />
     </View>
