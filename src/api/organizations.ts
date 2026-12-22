@@ -118,7 +118,7 @@ export type OrganizationApplication = {
 /** One of the applicant's listings from the old form, which a new application can replace. */
 export type LegacyListing = { id: string; name: string; address: string; phone: string; createdAt: string; chosen: boolean };
 
-export type MemberRole = "owner" | "manager" | "inventory_officer" | "front_desk";
+export type MemberRole = "owner" | "manager" | "inventory_officer" | "front_desk" | "dispatcher" | "driver";
 
 /** An organization the signed-in person belongs to (Other Services workspace). */
 export type WorkspaceOrganization = {
@@ -297,6 +297,20 @@ export type Dashboard = {
     oldestPendingAt: string | null;
     waiting: { id: string; bloodGroup: string; units: number; requesterName: string; branchId: string | null; createdAt: string }[];
   } | null;
+  fleet?: {
+    vehicles: number;
+    byStatus: Record<string, number>;
+    ready: number;
+    unchecked: number;
+    rejected: string[];
+    registrationExpired: string[];
+    registrationExpiring: string[];
+    drivers: number;
+    driversOnDuty: number;
+    driversWithoutLicence: number;
+    licencesExpired: number;
+  } | null;
+  trips?: { waiting: number; underWay: number; completedToday: number; missedToday: number; oldestWaitingAt: string | null } | null;
   team: { total: number; byRole: Partial<Record<MemberRole, number>> };
   requests: { id: string; type: RequestType; status: RequestStatus }[];
   alerts: DashboardAlert[];
@@ -335,6 +349,8 @@ export type Team = {
   invitations: TeamInvitation[];
   canManage: boolean;
   assignableRoles: Exclude<MemberRole, "owner">[];
+  organizationType?: OrganizationType;
+  roles?: MemberRole[];
   yourBranchIds: string[];
 };
 

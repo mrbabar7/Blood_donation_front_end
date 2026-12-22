@@ -40,7 +40,7 @@ const DOC_TITLE: Record<DocumentKind, OrgTextKey> = {
 // documents sent. Drafts open in the wizard instead.
 function ApplicationStatus() {
   const d = useDesign();
-  const { t, isRTL } = useOrgText();
+  const { t, tt, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -119,7 +119,7 @@ function ApplicationStatus() {
   const review = app.review;
   const suspended = app.status === "approved" && review?.organizationStatus === "suspended";
   const meta = statusMeta(app.status, review?.organizationStatus);
-  const name = app.organization.tradingName || app.organization.legalName || t("untitledBloodBank");
+  const name = app.organization.tradingName || app.organization.legalName || tt("untitledBloodBank", app.type);
   const underReview = app.status === "submitted" || app.status === "in_review";
   const video = review?.video ?? null;
   const steps: OrgTextKey[] = ["nextReview", "nextVideo", "nextDecision", "nextAfter"];
@@ -130,7 +130,7 @@ function ApplicationStatus() {
     submitted: app.resubmittedAt ? t("resubmittedNote") : t("submittedNote"),
     in_review: app.resubmittedAt ? t("resubmittedNote") : t("inReviewNote"),
     changes_requested: t("changesBody"),
-    approved: suspended ? t("suspendedBody") : t("approvedBody"),
+    approved: suspended ? tt("suspendedBody", app.type) : tt("approvedBody", app.type),
     rejected: t("rejectedApplyAgain"),
     withdrawn: t("withdrawnNote"),
   };
@@ -175,12 +175,12 @@ function ApplicationStatus() {
           <View style={[{ flexDirection: rowDir, alignItems: "center", gap: 10 }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.h, { color: d.ink, textAlign: align }]}>{name}</Text>
-              <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{t("orgTypeBloodBank")}</Text>
+              <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{tt("orgTypeBloodBank", app.type)}</Text>
             </View>
             <StatusPill kind={meta.kind} icon={meta.icon} label={t(meta.labelKey)} />
           </View>
           {title[app.status] && (
-            <Text style={[styles.h4, { color: d.ink, textAlign: align }]}>{t(title[app.status]!)}</Text>
+            <Text style={[styles.h4, { color: d.ink, textAlign: align }]}>{tt(title[app.status]!, app.type)}</Text>
           )}
           <Text style={[styles.body, { color: d.text2, textAlign: align }]}>{lead[app.status] ?? ""}</Text>
           {review?.decidedAt && (app.status === "approved" || app.status === "rejected") && (
@@ -257,8 +257,8 @@ function ApplicationStatus() {
                   ) : null}
                   <Text style={[styles.docTitle, { color: d.ink, textAlign: align, marginTop: 14 }]}>{t("videoReadyTitle")}</Text>
                   {bullet("cnic", t("videoReadyCnic"))}
-                  {bullet("licence", t("videoReadyLicence"))}
-                  {bullet("branch", t("videoReadyBranch"))}
+                  {bullet("licence", tt("videoReadyLicence", app.type))}
+                  {bullet("branch", tt("videoReadyBranch", app.type))}
                 </>
               ) : (
                 <Text style={[styles.bodyTight, { color: d.ink, textAlign: align }]}>
@@ -286,7 +286,7 @@ function ApplicationStatus() {
                       )}
                     </View>
                     <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
-                      {t(k)}
+                      {tt(k, app.type)}
                     </Text>
                   </View>
                 );

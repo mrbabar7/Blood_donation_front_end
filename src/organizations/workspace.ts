@@ -10,6 +10,8 @@ export const ROLE_LABEL_KEY = {
   manager: "roleManager",
   inventory_officer: "roleInventoryOfficer",
   front_desk: "roleFrontDesk",
+  dispatcher: "roleDispatcher",
+  driver: "roleDriver",
 } as const;
 
 export function roleLabelKey(role: string): (typeof ROLE_LABEL_KEY)[keyof typeof ROLE_LABEL_KEY] {
@@ -100,7 +102,7 @@ export function daysUntil(iso: string | null | undefined, now: number = Date.now
 
 // ---- dashboard (F3) ---------------------------------------------------------------------
 
-export type AlertAction = "renew" | "openRenewal" | "reservations" | "stock" | "team" | null;
+export type AlertAction = "renew" | "openRenewal" | "reservations" | "stock" | "team" | "dispatch" | "fleet" | "drivers" | null;
 export type AlertView = { textKey: string; vars: Record<string, string | number>; icon: PillIcon | "bloodtype" | "groups"; action: AlertAction };
 
 /** How a dashboard alert reads and what its button does. */
@@ -134,6 +136,29 @@ export function alertView(a: { code: string; data?: Record<string, any> }): Aler
       return { textKey: "alertStockExpiring", vars: { n: d.units ?? 0 }, icon: "hourglass", action: "stock" };
     case "NO_TEAM":
       return { textKey: "alertNoTeam", vars: {}, icon: "groups", action: "team" };
+    // Ambulance services.
+    case "TRIPS_WAITING":
+      return { textKey: "alertTripsWaiting", vars: { n: d.count ?? 0 }, icon: "warning", action: "dispatch" };
+    case "NO_VEHICLES":
+      return { textKey: "alertNoVehicles", vars: {}, icon: "editNote", action: "fleet" };
+    case "VEHICLE_REGISTRATION_EXPIRED":
+      return { textKey: "alertVehicleRegExpired", vars: { plates: (d.plates ?? []).join(", ") }, icon: "warning", action: "fleet" };
+    case "VEHICLE_REGISTRATION_EXPIRING":
+      return { textKey: "alertVehicleRegExpiring", vars: { plates: (d.plates ?? []).join(", ") }, icon: "hourglass", action: "fleet" };
+    case "VEHICLE_REJECTED":
+      return { textKey: "alertVehicleRejected", vars: { plates: (d.plates ?? []).join(", ") }, icon: "block", action: "fleet" };
+    case "VEHICLES_UNCHECKED":
+      return { textKey: "alertVehiclesUnchecked", vars: { n: d.count ?? 0 }, icon: "hourglass", action: "fleet" };
+    case "NO_VEHICLE_READY":
+      return { textKey: "alertNoVehicleReady", vars: {}, icon: "warning", action: "fleet" };
+    case "NO_DRIVERS":
+      return { textKey: "alertNoDrivers", vars: {}, icon: "groups", action: "team" };
+    case "DRIVER_LICENCE_MISSING":
+      return { textKey: "alertDriverLicenceMissing", vars: { n: d.count ?? 0 }, icon: "editNote", action: "drivers" };
+    case "DRIVER_LICENCE_EXPIRED":
+      return { textKey: "alertDriverLicenceExpired", vars: { n: d.count ?? 0 }, icon: "warning", action: "drivers" };
+    case "NO_DRIVER_ON_DUTY":
+      return { textKey: "alertNoDriverOnDuty", vars: {}, icon: "groups", action: "drivers" };
     default:
       return { textKey: "alertOther", vars: {}, icon: "warning", action: null };
   }
@@ -146,7 +171,7 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
 } {
   const d = a.data ?? {};
   const name = a.actorName || "";
-  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? d.toBranch ?? "" };
+  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? d.toBranch ?? "", plate: d.plate ?? "", driver: d.driverName ?? "" };
   const KEYS: Record<string, string> = {
     reservation_received: "actReservationReceived",
     reservation_confirmed: "actReservationConfirmed",
@@ -191,6 +216,24 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     reservation_no_show: "actReservationNoShow",
     reservation_cancelled: "actReservationCancelled",
     reservation_expired: "actReservationExpired",
+    vehicle_added: "actVehicleAdded",
+    vehicle_updated: "actVehicleUpdated",
+    vehicle_status: "actVehicleStatus",
+    vehicle_removed: "actVehicleRemoved",
+    vehicle_verified: "actVehicleVerified",
+    vehicle_rejected: "actVehicleRejected",
+    driver_licence_recorded: "actDriverLicence",
+    driver_on_duty: "actDriverOnDuty",
+    driver_off_duty: "actDriverOffDuty",
+    trip_requested: "actTripRequested",
+    trip_assigned: "actTripAssigned",
+    trip_declined: "actTripDeclined",
+    trip_cancelled: "actTripCancelled",
+    trip_expired: "actTripExpired",
+    trip_en_route: "actTripEnRoute",
+    trip_at_pickup: "actTripAtPickup",
+    trip_transporting: "actTripTransporting",
+    trip_completed: "actTripCompleted",
   };
   let key = KEYS[a.type] ?? "actOther";
   // Entries by a member read "Ali confirmed…"; without a name they read without one.
@@ -220,6 +263,8 @@ export const ROLE_DESC_KEY = {
   manager: "roleManagerDesc",
   inventory_officer: "roleInventoryOfficerDesc",
   front_desk: "roleFrontDeskDesc",
+  dispatcher: "roleDispatcherDesc",
+  driver: "roleDriverDesc",
 } as const;
 
 /** "All branches", or the names of the member's branches. */

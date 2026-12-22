@@ -20,7 +20,7 @@ type Draft = { role: string; branchIds: string[] };
 // do what; this screen only offers what the member is allowed.
 function TeamScreen() {
   const d = useDesign();
-  const { t, isRTL } = useOrgText();
+  const { t, tt, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
@@ -163,7 +163,7 @@ function TeamScreen() {
             <Icon symbol={on ? "checkCircle" : "taskAlt"} size="medium" color={on ? d.teal : d.muted} />
             <View style={[{ flex: 1 }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
               <Text style={[styles.body, { color: d.ink, marginTop: 0, textAlign: align }]}>{t(roleLabelKey(r))}</Text>
-              <Text style={[styles.meta, { color: d.muted, marginTop: 2, textAlign: align }]}>{t(ROLE_DESC_KEY[r])}</Text>
+              <Text style={[styles.meta, { color: d.muted, marginTop: 2, textAlign: align }]}>{tt(ROLE_DESC_KEY[r], team?.organizationType)}</Text>
             </View>
           </Pressable>
         );
@@ -333,10 +333,10 @@ function TeamScreen() {
 
             <Card style={[styles.card, { marginTop: 8 }]}>
               <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("rolesExplained")}</Text>
-              {(["owner", "manager", "inventory_officer", "front_desk"] as const).map((r) => (
+              {(team?.roles ?? (["owner", "manager", "inventory_officer", "front_desk"] as const)).map((r) => (
                 <Text key={r} style={[styles.meta, { color: d.text2, textAlign: align }]}>
                   <Text style={{ fontWeight: "600", color: d.ink }}>{t(roleLabelKey(r))}: </Text>
-                  {t(ROLE_DESC_KEY[r])}
+                  {tt(ROLE_DESC_KEY[r], team?.organizationType)}
                 </Text>
               ))}
             </Card>

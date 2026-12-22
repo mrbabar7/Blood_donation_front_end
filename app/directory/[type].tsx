@@ -26,6 +26,8 @@ import { useGuestLayout } from "../../src/components/GuestLayout";
 import { useLanguage } from "../../src/context/LanguageContext";
 import Skeleton from "../../src/components/Skeleton";
 import ReserveBloodModal from "../../src/components/ReserveBloodModal";
+import { useOrgText } from "../../src/i18n/organizationTranslations";
+import AmbulanceRequestBanner from "../../src/components/AmbulanceRequestBanner";
 import { LinearGradient } from "expo-linear-gradient";
 import { Card, DetailHeader, SmallButton } from "../../src/components/DesignKit";
 import { orgTypeMeta } from "../../src/constants/orgTypeMeta";
@@ -62,6 +64,8 @@ type Entry = {
   stockUpdatedAt?: string | null;
   // Verified blood banks (F2 onwards): the organization and branch behind the listing.
   organizationId?: string | null;
+  // Ambulances: a verified service that takes requests in the app.
+  bookable?: boolean;
   branchId?: string | null;
   // Structured hours + coordinates saved by the registration form; `distanceKm`
   // is added by the server (or computed on-device) once the phone's position is known.
@@ -170,6 +174,7 @@ const EntryCard = React.memo(function EntryCard({
   t: (key: any) => string;
   isRTL: boolean;
 }) {
+  const { t: orgT } = useOrgText();
   const call = (phone?: string) => phone && Linking.openURL(`tel:${phone}`);
   // Static directions: the saved coordinates when the listing has them (exact pin),
   // otherwise the written address. No live position is involved.
@@ -491,6 +496,19 @@ const EntryCard = React.memo(function EntryCard({
               <Text style={[styles.actionText, { color: "#FFFFFF" }]}>
                 {t("reserveBloodAction")}
               </Text>
+            </Pressable>
+          )}
+          {type === "ambulances" && entry.bookable && (
+            <Pressable
+              onPress={() =>
+                guest ? onLoginRequired() : router.push({ pathname: "/ambulance-request/[listingId]", params: { listingId: entry._id, name: entry.name } })
+              }
+              accessibilityRole="button"
+              style={[styles.wideBtn, { backgroundColor: d.red, overflow: "hidden" }]}
+            >
+              <LinearGradient pointerEvents="none" colors={["#EA5D72", d.red]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+              <Icon name="medkit-outline" size="medium" tone="white" />
+              <Text style={[styles.actionText, { color: "#FFFFFF" }]}>{orgT("requestAmbulance")}</Text>
             </Pressable>
           )}
           {type === "bloodbanks" && open && otherBranches && otherBranches.length > 0 && (
@@ -1025,6 +1043,7 @@ export function DirectoryListScreen() {
               />
             )}
           </View>
+          {type === "ambulances" && <AmbulanceRequestBanner signedIn={!guest} />}
           {type === "bloodbanks" && (
             <ScrollView
               horizontal

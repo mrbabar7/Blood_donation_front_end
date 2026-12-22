@@ -37,7 +37,7 @@ import {
 // section shows only what the member's role may see; the server enforces the same.
 function DashboardScreen() {
   const d = useDesign();
-  const { t, isRTL } = useOrgText();
+  const { t, tt, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
@@ -99,6 +99,10 @@ function DashboardScreen() {
   const openTeam = () => router.push({ pathname: "/organization/team/[orgId]", params: { orgId: String(orgId) } });
   const openReservations = (id?: string) =>
     router.push({ pathname: "/organization/reservations/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}), ...(id ? { id } : {}) } });
+  const openFleet = (tab?: "drivers") =>
+    router.push({ pathname: "/organization/fleet/[orgId]", params: { orgId: String(orgId), ...(tab ? { tab } : {}) } });
+  const openDispatch = () => router.push({ pathname: "/organization/dispatch/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
+  const openDrive = () => router.push({ pathname: "/organization/drive/[orgId]", params: { orgId: String(orgId) } });
   const openInventory = (branchId?: string | null) =>
     router.push({ pathname: "/organization/inventory/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
 
@@ -199,6 +203,9 @@ function DashboardScreen() {
     else if (action === "reservations") openReservations();
     else if (action === "stock") openInventory(branch?.id);
     else if (action === "team") openTeam();
+    else if (action === "dispatch") openDispatch();
+    else if (action === "fleet") openFleet();
+    else if (action === "drivers") openFleet("drivers");
   };
   // Buttons appear only for actions this member can take today. Stock and reservation
   // screens still belong to the listing's owner until F6 and F8 move them here.
@@ -209,10 +216,12 @@ function DashboardScreen() {
     if (action === "reservations") return can(you, "reservations.view");
     if (action === "stock") return can(you, "inventory.view");
     if (action === "team") return can(you, "staff.manage") && !suspended;
+    if (action === "dispatch") return can(you, "dispatch.view");
+    if (action === "fleet" || action === "drivers") return can(you, "fleet.view");
     return false;
   };
   const actionLabel = (a: DashboardAlert) =>
-    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), reservations: t("openReservations"), stock: t("updateStock"), team: t("inviteSomeone") } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
+    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), reservations: t("openReservations"), stock: t("updateStock"), team: t("inviteSomeone"), dispatch: t("openDispatch"), fleet: t("openFleet"), drivers: t("openDrivers") } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
 
   const severityColor = (s: DashboardAlert["severity"]) => (s === "critical" ? d.red : s === "warning" ? "#B26A00" : d.muted);
   const levelColor = (level: string) =>
@@ -270,7 +279,7 @@ function DashboardScreen() {
             </View>
           ) : (
             <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
-              {shownBranches.every((b) => b.listed) ? t("listedPublicly") : t("hiddenWhileSuspended")}
+              {shownBranches.every((b) => b.listed) ? tt("listedPublicly", org.type) : tt("hiddenWhileSuspended", org.type)}
             </Text>
           )}
         </Card>
@@ -304,12 +313,19 @@ function DashboardScreen() {
           <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
           {can(you, "reservations.view") && <SmallButton label={t("reservationsTitle")} icon="taskAlt" onPress={() => openReservations()} height={36} />}
           {can(you, "inventory.view") && <SmallButton label={t("inventoryTitle")} icon="bloodtype" onPress={() => openInventory(branchId)} height={36} />}
+          {can(you, "dispatch.view") && <SmallButton label={t("dispatchTitle")} icon="emergency" onPress={openDispatch} height={36} />}
+          {can(you, "fleet.view") && <SmallButton label={t("fleetTitle")} icon="listAlt" onPress={() => openFleet()} height={36} />}
+          {can(you, "trips.drive") && <SmallButton label={t("driveTitle")} icon="locationOn" onPress={openDrive} height={36} />}
         </View>
 
         <View style={[styles.tiles, { flexDirection: rowDir }]}>
           {dash.reservations && <Tile label={t("tilePending")} value={dash.reservations.pending} tone={dash.reservations.pending ? d.red : undefined} sub={dash.reservations.oldestPendingAt ? t("oldestTemplate", { ago: ago(dash.reservations.oldestPendingAt) }) : undefined} onPress={() => openReservations()} />}
           {dash.reservations && <Tile label={t("tileConfirmedToday")} value={dash.reservations.confirmedToday} sub={dash.reservations.declinedToday ? t("declinedTemplate", { n: dash.reservations.declinedToday }) : undefined} />}
           {shownBranches.some((b) => b.stock) && <Tile label={t("tileLowGroups")} value={lowGroups} tone={lowGroups ? "#B26A00" : undefined} />}
+          {dash.trips && <Tile label={t("tileTripsWaiting")} value={dash.trips.waiting} tone={dash.trips.waiting ? d.red : undefined} sub={dash.trips.oldestWaitingAt ? t("oldestTemplate", { ago: ago(dash.trips.oldestWaitingAt) }) : t("openDispatch")} onPress={openDispatch} />}
+          {dash.trips && <Tile label={t("tileTripsUnderWay")} value={dash.trips.underWay} sub={t("completedTodayTemplate", { n: dash.trips.completedToday })} onPress={openDispatch} />}
+          {dash.fleet && <Tile label={t("tileVehiclesReady")} value={`${dash.fleet.ready}/${dash.fleet.vehicles}`} tone={dash.fleet.vehicles && !dash.fleet.ready ? "#B26A00" : undefined} sub={dash.fleet.unchecked ? t("uncheckedTemplate", { n: dash.fleet.unchecked }) : t("openFleet")} onPress={() => openFleet()} />}
+          {dash.fleet && <Tile label={t("tileDriversOnDuty")} value={`${dash.fleet.driversOnDuty}/${dash.fleet.drivers}`} sub={t("openDrivers")} onPress={() => openFleet("drivers")} />}
           <Tile label={t("tileTeam")} value={dash.team.total} sub={t("viewTeam")} onPress={openTeam} />
         </View>
 

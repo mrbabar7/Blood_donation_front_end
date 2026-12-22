@@ -31,6 +31,7 @@ import {
   OrganizationRequest,
   TeamInvitation,
   WorkspaceOrganization,
+  OrganizationType,
 } from "../../src/api/organizations";
 import { daysUntil, requestMeta, roleLabelKey, suspensionKey } from "../../src/organizations/workspace";
 import { leaveServicesMode } from "../../src/organizations/appMode";
@@ -50,7 +51,7 @@ function formatDay(iso?: string | null): string {
 // Blood Bank registration applications; the organization dashboard arrives with F3.
 function OtherServicesHome() {
   const d = useDesign();
-  const { t, isRTL } = useOrgText();
+  const { t, tt, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
   const insets = useSafeAreaInsets();
@@ -62,7 +63,7 @@ function OtherServicesHome() {
   const [answering, setAnswering] = useState("");
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState<"" | OrganizationType>("");
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
 
@@ -102,16 +103,16 @@ function OtherServicesHome() {
     router.replace(role ? "/(tabs)/home" : "/role-select");
   };
 
-  const start = async () => {
+  const start = async (type: OrganizationType) => {
     if (starting) return;
-    setStarting(true);
+    setStarting(type);
     try {
-      const app = await organizationsApi.create("bloodbank");
+      const app = await organizationsApi.create(type);
       router.push({ pathname: "/organization/apply/[id]", params: { id: app.id } });
     } catch (err) {
       alert(t("couldntStartApplication"), errorMessage(err, t("tryAgain")));
     } finally {
-      setStarting(false);
+      setStarting("");
     }
   };
 
@@ -155,7 +156,7 @@ function OtherServicesHome() {
       return t("inReviewSinceTemplate", { date: formatDay(app.resubmittedAt || app.submittedAt) });
     if (app.status === "changes_requested") return t("changesRequestedSummary");
     if (app.status === "approved")
-      return app.review?.organizationStatus === "suspended" ? t("suspendedSummary") : t("approvedSummary");
+      return app.review?.organizationStatus === "suspended" ? t("suspendedSummary") : tt("approvedSummary", app.type);
     if (app.status === "rejected") return t("rejectedSummary");
     if (app.status === "withdrawn")
       return t("withdrawnOnTemplate", { date: formatDay(app.withdrawnAt) });
@@ -163,8 +164,9 @@ function OtherServicesHome() {
     return n === 0 ? t("readyToSubmit") : n === 1 ? t("oneItemLeft") : t("itemsLeftTemplate", { n });
   };
 
+  const [chosen, setChosen] = useState<OrganizationType>("bloodbank");
   const needs: string[] = [
-    t("needLicence"),
+    tt("needLicence", chosen),
     t("needRegistration"),
     t("needCnic"),
     t("needAuthorization"),
@@ -226,15 +228,35 @@ function OtherServicesHome() {
           </Card>
         ) : apps && apps.length === 0 && orgs.length === 0 && incoming.length === 0 && invitations.length === 0 ? (
           <Card style={styles.card}>
-            <View style={[styles.heroTile, { backgroundColor: d.redTint }]}>
-              <Icon symbol="bloodtype" size={30} color={d.red} />
-            </View>
             <Text style={[styles.heroTitle, { color: d.ink, textAlign: align }]}>
-              {t("registerBloodBankTitle")}
+              {t("registerServiceTitle")}
             </Text>
             <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
-              {t("registerBloodBankBody")}
+              {tt("registerBloodBankBody", chosen)}
             </Text>
+            <View style={{ gap: 10, marginTop: 14 }}>
+              {(["bloodbank", "ambulance"] as const).map((type) => {
+                const on = chosen === type;
+                return (
+                  <Pressable
+                    key={type}
+                    onPress={() => setChosen(type)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    style={[styles.typeOption, { flexDirection: rowDir, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : d.surface }]}
+                  >
+                    <View style={[styles.typeTile, { backgroundColor: d.redTint }]}>
+                      {type === "ambulance" ? <Icon name="car-outline" size={22} color={d.red} /> : <Icon symbol="bloodtype" size={22} color={d.red} />}
+                    </View>
+                    <View style={[{ flex: 1 }, isRTL ? { marginRight: 12 } : { marginLeft: 12 }]}>
+                      <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{tt("orgTypeBloodBank", type)}</Text>
+                      <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{tt("typeBloodBankDesc", type)}</Text>
+                    </View>
+                    <Icon symbol={on ? "checkCircle" : "taskAlt"} size="medium" color={on ? d.teal : d.muted} />
+                  </Pressable>
+                );
+              })}
+            </View>
             <Text style={[styles.needTitle, { color: d.ink, textAlign: align }]}>
               {t("whatYouNeed")}
             </Text>
@@ -257,8 +279,8 @@ function OtherServicesHome() {
             </Text>
             <LargeButton
               label={t("startApplication")}
-              onPress={start}
-              loading={starting}
+              onPress={() => start(chosen)}
+              loading={starting === chosen}
               style={{ marginTop: 16 }}
             />
           </Card>
@@ -351,7 +373,7 @@ function OtherServicesHome() {
                       <View style={{ flex: 1 }}>
                         <Text numberOfLines={1} style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{o.name}</Text>
                         <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
-                          {t("orgTypeBloodBank")} · {t(roleLabelKey(o.role))}
+                          {tt("orgTypeBloodBank", o.type)} · {t(roleLabelKey(o.role))}
                         </Text>
                       </View>
                       <StatusPill kind={suspended ? "warn" : "ok"} icon={suspended ? "warning" : "verified"} label={t(suspended ? "orgStatusSuspended" : "orgStatusApproved")} />
@@ -374,7 +396,7 @@ function OtherServicesHome() {
               const name =
                 app.organization.tradingName ||
                 app.organization.legalName ||
-                t("untitledBloodBank");
+                tt("untitledBloodBank", app.type);
               return (
                 <Pressable
                   key={app.id}
@@ -392,7 +414,7 @@ function OtherServicesHome() {
                           {name}
                         </Text>
                         <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
-                          {t("orgTypeBloodBank")}
+                          {tt("orgTypeBloodBank", app.type)}
                         </Text>
                       </View>
                       <StatusPill
@@ -428,16 +450,19 @@ function OtherServicesHome() {
                 </Pressable>
               );
             })}
-            {openCount < MAX_OPEN && (
-              <LargeButton
-                label={t("newApplication")}
-                variant="outline"
-                onPress={start}
-                loading={starting}
-                icon={<Icon symbol="add" size="medium" tone="active" />}
-                style={{ marginTop: 4 }}
-              />
-            )}
+            {openCount < MAX_OPEN &&
+              (["bloodbank", "ambulance"] as const).map((type) => (
+                <LargeButton
+                  key={type}
+                  label={tt("newApplication", type)}
+                  variant="outline"
+                  onPress={() => start(type)}
+                  loading={starting === type}
+                  disabled={!!starting}
+                  icon={<Icon symbol="add" size="medium" tone="active" />}
+                  style={{ marginTop: 4, marginBottom: 6 }}
+                />
+              ))}
           </>
         )}
 
@@ -509,5 +534,7 @@ const styles = StyleSheet.create({
   cardTitle: { ...textStyle("h3") },
   meta: { ...textStyle("bodySmall"), marginTop: 2 },
   linkRow: { alignItems: "center", padding: 16 },
+  typeOption: { alignItems: "center", borderWidth: 1, borderRadius: 14, padding: 12 },
+  typeTile: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   actions: { justifyContent: "flex-end", gap: 8, marginTop: 12 },
 });
