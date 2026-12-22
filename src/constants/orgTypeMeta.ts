@@ -13,5 +13,4 @@ export const orgTypeMeta: Record<
   bloodbanks: { icon: "water", gradient: [palette.coral, palette.coralLight], color: palette.coral },
   hospitals: { icon: "medkit", gradient: [palette.teal, palette.tealDark], color: palette.teal },
   ambulances: { icon: "car-sport", gradient: [palette.amber, palette.amberLight], color: palette.amber },
-  ngos: { icon: "people", gradient: [palette.indigo, palette.indigoLight], color: palette.indigo },
 };

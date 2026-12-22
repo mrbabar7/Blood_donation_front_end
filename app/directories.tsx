@@ -1,476 +1,3 @@
-// import React, { useEffect, useState } from "react";
-// import RequireAuth from "../src/components/RequireAuth";
-// import {
-//   View,
-//   Text,
-//   ScrollView,
-//   Pressable,
-//   StyleSheet,
-//   TextInput,
-//   ActivityIndicator,
-// } from "react-native";
-// import { useRouter } from "expo-router";
-// import * as Location from "expo-location";
-// import AppTabBar from "../src/components/AppTabBar";
-// import { Card, DetailHeader, SectionLabel } from "../src/components/DesignKit";
-// import { MaterialSymbolName } from "../src/theme/materialSymbolPaths";
-// import { directoryApi, OrgType } from "../src/api/directory";
-// import {
-//   useDirectoryCounts,
-//   useDirectorySearch,
-// } from "../src/hooks/useDirectoryOverview";
-// import { addressApi } from "../src/api/address";
-// import { useAuth } from "../src/context/AuthContext";
-// import { useFeatureFlag } from "../src/context/FeatureFlagContext";
-// import { useLanguage } from "../src/context/LanguageContext";
-// import { useDesign } from "../src/theme/redesign";
-// import { textStyle, inputStyle } from "../src/theme/typography";
-// import GradientTile from "../src/components/GradientTile";
-// import Icon from "../src/components/Icon";
-
-// const types: OrgType[] = ["bloodbanks", "hospitals", "ambulances", "ngos"];
-
-// function DirectoriesScreen() {
-//   const d = useDesign();
-//   const { t, isRTL } = useLanguage();
-//   const router = useRouter();
-//   const { token } = useAuth();
-//   const registrationEnabled = useFeatureFlag("directory_registration");
-//   const rowDir = isRTL ? "row-reverse" : "row";
-//   const align = isRTL ? "right" : "left";
-
-//   const [mineCount, setMineCount] = useState(0);
-//   const [city, setCity] = useState<string | null>(null);
-//   const [query, setQuery] = useState("");
-
-//   // Non-blocking: the category cards and actions render right away; counts and search
-//   // results fill in when (and if) their requests return.
-//   const counts = useDirectoryCounts();
-
-//   // Signed-in only: how many listings this person manages, and their city.
-//   useEffect(() => {
-//     if (!token) return;
-//     Promise.all(
-//       types.map((ty) =>
-//         directoryApi
-//           .mine(ty)
-//           .then((res) => (res.data.data ?? []).length as number)
-//           .catch(() => 0),
-//       ),
-//     ).then((counts) => setMineCount(counts.reduce((a, b) => a + b, 0)));
-//     addressApi
-//       .listPage({ limit: 1 }) // primary address comes first
-//       .then((res) => {
-//         const list = res.data.data ?? [];
-//         const primary = list.find((a) => a.isPrimary) ?? list[0];
-//         if (primary?.city) setCity(primary.city);
-//       })
-//       .catch(() => {});
-//   }, [token]);
-
-//   // No saved address (guests, or nothing added yet): name the city the phone is
-//   // actually in, only if location permission was already granted — this screen
-//   // never prompts for it by itself.
-//   useEffect(() => {
-//     if (city) return;
-//     (async () => {
-//       try {
-//         const perm = await Location.getForegroundPermissionsAsync();
-//         if (!perm.granted) return;
-//         const pos = await Location.getLastKnownPositionAsync();
-//         if (!pos) return;
-//         const [place] = await Location.reverseGeocodeAsync(pos.coords);
-//         const name = place?.city || place?.subregion || place?.region;
-//         if (name) setCity(name);
-//       } catch {
-//         // keep the generic subtitle
-//       }
-//     })();
-//     // eslint-disable-next-line react-hooks/exhaustive-deps
-//   }, [token]);
-
-//   const orgLabel = (type: OrgType): string =>
-//     ({
-//       bloodbanks: t("orgTypeBloodbanks"),
-//       hospitals: t("orgTypeHospitals"),
-//       ambulances: t("orgTypeAmbulances"),
-//       ngos: t("orgTypeNgos"),
-//     })[type];
-
-//   const sub = (type: OrgType): string => {
-//     if (!counts) return "\u00A0"; // keeps the line height until the count arrives
-//     const n = String(counts[type] ?? 0);
-//     switch (type) {
-//       case "bloodbanks":
-//         return t("dirListedBank").replace("{n}", n);
-//       case "hospitals":
-//         return t("dirListedHospital").replace("{n}", n);
-//       case "ambulances":
-//         return t("dirListedAmb").replace("{n}", n);
-//       default:
-//         return t("dirListedNgo").replace("{n}", n);
-//     }
-//   };
-
-//   const kindOf: Record<OrgType, "red" | "teal" | "amber" | "indigo"> = {
-//     bloodbanks: "red",
-//     hospitals: "teal",
-//     ambulances: "amber",
-//     ngos: "indigo",
-//   };
-//   const tile: Record<
-//     OrgType,
-//     { icon: React.ReactNode; bg: string; border: string }
-//   > = {
-//     bloodbanks: {
-//       icon: <Icon symbol="bloodtype" size={28} color="#FFFFFF" />,
-//       bg: d.redTint,
-//       border: d.dark ? d.red + "55" : "#F6DAD7",
-//     },
-//     hospitals: {
-//       icon: <Icon name="medkit-outline" size="large" color="#FFFFFF" />,
-//       bg: d.dark ? d.canvasAlt : "#EAF4F3",
-//       border: d.dark ? d.border : "#D3E8E6",
-//     },
-//     ambulances: {
-//       icon: <Icon name="location-outline" size="large" color="#FFFFFF" />,
-//       bg: d.amberTint,
-//       border: d.dark ? d.warnBorder : "#F1E3C4",
-//     },
-//     ngos: {
-//       icon: <Icon symbol="groups" size={28} color="#FFFFFF" />,
-//       bg: d.dark ? d.canvasAlt : "#ECEEF6",
-//       border: d.dark ? d.border : "#D8DDEE",
-//     },
-//   };
-
-//   const q = query.trim().toLowerCase();
-//   const { results, searching } = useDirectorySearch(query);
-
-//   const chevron = (
-//     <View style={isRTL ? { transform: [{ scaleX: -1 }] } : undefined}>
-//       <Icon symbol="chevronRight" size="medium" tone="secondary" />
-//     </View>
-//   );
-
-//   return (
-//     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-//       <DetailHeader
-//         menu
-//         title={t("directoriesLabel")}
-//         subtitle={
-//           city ? t("dirSubtitleNear").replace("{city}", city) : t("dirSubtitle")
-//         }
-//         onBack={() => router.back()}
-//       />
-//       <ScrollView
-//         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-//         keyboardShouldPersistTaps="handled"
-//         showsVerticalScrollIndicator={false}
-//       >
-//         <View
-//           style={[
-//             styles.search,
-//             {
-//               flexDirection: rowDir,
-//               backgroundColor: d.surface,
-//               borderColor: d.border,
-//             },
-//           ]}
-//         >
-//           <Icon symbol="search" size="medium" tone="secondary" />
-//           <TextInput
-//             value={query}
-//             onChangeText={setQuery}
-//             placeholder={t("dirSearchAll")}
-//             placeholderTextColor={d.muted}
-//             style={[
-//               styles.searchInput,
-//               { color: d.ink, textAlign: align },
-//               isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-//             ]}
-//           />
-//           {!!query && (
-//             <Pressable
-//               onPress={() => setQuery("")}
-//               hitSlop={8}
-//               accessibilityRole="button"
-//             >
-//               <Icon name="close-circle" size="medium" tone="secondary" />
-//             </Pressable>
-//           )}
-//         </View>
-
-//         {q ? (
-//           <Card style={{ overflow: "hidden" }}>
-//             {searching && results.length === 0 ? (
-//               <View style={{ padding: 16 }}>
-//                 <ActivityIndicator color={d.teal} />
-//               </View>
-//             ) : results.length === 0 ? (
-//               <Text
-//                 style={{
-//                   ...textStyle("body"),
-//                   color: d.text2,
-//                   padding: 16,
-//                   textAlign: align,
-//                 }}
-//               >
-//                 {t("dirNoResults")}
-//               </Text>
-//             ) : (
-//               results.map((r, i) => (
-//                 <Pressable
-//                   key={r.type + r._id}
-//                   onPress={() =>
-//                     router.push({
-//                       pathname: "/directory/[type]",
-//                       params: { type: r.type, q: query.trim() },
-//                     })
-//                   }
-//                   accessibilityRole="button"
-//                   style={[
-//                     styles.resultRow,
-//                     { flexDirection: rowDir },
-//                     i > 0 && { borderTopWidth: 1, borderTopColor: d.divider },
-//                   ]}
-//                 >
-//                   <GradientTile kind={kindOf[r.type]} size={38}>
-//                     {r.type === "bloodbanks" ? (
-//                       <Icon symbol="bloodtype" size="medium" color="#FFFFFF" />
-//                     ) : r.type === "hospitals" ? (
-//                       <Icon
-//                         name="medkit-outline"
-//                         size="small"
-//                         color="#FFFFFF"
-//                       />
-//                     ) : r.type === "ambulances" ? (
-//                       <Icon
-//                         name="location-outline"
-//                         size="small"
-//                         color="#FFFFFF"
-//                       />
-//                     ) : (
-//                       <Icon symbol="groups" size="medium" color="#FFFFFF" />
-//                     )}
-//                   </GradientTile>
-//                   <View
-//                     style={[
-//                       { flex: 1 },
-//                       isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-//                     ]}
-//                   >
-//                     <Text
-//                       numberOfLines={1}
-//                       style={[
-//                         styles.rowTitle,
-//                         { color: d.ink, textAlign: align },
-//                       ]}
-//                     >
-//                       {r.name}
-//                     </Text>
-//                     <Text
-//                       numberOfLines={1}
-//                       style={[
-//                         styles.rowSub,
-//                         { color: d.muted, textAlign: align },
-//                       ]}
-//                     >
-//                       {[orgLabel(r.type), r.address]
-//                         .filter(Boolean)
-//                         .join(" · ")}
-//                     </Text>
-//                   </View>
-//                   {chevron}
-//                 </Pressable>
-//               ))
-//             )}
-//           </Card>
-//         ) : (
-//           <>
-//             {types.map((ty) => (
-//               <Pressable
-//                 key={ty}
-//                 onPress={() =>
-//                   router.push({
-//                     pathname: "/directory/[type]",
-//                     params: { type: ty },
-//                   })
-//                 }
-//                 accessibilityRole="button"
-//                 style={({ pressed }) => ({
-//                   opacity: pressed ? 0.9 : 1,
-//                   marginBottom: 12,
-//                 })}
-//               >
-//                 <Card style={[styles.typeCard, { flexDirection: rowDir }]}>
-//                   <GradientTile kind={kindOf[ty]} size={52}>
-//                     {tile[ty].icon}
-//                   </GradientTile>
-//                   <View
-//                     style={[
-//                       { flex: 1 },
-//                       isRTL ? { marginRight: 16 } : { marginLeft: 16 },
-//                     ]}
-//                   >
-//                     <Text
-//                       numberOfLines={1}
-//                       style={[
-//                         styles.typeTitle,
-//                         { color: d.ink, textAlign: align },
-//                       ]}
-//                     >
-//                       {orgLabel(ty)}
-//                     </Text>
-//                     <Text
-//                       numberOfLines={1}
-//                       style={[
-//                         styles.typeSub,
-//                         { color: d.muted, textAlign: align },
-//                       ]}
-//                     >
-//                       {sub(ty)}
-//                     </Text>
-//                   </View>
-//                   {chevron}
-//                 </Card>
-//               </Pressable>
-//             ))}
-
-//             <SectionLabel style={{ marginTop: 10, marginBottom: 10 }}>
-//               {t("dirForOrgs")}
-//             </SectionLabel>
-//             <Card style={{ overflow: "hidden" }}>
-//               <Pressable
-//                 onPress={() => router.push("/my-directories")}
-//                 accessibilityRole="button"
-//                 style={[styles.orgRow, { flexDirection: rowDir }]}
-//               >
-//                 <GradientTile kind="teal" size={44}>
-//                   <Icon symbol="storefront" size="large" color="#FFFFFF" />
-//                 </GradientTile>
-//                 <Text
-//                   style={[
-//                     styles.orgLabel,
-//                     { color: d.ink, textAlign: align },
-//                     isRTL ? { marginRight: 16 } : { marginLeft: 16 },
-//                   ]}
-//                 >
-//                   {t("dirMyListings")}
-//                 </Text>
-//                 {mineCount > 0 && (
-//                   <Text
-//                     style={[
-//                       styles.orgCount,
-//                       { color: d.muted },
-//                       isRTL ? { marginLeft: 10 } : { marginRight: 10 },
-//                     ]}
-//                   >
-//                     {mineCount}
-//                   </Text>
-//                 )}
-//                 {chevron}
-//               </Pressable>
-//               {registrationEnabled && (
-//                 <Pressable
-//                   onPress={() => router.push("/register-organization")}
-//                   accessibilityRole="button"
-//                   style={[
-//                     styles.orgRow,
-//                     {
-//                       flexDirection: rowDir,
-//                       borderTopWidth: 1,
-//                       borderTopColor: d.divider,
-//                     },
-//                   ]}
-//                 >
-//                   <GradientTile kind="amber" size={44}>
-//                     <Icon symbol="add" size="large" color="#FFFFFF" />
-//                   </GradientTile>
-//                   <Text
-//                     style={[
-//                       styles.orgLabel,
-//                       { color: d.ink, textAlign: align },
-//                       isRTL ? { marginRight: 16 } : { marginLeft: 16 },
-//                     ]}
-//                   >
-//                     {t("dirRegisterOrg")}
-//                   </Text>
-//                   {chevron}
-//                 </Pressable>
-//               )}
-//             </Card>
-//           </>
-//         )}
-//       </ScrollView>
-//       <AppTabBar
-//         focusedName={null}
-//         routeNames={["home", "requests", "chats", "alerts", "profile"]}
-//         onNavigate={(name) => router.replace(`/(tabs)/${name}` as any)}
-//       />
-//     </View>
-//   );
-// }
-
-// const styles = StyleSheet.create({
-//   search: {
-//     height: 52,
-//     borderWidth: 1,
-//     borderRadius: 12,
-//     paddingHorizontal: 14,
-//     alignItems: "center",
-//     marginBottom: 14,
-//   },
-//   searchInput: {
-//     flex: 1,
-//     height: "100%",
-//     ...inputStyle("bodyLarge", "regular"),
-//     padding: 0,
-//   },
-//   typeCard: {
-//     alignItems: "center",
-//     paddingHorizontal: 14,
-//     paddingVertical: 16,
-//   },
-//   bigTile: {
-//     width: 62,
-//     height: 62,
-//     borderRadius: 14,
-//     borderWidth: 1,
-//     alignItems: "center",
-//     justifyContent: "center",
-//   },
-//   smallTile: {
-//     width: 40,
-//     height: 40,
-//     borderRadius: 10,
-//     borderWidth: 1,
-//     alignItems: "center",
-//     justifyContent: "center",
-//   },
-//   typeTitle: { ...textStyle("h3") },
-//   typeSub: { ...textStyle("body"), marginTop: 2 },
-//   resultRow: {
-//     alignItems: "center",
-//     paddingHorizontal: 14,
-//     paddingVertical: 13,
-//   },
-//   rowTitle: { ...textStyle("button") },
-//   rowSub: { ...textStyle("label", "regular"), marginTop: 1 },
-//   orgRow: { alignItems: "center", paddingHorizontal: 16, paddingVertical: 20 },
-//   orgLabel: { flex: 1, ...textStyle("h3") },
-//   orgCount: { ...textStyle("bodyLarge", "regular") },
-// });
-
-// // Authenticated-only route: signed-out visitors are redirected, never shown it.
-// export default function Directories() {
-//   return (
-//     <RequireAuth redirectTo="/guest/directories">
-//       <DirectoriesScreen />
-//     </RequireAuth>
-//   );
-// }
-
 import React, { useEffect, useRef, useState } from "react";
 import RequireAuth from "../src/components/RequireAuth";
 import {
@@ -502,7 +29,7 @@ import { textStyle, inputStyle } from "../src/theme/typography";
 import GradientTile from "../src/components/GradientTile";
 import Icon from "../src/components/Icon";
 
-const types: OrgType[] = ["bloodbanks", "hospitals", "ambulances", "ngos"];
+const types: OrgType[] = ["bloodbanks", "hospitals", "ambulances"];
 
 function DirectoriesScreen() {
   const d = useDesign();
@@ -574,7 +101,6 @@ function DirectoriesScreen() {
       bloodbanks: t("orgTypeBloodbanks"),
       hospitals: t("orgTypeHospitals"),
       ambulances: t("orgTypeAmbulances"),
-      ngos: t("orgTypeNgos"),
     })[type];
 
   const sub = (type: OrgType): string => {
@@ -586,32 +112,27 @@ function DirectoriesScreen() {
         return t("dirListedBank").replace("{n}", number);
       case "hospitals":
         return t("dirListedHospital").replace("{n}", number);
-      case "ambulances":
-        return t("dirListedAmb").replace("{n}", number);
       default:
-        return t("dirListedNgo").replace("{n}", number);
+        return t("dirListedAmb").replace("{n}", number);
     }
   };
 
-  const kindOf: Record<OrgType, "red" | "teal" | "amber" | "indigo"> = {
+  const kindOf: Record<OrgType, "red" | "teal" | "amber"> = {
     bloodbanks: "red",
     hospitals: "teal",
     ambulances: "amber",
-    ngos: "indigo",
   };
 
   const categoryAccent: Record<OrgType, string> = {
     bloodbanks: d.dark ? "#F17B83" : "#C83C4B",
     hospitals: d.dark ? "#55B9AE" : "#168C80",
     ambulances: d.dark ? "#E6B45E" : "#D58A2E",
-    ngos: d.dark ? "#9A9FE8" : "#6875CF",
   };
 
   const categoryTile: Record<OrgType, React.ReactNode> = {
     bloodbanks: <Icon symbol="bloodtype" size={30} color="#FFFFFF" />,
     hospitals: <Icon name="medkit-outline" size="large" color="#FFFFFF" />,
     ambulances: <Icon name="location-outline" size="large" color="#FFFFFF" />,
-    ngos: <Icon symbol="groups" size={30} color="#FFFFFF" />,
   };
 
   // Each tile has its own animation value so the grid reveals in a deliberate
@@ -867,6 +388,8 @@ function DirectoriesScreen() {
                   key={type}
                   style={[
                     styles.categoryGridItem,
+                    // An odd last card spans the full row so the grid never shows an empty slot.
+                    types.length % 2 === 1 && index === types.length - 1 && styles.categoryGridItemWide,
                     reveal(categoryEntrances[index]),
                   ]}
                 >
@@ -1175,6 +698,9 @@ const styles = StyleSheet.create({
   categoryGridItem: {
     width: "48.2%",
     marginBottom: 14,
+  },
+  categoryGridItemWide: {
+    width: "100%",
   },
   categoryPressable: {
     borderRadius: 25,

@@ -20,7 +20,9 @@ test("Seeker home order: Address -> Directories -> Rescue Emergency -> search", 
 test("both dashboards render the same shared directory cards", () => {
   assert.match(donor, /<DirectoryGrid \/>/);
   assert.match(seeker, /<DirectoryGrid \/>/);
-  for (const ty of ["bloodbanks", "hospitals", "ambulances", "ngos"]) assert.ok(grid.includes(`"${ty}"`));
+  for (const ty of ["bloodbanks", "hospitals", "ambulances"]) assert.ok(grid.includes(`"${ty}"`));
+  // NGO was removed from the product: no directory type, card or string remains.
+  assert.doesNotMatch(grid, /ngo/i);
   assert.match(grid, /pathname: "\/directory\/\[type\]"/);
   // Donor order is unchanged: Directories -> Rescue Emergency -> Incoming Requests.
   assert.ok(donor.indexOf("<DirectoryGrid />") < donor.indexOf("<RescueEmergency />"));
@@ -28,7 +30,7 @@ test("both dashboards render the same shared directory cards", () => {
 });
 
 test("directory strings exist in English and Urdu", () => {
-  for (const k of ["directoriesLabel", "orgTypeBloodbanks", "orgTypeHospitals", "orgTypeAmbulances", "orgTypeNgos", "orgDescBloodbanks", "orgDescNgos"]) {
+  for (const k of ["directoriesLabel", "orgTypeBloodbanks", "orgTypeHospitals", "orgTypeAmbulances", "orgDescBloodbanks"]) {
     assert.equal((tr.match(new RegExp(`\\n    ${k}:`, "g")) || []).length, 2, k);
   }
 });

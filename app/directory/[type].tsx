@@ -575,7 +575,6 @@ export function DirectoryListScreen() {
       bloodbanks: t("orgTypeBloodbanks"),
       hospitals: t("orgTypeHospitals"),
       ambulances: t("orgTypeAmbulances"),
-      ngos: t("orgTypeNgos"),
     }[type] ?? "";
 
   const [entries, setEntries] = useState<Entry[]>([]);

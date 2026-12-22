@@ -42,15 +42,15 @@ frontend, wired to endpoints that already existed and worked.
 
 | PDF Screen | File | Status |
 |---|---|---|
-| 18-21 Blood Bank / Hospital / Ambulance / NGO directories | `app/directory/[type].tsx` | ✅ One shared list+search+expand component, real data from `/forms/{type}` |
+| 18-21 Blood Bank / Hospital / Ambulance directories | `app/directory/[type].tsx` | ✅ One shared list+search+expand component, real data from `/forms/{type}` |
 | 26 Navigation (directory access) | `app/directories.tsx` | ✅ Hub screen linking to all 4, reachable from both dashboards + Profile |
 | 43 Register Your Organization | `app/register-organization.tsx` | ✅ Type selector + full form, posts to the matching `/forms/*-register` route |
 | Call / WhatsApp / Directions | built into each directory card | ✅ `Linking` to tel:, wa.me, and Google Maps |
 
 **Known simplification:** the PDF shows a "Verified" badge and live per-blood-group stock
-(screen 29) on every listing. Your backend's `Hospital`/`BloodBank`/`Ambulance`/`NGO`
+(screen 29) on every listing. Your backend's `Hospital`/`BloodBank`/`Ambulance`
 models don't have an `isVerified` or stock field yet, so this phase shows only real data
-— no fabricated verified badges or stock numbers. Add those two fields to the 4 models
+— no fabricated verified badges or stock numbers. Add those two fields to the 3 models
 whenever you're ready and I'll wire screen 29's photo gallery + live stock pills next.
 
 ## Phase 4 — in-app chat & calling

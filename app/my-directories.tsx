@@ -27,7 +27,7 @@ import { useDesign } from "../src/theme/redesign";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 
-const types: OrgType[] = ["hospitals", "ambulances", "bloodbanks", "ngos"];
+const types: OrgType[] = ["hospitals", "ambulances", "bloodbanks"];
 
 type Row = {
   _id: string;
@@ -55,7 +55,6 @@ function MyDirectoriesScreen() {
       bloodbanks: t("orgTypeBloodbanks"),
       hospitals: t("orgTypeHospitals"),
       ambulances: t("orgTypeAmbulances"),
-      ngos: t("orgChoiceNgo"),
     })[row.type];
 
   const load = useCallback(async () => {

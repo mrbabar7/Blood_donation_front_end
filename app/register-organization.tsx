@@ -21,11 +21,10 @@ import { useDesign } from "../src/theme/redesign";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 
-// The four supported organization types, laid out as two rows of two (a 2×2 grid
-// with no empty slot). The retired "Partner" type is no longer selectable.
+// The three supported organization types: two on the first row, one full-width below.
 const typeRows: OrgType[][] = [
   ["hospitals", "ambulances"],
-  ["bloodbanks", "ngos"],
+  ["bloodbanks"],
 ];
 const typeMeta = orgTypeMeta;
 
@@ -35,10 +34,9 @@ const typeMeta = orgTypeMeta;
 // Urdu-mode users vs read by English-mode admin screens. Only the labels
 // around them (headers, buttons) are translated below.
 const orgTypeOptions: Record<OrgType, string[]> = {
-  hospitals: ["Private", "Government", "Semi-Government", "Trust / NGO"],
+  hospitals: ["Private", "Government", "Semi-Government", "Trust / Charitable"],
   ambulances: ["Free Service", "Government", "Private"],
-  bloodbanks: ["Hospital-based", "Independent", "NGO-run"],
-  ngos: ["Registered NGO", "Trust", "Foundation", "Volunteer Group"],
+  bloodbanks: ["Hospital-based", "Independent", "Charitable / Non-profit"],
 };
 
 // Same shape the backend validates (utils/directoryValidation.js).
@@ -111,7 +109,7 @@ function RegisterOrganizationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const orgLabel = (ty: OrgType): string =>
-    ({ bloodbanks: t("orgChoiceBloodBank"), hospitals: t("orgChoiceHospital"), ambulances: t("orgChoiceAmbulance"), ngos: t("orgChoiceNgo") }[ty]);
+    ({ bloodbanks: t("orgChoiceBloodBank"), hospitals: t("orgChoiceHospital"), ambulances: t("orgChoiceAmbulance") }[ty]);
   // my-directories.tsx passes editType + editId + entry (JSON) when opening
   // this form to edit an existing listing; absent for a fresh registration.
   const { editType, editId, entry: entryParam } = useLocalSearchParams<{ editType?: OrgType; editId?: string; entry?: string }>();

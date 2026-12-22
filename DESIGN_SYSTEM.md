@@ -70,5 +70,5 @@ Decorative `letterSpacing` was removed app-wide (tokens define none) because tra
 - `src/theme/depth.ts`: `cardDepth()` (layered shadow / Android elevation), `buttonDepth()` (darker ledge that sinks when pressed), `shade()`. Used by both `Card` components, `SmallButton` / `LargeButton` (filled variants), the Seeker blood-group keys, the guest Log in / Get started buttons and the bottom bar.
 - `AppTabBar`: floating rounded dock, active tab in a tinted tile, raised 3D centre action with a pulse ring; extra bottom padding keeps labels clear of the gesture line.
 - `src/components/FadeUp.tsx`: entrance animation (native driver, skipped with OS "reduce motion").
-- Donor dashboard shows the four directories (Blood Banks, Hospitals, Ambulances, NGOs) openly; each opens `/directory/[type]`.
+- Donor dashboard shows the three directories (Blood Banks, Hospitals, Ambulances) openly; each opens `/directory/[type]`.
 - Also: `GlowBackground` (soft tinted top glow on the Donor/Seeker dashboards), `IconTile` in DesignKit (3D tinted icon tile used on Donor stat + quick-action cards), a light-mode glass sheen on both `Card` components, and tinted 3D stat tiles on Guest Home.

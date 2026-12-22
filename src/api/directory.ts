@@ -1,12 +1,11 @@
 import { apiClient } from "./client";
 
-export type OrgType = "bloodbanks" | "hospitals" | "ambulances" | "ngos";
+export type OrgType = "bloodbanks" | "hospitals" | "ambulances";
 
 const registerPath: Record<OrgType, string> = {
   bloodbanks: "/forms/bloodbank-register",
   hospitals: "/forms/emergency-register",
   ambulances: "/forms/ambulance-register",
-  ngos: "/forms/ngo-register",
 };
 
 // "Get my own listings" and update/delete each use a different :id param name
@@ -16,19 +15,16 @@ const minePath: Record<OrgType, string> = {
   bloodbanks: "/forms/get-bloodbank-data",
   hospitals: "/forms/get-hospital-data",
   ambulances: "/forms/get-ambulance-data",
-  ngos: "/forms/get-ngo-data",
 };
 const updatePath: Record<OrgType, (id: string) => string> = {
   bloodbanks: (id) => `/forms/update-bloodbank/${id}`,
   hospitals: (id) => `/forms/update-hospital/${id}`,
   ambulances: (id) => `/forms/update-ambulance/${id}`,
-  ngos: (id) => `/forms/update-ngo/${id}`,
 };
 const deletePath: Record<OrgType, (id: string) => string> = {
   bloodbanks: (id) => `/forms/delete-bloodbank/${id}`,
   hospitals: (id) => `/forms/delete-hospital/${id}`,
   ambulances: (id) => `/forms/delete-ambulance/${id}`,
-  ngos: (id) => `/forms/delete-ngo/${id}`,
 };
 
 // Normalized address (Province + City + Full Address). Coordinates are not part of
@@ -119,12 +115,10 @@ export const orgTypeLabels: Record<OrgType, string> = {
   bloodbanks: "Blood Banks",
   hospitals: "Hospitals",
   ambulances: "Ambulances",
-  ngos: "NGOs",
 };
 
 export const orgTypeIcons: Record<OrgType, string> = {
   bloodbanks: "🩸",
   hospitals: "🏥",
   ambulances: "🚑",
-  ngos: "🤝",
 };
