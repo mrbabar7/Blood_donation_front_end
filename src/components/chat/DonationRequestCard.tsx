@@ -8,7 +8,7 @@ import { useAppTheme } from "../../theme/ThemeContext";
 import { textStyle } from "../../theme/typography";
 import { useOrgText, OrgTextKey } from "../../i18n/organizationTranslations";
 import { STATUS_BADGE } from "../../utils/requestLifecycle";
-import { donationStepKey, DonationContext } from "../../chat/donationContext";
+import { donationStepKey, DonationContext, showsRequestCard } from "../../chat/donationContext";
 
 /**
  * The donation request behind a donor and seeker chat: its status, blood group, city and
@@ -30,7 +30,7 @@ export default function DonationRequestCard({ requestId, refreshKey }: { request
       .catch(() => {});
   }, [requestId]);
   useEffect(load, [load, refreshKey]);
-  if (!ctx) return null;
+  if (!ctx || !showsRequestCard(ctx)) return null;
   const badge = STATUS_BADGE[ctx.status as keyof typeof STATUS_BADGE];
   const align = isRTL ? "right" : "left";
   const row = isRTL ? "row-reverse" : "row";

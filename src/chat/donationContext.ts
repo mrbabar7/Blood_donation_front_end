@@ -3,6 +3,8 @@
 export type DonationContext = {
   requestId: string;
   side: "seeker" | "donor";
+  /** "v2": a Request Lifecycle card; its own screens show the status, so no card here. */
+  engine?: "legacy" | "v2";
   status: string;
   bloodGroup: string;
   city: string;
@@ -44,3 +46,6 @@ export function chatPhotoSource(url: string, apiUrl: string, token: string | nul
   if (!token) return { uri: "" };
   return { uri: `${apiUrl}${url}`, headers: { Authorization: `Bearer ${token}` } };
 }
+
+/** Whether the chat shows the request card for this context. */
+export const showsRequestCard = (c: { engine?: string; status?: string } | null | undefined): boolean => !!c && c.engine !== "v2" && !!c.status;
