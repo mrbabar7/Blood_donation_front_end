@@ -26,8 +26,12 @@ import { useRole } from "../../src/context/RoleContext";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
 import {
   organizationsApi,
+  workspaceApi,
   OrganizationApplication,
+  OrganizationRequest,
+  WorkspaceOrganization,
 } from "../../src/api/organizations";
+import { daysUntil, requestMeta, roleLabelKey, suspensionKey } from "../../src/organizations/workspace";
 import { leaveServicesMode } from "../../src/organizations/appMode";
 import { errorMessage, formatWhen, statusMeta } from "../../src/organizations/wizard";
 
@@ -51,6 +55,8 @@ function OtherServicesHome() {
   const insets = useSafeAreaInsets();
   const { role } = useRole();
   const [apps, setApps] = useState<OrganizationApplication[] | null>(null);
+  const [orgs, setOrgs] = useState<WorkspaceOrganization[]>([]);
+  const [incoming, setIncoming] = useState<OrganizationRequest[]>([]);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -59,7 +65,15 @@ function OtherServicesHome() {
 
   const load = useCallback(async () => {
     try {
-      setApps(await organizationsApi.list());
+      // The workspace and incoming transfers are extras: the page still works without them.
+      const [list, mine, offers] = await Promise.all([
+        organizationsApi.list(),
+        workspaceApi.organizations().catch(() => null),
+        workspaceApi.incoming().catch(() => null),
+      ]);
+      setApps(list);
+      if (mine) setOrgs(mine);
+      if (offers) setIncoming(offers);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -205,7 +219,7 @@ function OtherServicesHome() {
               style={{ marginTop: 12, alignSelf: isRTL ? "flex-end" : "flex-start" }}
             />
           </Card>
-        ) : apps && apps.length === 0 ? (
+        ) : apps && apps.length === 0 && orgs.length === 0 && incoming.length === 0 ? (
           <Card style={styles.card}>
             <View style={[styles.heroTile, { backgroundColor: d.redTint }]}>
               <Icon symbol="bloodtype" size={30} color={d.red} />
@@ -245,7 +259,58 @@ function OtherServicesHome() {
           </Card>
         ) : (
           <>
-            <SectionLabel style={styles.section}>{t("yourApplications")}</SectionLabel>
+            {incoming.map((r) => (
+              <Pressable
+                key={r.id}
+                onPress={() => router.push({ pathname: "/organization/request/[id]", params: { id: r.id } })}
+                accessibilityRole="button"
+                style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
+              >
+                <Card style={[styles.card, { borderColor: d.red, borderWidth: 1 }]}>
+                  <View style={[styles.appTop, { flexDirection: rowDir }]}>
+                    <Icon symbol="swapHoriz" size="medium" color={d.red} />
+                    <Text style={[styles.cardTitle, { color: d.ink, flex: 1, textAlign: align }]} numberOfLines={2}>
+                      {t("incomingTitle", { org: r.organizationName })}
+                    </Text>
+                    <StatusPill {...(() => { const m = requestMeta(r.status, true); return { kind: m.kind, icon: m.icon, label: t(m.labelKey) }; })()} />
+                  </View>
+                  <Text style={[styles.body, { color: d.text2, textAlign: align }]}>{t("incomingSummary", { name: r.requestedByName })}</Text>
+                </Card>
+              </Pressable>
+            ))}
+            {orgs.length > 0 && <SectionLabel style={styles.section}>{t("yourOrganizations")}</SectionLabel>}
+            {orgs.map((o) => {
+              const left = daysUntil(o.mainBranch?.licence.expiryDate);
+              const suspended = o.status === "suspended";
+              return (
+                <Pressable
+                  key={o.id}
+                  onPress={() => router.push({ pathname: "/organization/org/[orgId]", params: { orgId: o.id } })}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
+                >
+                  <Card style={styles.card}>
+                    <View style={[styles.appTop, { flexDirection: rowDir }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text numberOfLines={1} style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{o.name}</Text>
+                        <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
+                          {t("orgTypeBloodBank")} · {t(roleLabelKey(o.role))}
+                        </Text>
+                      </View>
+                      <StatusPill kind={suspended ? "warn" : "ok"} icon={suspended ? "warning" : "verified"} label={t(suspended ? "orgStatusSuspended" : "orgStatusApproved")} />
+                    </View>
+                    {suspended && o.suspension ? (
+                      <Text style={[styles.body, { color: d.red, textAlign: align }]}>{t(suspensionKey(o.suspension.code))}</Text>
+                    ) : left !== null && left <= 60 ? (
+                      <Text style={[styles.body, { color: d.red, textAlign: align }]}>
+                        {t("licenceDaysLeft", { n: Math.max(0, left) })}
+                      </Text>
+                    ) : null}
+                  </Card>
+                </Pressable>
+              );
+            })}
+            {(apps ?? []).length > 0 && <SectionLabel style={styles.section}>{t("yourApplications")}</SectionLabel>}
             {(apps ?? []).map((app) => {
               const meta = statusMeta(app.status, app.review?.organizationStatus);
               const primary = app.status === "draft" || app.status === "changes_requested";

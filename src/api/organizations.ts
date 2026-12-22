@@ -112,6 +112,56 @@ export type OrganizationApplication = {
   submittedAt?: string | null;
   resubmittedAt?: string | null;
   withdrawnAt?: string | null;
+  legacyListingId?: string | null;
+};
+
+/** One of the applicant's listings from the old form, which a new application can replace. */
+export type LegacyListing = { id: string; name: string; address: string; phone: string; createdAt: string; chosen: boolean };
+
+export type MemberRole = "owner" | "manager" | "inventory_officer" | "front_desk";
+
+/** An organization the signed-in person belongs to (Other Services workspace). */
+export type WorkspaceOrganization = {
+  id: string;
+  type: OrganizationType;
+  name: string;
+  legalName: string;
+  status: "verified" | "suspended" | "under_review" | "closed" | string;
+  suspension: { reason: string; code: "admin" | "licence_expired" | "owner_left" | string; at: string | null } | null;
+  role: MemberRole;
+  branchIds: string[];
+  permissions: string[];
+  mainBranch: { id: string; name: string; licence: { number: string; expiryDate: string } } | null;
+};
+
+export type RequestType = "licence_renewal" | "ownership_transfer";
+export type RequestStatus = "draft" | "awaiting_acceptance" | "submitted" | "approved" | "rejected" | "cancelled" | "declined";
+export type RequestFileKind = "licence" | "cnic_front" | "cnic_back" | "ownership_document";
+
+export type OrganizationRequest = {
+  id: string;
+  type: RequestType;
+  status: RequestStatus;
+  revision: number;
+  organizationId: string;
+  organizationName: string;
+  branchId: string | null;
+  requestedByName: string;
+  startedByPlatform: boolean;
+  targetName: string;
+  youAreNewOwner: boolean;
+  youStartedIt: boolean;
+  data: {
+    number?: string; issueDate?: string; expiryDate?: string;
+    note?: string; formerOwnerStays?: boolean;
+    newOwner?: { fullName?: string; designation?: string; cnic?: string };
+  };
+  files: { id: string; kind: RequestFileKind; status: string; mimeType: string; bytes: number; originalName: string; uploadedAt: string }[];
+  missingFiles: { kind: RequestFileKind; label: string }[];
+  decision: { at: string | null; note: string } | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt?: string;
 };
 
 export type PickedFile = { uri: string; name: string; mimeType: string };
@@ -192,4 +242,79 @@ export const organizationsApi = {
       .then((r) => r.data.application),
 
   discard: (id: string) => apiClient.delete(`${base}/applications/${id}`),
+
+  legacyListings: (id: string) =>
+    apiClient
+      .get<{ listings: LegacyListing[] }>(`${base}/applications/${id}/legacy-listings`)
+      .then((r) => r.data.listings ?? []),
+
+  setLegacyListing: (id: string, listingId: string | null) =>
+    apiClient
+      .put<{ application: OrganizationApplication }>(`${base}/applications/${id}/legacy-listing`, { listingId })
+      .then((r) => r.data.application),
+};
+
+/** Verified organizations: the workspace, licence renewals and ownership transfers (F2). */
+export const workspaceApi = {
+  organizations: () =>
+    apiClient
+      .get<{ organizations: WorkspaceOrganization[] }>(`${base}/workspace`)
+      .then((r) => r.data.organizations ?? []),
+
+  requests: (orgId: string) =>
+    apiClient
+      .get<{ requests: OrganizationRequest[] }>(`${base}/workspace/${orgId}/requests`)
+      .then((r) => r.data.requests ?? []),
+
+  startRenewal: (orgId: string) =>
+    apiClient
+      .post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/licence-renewal`, {})
+      .then((r) => r.data.request),
+
+  startTransfer: (orgId: string, body: { contact: string; note: string; formerOwnerStays: boolean }) =>
+    apiClient
+      .post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/ownership-transfer`, body)
+      .then((r) => r.data.request),
+
+  incoming: () =>
+    apiClient
+      .get<{ requests: OrganizationRequest[] }>(`${base}/requests/incoming`)
+      .then((r) => r.data.requests ?? []),
+
+  get: (id: string) =>
+    apiClient.get<{ request: OrganizationRequest }>(`${base}/requests/${id}`).then((r) => r.data.request),
+
+  update: (id: string, data: { number?: string; issueDate?: string; expiryDate?: string }, revision?: number) =>
+    apiClient
+      .put<{ request: OrganizationRequest }>(`${base}/requests/${id}`, { ...data, revision })
+      .then((r) => r.data.request),
+
+  uploadFile: (id: string, kind: RequestFileKind, file: PickedFile) => {
+    const form = new FormData();
+    form.append("file", { uri: file.uri, name: file.name, type: file.mimeType } as any);
+    return apiClient
+      .put<{ request: OrganizationRequest }>(`${base}/requests/${id}/files/${kind}`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+        transformRequest: (body) => body,
+        timeout: 60000,
+      })
+      .then((r) => r.data.request);
+  },
+
+  fileLink: (id: string, fileId: string) =>
+    apiClient
+      .get<{ link: { url: string; expiresInSeconds: number } }>(`${base}/requests/${id}/files/${fileId}/link`)
+      .then((r) => r.data.link),
+
+  submit: (id: string, revision: number) =>
+    apiClient.post<{ request: OrganizationRequest }>(`${base}/requests/${id}/submit`, { revision }).then((r) => r.data.request),
+
+  cancel: (id: string) =>
+    apiClient.post<{ request: OrganizationRequest }>(`${base}/requests/${id}/cancel`).then((r) => r.data.request),
+
+  accept: (id: string, body: { fullName: string; designation: string; cnic: string; declarationAccepted: boolean; revision: number }) =>
+    apiClient.post<{ request: OrganizationRequest }>(`${base}/requests/${id}/accept`, body).then((r) => r.data.request),
+
+  decline: (id: string) =>
+    apiClient.post<{ request: OrganizationRequest }>(`${base}/requests/${id}/decline`).then((r) => r.data.request),
 };

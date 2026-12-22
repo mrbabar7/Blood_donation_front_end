@@ -36,6 +36,7 @@ import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslatio
 import {
   organizationsApi,
   OrganizationApplication,
+  LegacyListing,
   OrganizationConfig,
   PickedFile,
   SectionName,
@@ -999,6 +1000,7 @@ function ApplicationWizard() {
           ))}
         </>,
       )}
+      {app.status === "draft" && <LegacyListingPicker app={app} onChange={(next) => adopt(next, false)} />}
       <Pressable
         onPress={() => setDeclared((v) => !v)}
         accessibilityRole="checkbox"
@@ -1086,6 +1088,66 @@ function ApplicationWizard() {
 }
 
 /** Dims and blocks a field that can't change while corrections are requested. */
+/**
+ * Lets the applicant say which of their listings from the old form this application
+ * replaces, so its history carries over once approved. Shows nothing when they have none.
+ */
+function LegacyListingPicker({ app, onChange }: { app: OrganizationApplication; onChange: (next: OrganizationApplication) => void }) {
+  const d = useDesign();
+  const { t, isRTL } = useOrgText();
+  const alert = useAlert();
+  const [list, setList] = useState<LegacyListing[] | null>(null);
+  const [busy, setBusy] = useState("");
+  const align = isRTL ? "right" : "left";
+  const rowDir = isRTL ? "row-reverse" : "row";
+  useEffect(() => {
+    let live = true;
+    organizationsApi.legacyListings(app.id).then((l) => live && setList(l)).catch(() => live && setList([]));
+    return () => {
+      live = false;
+    };
+  }, [app.id]);
+  if (!list || list.length === 0) return null;
+  const chosen = app.legacyListingId ?? null;
+  const pick = async (id: string | null) => {
+    if (busy) return;
+    setBusy(id ?? "none");
+    try {
+      onChange(await organizationsApi.setLegacyListing(app.id, id));
+    } catch (err) {
+      alert(t("couldntSave"), errorMessage(err, t("tryAgain")));
+    } finally {
+      setBusy("");
+    }
+  };
+  const option = (id: string | null, title: string, sub: string) => {
+    const on = chosen === id;
+    return (
+      <Pressable
+        key={id ?? "none"}
+        onPress={() => pick(id)}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: on, busy: busy === (id ?? "none") }}
+        style={[styles.declaration, { flexDirection: rowDir, borderColor: on ? d.teal : d.border, backgroundColor: d.surface, marginTop: 8 }]}
+      >
+        <Icon symbol={on ? "checkCircle" : "taskAlt"} size="medium" color={on ? d.teal : d.muted} />
+        <View style={[{ flex: 1 }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
+          <Text style={[styles.hint, { color: d.ink, marginTop: 0, textAlign: align }]}>{title}</Text>
+          {sub ? <Text style={[styles.hint, { color: d.muted, textAlign: align }]}>{sub}</Text> : null}
+        </View>
+      </Pressable>
+    );
+  };
+  return (
+    <Card style={{ marginBottom: 12, padding: 16 }}>
+      <Text style={[styles.docTitle, { color: d.ink, textAlign: align }]}>{t("legacyPickTitle")}</Text>
+      <Text style={[styles.hint, { color: d.text2, textAlign: align }]}>{t("legacyPickBody")}</Text>
+      {list.map((l) => option(l.id, l.name, [l.address, l.phone].filter(Boolean).join(" · ")))}
+      {option(null, t("legacyPickNone"), "")}
+    </Card>
+  );
+}
+
 function Lock({ open, style, children }: { open: boolean; style?: object; children: React.ReactNode }) {
   if (open) return style ? <View style={style}>{children}</View> : <>{children}</>;
   return (
