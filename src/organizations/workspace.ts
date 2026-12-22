@@ -130,6 +130,8 @@ export function alertView(a: { code: string; data?: Record<string, any> }): Aler
         icon: "bloodtype",
         action: "stock",
       };
+    case "STOCK_EXPIRING":
+      return { textKey: "alertStockExpiring", vars: { n: d.units ?? 0 }, icon: "hourglass", action: "stock" };
     case "NO_TEAM":
       return { textKey: "alertNoTeam", vars: {}, icon: "groups", action: "team" };
     default:
@@ -144,7 +146,7 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
 } {
   const d = a.data ?? {};
   const name = a.actorName || "";
-  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? "" };
+  const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? d.toBranch ?? "" };
   const KEYS: Record<string, string> = {
     reservation_received: "actReservationReceived",
     reservation_confirmed: "actReservationConfirmed",
@@ -180,6 +182,11 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     new_branch_cancelled: "actNewBranchCancelled",
     branch_updated: "actBranchUpdated",
     branch_closed: "actBranchClosed",
+    inventory_received: "actInventoryReceived",
+    inventory_issued: "actInventoryIssued",
+    inventory_discarded: "actInventoryDiscarded",
+    inventory_counted: "actInventoryCounted",
+    inventory_transferred: "actInventoryTransferred",
   };
   let key = KEYS[a.type] ?? "actOther";
   // Entries by a member read "Ali confirmed…"; without a name they read without one.
@@ -292,3 +299,90 @@ export function branchPayload(f: BranchForm, fields: (keyof BranchForm)[]): { pa
 export function formatClockRange(open: number | null | undefined, close: number | null | undefined): string {
   return open == null || close == null ? "" : `${clock(open)} to ${clock(close)}`;
 }
+
+// ---- inventory (F6) ---------------------------------------------------------------------
+
+export const BLOOD_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"] as const;
+export const COMPONENTS = ["whole_blood", "red_cells", "platelets", "plasma", "cryo"] as const;
+export type Component = (typeof COMPONENTS)[number];
+export const COMPONENT_KEY: Record<string, string> = {
+  whole_blood: "compWholeBlood",
+  red_cells: "compRedCells",
+  platelets: "compPlatelets",
+  plasma: "compPlasma",
+  cryo: "compCryo",
+};
+/** Longest storage from collection, in days; the same limits the server checks. */
+export const SHELF_LIFE_DAYS: Record<string, number> = { whole_blood: 35, red_cells: 42, platelets: 7, plasma: 365, cryo: 365 };
+export const DISCARD_REASONS = ["expired", "damaged", "failed_screening", "temperature", "recalled", "other"] as const;
+export const DISCARD_REASON_KEY: Record<string, string> = {
+  expired: "discardExpired",
+  damaged: "discardDamaged",
+  failed_screening: "discardScreening",
+  temperature: "discardTemperature",
+  recalled: "discardRecalled",
+  other: "discardOther",
+};
+export const SOURCES = ["donation", "other_bank", "other"] as const;
+export const SOURCE_KEY: Record<string, string> = { donation: "sourceDonation", other_bank: "sourceOtherBank", other: "sourceOther", transfer_in: "sourceTransfer" };
+export const MOVEMENT_KEY: Record<string, string> = {
+  received: "moveReceived",
+  issued: "moveIssued",
+  discarded: "moveDiscarded",
+  expired: "moveExpired",
+  counted: "moveCounted",
+  transfer_out: "moveTransferOut",
+  transfer_in: "moveTransferIn",
+};
+
+/** How a batch's expiry reads: expired, today, in n days; urgent within 3 days. */
+export function lotExpiryView(daysLeft: number): { key: "lotExpired" | "lotExpiresToday" | "lotExpiresIn"; n: number; urgent: boolean } {
+  if (daysLeft <= 0) return { key: "lotExpired", n: 0, urgent: true };
+  if (daysLeft === 1) return { key: "lotExpiresToday", n: 1, urgent: true };
+  return { key: "lotExpiresIn", n: daysLeft, urgent: daysLeft <= 3 };
+}
+
+export type LotForm = { bloodGroup: string; component: string; units: string; collectedOn: string; expiresOn: string; reference: string; source: string };
+export const emptyLotForm = (): LotForm => ({ bloodGroup: "", component: "red_cells", units: "", collectedOn: "", expiresOn: "", reference: "", source: "donation" });
+
+/**
+ * Checks a new batch before sending it, with error keys like the server's (the server
+ * checks again). Dates are typed as DD/MM/YYYY. `today` is YYYY-MM-DD.
+ */
+export function lotPayload(f: LotForm, today: string): { payload: Record<string, unknown>; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const toIso = (text: string) => {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+    if (!m) return null;
+    const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    const d = new Date(`${iso}T00:00:00Z`);
+    return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso ? null : iso;
+  };
+  if (!(BLOOD_GROUPS as readonly string[]).includes(f.bloodGroup)) errors.bloodGroup = "chooseBloodGroup";
+  if (!(COMPONENTS as readonly string[]).includes(f.component)) errors.component = "chooseComponent";
+  const units = Number(f.units.trim());
+  if (!/^\d+$/.test(f.units.trim()) || units < 1 || units > 200) errors.units = "unitsRange";
+  const collectedOn = toIso(f.collectedOn);
+  const expiresOn = toIso(f.expiresOn);
+  if (!collectedOn) errors.collectedOn = "invalidDate";
+  else if (collectedOn > today) errors.collectedOn = "collectedFuture";
+  if (!expiresOn) errors.expiresOn = "invalidDate";
+  else if (expiresOn <= today) errors.expiresOn = "alreadyExpired";
+  else if (collectedOn && expiresOn <= collectedOn) errors.expiresOn = "expiryBeforeCollection";
+  else if (collectedOn && SHELF_LIFE_DAYS[f.component]) {
+    const max = new Date(Date.parse(`${collectedOn}T00:00:00Z`) + (SHELF_LIFE_DAYS[f.component] + 1) * 86400000).toISOString().slice(0, 10);
+    if (expiresOn > max) errors.expiresOn = "shelfLifeTooLong";
+  }
+  return {
+    payload: { bloodGroup: f.bloodGroup, component: f.component, units, collectedOn, expiresOn, reference: f.reference.trim(), source: f.source },
+    errors,
+  };
+}
+
+/** Today in Pakistan as YYYY-MM-DD (the server's calendar for expiry). */
+export function pktToday(now: number = Date.now()): string {
+  return new Date(now + 5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** Total units of one blood group across components. */
+export const groupTotal = (byComponent: Record<string, number>) => Object.values(byComponent).reduce((a, n) => a + n, 0);

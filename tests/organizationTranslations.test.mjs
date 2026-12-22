@@ -28,3 +28,18 @@ test("Urdu keeps the same placeholders", () => {
 test("no Urdu key that English lacks", () => {
   assert.deepEqual(Object.keys(ur).filter((k) => !(k in en)), []);
 });
+
+test("text keys built from server values exist (inventory, activity, alerts)", () => {
+  const ws = fs.readFileSync(new URL("../src/organizations/workspace.ts", import.meta.url), "utf8");
+  const maps = ["COMPONENT_KEY", "DISCARD_REASON_KEY", "SOURCE_KEY", "MOVEMENT_KEY", "STOCK_LEVEL_KEY", "ROLE_DESC_KEY"];
+  for (const name of maps) {
+    const at = ws.indexOf(`export const ${name}`);
+    assert.ok(at >= 0, name);
+    const body = ws.slice(at, ws.indexOf("}", at));
+    for (const m of body.matchAll(/:\s*"([a-zA-Z0-9_]+)"/g)) assert.ok(m[1] in en, `${name}: ${m[1]}`);
+  }
+  for (const m of ws.matchAll(/textKey: "([a-zA-Z0-9_]+)"/g)) assert.ok(m[1] in en, m[1]);
+  const kinds = ["issue", "discard", "count", "transfer"];
+  for (const k of kinds) assert.ok(`${k}Title` in en && `${k}Confirm` in en, k);
+  for (const k of ["lotExpired", "lotExpiresToday", "lotExpiresIn"]) assert.ok(k in en, k);
+});

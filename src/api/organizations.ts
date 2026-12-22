@@ -283,6 +283,7 @@ export type DashboardBranch = {
   listingId: string | null;
   stock: { bloodGroup: string; level: StockLevel }[] | null;
   stockUpdatedAt: string | null;
+  expiringUnits: number | null;
 };
 export type Dashboard = {
   organization: { id: string; type: OrganizationType; name: string; legalName: string; status: string; suspension: WorkspaceOrganization["suspension"]; verifiedAt: string | null };
@@ -359,6 +360,57 @@ export type OrgBranch = {
   canClose: boolean;
 };
 
+export type InventoryBranch = {
+  id: string;
+  name: string;
+  isMain: boolean;
+  mode: "units" | "levels";
+  listed: boolean;
+  publicStock: { bloodGroup: string; level: StockLevel }[];
+  stockUpdatedAt: string | null;
+  counts: { bloodGroup: string; byComponent: Record<string, number>; level: StockLevel }[];
+  totalUnits: number;
+  expiringSoon: { units: number; lots: number };
+  lastMovementAt: string | null;
+};
+export type InventorySummary = {
+  components: string[];
+  bloodGroups: string[];
+  levels: { low: number; medium: number; high: number };
+  expiringDays: number;
+  canUpdate: boolean;
+  branches: InventoryBranch[];
+};
+export type InventoryLot = {
+  id: string;
+  branchId: string;
+  bloodGroup: string;
+  component: string;
+  units: number;
+  initialUnits: number;
+  collectedOn: string;
+  expiresOn: string;
+  daysLeft: number;
+  reference: string;
+  source: string;
+  status: "available" | "depleted" | "expired" | "discarded";
+  revision: number;
+  createdAt: string;
+};
+export type InventoryMovement = {
+  id: string;
+  branchId: string;
+  lotId: string;
+  type: string;
+  bloodGroup: string;
+  component: string;
+  units: number;
+  reason: string;
+  note: string;
+  actorName: string;
+  at: string;
+};
+
 /** Verified organizations: the workspace, licence renewals and ownership transfers (F2). */
 export const workspaceApi = {
   organizations: () =>
@@ -409,6 +461,24 @@ export const workspaceApi = {
 
   closeBranch: (orgId: string, branchId: string, reason: string) =>
     apiClient.post<{ reservationsClosed: number }>(`${base}/workspace/${orgId}/branches/${branchId}/close`, { reason }).then((r) => r.data),
+
+  inventory: (orgId: string, branchId?: string | null) =>
+    apiClient.get<InventorySummary>(`${base}/workspace/${orgId}/inventory`, { params: branchId ? { branchId } : {} }).then((r) => r.data),
+
+  lots: (orgId: string, params: { branchId?: string; bloodGroup?: string; component?: string; status?: string; page?: number }) =>
+    apiClient.get<{ items: InventoryLot[]; total: number; page: number; limit: number }>(`${base}/workspace/${orgId}/inventory/lots`, { params }).then((r) => r.data),
+
+  movements: (orgId: string, params: { branchId?: string; before?: string; limit?: number }) =>
+    apiClient.get<{ items: InventoryMovement[]; hasMore: boolean }>(`${base}/workspace/${orgId}/inventory/movements`, { params }).then((r) => r.data),
+
+  receiveLot: (orgId: string, body: Record<string, unknown>) =>
+    apiClient.post<{ lot: InventoryLot }>(`${base}/workspace/${orgId}/inventory/lots`, body).then((r) => r.data.lot),
+
+  lotAction: (orgId: string, lotId: string, action: "issue" | "discard" | "count" | "transfer", body: Record<string, unknown>) =>
+    apiClient.post(`${base}/workspace/${orgId}/inventory/lots/${lotId}/${action}`, body).then((r) => r.data),
+
+  setLevels: (orgId: string, branchId: string, stock: { bloodGroup: string; level: string }[]) =>
+    apiClient.put(`${base}/workspace/${orgId}/inventory/levels`, { branchId, stock }).then((r) => r.data),
 
   startNewBranch: (orgId: string, body: Record<string, unknown> = {}) =>
     apiClient.post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/new-branch`, body).then((r) => r.data.request),

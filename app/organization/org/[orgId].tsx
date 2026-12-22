@@ -97,6 +97,8 @@ function DashboardScreen() {
 
   const openRequest = (id: string) => router.push({ pathname: "/organization/request/[id]", params: { id } });
   const openTeam = () => router.push({ pathname: "/organization/team/[orgId]", params: { orgId: String(orgId) } });
+  const openInventory = (branchId?: string | null) =>
+    router.push({ pathname: "/organization/inventory/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
 
   const startRenewal = async () => {
     if (!dash || busy) return;
@@ -193,7 +195,7 @@ function DashboardScreen() {
     if (action === "renew") startRenewal();
     else if (action === "openRenewal" && openRenewal) openRequest(openRenewal.id);
     else if (action === "reservations") router.push("/bank-reservations");
-    else if (action === "stock" && branch?.listingId) router.push({ pathname: "/manage-stock/[id]", params: { id: branch.listingId } });
+    else if (action === "stock") openInventory(branch?.id);
     else if (action === "team") openTeam();
   };
   // Buttons appear only for actions this member can take today. Stock and reservation
@@ -202,7 +204,8 @@ function DashboardScreen() {
     const action = alertView(a).action;
     if (action === "renew") return mayRenew && !openRenewal;
     if (action === "openRenewal") return !!openRenewal;
-    if (action === "reservations" || action === "stock") return isOwner && !suspended;
+    if (action === "reservations") return isOwner && !suspended;
+    if (action === "stock") return can(you, "inventory.view");
     if (action === "team") return can(you, "staff.manage") && !suspended;
     return false;
   };
@@ -297,6 +300,7 @@ function DashboardScreen() {
         <View style={[styles.links, { flexDirection: rowDir }]}>
           <SmallButton label={t("teamTitle")} icon="groups" onPress={openTeam} height={36} />
           <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
+          {can(you, "inventory.view") && <SmallButton label={t("inventoryTitle")} icon="bloodtype" onPress={() => openInventory(branchId)} height={36} />}
         </View>
 
         <View style={[styles.tiles, { flexDirection: rowDir }]}>
@@ -354,9 +358,14 @@ function DashboardScreen() {
                       );
                     })}
                   </View>
-                  {isOwner && !suspended && b.listingId && (
-                    <SmallButton label={t("updateStock")} onPress={() => router.push({ pathname: "/manage-stock/[id]", params: { id: b.listingId! } })} style={{ marginTop: 12, alignSelf: start }} />
-                  )}
+                  {b.expiringUnits ? (
+                    <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{t("expiringShort", { n: b.expiringUnits })}</Text>
+                  ) : null}
+                  <SmallButton
+                    label={t(can(you, "inventory.update") && !suspended ? "updateStock" : "viewInventory")}
+                    onPress={() => openInventory(b.id)}
+                    style={{ marginTop: 12, alignSelf: start }}
+                  />
                 </Card>
               ) : null,
             )}
