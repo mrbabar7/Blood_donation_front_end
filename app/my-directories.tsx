@@ -25,15 +25,19 @@ import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
 import { useDesign } from "../src/theme/redesign";
 import { textStyle } from "../src/theme/typography";
+import { useOrgText } from "../src/i18n/organizationTranslations";
 import Icon from "../src/components/Icon";
 
-const types: OrgType[] = ["hospitals", "ambulances", "bloodbanks", "ngos"];
+const types: OrgType[] = ["hospitals", "ambulances", "bloodbanks"];
 
 type Row = {
   _id: string;
   name: string;
   address: string;
   isVerified?: boolean;
+  isSuspended?: boolean;
+  // Blood banks only (F2): listed with the old form, so hidden until registered again.
+  isLegacy?: boolean;
   image?: string;
   orgType?: string;
   type: OrgType;
@@ -43,6 +47,7 @@ type Row = {
 function MyDirectoriesScreen() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
+  const { t: ot } = useOrgText();
   const alert = useAlert();
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
@@ -55,7 +60,6 @@ function MyDirectoriesScreen() {
       bloodbanks: t("orgTypeBloodbanks"),
       hospitals: t("orgTypeHospitals"),
       ambulances: t("orgTypeAmbulances"),
-      ngos: t("orgChoiceNgo"),
     })[row.type];
 
   const load = useCallback(async () => {
@@ -190,10 +194,10 @@ function MyDirectoriesScreen() {
           </Card>
         ) : (
           <>
-            {/* Blood-bank owners can answer reservations people asked them to hold. */}
+            {/* Verified blood banks are run from Other Services (reservations, stock, team). */}
             {hasBank && (
               <Pressable
-                onPress={() => router.push("/bank-reservations")}
+                onPress={() => router.push("/organization")}
                 accessibilityRole="button"
                 style={({ pressed }) => ({
                   opacity: pressed ? 0.9 : 1,
@@ -237,6 +241,8 @@ function MyDirectoriesScreen() {
 
             {rows.map((row) => {
               const meta = orgTypeMeta[row.type];
+              const legacyBank = row.type === "bloodbanks" && row.isLegacy === true;
+              const reviewedBank = row.type === "bloodbanks" && row.isLegacy === false;
               return (
                 <Card
                   key={`${row.type}-${row._id}`}
@@ -315,20 +321,53 @@ function MyDirectoriesScreen() {
                         </View>
                       )}
                       <View style={{ flexDirection: rowDir, marginTop: 10 }}>
-                        <StatusPill
-                          kind={row.isVerified ? "ok" : "warn"}
-                          icon={row.isVerified ? "verified" : "schedule"}
-                          label={
-                            row.isVerified
-                              ? t("listingVerified")
-                              : t("listingPending")
-                          }
-                        />
+                        {legacyBank ? (
+                          <StatusPill kind="warn" icon="visibilityOff" label={ot("legacyHidden")} />
+                        ) : reviewedBank && row.isSuspended ? (
+                          <StatusPill kind="warn" icon="warning" label={ot("orgStatusSuspended")} />
+                        ) : (
+                          <StatusPill
+                            kind={row.isVerified ? "ok" : "warn"}
+                            icon={row.isVerified ? "verified" : "schedule"}
+                            label={
+                              row.isVerified
+                                ? t("listingVerified")
+                                : t("listingPending")
+                            }
+                          />
+                        )}
                       </View>
+                      {legacyBank && (
+                        <Text style={[styles.meta, { color: d.text2, textAlign: align, marginTop: 8 }]}>
+                          {ot("legacyBody")}
+                        </Text>
+                      )}
                     </View>
                   </View>
                   <Divider />
+                  {reviewedBank ? (
+                    <View style={[styles.actions, { flexDirection: rowDir }]}>
+                      <SmallButton
+                        label={ot("manageInServices")}
+                        variant="outline"
+                        ink
+                        flex
+                        onPress={() => router.push("/organization")}
+                        height={40}
+                      />
+                    </View>
+                  ) : (
                   <View style={[styles.actions, { flexDirection: rowDir }]}>
+                    {legacyBank && (
+                      <SmallButton
+                        label={ot("registerAgain")}
+                        variant="primary"
+                        flex
+                        onPress={() => router.push("/organization")}
+                        height={40}
+                        style={isRTL ? { marginLeft: 10 } : { marginRight: 10 }}
+                      />
+                    )}
                     <SmallButton
                       label={t("editLabel")}
                       icon="editPencil"
@@ -347,6 +386,7 @@ function MyDirectoriesScreen() {
                       height={40}
                     />
                   </View>
+                  )}
                 </Card>
               );
             })}

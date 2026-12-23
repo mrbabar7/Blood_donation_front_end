@@ -305,7 +305,7 @@ export default function GuestHome() {
                     </View>
                     <View style={[{ flex: 1 }, side(12)]}>
                       <Text style={[styles.partnerTitle, isRTL ? { fontFamily: F.sansXBold } : null, { textAlign: align }]}>{t("partnerWithUs")}</Text>
-                      <Text style={[styles.partnerSub, { textAlign: align }]}>{t("ngosHospitalsWelcome")}</Text>
+                      <Text style={[styles.partnerSub, { textAlign: align }]}>{t("providersWelcome")}</Text>
                     </View>
                     <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={16} color="#FFFFFF" />
                   </LinearGradient>

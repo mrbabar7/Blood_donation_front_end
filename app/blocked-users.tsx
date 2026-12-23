@@ -11,6 +11,7 @@ import { Avatar, BloodTag, Card, Divider, SmallButton } from "../src/components/
 import { useDesign } from "../src/theme/redesign";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
+import BlockedOrganizations from "../src/components/chat/BlockedOrganizations";
 
 // Privacy & data > Blocked users. Lists everyone the signed-in user has
 // blocked (GET /user/blocked) with an Unblock action (DELETE /user/block/:id).
@@ -83,6 +84,7 @@ export default function BlockedUsers() {
             </Card>
           )}
           <Text style={{ ...textStyle("bodySmall"), color: d.muted, marginTop: 14, textAlign: align }}>{t("blockedUsersNote")}</Text>
+          <BlockedOrganizations />
         </ScrollView>
       )}
     </View>

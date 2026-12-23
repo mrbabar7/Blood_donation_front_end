@@ -11,6 +11,8 @@ import Icon from "../src/components/Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import { cardDepth } from "../src/theme/depth";
 import AppButton from "../src/components/AppButton";
+import { useOrgText } from "../src/i18n/organizationTranslations";
+import { enterServicesMode, leaveServicesMode } from "../src/organizations/appMode";
 
 // Role select — measured from the redesign PDF (screen 04).
 export default function RoleSelect() {
@@ -20,7 +22,8 @@ export default function RoleSelect() {
   const insets = useSafeAreaInsets();
   const { setRole, role } = useRole();
   const alert = useAlert();
-  const [selected, setSelected] = React.useState<"donor" | "seeker" | null>(role);
+  const { t: orgT } = useOrgText();
+  const [selected, setSelected] = React.useState<"donor" | "seeker" | "services" | null>(role);
   const [submitting, setSubmitting] = React.useState(false);
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
@@ -29,8 +32,16 @@ export default function RoleSelect() {
     if (!selected || submitting) return;
     setSubmitting(true);
     try {
-      await setRole(selected);
-      router.replace("/(tabs)/home");
+      // "Other Services" is a third mode beside Donor and Seeker: it keeps any saved
+      // Donor/Seeker role so switching back returns there.
+      if (selected === "services") {
+        await enterServicesMode();
+        router.replace("/organization");
+      } else {
+        await leaveServicesMode();
+        await setRole(selected);
+        router.replace("/(tabs)/home");
+      }
     } catch (err: any) {
       // Persisting the role failed — stay on this screen so the user can retry.
       alert(t("errorTitle"), err?.message || t("somethingWentWrongTryAgain"));
@@ -39,13 +50,20 @@ export default function RoleSelect() {
     }
   };
 
-  const options: { key: "donor" | "seeker"; title: string; body: string }[] = [
+  const options: { key: "donor" | "seeker" | "services"; title: string; body: string }[] = [
     { key: "donor", title: t("wantToDonate"), body: t("wantToDonateDesc") },
     { key: "seeker", title: t("needBlood"), body: t("needBloodDesc") },
+    { key: "services", title: orgT("servicesRoleTitle"), body: orgT("servicesRoleDesc") },
   ];
 
   const ctaLabel =
-    selected === "donor" ? t("continueAsDonor") : selected === "seeker" ? t("continueAsSeeker") : t("continueLabel");
+    selected === "donor"
+      ? t("continueAsDonor")
+      : selected === "seeker"
+        ? t("continueAsSeeker")
+        : selected === "services"
+          ? orgT("continueToServices")
+          : t("continueLabel");
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
@@ -60,6 +78,7 @@ export default function RoleSelect() {
         {options.map((o) => {
           const active = selected === o.key;
           const isDonor = o.key === "donor";
+          const isServices = o.key === "services";
           return (
             <Pressable
               key={o.key}
@@ -78,15 +97,15 @@ export default function RoleSelect() {
                 },
               ]}
             >
-              <View style={[styles.tile, cardDepth(d.dark, 1), { backgroundColor: isDonor ? d.teal : d.red, overflow: "hidden" }]}>
+              <View style={[styles.tile, cardDepth(d.dark, 1), { backgroundColor: isServices ? d.indigo : isDonor ? d.teal : d.red, overflow: "hidden" }]}>
                 <LinearGradient
                   pointerEvents="none"
-                  colors={isDonor ? [d.logoTop, d.logoBottom] : ["#EA5D72", d.red]}
+                  colors={isServices ? [d.indigo, d.indigo] : isDonor ? [d.logoTop, d.logoBottom] : ["#EA5D72", d.red]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFill}
                 />
-                <Icon symbol={isDonor ? "volunteerActivism" : "emergency"} size="medium" color="#FFFFFF" />
+                <Icon symbol={isServices ? "apartment" : isDonor ? "volunteerActivism" : "emergency"} size="medium" color="#FFFFFF" />
               </View>
               <View style={[{ flex: 1 }, isRTL ? { marginRight: 14, marginLeft: 10 } : { marginLeft: 14, marginRight: 10 }]}>
                 <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{o.title}</Text>

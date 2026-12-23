@@ -19,6 +19,7 @@ import {
   ACTION_DECLINE,
 } from "../src/services/callNotificationLogic";
 import { hideNativeSplash } from "../src/services/splashService";
+import { isServicesMode } from "../src/organizations/appMode";
 
 const ONBOARDED_KEY = "blood_donation_onboarded";
 
@@ -93,6 +94,7 @@ export default function Splash() {
 
     const { token: currentToken, role: currentRole } = latest.current;
     if (!currentToken) router.replace("/guest-home");
+    else if (await isServicesMode()) router.replace("/organization");
     else if (!currentRole) router.replace("/role-select");
     else router.replace("/(tabs)/home");
   }, [router]);

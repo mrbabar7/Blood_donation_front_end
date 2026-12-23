@@ -1,88 +1,3 @@
-// import React from "react";
-// import { View, Text, Pressable, StyleSheet } from "react-native";
-// import { useRouter } from "expo-router";
-// import { Card as DCard, SectionLabel } from "./DesignKit";
-// import { useDesign } from "../theme/redesign";
-// import { useLanguage } from "../context/LanguageContext";
-// import { textStyle } from "../theme/typography";
-// import Icon from "./Icon";
-// import FadeUp from "./FadeUp";
-// import GradientTile from "./GradientTile";
-
-// export type DirType = "bloodbanks" | "hospitals" | "ambulances" | "ngos";
-// export const DIRECTORY_TYPES: DirType[] = ["bloodbanks", "hospitals", "ambulances", "ngos"];
-
-// function DirectoryTile({ type, onPress, index = 0 }: { type: DirType; onPress: () => void; index?: number }) {
-//   const d = useDesign();
-//   const { t, isRTL } = useLanguage();
-//   const meta = {
-//     bloodbanks: { title: t("orgTypeBloodbanks"), sub: t("orgDescBloodbanks"), kind: "red" as const, icon: <Icon symbol="bloodtype" size={24} color="#FFFFFF" /> },
-//     hospitals: { title: t("orgTypeHospitals"), sub: t("orgDescHospitals"), kind: "teal" as const, icon: <Icon name="medkit-outline" size="medium" color="#FFFFFF" /> },
-//     ambulances: { title: t("orgTypeAmbulances"), sub: t("orgDescAmbulances"), kind: "amber" as const, icon: <Icon name="location-outline" size="medium" color="#FFFFFF" /> },
-//     ngos: { title: t("orgTypeNgos"), sub: t("orgDescNgos"), kind: "indigo" as const, icon: <Icon symbol="groups" size={24} color="#FFFFFF" /> },
-//   }[type];
-//   const align = isRTL ? "right" : "left";
-//   const wide = type === "bloodbanks";
-//   const bars = [["#2EC4AA", 22], ["#EA5D72", 34], ["#F6A94F", 16], ["#717DEB", 28]] as const;
-//   return (
-//     <FadeUp delay={index * 70} style={wide ? styles.dirWide : styles.dirWrap}>
-//       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={meta.title}>
-//         {({ pressed }) =>
-//           wide ? (
-//             <DCard style={[styles.wideCard, { flexDirection: isRTL ? "row-reverse" : "row" }, pressed && { transform: [{ translateY: 2 }], opacity: 0.92 }]}>
-//               <GradientTile kind={meta.kind} size={48}>{meta.icon}</GradientTile>
-//               <View style={[{ flex: 1 }, isRTL ? { marginRight: 14 } : { marginLeft: 14 }]}>
-//                 <Text numberOfLines={1} style={[styles.dirTitle, { color: d.ink, textAlign: align }]}>{meta.title}</Text>
-//                 <Text numberOfLines={3} style={[styles.dirSub, { color: d.text2, textAlign: align }]}>{meta.sub}</Text>
-//               </View>
-//               <View style={{ flexDirection: "row", alignItems: "flex-end", height: 40, marginHorizontal: 6 }}>
-//                 {bars.map(([c, h], i) => (
-//                   <View key={i} style={{ width: 5, height: h, borderRadius: 3, backgroundColor: c, marginHorizontal: 2 }} />
-//                 ))}
-//               </View>
-//             </DCard>
-//           ) : (
-//             <DCard style={[styles.dirTile, pressed && { transform: [{ translateY: 2 }], opacity: 0.92 }]}>
-//               <View style={{ alignSelf: isRTL ? "flex-end" : "flex-start", marginBottom: 10 }}>
-//                 <GradientTile kind={meta.kind} size={44}>{meta.icon}</GradientTile>
-//               </View>
-//               <Text numberOfLines={1} style={[styles.dirTitle, { color: d.ink, textAlign: align }]}>{meta.title}</Text>
-//               <Text numberOfLines={3} style={[styles.dirSub, { color: d.text2, textAlign: align }]}>{meta.sub}</Text>
-//             </DCard>
-//           )
-//         }
-//       </Pressable>
-//     </FadeUp>
-//   );
-// }
-
-// /** "Directories" label + the 2x2 grid of Blood Banks / Hospitals / Ambulances / NGOs. */
-// export default function DirectoryGrid() {
-//   const { t } = useLanguage();
-//   const router = useRouter();
-//   return (
-//     <>
-//       <SectionLabel style={{ marginBottom: 10 }}>{t("directoriesLabel")}</SectionLabel>
-//       <View style={styles.grid}>
-//         {DIRECTORY_TYPES.map((ty, i) => (
-//           <DirectoryTile key={ty} type={ty} index={i} onPress={() => router.push({ pathname: "/directory/[type]", params: { type: ty } })} />
-//         ))}
-//       </View>
-//     </>
-//   );
-// }
-
-// const styles = StyleSheet.create({
-//   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 6 },
-//   dirWide: { width: "100%", marginBottom: 10 },
-//   dirWrap: { width: "31.8%", marginBottom: 10 },
-//   wideCard: { padding: 14, alignItems: "center" },
-//   dirTile: { padding: 12, minHeight: 150 },
-//   dirIcon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", marginBottom: 10 },
-//   dirTitle: { ...textStyle("body", "semibold") },
-//   dirSub: { ...textStyle("bodySmall"), marginTop: 2 },
-// });
-
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
@@ -95,13 +10,12 @@ import Icon from "./Icon";
 import FadeUp from "./FadeUp";
 import GradientTile from "./GradientTile";
 
-export type DirType = "bloodbanks" | "hospitals" | "ambulances" | "ngos";
+export type DirType = "bloodbanks" | "hospitals" | "ambulances";
 
 export const DIRECTORY_TYPES: DirType[] = [
   "bloodbanks",
   "hospitals",
   "ambulances",
-  "ngos",
 ];
 
 /* -------------------------------------------------------
@@ -157,10 +71,12 @@ function DirectoryTile({
   type,
   onPress,
   index = 0,
+  wide = false,
 }: {
   type: DirType;
   onPress: () => void;
   index?: number;
+  wide?: boolean;
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -186,19 +102,12 @@ function DirectoryTile({
       kind: "amber" as const,
       icon: <Icon name="location-outline" size="medium" color="#FFFFFF" />,
     },
-
-    ngos: {
-      title: t("orgTypeNgos"),
-      sub: t("orgDescNgos"),
-      kind: "indigo" as const,
-      icon: <Icon symbol="groups" size={25} color="#FFFFFF" />,
-    },
   }[type];
 
   const align = isRTL ? "right" : "left";
 
   return (
-    <FadeUp delay={index * 65} style={styles.dirWrap}>
+    <FadeUp delay={index * 65} style={wide ? styles.dirWide : styles.dirWrap}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -283,6 +192,8 @@ export default function DirectoryGrid() {
             key={type}
             type={type}
             index={index}
+            // An odd last tile spans the full row so the grid never shows an empty slot.
+            wide={DIRECTORY_TYPES.length % 2 === 1 && index === DIRECTORY_TYPES.length - 1}
             onPress={() =>
               router.push({
                 pathname: "/directory/[type]",
@@ -369,6 +280,10 @@ const styles = StyleSheet.create({
 
   dirWrap: {
     width: "48.3%",
+  },
+
+  dirWide: {
+    width: "100%",
   },
 
   pressable: {

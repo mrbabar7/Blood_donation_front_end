@@ -28,6 +28,7 @@ import Icon from "../../src/components/Icon";
 import UserAvatar from "../../src/components/UserAvatar";
 import { isActiveChat } from "../../src/utils/chatPresence";
 import { serverStylePreview } from "../../src/utils/chatPreview";
+import ServiceConversations from "../../src/components/chat/ServiceConversations";
 import {
   CONVERSATION_PAGE_SIZE,
   appendConversationPage,
@@ -189,6 +190,7 @@ export default function Chats() {
   const callingEnabled = useFeatureFlag("voice_calling");
   const [items, setItems] = useState<Conversation[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [serviceRefresh, setServiceRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // Pagination: the server returns 10 conversations per page. Cursor / hasMore live in refs so
@@ -413,6 +415,7 @@ export default function Chats() {
 
   const onRefresh = async () => {
     setRefreshing(true);
+    setServiceRefresh((n) => n + 1);
     try {
       await refresh(true);
     } finally {
@@ -503,6 +506,7 @@ export default function Chats() {
         }}
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
+        ListHeaderComponent={<ServiceConversations refreshKey={serviceRefresh} />}
         ListFooterComponent={
           loadingMore ? (
             <View

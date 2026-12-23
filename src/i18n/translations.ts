@@ -148,6 +148,22 @@ export const translations = {
       "No matching donors are available right now. Try widening your search, or check back soon.",
     reqReservationMeta: "{group} reservation · requested {ago}",
     reqReservationConfirmed: "Confirmed",
+    reqResFulfilled: "Collected",
+    reqResNoShow: "Not collected",
+    reqResExpired: "Ended",
+    reqResHeldUntil: "Held for you until {time}. Bring your CNIC and the doctor's request.",
+    reqResNoAnswer: "The blood bank didn't answer in time.",
+    reqResHoldEnded: "The hold ended before it was collected.",
+    reqResWhy_no_stock: "They don't have this blood group right now.",
+    reqResWhy_not_reachable: "They couldn't reach you.",
+    reqResWhy_needs_doctor_request: "They need a doctor's request form first.",
+    reqResWhy_outside_hours: "They can't hand it over at that time.",
+    reqResWhy_other: "They can't hold it for you.",
+    reqResCall: "Call",
+    reqResDirections: "Directions",
+    reqResFindOther: "Find another blood bank",
+    resNeededBy: "Needed by (optional)",
+    resNote: "Hospital or note for the blood bank (optional)",
     reservationCancelledToast: "Reservation cancelled",
     contactMessageSent: "Message sent",
     contactReferenceLine: "Reference #{ref} · reply within 1 working day",
@@ -256,7 +272,7 @@ export const translations = {
     guestDStep3Desc: "Instant matching when someone needs your type.",
     guestNeedsYourType: "needs your type",
     guestDirSub:
-      "Verified blood banks, hospitals, ambulances and NGOs — one tap away.",
+      "Verified blood banks, hospitals and ambulance services — one tap away.",
     guestListedCount: "{n} listed",
     guestBackToTop: "Back to top",
     guestLiveBadge: "LIVE · {n} ACTIVE DONORS",
@@ -491,20 +507,18 @@ export const translations = {
 
     // Directories list + org type labels
     directoriesTagline:
-      "Verified blood banks, hospitals, ambulances and NGOs — one tap away.",
+      "Verified blood banks, hospitals and ambulance services — one tap away.",
     orgTypeBloodbanks: "Blood Banks",
     orgTypeHospitals: "Hospitals",
     orgTypeAmbulances: "Ambulances",
-    orgTypeNgos: "NGOs",
     orgDescBloodbanks:
       "Live stock levels, contact & directions for verified blood banks.",
     orgDescHospitals:
       "Emergency contacts and locations for verified hospitals nearby.",
     orgDescAmbulances: "Book or live-track a verified ambulance in your area.",
-    orgDescNgos: "Verified NGOs and partner organizations supporting donors.",
     registerYourOrg: "Register your organization",
     registerYourOrgDesc:
-      "Hospitals, ambulance services, blood banks & NGOs can list themselves here.",
+      "Hospitals, ambulance services and blood banks can list themselves here.",
     manageMyListings: "Manage my listings",
 
     // Role select
@@ -585,7 +599,7 @@ export const translations = {
     aboutUsTitle: "About Us",
     ourMission: "Our mission",
     aboutMissionFallback:
-      "{app} exists so that no one has to search social media in a panic for a blood donor ever again. We connect donors, seekers, hospitals, blood banks, ambulances and NGOs on one trusted, real-time platform.",
+      "{app} exists so that no one has to search social media in a panic for a blood donor ever again. We connect donors, seekers, hospitals, blood banks and ambulance services on one trusted, real-time platform.",
     verifiedDonors: "Verified donors",
     partnerFacilities: "Partner facilities",
     requestsFulfilled: "Requests fulfilled",
@@ -1745,7 +1759,7 @@ export const translations = {
     registerAnOrgTitle: "Register an Organization",
     noListingsYet: "No listings yet",
     noListingsDesc:
-      "Register your hospital, blood bank, ambulance service or NGO so donors and seekers can find you.",
+      "Register your hospital, blood bank or ambulance service so donors and seekers can find you.",
     registerOrgCta: "Register an organization",
     listingVerified: "Verified",
     listingPending: "Pending verification",
@@ -1761,13 +1775,12 @@ export const translations = {
     orgChoiceHospital: "Hospital",
     orgChoiceAmbulance: "Ambulance",
     orgChoiceBloodBank: "Blood Bank",
-    orgChoiceNgo: "NGO",
 
     // WhatsNewModal
     whatsNewInTemplate: "What's new in {app}",
     feature1: "In-app chat & calling with accepted matches",
     feature2: "Our Heroes community directory & your digital donor card",
-    feature3: "Blood bank, hospital, ambulance & NGO directories",
+    feature3: "Blood bank, hospital and ambulance directories",
     exploreNow: "Explore now",
 
     // Side drawer
@@ -1927,7 +1940,7 @@ export const translations = {
     readRealReviewsDesc: "Read real reviews from donors, seekers & partners",
     moreWaysToHelp: "More ways to help",
     partnerWithUs: "Partner with us",
-    ngosHospitalsWelcome: "NGOs, hospitals & blood banks welcome",
+    providersWelcome: "Hospitals, blood banks & ambulance services welcome",
     aboutTheApp: "About the app",
     anonymousSeekerFallback: "A seeker",
 
@@ -2101,7 +2114,6 @@ export const translations = {
     dirListedBank: "{n} listed · live stock levels",
     dirListedHospital: "{n} listed · 24/7 filter",
     dirListedAmb: "{n} listed",
-    dirListedNgo: "{n} listed",
     dirForOrgs: "For organisations",
     dirMyListings: "My listings",
     dirRegisterOrg: "Register an organisation",
@@ -2114,6 +2126,11 @@ export const translations = {
     dtOpenNow: "Open now",
     dtVerified: "Verified",
     dtHasOPlus: "Has O+",
+    dtAnyGroup: "Any blood group",
+    dtGroupAvailable: "{group} available",
+    dtOtherBranches: "Other branches",
+    dtManageInventory: "Manage inventory",
+    dtNoGroupMatch: "No verified blood bank shows {group} in stock right now. Try another group, or call a blood bank to ask.",
     dtBloodStock: "Blood stock",
     dtUpdated: "updated {when}",
     dtCollapse: "Collapse",
@@ -2468,6 +2485,22 @@ export const translations = {
       "ابھی کوئی مطابقت رکھنے والا عطیہ دہندہ دستیاب نہیں۔ اپنی تلاش کا دائرہ بڑھائیں یا کچھ دیر بعد دوبارہ دیکھیں۔",
     reqReservationMeta: "{group} ریزرویشن · {ago} درخواست کی گئی",
     reqReservationConfirmed: "تصدیق شدہ",
+    reqResFulfilled: "وصول ہو گیا",
+    reqResNoShow: "وصول نہیں کیا گیا",
+    reqResExpired: "ختم",
+    reqResHeldUntil: "{time} تک آپ کے لیے محفوظ۔ اپنا شناختی کارڈ اور ڈاکٹر کی درخواست ساتھ لائیں۔",
+    reqResNoAnswer: "بلڈ بینک نے وقت پر جواب نہیں دیا۔",
+    reqResHoldEnded: "وصول کرنے سے پہلے محفوظ رکھنے کا وقت ختم ہو گیا۔",
+    reqResWhy_no_stock: "ان کے پاس ابھی یہ بلڈ گروپ نہیں ہے۔",
+    reqResWhy_not_reachable: "وہ آپ سے رابطہ نہیں کر سکے۔",
+    reqResWhy_needs_doctor_request: "انہیں پہلے ڈاکٹر کا درخواست فارم چاہیے۔",
+    reqResWhy_outside_hours: "وہ اس وقت حوالے نہیں کر سکتے۔",
+    reqResWhy_other: "وہ اسے آپ کے لیے محفوظ نہیں رکھ سکتے۔",
+    reqResCall: "کال کریں",
+    reqResDirections: "راستہ",
+    reqResFindOther: "دوسرا بلڈ بینک تلاش کریں",
+    resNeededBy: "کب تک چاہیے (اختیاری)",
+    resNote: "ہسپتال یا بلڈ بینک کے لیے نوٹ (اختیاری)",
     reservationCancelledToast: "ریزرویشن منسوخ",
     contactMessageSent: "پیغام بھیج دیا گیا",
     contactReferenceLine: "حوالہ #{ref} · 1 کام کے دن میں جواب",
@@ -2577,7 +2610,7 @@ export const translations = {
     guestDStep3Desc: "جب کسی کو آپ کے بلڈ گروپ کی ضرورت ہو تو فوری میچنگ۔",
     guestNeedsYourType: "آپ کے بلڈ گروپ کی ضرورت",
     guestDirSub:
-      "تصدیق شدہ بلڈ بینکس، ہسپتال، ایمبولینسز اور این جی اوز — ایک ٹیپ کی دوری پر۔",
+      "تصدیق شدہ بلڈ بینکس، ہسپتال اور ایمبولینس سروسز — ایک ٹیپ کی دوری پر۔",
     guestListedCount: "{n} درج",
     guestBackToTop: "اوپر جائیں",
     guestLiveBadge: "لائیو · {n} فعال ڈونرز",
@@ -2814,21 +2847,18 @@ export const translations = {
 
     // Directories list + org type labels
     directoriesTagline:
-      "تصدیق شدہ بلڈ بینکس، ہسپتال، ایمبولینسز اور این جی اوز — ایک ٹیپ کی دوری پر۔",
+      "تصدیق شدہ بلڈ بینکس، ہسپتال اور ایمبولینس سروسز — ایک ٹیپ کی دوری پر۔",
     orgTypeBloodbanks: "بلڈ بینکس",
     orgTypeHospitals: "ہسپتال",
     orgTypeAmbulances: "ایمبولینسز",
-    orgTypeNgos: "این جی اوز",
     orgDescBloodbanks:
       "تصدیق شدہ بلڈ بینکس کے لیے لائیو اسٹاک لیول، رابطہ اور راستہ۔",
     orgDescHospitals: "قریبی تصدیق شدہ ہسپتالوں کے ہنگامی رابطے اور مقامات۔",
     orgDescAmbulances:
       "اپنے علاقے میں تصدیق شدہ ایمبولینس بک یا لائیو ٹریک کریں۔",
-    orgDescNgos:
-      "عطیہ دہندگان کی معاونت کرنے والی تصدیق شدہ این جی اوز اور شراکت دار۔",
     registerYourOrg: "اپنی تنظیم رجسٹر کریں",
     registerYourOrgDesc:
-      "ہسپتال، ایمبولینس سروسز، بلڈ بینکس اور این جی اوز یہاں خود کو درج کر سکتے ہیں۔",
+      "ہسپتال، ایمبولینس سروسز اور بلڈ بینکس یہاں خود کو درج کر سکتے ہیں۔",
     manageMyListings: "میری فہرستیں منظم کریں",
 
     // Role select
@@ -2912,7 +2942,7 @@ export const translations = {
     aboutUsTitle: "ہمارے بارے میں",
     ourMission: "ہمارا مشن",
     aboutMissionFallback:
-      "{app} اس لیے موجود ہے تاکہ کسی کو بھی گھبراہٹ میں خون کے عطیہ دہندہ کے لیے سوشل میڈیا پر تلاش نہ کرنی پڑے۔ ہم عطیہ دہندگان، طالبین، ہسپتالوں، بلڈ بینکس، ایمبولینسز اور این جی اوز کو ایک قابلِ اعتماد، حقیقی وقت کے پلیٹ فارم پر جوڑتے ہیں۔",
+      "{app} اس لیے موجود ہے تاکہ کسی کو بھی گھبراہٹ میں خون کے عطیہ دہندہ کے لیے سوشل میڈیا پر تلاش نہ کرنی پڑے۔ ہم عطیہ دہندگان، طالبین، ہسپتالوں، بلڈ بینکس اور ایمبولینس سروسز کو ایک قابلِ اعتماد، حقیقی وقت کے پلیٹ فارم پر جوڑتے ہیں۔",
     verifiedDonors: "تصدیق شدہ عطیہ دہندگان",
     partnerFacilities: "شراکت دار سہولیات",
     requestsFulfilled: "پوری ہونے والی درخواستیں",
@@ -4076,7 +4106,7 @@ export const translations = {
     registerAnOrgTitle: "تنظیم رجسٹر کریں",
     noListingsYet: "ابھی کوئی فہرست نہیں",
     noListingsDesc:
-      "اپنا ہسپتال، بلڈ بینک، ایمبولینس سروس یا این جی او رجسٹر کریں تاکہ عطیہ دہندگان اور طالبین آپ کو تلاش کر سکیں۔",
+      "اپنا ہسپتال، بلڈ بینک یا ایمبولینس سروس رجسٹر کریں تاکہ عطیہ دہندگان اور طالبین آپ کو تلاش کر سکیں۔",
     registerOrgCta: "تنظیم رجسٹر کریں",
     listingVerified: "تصدیق شدہ",
     listingPending: "تصدیق زیر التوا",
@@ -4092,14 +4122,13 @@ export const translations = {
     orgChoiceHospital: "ہسپتال",
     orgChoiceAmbulance: "ایمبولینس",
     orgChoiceBloodBank: "بلڈ بینک",
-    orgChoiceNgo: "این جی او",
 
     // WhatsNewModal
     whatsNewInTemplate: "{app} میں کیا نیا ہے",
     feature1: "قبول شدہ میچز کے ساتھ ایپ کے اندر چیٹ اور کالنگ",
     feature2:
       "لائیو عطیہ دہندہ لیڈر بورڈ، ہیروز وال اور آپ کا ڈیجیٹل عطیہ دہندہ کارڈ",
-    feature3: "بلڈ بینک، ہسپتال، ایمبولینس اور این جی او ڈائریکٹریز",
+    feature3: "بلڈ بینک، ہسپتال اور ایمبولینس ڈائریکٹریز",
     exploreNow: "ابھی دیکھیں",
 
     // Side drawer
@@ -4262,7 +4291,7 @@ export const translations = {
       "عطیہ دہندگان، طالبین اور شراکت داروں کے حقیقی جائزے پڑھیں",
     moreWaysToHelp: "مدد کرنے کے مزید طریقے",
     partnerWithUs: "ہمارے ساتھ شراکت کریں",
-    ngosHospitalsWelcome: "این جی اوز، ہسپتال اور بلڈ بینکس خوش آمدید",
+    providersWelcome: "ہسپتال، بلڈ بینکس اور ایمبولینس سروسز خوش آمدید",
     aboutTheApp: "ایپ کے بارے میں",
     anonymousSeekerFallback: "ایک طالب",
 
@@ -4441,7 +4470,6 @@ export const translations = {
     dirListedBank: "{n} درج · خون کا لائیو اسٹاک",
     dirListedHospital: "{n} درج · 24/7 فلٹر",
     dirListedAmb: "{n} درج",
-    dirListedNgo: "{n} درج",
     dirForOrgs: "اداروں کے لیے",
     dirMyListings: "میری فہرستیں",
     dirRegisterOrg: "ادارہ رجسٹر کریں",
@@ -4454,6 +4482,11 @@ export const translations = {
     dtOpenNow: "ابھی کھلا",
     dtVerified: "تصدیق شدہ",
     dtHasOPlus: "O+ دستیاب",
+    dtAnyGroup: "کوئی بھی بلڈ گروپ",
+    dtGroupAvailable: "{group} دستیاب",
+    dtOtherBranches: "دوسری شاخیں",
+    dtManageInventory: "انوینٹری سنبھالیں",
+    dtNoGroupMatch: "اس وقت کسی تصدیق شدہ بلڈ بینک کے اسٹاک میں {group} نہیں دکھایا گیا۔ کوئی اور گروپ آزمائیں، یا بلڈ بینک کو فون کر کے پوچھیں۔",
     dtBloodStock: "خون کا اسٹاک",
     dtUpdated: "{when} اپ ڈیٹ ہوا",
     dtCollapse: "سمیٹیں",

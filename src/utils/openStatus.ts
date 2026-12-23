@@ -1,7 +1,7 @@
 // Best-effort "is this facility open right now" from the free-text `timing`
 // field facilities type in at registration ("24/7 Service Available",
 // "Open 24 hours", "9:00 AM - 8:00 PM"). The backend stores no structured
-// hours for blood banks / hospitals / NGOs, so anything that can't be parsed
+// hours for blood banks / hospitals / ambulances, so anything that can't be parsed
 // returns null and the UI just shows the raw text without claiming a state.
 export type OpenStatus =
   | { kind: "always" }

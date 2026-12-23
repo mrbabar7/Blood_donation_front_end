@@ -1,12 +1,11 @@
 import { apiClient } from "./client";
 
-export type OrgType = "bloodbanks" | "hospitals" | "ambulances" | "ngos";
+export type OrgType = "bloodbanks" | "hospitals" | "ambulances";
 
 const registerPath: Record<OrgType, string> = {
   bloodbanks: "/forms/bloodbank-register",
   hospitals: "/forms/emergency-register",
   ambulances: "/forms/ambulance-register",
-  ngos: "/forms/ngo-register",
 };
 
 // "Get my own listings" and update/delete each use a different :id param name
@@ -16,19 +15,16 @@ const minePath: Record<OrgType, string> = {
   bloodbanks: "/forms/get-bloodbank-data",
   hospitals: "/forms/get-hospital-data",
   ambulances: "/forms/get-ambulance-data",
-  ngos: "/forms/get-ngo-data",
 };
 const updatePath: Record<OrgType, (id: string) => string> = {
   bloodbanks: (id) => `/forms/update-bloodbank/${id}`,
   hospitals: (id) => `/forms/update-hospital/${id}`,
   ambulances: (id) => `/forms/update-ambulance/${id}`,
-  ngos: (id) => `/forms/update-ngo/${id}`,
 };
 const deletePath: Record<OrgType, (id: string) => string> = {
   bloodbanks: (id) => `/forms/delete-bloodbank/${id}`,
   hospitals: (id) => `/forms/delete-hospital/${id}`,
   ambulances: (id) => `/forms/delete-ambulance/${id}`,
-  ngos: (id) => `/forms/delete-ngo/${id}`,
 };
 
 // Normalized address (Province + City + Full Address). Coordinates are not part of
@@ -83,18 +79,31 @@ export const directoryApi = {
       cursor?: string | null;
       search?: string;
       hasOPlus?: boolean;
+      // Blood banks only: that group's stock is not "none" (minLevel asks for more).
+      bloodGroup?: string | null;
+      minLevel?: "low" | "medium" | "high";
+      // Hospitals only: offers this service, or has a bed of this type free.
+      service?: string;
+      bed?: string;
     }
   ) => {
-    const { cursor, search, hasOPlus, ...rest } = params ?? {};
+    const { cursor, search, hasOPlus, bloodGroup, ...rest } = params ?? {};
     return apiClient.get(`/forms/${type}`, {
       params: {
         ...rest,
         ...(cursor ? { cursor } : {}),
         ...(search ? { search } : {}),
         ...(hasOPlus ? { hasOPlus: 1 } : {}),
+        ...(bloodGroup ? { bloodGroup } : {}),
       },
     });
   },
+
+  // One public blood bank and its organization's other public branches (404 when hidden).
+  bloodBank: (id: string, coords?: { lat: number; lng: number } | null) =>
+    apiClient
+      .get<{ success: boolean; data: any; otherBranches: any[] }>(`/forms/bloodbanks/${id}`, { params: coords ?? {} })
+      .then((r) => r.data),
 
   // Tiny payload: how many verified listings each category has (non-blocking, for the
   // "N listed" text on the Directories main screen).
@@ -111,20 +120,16 @@ export const directoryApi = {
 
   remove: (type: OrgType, id: string) => apiClient.delete(deletePath[type](id)),
 
-  updateStock: (bankId: string, stock: { bloodGroup: string; level: "high" | "medium" | "low" | "none" }[]) =>
-    apiClient.put(`/forms/update-bloodbank/${bankId}`, { stock }),
 };
 
 export const orgTypeLabels: Record<OrgType, string> = {
   bloodbanks: "Blood Banks",
   hospitals: "Hospitals",
   ambulances: "Ambulances",
-  ngos: "NGOs",
 };
 
 export const orgTypeIcons: Record<OrgType, string> = {
   bloodbanks: "🩸",
   hospitals: "🏥",
   ambulances: "🚑",
-  ngos: "🤝",
 };

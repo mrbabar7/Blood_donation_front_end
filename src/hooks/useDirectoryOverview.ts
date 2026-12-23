@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { directoryApi, OrgType } from "../api/directory";
 
-export const DIRECTORY_TYPES: OrgType[] = ["bloodbanks", "hospitals", "ambulances", "ngos"];
+export const DIRECTORY_TYPES: OrgType[] = ["bloodbanks", "hospitals", "ambulances"];
 
 export type DirectoryHit = { _id: string; name: string; address?: string; type: OrgType };
 

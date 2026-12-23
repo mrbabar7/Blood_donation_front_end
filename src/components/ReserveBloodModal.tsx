@@ -116,6 +116,7 @@ import {
   Pressable,
   ActivityIndicator,
   StyleSheet,
+  TextInput,
 } from "react-native";
 import { reservationApi } from "../api/reservations";
 import { apiError } from "../api/client";
@@ -130,9 +131,12 @@ const GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 export default function ReserveBloodModal({
   bank,
   onClose,
+  initialGroup = null,
 }: {
   bank: { _id: string; name: string } | null;
   onClose: () => void;
+  // The blood group being searched for, picked already.
+  initialGroup?: string | null;
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -140,15 +144,17 @@ export default function ReserveBloodModal({
 
   const [group, setGroup] = useState<string | null>(null);
   const [units, setUnits] = useState(1);
+  const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
 
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
 
   useEffect(() => {
-    setGroup(null);
+    setGroup(initialGroup && GROUPS.includes(initialGroup) ? initialGroup : null);
     setUnits(1);
-  }, [bank?._id]);
+    setNote("");
+  }, [bank?._id, initialGroup]);
 
   const close = () => {
     if (sending) return;
@@ -177,6 +183,7 @@ export default function ReserveBloodModal({
         bankId: bank._id,
         bloodGroup: group,
         units,
+        ...(note.trim() ? { note: note.trim() } : {}),
       });
 
       setGroup(null);
@@ -404,6 +411,27 @@ export default function ReserveBloodModal({
               </Pressable>
             </View>
           </View>
+
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            editable={!sending}
+            maxLength={300}
+            placeholder={t("resNote")}
+            placeholderTextColor={d.muted}
+            accessibilityLabel={t("resNote")}
+            style={{
+              ...textStyle("body"),
+              color: d.ink,
+              textAlign: align,
+              borderWidth: 1,
+              borderColor: d.border,
+              borderRadius: 14,
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              marginTop: 12,
+            }}
+          />
 
           {/* Actions */}
           <View style={[styles.actions, { flexDirection: rowDir }]}>

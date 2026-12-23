@@ -11,8 +11,11 @@ const KNOWN_ROUTE_PREFIXES = [
   "/privacy-data", "/register-organization", "/reviews", "/role-select", "/team",
   "/help-center", "/guided-search", "/legal/terms", "/legal/privacy",
   "/call/", "/chat/", "/directory/", "/donor-profile/",
-  "/manage-stock/",
+  "/manage-stock/", "/organization", "/organization/",
+  "/ambulance-trip/", "/ambulance-trips", "/ambulance-request/",
+  "/hospital-request/", "/hospital-requests", "/hospital/",
+  "/conversation/",
 ];
 
 export const isKnownRoute = (link: string): boolean =>
-  KNOWN_ROUTE_PREFIXES.some((p) => (p.endsWith("/") ? link.startsWith(p) : link === p));
+  KNOWN_ROUTE_PREFIXES.some((p) => (p.endsWith("/") ? link.startsWith(p) : link === p || link.startsWith(`${p}?`)));

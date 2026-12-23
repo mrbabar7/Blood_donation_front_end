@@ -21,7 +21,7 @@ import { textStyle, inputStyle } from "../../src/theme/typography";
 import GradientTile from "../../src/components/GradientTile";
 import Icon from "../../src/components/Icon";
 
-const types: OrgType[] = ["bloodbanks", "hospitals", "ambulances", "ngos"];
+const types: OrgType[] = ["bloodbanks", "hospitals", "ambulances"];
 
 function GuestDirectoriesScreen() {
   const d = useDesign();
@@ -60,7 +60,6 @@ function GuestDirectoriesScreen() {
       bloodbanks: t("orgTypeBloodbanks"),
       hospitals: t("orgTypeHospitals"),
       ambulances: t("orgTypeAmbulances"),
-      ngos: t("orgTypeNgos"),
     })[type];
 
   const sub = (type: OrgType): string => {
@@ -71,14 +70,12 @@ function GuestDirectoriesScreen() {
         return t("dirListedBank").replace("{n}", n);
       case "hospitals":
         return t("dirListedHospital").replace("{n}", n);
-      case "ambulances":
-        return t("dirListedAmb").replace("{n}", n);
       default:
-        return t("dirListedNgo").replace("{n}", n);
+        return t("dirListedAmb").replace("{n}", n);
     }
   };
 
-  const kindOf: Record<OrgType, "red" | "teal" | "amber" | "indigo"> = { bloodbanks: "red", hospitals: "teal", ambulances: "amber", ngos: "indigo" };
+  const kindOf: Record<OrgType, "red" | "teal" | "amber"> = { bloodbanks: "red", hospitals: "teal", ambulances: "amber" };
   const tile: Record<
     OrgType,
     { icon: React.ReactNode; bg: string; border: string }
@@ -97,11 +94,6 @@ function GuestDirectoriesScreen() {
       icon: <Icon name="location-outline" size="large" color="#FFFFFF" />,
       bg: d.amberTint,
       border: d.dark ? d.warnBorder : "#F1E3C4",
-    },
-    ngos: {
-      icon: <Icon symbol="groups" size={28} color="#FFFFFF" />,
-      bg: d.dark ? d.canvasAlt : "#ECEEF6",
-      border: d.dark ? d.border : "#D8DDEE",
     },
   };
 

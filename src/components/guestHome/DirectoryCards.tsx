@@ -1,4 +1,4 @@
-// Directories block: the four verified directories (guests can browse them without an account).
+// Directories block: the three verified directories (guests can browse them without an account).
 // Each card opens the existing guest directory list; the "N listed" line is the real count from the
 // directory counts endpoint and only appears once it has loaded (and is above zero).
 import React from "react";
@@ -12,7 +12,7 @@ import { OrgType } from "../../api/directory";
 import GradientTile from "../GradientTile";
 import Icon from "../Icon";
 
-const TYPES: OrgType[] = ["bloodbanks", "hospitals", "ambulances", "ngos"];
+const TYPES: OrgType[] = ["bloodbanks", "hospitals", "ambulances"];
 
 function Card({ type, count }: { type: OrgType; count?: number }) {
   const d = useDesign();
@@ -23,7 +23,6 @@ function Card({ type, count }: { type: OrgType; count?: number }) {
     bloodbanks: { title: t("orgTypeBloodbanks"), desc: t("orgDescBloodbanks"), kind: "red" as const, icon: <Icon symbol="bloodtype" size={24} color="#FFFFFF" /> },
     hospitals: { title: t("orgTypeHospitals"), desc: t("orgDescHospitals"), kind: "teal" as const, icon: <Icon name="medkit-outline" size="medium" color="#FFFFFF" /> },
     ambulances: { title: t("orgTypeAmbulances"), desc: t("orgDescAmbulances"), kind: "amber" as const, icon: <Icon name="location-outline" size="medium" color="#FFFFFF" /> },
-    ngos: { title: t("orgTypeNgos"), desc: t("orgDescNgos"), kind: "indigo" as const, icon: <Icon symbol="groups" size={24} color="#FFFFFF" /> },
   }[type];
   const listed = count && count > 0 ? t("guestListedCount").replace("{n}", count.toLocaleString()) : null;
   return (
