@@ -1,0 +1,398 @@
+// Display rules of the new Request Lifecycle card (boards 02, 07, 16; UI/UX G.5, K).
+// Pure: it turns the server's card view into what the card shows. The server decides
+// every state and every action (D-22); nothing here allows or refuses anything.
+// No imports, so tests run it directly in Node.
+
+export type LcRole = "seeker" | "donor";
+
+export type LcAction = { action: string; enabled: boolean; reason: string | null };
+
+export type LcDeadline = { kind: string; at: string; pktTime: string; pktDate: string; remainingMs: number } | null;
+
+export type LcCardView = {
+  id: string;
+  engine: "v2";
+  role: LcRole;
+  method: string;
+  requestId: string;
+  unitId: string;
+  bloodGroup: string;
+  stage: string | null;
+  label: string | null;
+  holdReasons: string[];
+  final: { status: string; at: string | null; by: string | null } | null;
+  deadline: LcDeadline;
+  /** While held: the countdown time kept ("Paused · [time] kept"). */
+  paused?: { remainingMs: number } | null;
+  validity: { hours: number | null; unlimited: boolean } | null;
+  allowedActions: LcAction[];
+  chatState: "open" | "read_only" | "none";
+  version: number;
+  t3ExtensionsLeft?: number;
+  needsAttentionAt?: string | null;
+  /** Unlimited check-in waiting for the seeker's answer (board 29). */
+  checkIn?: { promptedAt: string; prompts: number } | null;
+  createdAt: string | null;
+  acceptedAt: string | null;
+  contactShared: boolean;
+  /** Report a Problem is offered from Accepted onward (RL-95). */
+  canReportProblem?: boolean;
+  notes?: string;
+  /** RL-77: the request's version and chosen address, for the seeker's edit screen. */
+  requestEdit?: { version: number; addressId: string | null } | null;
+  /** Donation Started · failure reported (G.6): who reported and whether it was answered. */
+  failure?: { reportedBy: LcRole; reportedAt: string; byMe: boolean; answeredAt: string | null } | null;
+  /** Needs Attention, the Admin outcome and appeals (G.7, G.8). */
+  case?: LcCaseInfo | null;
+  /** Streak: "Unit n of N · campaign", the CD and the campaign status (E, G.5, H). */
+  campaign?: LcCardCampaign | null;
+  /** Appointment: the date and its fixed PKT times (I.1 to I.4); "Unit n of N" when multi-unit. */
+  appointment?: LcCardAppointment | null;
+  seeker: { id: string; name: string; phone: string };
+  location: { province: string; city: string; addressLine: string };
+  donor: { id: string; name?: string; bloodType?: string; phone?: string };
+};
+
+export type LcCardAppointment = {
+  date: string;
+  cutoff: string;
+  chooseOpensAt: string;
+  dateEnd: string;
+  multiUnit: boolean;
+  requestId?: string;
+  unitNumber?: number | null;
+  unitsTotal?: number;
+};
+
+export type LcCardCampaign = {
+  requestId: string;
+  status: string;
+  unitNumber: number | null;
+  unitsTotal: number;
+  cd: string | null;
+  unlimited: boolean;
+  decisionDueAt: string | null;
+};
+
+export type LcCaseInfo = {
+  status: "open" | "closed";
+  outcome: { status: string; at: string | null; appealedFrom: string | null } | null;
+  appeal: { deadline: string | null; canAppeal: boolean; mine: { status: string; at: string | null; decidedAt: string | null } | null };
+  myStatement: { kind: "happened" | "not_happened"; via: string; details: string; at: string | null } | null;
+  otherStatementGiven: boolean;
+  restriction: { id: string; until: string | null; active: boolean; appeal: { status: string } | null } | null;
+};
+
+const camel = (k: string) => k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
+
+/** Translation key of an action's button label. */
+export const actionLabelKey = (action: string) => `lc2Act${camel(action)}`;
+
+// Actions that end something are outlined in red (UI/UX C, Buttons).
+const ENDING = new Set(["cancel_request", "remove", "cant_help_now", "cant_proceed", "no_longer_need", "cancel_arrangement", "donation_didnt_happen"]);
+export const isEndingAction = (action: string) => ENDING.has(action);
+
+/** The one primary (filled) action: what the baseline expects next from this user (K.1, K.2). */
+export function primaryAction(card: LcCardView): string | null {
+  const enabled = card.allowedActions.filter((a) => a.enabled).map((a) => a.action);
+  const held = card.holdReasons.length > 0;
+  if (held && card.role === "seeker" && card.holdReasons.includes("donor_busy")) {
+    return enabled.find((a) => a === "cancel_request" || a === "no_longer_need") ?? null;
+  }
+  const order = ["accept", "extend_24h", "choose", "keep", "confirm_arrangement", "donation_started", "mark_complete", "release"];
+  return order.find((a) => enabled.includes(a)) ?? null;
+}
+
+/** One-line reason under a disabled button (UI/UX C: every disabled button carries one). */
+export function disabledReasonKey(a: LcAction): string | null {
+  if (a.enabled || !a.reason) return null;
+  if (a.reason === "DECISION_WINDOW") return a.action === "choose" ? "lc2WhyChooseDecision" : "lc2WhyAcceptDecision";
+  // Streak frozen at the CD (K.1): "Accept returns if the campaign is extended"
+  if (a.reason === "CAMPAIGN_FROZEN") return a.action === "accept" ? "lc2WhyAcceptFrozen" : a.action === "keep" ? "lc2WhyKeepFrozen" : "lc2WhyChooseFrozen";
+  return `lc2Why${camel(a.reason.toLowerCase())}`;
+}
+
+// "[What] by" of the single countdown, per deadline and role (K.1).
+const WHAT: Record<string, { seeker: string; donor: string }> = {
+  t1: { seeker: "lc2CdValidUntil", donor: "lc2CdRespondBy" },
+  pending_decision: { seeker: "lc2CdDecideBy", donor: "lc2CdSeekerDecidesBy" },
+  post_accept: { seeker: "lc2CdDonorChoosesBy", donor: "lc2CdChooseBy" },
+  a2: { seeker: "lc2CdDecideBy", donor: "lc2CdSeekerDecidesBy" },
+  t2: { seeker: "lc2CdConfirmBy", donor: "lc2CdSeekerConfirmsBy" },
+  t3: { seeker: "lc2CdDonorStartsBy", donor: "lc2CdTapStartedBy" },
+  d9: { seeker: "lc2CdReviewFrom", donor: "lc2CdReviewFrom" },
+  // 24h reply window after a failure report: the reporter waits, the other party replies
+  fail: { seeker: "lc2CdReplyBy", donor: "lc2CdReplyBy" },
+  // Streak: a Pending card shows the shared Campaign Deadline; frozen cards the decision
+  cd: { seeker: "lc2CdCampaignDeadline", donor: "lc2CdCampaignDeadline" },
+  campaign_decision: { seeker: "lc2CdCampaignDecisionDue", donor: "lc2CdCampaignDecisionDue" },
+  // Appointment (I.3): T4, "Choose opens", then the cutoff where choosing closes
+  t4: { seeker: "lc2CdValidUntil", donor: "lc2CdRespondBy" },
+  choose_opens: { seeker: "lc2CdChooseOpens", donor: "lc2CdChooseOpens" },
+  cutoff: { seeker: "lc2CdChoosingCloses", donor: "lc2CdChoosingCloses" },
+};
+
+/** "2d 4h", "7h 20m", "45m", "<1m". */
+export function formatLeft(ms: number): string {
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return "<1m";
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  const mm = m % 60;
+  if (d > 0) return h ? `${d}d ${h}h` : `${d}d`;
+  if (h > 0) return mm ? `${h}h ${mm}m` : `${h}h`;
+  return `${mm}m`;
+}
+
+const PKT_OFFSET_MS = 5 * 3600 * 1000;
+const pktKey = (t: number) => new Date(t + PKT_OFFSET_MS).toISOString().slice(0, 10);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export type Countdown = { whatKey: string; when: string; left: string; urgent: boolean; overdue: boolean };
+
+/**
+ * The card's one countdown, "[What] by [PKT time] · [time left]" (RL-22). The time
+ * left is counted from the server's deadline and the device clock; under 3 hours it
+ * turns red. Null when the card has no running countdown (held, final, Unlimited).
+ */
+export function countdown(card: LcCardView, nowMs: number): Countdown | null {
+  const d = card.deadline;
+  if (!d) return null;
+  const what = WHAT[d.kind];
+  if (!what) return null;
+  const at = Date.parse(d.at);
+  const leftMs = at - nowMs;
+  const sameDay = pktKey(at) === pktKey(nowMs);
+  const [, mo, da] = d.pktDate.split("-").map(Number);
+  const when = sameDay ? d.pktTime : `${da} ${MONTHS[mo - 1]}, ${d.pktTime}`;
+  const whatKey = d.kind === "fail" && card.failure?.byMe ? "lc2CdOtherRepliesBy" : what[card.role];
+  return { whatKey, when, left: formatLeft(leftMs), urgent: leftMs < 3 * 3600 * 1000, overdue: leftMs <= 0 };
+}
+
+/** Footer chat line (UI/UX C): open, read-only, not yet, none while held. */
+export function chatLineKey(card: LcCardView): string {
+  if (card.chatState === "open") return "lc2ChatOpen";
+  if (card.chatState === "read_only") return "lc2ChatReadOnly";
+  if (card.final) return "lc2ChatNone";
+  if (card.stage === "pending") return "lc2ChatNotYet";
+  return "lc2ChatHeld";
+}
+
+/** "Your move:" / "Waiting:" / "Next:" sentence (G.5) for the states served so far. */
+export function nextLineKey(card: LcCardView): string | null {
+  if (card.final) {
+    if (card.final.status === "completed_seeker_confirmed" || card.final.status === "completed_admin_verified") {
+      return card.role === "seeker" ? "lc2NextThanks" : "lc2NextRestDonor";
+    }
+    if (card.role !== "seeker") return null;
+    if (card.final.status === "appointment_date_passed") return "lc2NextApptDatePassed";
+    if (card.final.status === "appointment_window_closed") return "lc2NextApptNewRequest";
+    return ["rejected", "withdrawn", "expired", "released", "arrangement_cancelled", "confirmation_time_ended", "donation_not_started", "donation_not_completed", "closed_unverified"].includes(card.final.status)
+      ? "lc2NextFindAnother"
+      : null;
+  }
+  if (card.holdReasons.length) {
+    // Appointment held at the cutoff (N-9): stays held until it clears or the date ends
+    if (card.appointment && apptPhase(card.appointment, Date.now()) !== "before") return "lc2ApptHeldAfterCutoff";
+    if (card.holdReasons.includes("donor_busy")) return card.role === "seeker" ? "lc2HeldDonorBusySeeker" : "lc2HeldDonorBusyDonor";
+    return "lc2HeldUnitArranged";
+  }
+  const decision = card.label === "waiting_for_seeker_decision";
+  if (card.stage === "pending" && card.checkIn) {
+    if (card.role !== "seeker") return "lc2WaitDonorResponds";
+    return card.checkIn.prompts >= 2 ? "lc2CheckinSecond" : "lc2CheckinAsk";
+  }
+  if (card.label === "frozen_campaign") return card.role === "seeker" ? "lc2MoveCampaignDecision" : "lc2WaitCampaignDecision";
+  if (card.stage === "pending") {
+    if (decision) return card.role === "seeker" ? "lc2MovePendingDecision" : "lc2WaitSeekerDecides";
+    return card.role === "seeker" ? "lc2WaitDonorResponds" : "lc2MovePendingDonor";
+  }
+  if (card.stage === "accepted") {
+    if (decision) return card.role === "seeker" ? "lc2MoveAcceptedDecision" : "lc2WaitSeekerDecides";
+    return card.role === "seeker" ? "lc2WaitDonorChooses" : "lc2MoveAcceptedDonor";
+  }
+  if (card.stage === "donation_started" && card.failure) return card.failure.byMe ? "lc2WaitFailureReply" : "lc2MoveFailureReply";
+  if (card.stage === "needs_attention" && card.case?.myStatement) return "lc2NeedsAttentionSent";
+  const byStage: Record<string, [string, string]> = {
+    seeker_selected: ["lc2MoveConfirm", "lc2WaitSeekerConfirms"],
+    arrangement_confirmed: ["lc2WaitDonorStarts", "lc2MoveStartDonation"],
+    donation_started: ["lc2MoveMarkComplete", "lc2WaitSeekerCompletes"],
+    needs_attention: ["lc2NeedsAttentionNote", "lc2NeedsAttentionNote"],
+  };
+  const pair = card.stage ? byStage[card.stage] : undefined;
+  return pair ? (card.role === "seeker" ? pair[0] : pair[1]) : null;
+}
+
+/** Translation key for a server refusal code; "This request has changed." by default (K.4). */
+export function errorKey(code: string | undefined | null): string {
+  const known = [
+    "ALREADY_REQUESTED",
+    "REJECTION_BLOCK",
+    "DONOR_COMMITTED",
+    "DONOR_UNAVAILABLE",
+    "DONOR_RESTING",
+    "DONOR_RESTRICTED",
+    "DONOR_SUSPENDED",
+    "BLOCKED",
+    "SEEKER_BLOCKED",
+    "ADDRESS_REQUIRED",
+    "INVALID_VALIDITY",
+    "NOTES_TOO_LONG",
+    "UNIT_CLOSED",
+    "SEEKER_RESTRICTED",
+    "STATEMENT_GIVEN",
+    "APPEAL_GIVEN",
+    "APPEAL_WINDOW_ENDED",
+    // Streak (FD 11)
+    "INVALID_UNITS",
+    "INVALID_CAMPAIGN_DATE",
+    "NO_DONOR_AVAILABLE",
+    "CAMPAIGN_DECISION_PENDING",
+    "CAMPAIGN_NOT_ACTIVE",
+    "ADJUST_NEEDS_12H",
+    "UNIT_NOT_REMOVABLE",
+    "UNIT_HAS_CARD",
+    "TOO_MANY_DONORS",
+    "DONOR_REQUIRED",
+    "MAX_UNITS",
+    // Appointment (FD 10)
+    "INVALID_APPOINTMENT_DATE",
+    "APPOINTMENT_TOO_SOON",
+    "APPOINTMENT_ACCEPTED",
+    "UNIT_REQUIRED",
+  ];
+  if (code && known.includes(code)) return `lc2Err${camel(code.toLowerCase())}`;
+  return "lc2ErrRequestChanged";
+}
+
+/** Simple validity choices: 24 hours, 2 to 7 days, or Unlimited (C2 p.19, D-20). */
+export const VALIDITY_CHOICES: { key: string; hours: number | null; unlimited: boolean }[] = [
+  { key: "24h", hours: 24, unlimited: false },
+  ...[2, 3, 4, 5, 6, 7].map((d) => ({ key: `${d}d`, hours: d * 24, unlimited: false })),
+  { key: "unlimited", hours: null, unlimited: true },
+];
+
+/** Actions confirmed before sending: everything that ends something, plus Release and Choose. */
+const CONFIRMED = new Set(["release", "choose", "cancel_selection", "confirm_arrangement", "donation_started", "mark_complete", "i_have_donated"]);
+export const needsConfirm = (action: string) => ENDING.has(action) || CONFIRMED.has(action);
+
+/** Where an appointment is now: before the cutoff, on the date, or after the date. */
+export function apptPhase(a: { cutoff: string; dateEnd: string }, nowMs: number): "before" | "on_date" | "after" {
+  if (nowMs < Date.parse(a.cutoff)) return "before";
+  return nowMs < Date.parse(a.dateEnd) ? "on_date" : "after";
+}
+
+/**
+ * Appointment, Arrangement Confirmed (I.3): both parties read that the cutoff does
+ * not affect a confirmed arrangement; the donor also reads when Donation Started
+ * must be tapped by (the date end, 24:00 PKT). `time` is the date end to format.
+ */
+export function apptConfirmedNotes(card: Pick<LcCardView, "role" | "stage" | "final" | "appointment">): { key: string; time?: string }[] {
+  if (!card.appointment || card.final || card.stage !== "arrangement_confirmed") return [];
+  const notes: { key: string; time?: string }[] = [{ key: "lc2ApptCutoffNoEffect" }];
+  if (card.role === "donor") notes.push({ key: "lc2ApptStartBy", time: card.appointment.dateEnd });
+  return notes;
+}
+
+/** Appointment card line: "Unit 2 of 3" on a multi-unit request. */
+export function appointmentUnitLine(card: LcCardView): { unit: number; total: number } | null {
+  const a = card.appointment;
+  if (card.method !== "appointment" || !a || !a.multiUnit || !a.unitNumber || !a.unitsTotal) return null;
+  return { unit: a.unitNumber, total: a.unitsTotal };
+}
+
+/** Streak card line: "Unit 2 of 5 · Campaign" (E, G.5). Null for other methods. */
+export function campaignLine(card: LcCardView): { unit: number; total: number } | null {
+  const c = card.campaign;
+  if (card.method !== "streak" || !c || !c.unitNumber) return null;
+  return { unit: c.unitNumber, total: c.unitsTotal };
+}
+
+/**
+ * RL-77 "Edit notes and location": the seeker may change only the notes and the
+ * location (never the blood group) while the card is still live.
+ */
+export function canEditRequest(card: Pick<LcCardView, "role" | "final" | "requestEdit">): boolean {
+  return card.role === "seeker" && !card.final && !!card.requestEdit;
+}
+
+/**
+ * The PATCH body for an RL-77 edit: only what changed, with the request version the
+ * seeker saw. Null when nothing changed (Save stays disabled).
+ */
+export function editRequestBody(
+  card: Pick<LcCardView, "notes" | "requestEdit">,
+  draft: { notes: string; addressId: string | null },
+): { notes?: string; addressId?: string; version: number } | null {
+  if (!card.requestEdit) return null;
+  const body: { notes?: string; addressId?: string; version: number } = { version: card.requestEdit.version };
+  const notes = draft.notes.trim();
+  if (notes !== (card.notes ?? "").trim()) body.notes = notes;
+  if (draft.addressId && draft.addressId !== card.requestEdit.addressId) body.addressId = draft.addressId;
+  return body.notes === undefined && body.addressId === undefined ? null : body;
+}
+
+/** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
+export function addDonorOffer(card: LcCardView): "find" | "add" | null {
+  if (card.role !== "seeker") return null;
+  // Single-unit Appointment takes several candidates as Simple does (Q-APT-6), not within
+  // 6h of the cutoff (Q-APT-3); a multi-unit one refills Units from the appointment screen.
+  if (card.method === "appointment") {
+    const a = card.appointment;
+    if (!a || a.multiUnit || Date.parse(a.cutoff) - Date.now() <= 6 * 3600 * 1000) return null;
+  } else if (card.method !== "simple") return null;
+  if (card.final) return nextLineKey(card) === "lc2NextFindAnother" ? "find" : null;
+  if (card.holdReasons.includes("donor_busy")) return "find";
+  return card.stage === "pending" || card.stage === "accepted" ? "add" : null;
+}
+
+// ------------------------------------------------------------------ Needs Attention and outcome (G.7, G.8)
+/** In Needs Attention every button is a statement: it opens the statement sheet (board 27). */
+export const isStatementAction = (card: LcCardView, action: string) =>
+  card.stage === "needs_attention" && ["mark_complete", "donation_didnt_happen", "i_have_donated", "cant_proceed"].includes(action);
+
+/** The statement each button records (G.7): seeker "The donation happened" is the Mark as Complete statement. */
+export const statementLabelKey = (action: string) =>
+  ({
+    mark_complete: "lc2StmtHappenedSeeker",
+    donation_didnt_happen: "lc2StmtNotHappenedSeeker",
+    i_have_donated: "lc2StmtHappenedDonor",
+    cant_proceed: "lc2StmtNotHappenedDonor",
+  })[action] ?? actionLabelKey(action);
+
+/** Days left to appeal, counted up (a part day is a day), or null when no appeal is open. */
+export function appealDaysLeft(card: LcCardView, nowMs: number): number | null {
+  const c = card.case;
+  if (!c || !c.appeal.canAppeal || !c.appeal.deadline) return null;
+  const left = Date.parse(c.appeal.deadline) - nowMs;
+  return left > 0 ? Math.ceil(left / (24 * 3600 * 1000)) : null;
+}
+
+/** "What this means for you" after an Admin outcome (G.8). */
+export function outcomeMeaningKey(card: LcCardView): string | null {
+  const status = card.case?.outcome?.status;
+  if (!status) return null;
+  if (status === "completed_admin_verified") return card.role === "seeker" ? "lc2OutcomeCompletedSeeker" : "lc2OutcomeCompletedDonor";
+  if (status === "donation_not_completed") return card.role === "seeker" ? "lc2OutcomeNotCompletedSeeker" : "lc2OutcomeNotCompletedDonor";
+  if (status === "closed_unverified") return card.role === "seeker" ? "lc2OutcomeUnverifiedSeeker" : "lc2OutcomeUnverifiedDonor";
+  return null;
+}
+
+/** Button label (G.6, G.7): replies to a failure report read Agree / Disagree; Needs Attention buttons are statements. */
+export function buttonLabelKey(card: LcCardView, action: string): string {
+  if (isStatementAction(card, action)) return statementLabelKey(action);
+  if (card.stage === "donation_started" && card.failure && !card.failure.byMe) {
+    const reply: Record<string, string> = {
+      donation_didnt_happen: "lc2AgreeDidntHappen",
+      cant_proceed: "lc2AgreeCantProceed",
+      mark_complete: "lc2DisagreeMarkComplete",
+      i_have_donated: "lc2DisagreeIHaveDonated",
+    };
+    if (reply[action]) return reply[action];
+  }
+  return actionLabelKey(action);
+}
+
+/** "Failure reported, waiting for [other party]" (status fixture label). */
+export const failureLabelKey = (card: LcCardView) =>
+  card.failure?.reportedBy === "donor" ? "lc2LabelFailureReportedWaitSeeker" : "lc2LabelFailureReportedWaitDonor";

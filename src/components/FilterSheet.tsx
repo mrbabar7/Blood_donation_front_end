@@ -3,7 +3,7 @@ import { View, Text, Modal, Pressable, StyleSheet, ScrollView, PanResponder, Lay
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { bloodGroups, BUTTON_RADIUS } from "../theme/tokens";
-import { singleGroupList, toggleSingleGroup, buildNearbyParams } from "../store/donorSearchLogic";
+import { DonorSortBy, singleGroupList, toggleSingleGroup, buildNearbyParams } from "../store/donorSearchLogic";
 import { seekerApi } from "../api/seeker";
 import { useDesign } from "../theme/redesign";
 import Dropdown from "./Dropdown";
@@ -114,6 +114,7 @@ export type Filters = {
   // with no saved GPS still surface for a live-location search.
   geoProvince: string | null;
   geoCity: string | null;
+  sortBy?: DonorSortBy;
 };
 
 export default function FilterSheet({
@@ -123,11 +124,14 @@ export default function FilterSheet({
   onApply,
   resultCount,
   userId,
+  lifecycle,
 }: {
   visible: boolean;
   onClose: () => void;
   initial: Filters;
   onApply: (f: Filters) => void;
+  // New engine on: shows "Sort by Distance or Seekability" (board 15).
+  lifecycle?: boolean;
   resultCount?: number;
   userId?: string;
 }) {
@@ -146,6 +150,7 @@ export default function FilterSheet({
   const [geoCity, setGeoCity] = useState<string | null>(initial.geoCity ?? null);
   const [locating, setLocating] = useState(false);
   const [includeCompensation, setIncludeCompensation] = useState(!!initial.includeCompensation);
+  const [sortBy, setSortBy] = useState<DonorSortBy>(initial.sortBy ?? "distance");
   const [draftCount, setDraftCount] = useState<number | null>(resultCount ?? null);
   const [draftCountLoading, setDraftCountLoading] = useState(false);
   const countRun = useRef(0);
@@ -195,6 +200,7 @@ export default function FilterSheet({
     setGroups(singleGroupList(initial.bloodGroups));
     setAvailableOnly(initial.availableOnly);
     setIncludeCompensation(!!initial.includeCompensation);
+    setSortBy(initial.sortBy ?? "distance");
     const live = !!initial.userLocation;
     setProvince(live ? null : initial.province ?? null);
     setCity(live ? null : initial.city ?? null);
@@ -266,6 +272,7 @@ export default function FilterSheet({
     setUserLocation(null);
     setGeoProvince(null);
     setGeoCity(null);
+    setSortBy("distance");
     setDraftCount(0);
   };
 
@@ -466,6 +473,35 @@ export default function FilterSheet({
             <Text style={[styles.distHint, { color: d.muted, textAlign: align }]}>{t("enableDistanceFiltering")}</Text>
           )}
           </View>
+
+          {lifecycle ? (
+            <View testID="fs-sort-by">
+              <View style={[styles.rule, { backgroundColor: d.divider, marginTop: 18 }]} />
+              <SectionLabel style={{ marginBottom: 10 }}>{t("lc2SortBy")}</SectionLabel>
+              <View style={[styles.groupRow, { flexDirection: rowDir }]}>
+                {(["distance", "seekability"] as const).map((k) => {
+                  const on = sortBy === k;
+                  return (
+                    <Pressable
+                      key={k}
+                      testID={`fs-sort-${k}`}
+                      onPress={() => setSortBy(k)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      style={[styles.groupBtn, { flex: 1, backgroundColor: on ? d.buttonBottom : d.surface, borderColor: on ? d.buttonBottom : d.border }]}
+                    >
+                      <Text style={{ ...textStyle("button"), color: on ? "#FFFFFF" : d.ink }}>
+                        {t(k === "distance" ? "lc2SortDistance" : "lc2SortSeekability")}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {sortBy === "seekability" ? (
+                <Text style={[styles.distHint, { color: d.muted, textAlign: align }]}>{t("lc2SortSeekabilityHint")}</Text>
+              ) : null}
+            </View>
+          ) : null}
         </ScrollView>
 
         <View style={[styles.footer, { flexDirection: rowDir }]}>
@@ -490,6 +526,7 @@ export default function FilterSheet({
                 userLocation: distanceOn ? userLocation : null,
                 geoProvince: distanceOn ? geoProvince : null,
                 geoCity: distanceOn ? geoCity : null,
+                sortBy: lifecycle && sortBy === "seekability" ? "seekability" : undefined,
               });
               onClose();
             }}

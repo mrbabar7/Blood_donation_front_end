@@ -19,6 +19,9 @@ import { useDonorRequests } from "../../src/context/DonorRequestsContext";
 import Skeleton from "../../src/components/Skeleton";
 import KeyboardFormView from "../../src/components/KeyboardFormView";
 import { seekerApi } from "../../src/api/seeker";
+import { fetchRequestEngine, type RequestEngine } from "../../src/api/requests";
+import { getAddTarget } from "../../src/utils/lifecycleAddTarget";
+import { getStartMethod } from "../../src/utils/lifecycleStartMethod";
 import { addressApi, Address, AddressInput } from "../../src/api/address";
 import { miscApi } from "../../src/api/misc";
 import {
@@ -257,7 +260,35 @@ export default function DonorProfile() {
     }, [loadAddresses]),
   );
 
+  // Which engine sends new requests: the server's answer only (TB-5). While the
+  // REQUEST_LIFECYCLE_V2 switch is off it is "legacy" and this screen is unchanged.
+  const [engine, setEngine] = useState<RequestEngine>("legacy");
+  useEffect(() => {
+    let alive = true;
+    fetchRequestEngine().then((e) => alive && setEngine(e));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const startSend = () => {
+    if (engine === "v2" && donor) {
+      // Adding a donor to an existing request (Add / Find Another Donor), if the
+      // seeker came here from that request's card.
+      const target = getAddTarget(donor.bloodType);
+      router.push({
+        pathname: "/lifecycle/new",
+        params: {
+          donorId: id,
+          donorName: donor.fullName ?? "",
+          bloodGroup: donor.bloodType,
+          ...(target ? { requestId: target.requestId } : {}),
+          // The method chosen in "Start a request" or Guided Search's method step
+          ...(!target && getStartMethod() ? { method: getStartMethod() as string } : {}),
+        },
+      });
+      return;
+    }
     setNewAddress((f) => ({ ...f, fullName: f.fullName || user?.name || "" }));
     setConfirming(true);
   };

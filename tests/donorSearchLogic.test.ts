@@ -117,3 +117,12 @@ test("single-select is enforced in the data, not just the chips", () => {
   assert.equal(params.limit, 10);
   assert.equal(params.cursor, "cur");
 });
+
+test("Sort by Seekability changes the list identity and is sent to the API; distance is the default", () => {
+  const base = { ...EMPTY_FILTERS, bloodGroups: ["A+"], userLocation: loc, maxDistanceKm: 12 };
+  assert.equal(donorQueryKey({ ...base, sortBy: "distance" }), donorQueryKey(base));
+  assert.notEqual(donorQueryKey({ ...base, sortBy: "seekability" }), donorQueryKey(base));
+  assert.equal(buildNearbyParams(base).sortBy, undefined);
+  assert.equal(buildNearbyParams({ ...base, sortBy: "distance" }).sortBy, undefined);
+  assert.equal(buildNearbyParams({ ...base, sortBy: "seekability" }).sortBy, "seekability");
+});

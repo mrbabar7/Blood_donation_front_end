@@ -26,7 +26,11 @@ export type DonorSearchFilters = {
   userLocation: { latitude: number; longitude: number } | null;
   geoProvince: string | null;
   geoCity: string | null;
+  // Board 15 "Sort by Distance or Seekability" (new engine only). Absent means distance.
+  sortBy?: DonorSortBy;
 };
+
+export type DonorSortBy = "distance" | "seekability";
 
 export const EMPTY_FILTERS: DonorSearchFilters = {
   bloodGroups: [],
@@ -89,6 +93,7 @@ export function donorQueryKey(f: DonorSearchFilters): string {
     loc,
     (f.geoProvince ?? "").trim().toLowerCase(),
     (f.geoCity ?? "").trim().toLowerCase(),
+    f.sortBy === "seekability" ? "s" : "d",
   ]);
 }
 
@@ -105,6 +110,7 @@ export function buildNearbyParams(f: DonorSearchFilters, cursor?: string | null)
     includeCompensation: f.includeCompensation || undefined,
     geoProvince: f.geoProvince ?? undefined,
     geoDistrict: f.geoCity ?? undefined,
+    sortBy: f.sortBy === "seekability" ? "seekability" : undefined,
     limit: PAGE_SIZE,
     cursor: cursor ?? undefined,
   };

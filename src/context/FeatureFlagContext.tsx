@@ -3,8 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
 import { API_URL } from "../config";
 import { useAuth } from "./AuthContext";
-
-type Flag = { key: string; status: "ga" | "beta" | "internal" | "off"; rolloutPercent: number };
+import { evaluateFlag, type Flag } from "../utils/featureFlagEval";
 const ANON_ID_KEY = "blood_donation_anon_id";
 
 // Real backend, was just never checked from the app before (GET /feature-flags
@@ -13,21 +12,16 @@ const ANON_ID_KEY = "blood_donation_anon_id";
 // every axis: no network, an unknown key, or the fetch not having finished
 // yet all resolve to "enabled" — a flags outage should never silently break
 // a feature that already worked before flags existed.
-const FeatureFlagCtx = createContext<{ isEnabled: (key: string) => boolean; loaded: boolean }>({
+const FeatureFlagCtx = createContext<{
+  isEnabled: (key: string) => boolean;
+  // Never fails open: an unknown key or a flags outage is OFF (blocker TB-5).
+  isEnabledStrict: (key: string) => boolean;
+  loaded: boolean;
+}>({
   isEnabled: () => true,
+  isEnabledStrict: () => false,
   loaded: false,
 });
-
-// Stable 0-99 bucket per (subject, key) so a "beta" flag at 30% doesn't
-// flicker on/off for the same user between app opens.
-function bucket(subject: string, key: string): number {
-  let hash = 0;
-  const str = `${subject}:${key}`;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  }
-  return hash % 100;
-}
 
 export const FeatureFlagProvider = ({ children }: { children: React.ReactNode }) => {
   const { user } = useAuth();
@@ -59,23 +53,24 @@ export const FeatureFlagProvider = ({ children }: { children: React.ReactNode })
   }, [user?.userId]); // re-fetch on login so a just-created account gets a fresh bucket read
 
   const isEnabled = useMemo(() => {
-    return (key: string): boolean => {
-      const flag = flags[key];
-      if (!flag) return true; // unknown key — nothing to gate, never hide by accident
-      if (flag.status === "off") return false;
-      if (flag.status === "ga") return true;
-      const subject = user?.userId || anonId || "anon";
-      return bucket(subject, key) < flag.rolloutPercent;
-    };
+    const subject = user?.userId || anonId || "anon";
+    // unknown key — nothing to gate, never hide by accident
+    return (key: string): boolean => evaluateFlag(flags[key], subject, key, false);
+  }, [flags, user?.userId, anonId]);
+
+  const isEnabledStrict = useMemo(() => {
+    const subject = user?.userId || anonId || "anon";
+    return (key: string): boolean => evaluateFlag(flags[key], subject, key, true);
   }, [flags, user?.userId, anonId]);
 
   // Memoized: this provider re-renders on every `user` object change (profile
   // photo sync, account edits) and on its own 3 boot-time state updates; without
   // this each of those handed all flag consumers a fresh value object.
-  const value = useMemo(() => ({ isEnabled, loaded }), [isEnabled, loaded]);
+  const value = useMemo(() => ({ isEnabled, isEnabledStrict, loaded }), [isEnabled, isEnabledStrict, loaded]);
 
   return <FeatureFlagCtx.Provider value={value}>{children}</FeatureFlagCtx.Provider>;
 };
 
 export const useFeatureFlag = (key: string) => useContext(FeatureFlagCtx).isEnabled(key);
 export const useFeatureFlags = () => useContext(FeatureFlagCtx);
+export const useFeatureFlagStrict = (key: string) => useContext(FeatureFlagCtx).isEnabledStrict(key);

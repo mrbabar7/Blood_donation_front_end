@@ -31,6 +31,9 @@ import {
   SectionLabel,
 } from "../components/DesignKit";
 import DonorRow from "../components/DonorRow";
+import { useLifecycleDiscovery } from "../hooks/useLifecycleDiscovery";
+import LifecycleStartRequest from "../components/LifecycleStartRequest";
+import { useLifecycleHome } from "../utils/lifecycleHomeStore";
 import {
   useAvailabilityNotify,
   AvailabilityPatch,
@@ -470,6 +473,7 @@ export default function SeekerDashboard() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const router = useRouter();
+  const lifecycleButtons = useLifecycleDiscovery();
   const { user } = useAuth();
   const bloodGroupCoachRef = useRef<View>(null);
   const locationCoachRef = useRef<View>(null);
@@ -538,6 +542,9 @@ export default function SeekerDashboard() {
   );
   const availability = useAvailabilityNotify(patchAvailability);
   const [stats, setStats] = useState({ active: 0, fulfilled: 0 });
+  // New Request Lifecycle (D): the Active requests stat is the dock's number, and
+  // Fulfilled adds the new engine's completed cards. Null while the switch is off.
+  const lcHome = useLifecycleHome("seeker");
   // The 0s above are only a placeholder: until the first request resolves the
   // strip shows skeletons, and a failed first load shows "—", never fake zeros.
   const [statsState, setStatsState] = useState<"loading" | "ready" | "error">(
@@ -1038,9 +1045,11 @@ export default function SeekerDashboard() {
         notifying={!!notifying[item._id]}
         onToggleAvailabilityNotify={availability.toggle}
         availabilityBusy={!!availability.busy[item._id]}
+        lifecycle={lifecycleButtons}
       />
     ),
     [
+      lifecycleButtons,
       notify,
       openChat,
       completeRequest,
@@ -1272,7 +1281,7 @@ export default function SeekerDashboard() {
                 ]}
               >
                 {donors.length > 0
-                  ? t("shDonorsAvailableArea").replace(
+                  ? t(lcHome ? "lc2HeroCanRequest" : "shDonorsAvailableArea").replace(
                       "{n}",
                       `${totalDonorCount == null ? "…" : totalDonorCount}`,
                     )
@@ -1321,8 +1330,8 @@ export default function SeekerDashboard() {
         {/* Status tiles — active / fulfilled / donors shown (design: three separate tiles). */}
         <View style={[styles.statsRow, { flexDirection: rowDir }]}>
           {[
-            { v: stats.active, l: t("reqTabActive"), s: statsState },
-            { v: stats.fulfilled, l: t("fulfilledLabel"), s: statsState },
+            { v: lcHome ? lcHome.activeCount : stats.active, l: t(lcHome ? "lc2StatActiveRequests" : "reqTabActive"), s: lcHome ? "ready" : statsState },
+            { v: stats.fulfilled + (lcHome?.completedCount ?? 0), l: t("fulfilledLabel"), s: statsState },
             {
               v: totalDonorCount == null ? "…" : String(totalDonorCount),
               l: t("donorsShown"),
@@ -1393,6 +1402,8 @@ export default function SeekerDashboard() {
         {/* Order: address -> card (hero + stats) -> directories -> search donors -> donors list.
             Directories (with the Rescue shortcut that always travelled with them) live up here,
             OUTSIDE the donor list, so the donors below are one continuous, uninterrupted list. */}
+        {/* Start a request (new engine only): Simple, Streak, Appointment (board 03) */}
+        {lifecycleButtons ? <LifecycleStartRequest /> : null}
         <DirectoryGrid />
         <RescueEmergency />
 
@@ -1667,6 +1678,7 @@ export default function SeekerDashboard() {
         initial={filters}
         resultCount={totalDonorCount ?? donors.length}
         userId={user?.userId}
+        lifecycle={!!lifecycleButtons}
         onApply={(f) => {
           // A deliberate "Apply": search now, no debounce.
           dispatch(draftFiltersEdited(f));

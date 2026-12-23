@@ -441,6 +441,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import DeleteAccountModal from "../src/components/DeleteAccountModal";
+import { accountDeletionRefused } from "../src/utils/lifecycleListModel";
 import ScreenLoader from "../src/components/ScreenLoader";
 import { AuthHeader } from "../src/components/AuthKit";
 import {
@@ -554,6 +555,18 @@ export default function PrivacyData() {
       router.replace("/guest-home");
     } catch (err: any) {
       setDeleteModalVisible(false);
+      // New Request Lifecycle (RL-51, K.4): refused while committed, with the
+      // owner's wording from the server and a link to that request.
+      const refused = accountDeletionRefused(err);
+      if (refused) {
+        alert(t("couldntDeleteAccount"), refused.message || t("lc2DeleteCommitted"), [
+          { text: t("cancel"), style: "cancel" },
+          ...(refused.cardId
+            ? [{ text: t("lc2OpenRequest"), onPress: () => router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: refused.cardId as string } } as any) }]
+            : []),
+        ]);
+        return;
+      }
       alert(t("couldntDeleteAccount"), apiError(err).message);
     } finally {
       setDeleting(false);

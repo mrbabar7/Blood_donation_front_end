@@ -18,7 +18,10 @@ import {
   Linking,
   ActivityIndicator,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
+import LifecycleRequestsView from "../../src/components/LifecycleRequestsView";
+import AppText from "../../src/components/AppText";
+import { fetchRequestEngine, type RequestEngine } from "../../src/api/requests";
 import { useFocusRefresh } from "../../src/hooks/useFocusRefresh";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../../src/theme/ThemeContext";
@@ -342,7 +345,47 @@ const DONOR_RULES: RowRules = { tabOf: (r) => donorTabFor(r.status) };
 // Page size of one scroll step, and how close to the bottom (px) the next page is requested.
 const NEAR_BOTTOM_PX = 480;
 
+// New Request Lifecycle (Step 8): while the server answers engine "v2", the tab
+// shows the new Requests screen (boards 12–15). Requests made before stay here,
+// one tap away ("Earlier requests"). A legacy notification deep link (focus=…)
+// opens this list directly. With the switch off nothing changes.
 export default function Requests() {
+  const { role } = useRole();
+  const { t } = useLanguage();
+  const d = useDesign();
+  const params = useLocalSearchParams<{ focus?: string; n?: string; lcTab?: string; lcChip?: string }>();
+  const [engine, setEngine] = useState<RequestEngine>("legacy");
+  const [showEarlier, setShowEarlier] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      fetchRequestEngine().then((e) => alive && setEngine(e));
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
+  useEffect(() => {
+    if (params.focus) setShowEarlier(true);
+  }, [params.focus, params.n]);
+  if (engine === "v2" && !showEarlier) {
+    return (
+      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+        <TabHeader title={t(role === "seeker" ? "myRequests" : "lc2RequestsForYou")} />
+        <LifecycleRequestsView
+          key={`${role ?? "none"}:${params.lcTab ?? ""}:${params.lcChip ?? ""}`}
+          role={role === "donor" ? "donor" : "seeker"}
+          onShowEarlier={() => setShowEarlier(true)}
+          initialTab={params.lcTab === "history" ? "history" : "active"}
+          initialChip={params.lcChip || null}
+        />
+      </View>
+    );
+  }
+  return <LegacyRequests onShowNew={engine === "v2" ? () => setShowEarlier(false) : undefined} />;
+}
+
+function LegacyRequests({ onShowNew }: { onShowNew?: () => void }) {
   const { theme } = useAppTheme();
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
@@ -2127,6 +2170,11 @@ export default function Requests() {
           onTab={(k) => setDonorTab(k as any)}
         />
       )}
+      {onShowNew ? (
+        <Pressable testID="lc-show-new" accessibilityRole="button" onPress={onShowNew} style={{ paddingVertical: 10, alignItems: "center", backgroundColor: d.tealTint }}>
+          <AppText variant="label" weight="semibold" style={{ color: d.teal }}>{t("lc2BackToNewRequests")}</AppText>
+        </Pressable>
+      ) : null}
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
