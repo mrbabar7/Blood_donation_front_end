@@ -1,7 +1,9 @@
 // Display rules of the Streak Parent Campaign (boards 17, 18, 19, 26; UI/UX H).
 // Pure: it turns the server's campaign view into what the screens show. The server
 // decides every state and every allowed action; nothing here allows anything.
-// No imports, so tests run it directly in Node.
+import { pktLabel, shortDay } from "./lifecycleTime";
+
+export { pktLabel, shortDay };
 
 export type CampaignStatus = "active" | "awaiting_decision" | "closing" | "fulfilled" | "partially_fulfilled" | "not_fulfilled";
 
@@ -59,29 +61,6 @@ export function campaignDateChoices(nowMs: number, count = 10): string[] {
     day += DAY;
   }
   return out;
-}
-
-/** "Mon 7 Jan" for a YYYY-MM-DD key. */
-export function shortDay(key: string): string {
-  const d = new Date(`${key}T00:00:00Z`);
-  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()];
-  const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
-  return `${wd} ${d.getUTCDate()} ${mo}`;
-}
-
-/** "7 Jan, 24:00 PKT" style label of an instant in PKT (the CD is always a day end). */
-export function pktLabel(iso: string): string {
-  const t = Date.parse(iso) + PKT;
-  const d = new Date(t);
-  const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
-  const h = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  // A day end reads "24:00" of the previous day
-  if (h === 0 && m === 0) {
-    const prev = new Date(t - 1);
-    return `${prev.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][prev.getUTCMonth()]}, 24:00`;
-  }
-  return `${d.getUTCDate()} ${mo}, ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 // ------------------------------------------------------------------ choosing donors (C2 p.20, H.4)

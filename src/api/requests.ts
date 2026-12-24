@@ -3,9 +3,10 @@
 // while the REQUEST_LIFECYCLE_V2 switch is off the server answers "legacy" and every
 // other /v2 endpoint answers 404, so nothing changes for users.
 import { apiClient } from "./client";
-import type { LcCardView } from "../utils/lifecycleCardModel";
+import type { LcCardView, LcDeadline } from "../utils/lifecycleCardModel";
+import { engineAfterFailure, engineFailure, engineFromAnswer, showsV2, type EngineState, type RequestEngine } from "../utils/requestEngine";
 
-export type RequestEngine = "legacy" | "v2";
+export type { EngineState, RequestEngine } from "../utils/requestEngine";
 
 export type CreateSimpleRequestBody = {
   method: "simple";
@@ -31,7 +32,46 @@ export const newIdempotencyKey = () =>
 const keyed = (key: string) => ({ headers: { "Idempotency-Key": key } });
 
 // Step 8: Requests Active / History and the Home dock (server-decided, D-55 B).
-export type LcListItem = LcCardView & { needsYou: boolean; historyGroup: string | null };
+export type LcCardItem = LcCardView & { kind?: "card"; needsYou: boolean; historyGroup: string | null; releasePrompt?: boolean };
+/** What a Streak campaign asks of the seeker now: a campaign decision, an open Unit, or a card action. */
+export type LcCampaignAttention = {
+  kind: string;
+  at: string | null;
+  cardId?: string;
+  unitId?: string;
+  unitNumber?: number;
+  donorName?: string;
+  /** How many things are waiting in this campaign (it still counts as one item). */
+  count: number;
+};
+/** A Streak campaign is one item in the dock and both tabs; its cards live inside it. */
+export type LcCampaignItem = {
+  id: string;
+  kind: "campaign";
+  engine: "v2";
+  role: "seeker";
+  method: "streak";
+  requestId: string;
+  bloodGroup: string;
+  final: { status: LcCampaign["status"]; at: string | null; by: string | null } | null;
+  deadline: LcDeadline;
+  campaign: {
+    status: LcCampaign["status"];
+    unitsTotal: number;
+    counts: LcCampaign["counts"];
+    units: { number: number; state: "filled" | "in_progress" | "open"; stage: string | null; held: boolean }[];
+    cd: string | null;
+    unlimited: boolean;
+  };
+  attention: LcCampaignAttention | null;
+  donorNames: string[];
+  holdReasons: string[];
+  createdAt: string | null;
+  version: number;
+  needsYou: boolean;
+  historyGroup: string | null;
+};
+export type LcListItem = LcCardItem | LcCampaignItem;
 export type LcListPage = {
   success: boolean;
   tab: "active" | "history";
@@ -201,7 +241,7 @@ export const requestsV2Api = {
   reportProblem: (cardId: string, text: string, key: string) =>
     apiClient.post<{ success: boolean; ticketId: string }>(`/v2/cards/${cardId}/problem-report`, { text }, keyed(key)),
   home: (role: "seeker" | "donor") => apiClient.get<LcHomeSummary>("/v2/home", { params: { role } }),
-  engine: () => apiClient.get<{ success: boolean; engine: RequestEngine }>("/v2/engine"),
+  engine: () => apiClient.get<{ success: boolean; engine: RequestEngine; manageV2?: boolean }>("/v2/engine"),
   createRequest: (body: CreateSimpleRequestBody, key: string) =>
     apiClient.post<CardAnswer & { request: { id: string; unitId: string } }>("/v2/requests", body, keyed(key)),
   editRequest: (requestId: string, body: { notes?: string; addressId?: string; version?: number }) =>
@@ -228,14 +268,38 @@ export const requestsV2Api = {
     apiClient.post<CardAnswer>(`/v2/cards/${cardId}/actions/${action}`, body, keyed(key)),
 };
 
-/** Any failure (offline, old server, 404) means the legacy engine. */
-export async function fetchRequestEngine(): Promise<RequestEngine> {
+let lastAnswer: EngineState | null = null;
+let checked: { at: number; state: EngineState } | null = null;
+
+/**
+ * Which engine the server uses, whether this user has new-engine requests to finish,
+ * and the reason when the server could not be asked. `maxAgeMs` reuses a recent
+ * answer, for callers that ask often (tab badges).
+ */
+export async function fetchEngineState(opts: { maxAgeMs?: number } = {}): Promise<EngineState> {
+  if (opts.maxAgeMs && checked && Date.now() - checked.at < opts.maxAgeMs) return checked.state;
+  let state: EngineState;
   try {
-    const res = await requestsV2Api.engine();
-    return res.data?.engine === "v2" ? "v2" : "legacy";
-  } catch {
-    return "legacy";
+    state = engineFromAnswer((await requestsV2Api.engine()).data);
+    lastAnswer = state;
+  } catch (err) {
+    const failure = engineFailure(err);
+    state = engineAfterFailure(lastAnswer, failure);
+    if (failure === "sign_in") lastAnswer = null; // the next user gets their own answer
   }
+  checked = { at: Date.now(), state };
+  return state;
+}
+
+/** The engine that new requests use. */
+export const fetchRequestEngine = async (): Promise<RequestEngine> => (await fetchEngineState()).engine;
+
+/** New-engine requests for the Requests badge, by the same rule as the classic count. */
+export async function fetchLifecycleBadge(role: "seeker" | "donor"): Promise<number> {
+  const s = await fetchEngineState({ maxAgeMs: 60 * 1000 });
+  if (!showsV2(s)) return 0;
+  const { data } = await requestsV2Api.home(role);
+  return role === "donor" ? (data.tiles?.needs_reply ?? 0) : data.activeCount;
 }
 
 /** The server's refusal: its code and, for "This request has changed", the live card. */

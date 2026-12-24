@@ -1,4 +1,4 @@
-// Run with:  node --experimental-strip-types --test tests/lifecycleCampaignModel.test.mjs
+// Run: npx tsx --test tests/lifecycleCampaignModel.test.mjs
 // Streak Parent Campaign display rules (UI/UX H; C2 p.20).
 import test from "node:test";
 import assert from "node:assert/strict";

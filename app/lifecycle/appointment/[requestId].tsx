@@ -20,8 +20,10 @@ import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api, type LcAppointment, type LcAppointmentUnit } from "../../../src/api/requests";
 import { errorKey } from "../../../src/utils/lifecycleCardModel";
-import { pktLabel, shortDay, unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
-import { appointmentDays, timeline } from "../../../src/utils/lifecycleAppointmentModel";
+import { unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
+import { lang, pktLabel, pktStart, shortDay } from "../../../src/utils/lifecycleTime";
+import LifecycleAppointmentCalendar from "../../../src/components/LifecycleAppointmentCalendar";
+import { timeline } from "../../../src/utils/lifecycleAppointmentModel";
 
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
@@ -36,7 +38,8 @@ export default function AppointmentScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const router = useRouter();
   const d = useDesign();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
+  const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const alert = useAlert();
   const now = useNow();
@@ -48,6 +51,7 @@ export default function AppointmentScreen() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
+  const [newDate, setNewDate] = useState<string | null>(null);
   const [findFor, setFindFor] = useState<LcAppointmentUnit | null>(null);
   const [historyOf, setHistoryOf] = useState<LcAppointmentUnit | null>(null);
   const pending = useRef<{ intent: string; key: string } | null>(null);
@@ -136,7 +140,7 @@ export default function AppointmentScreen() {
             <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
               <BloodTag group={a.bloodGroup} />
               <View style={{ flex: 1 }}>
-                <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{shortDay(a.date)}</AppText>
+                <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{shortDay(a.date, l)}</AppText>
                 <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
                   {t("lc2ApptProgress").replace("{k}", String(a.counts.completed)).replace("{n}", String(a.unitsTotal))}
                 </AppText>
@@ -149,12 +153,12 @@ export default function AppointmentScreen() {
               <View style={{ flex: tl.date, backgroundColor: d.amber }} />
             </View>
             <View style={{ gap: 2 }}>
-              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptChooseOpens").replace("{when}", pktLabel(a.chooseOpensAt))}</AppText>
-              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptCutoff").replace("{when}", pktLabel(a.cutoff))}</AppText>
-              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptDateEnds").replace("{when}", pktLabel(a.dateEnd))}</AppText>
+              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptChooseOpens").replace("{when}", pktStart(a.chooseOpensAt, l))}</AppText>
+              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptCutoff").replace("{when}", pktStart(a.cutoff, l))}</AppText>
+              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptDateEnds").replace("{when}", pktLabel(a.dateEnd, l))}</AppText>
             </View>
             {a.allowed.changeDate ? (
-              <AppButton testID="lc-appt-change-date" label={t("lc2ApptChangeDate")} variant="outline" height={40} onPress={() => setDateOpen(true)} />
+              <AppButton testID="lc-appt-change-date" label={t("lc2ApptChangeDate")} variant="outline" height={40} onPress={() => { setNewDate(null); setDateOpen(true); }} />
             ) : a.allowed.changeDateReason === "APPOINTMENT_ACCEPTED" ? (
               <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ErrAppointmentAccepted")}</AppText>
             ) : null}
@@ -196,24 +200,21 @@ export default function AppointmentScreen() {
       {/* Change the date (Q-APT-8) */}
       <Modal visible={dateOpen} transparent animationType="slide" onRequestClose={() => setDateOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setDateOpen(false)} />
-        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 }}>
-          <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{t("lc2ApptChangeDate")}</AppText>
-          <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
-            {appointmentDays(now, 21)
-              .filter((x) => !x.past && !x.tooSoon)
-              .map((x) => (
-                <Pressable
-                  key={x.key}
-                  testID={`lc-appt-newdate-${x.key}`}
-                  disabled={busy === "date" || x.key === a?.date}
-                  onPress={() => changeDate(x.key)}
-                  style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: x.key === a?.date ? d.teal : d.border, backgroundColor: x.key === a?.date ? d.tealTint : d.surface }}
-                >
-                  <AppText variant="label" style={{ color: d.ink }}>{shortDay(x.key)}</AppText>
-                </Pressable>
-              ))}
-          </View>
-          <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptChangeDateHint")}</AppText>
+        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "90%" }}>
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
+            <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{t("lc2ApptChangeDate")}</AppText>
+            {dateOpen ? <LifecycleAppointmentCalendar value={newDate ?? a?.date ?? null} onChange={setNewDate} /> : null}
+            <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptChangeDateHint")}</AppText>
+            <AppButton
+              testID="lc-appt-newdate-send"
+              label={newDate && newDate !== a?.date ? t("lc2ApptChangeTo").replace("{date}", shortDay(newDate, l)) : t("lc2ApptPickNewDate")}
+              disabled={!newDate || newDate === a?.date}
+              isLoading={busy === "date"}
+              onPress={() => {
+                if (newDate) changeDate(newDate);
+              }}
+            />
+          </ScrollView>
         </View>
       </Modal>
 

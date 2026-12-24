@@ -21,6 +21,7 @@ import {
   needsRenotifyLabel,
 } from "../utils/requestLifecycle";
 import AvailabilitySummary from "./AvailabilitySummary";
+import { pktClock, pktKey } from "../utils/lifecycleTime";
 import { isRestingDonor } from "../utils/availabilityText";
 
 export type DonorRowData = {
@@ -404,9 +405,9 @@ function LifecycleActions({ donor, state, handlers }: { donor: DonorRowData; sta
   let line: string | null = null;
   if (state === "open") line = t("lc2OpenRequestLine").replace("{name}", first);
   if (state === "blocked" && donor.lifecycle?.rejectionBlockUntil) {
-    const until = new Date(donor.lifecycle.rejectionBlockUntil);
-    const sameDay = until.toDateString() === new Date().toDateString();
-    const time = until.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const until = Date.parse(donor.lifecycle.rejectionBlockUntil);
+    const sameDay = pktKey(until) === pktKey(Date.now());
+    const time = pktClock(until);
     line = t(sameDay ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow").replace("{name}", first).replace("{time}", time);
   }
   return (
@@ -426,7 +427,7 @@ function LifecycleActions({ donor, state, handlers }: { donor: DonorRowData; sta
 
 // One compact action under the availability rows.
 //  - not subscribed: outline "Notify me when available" with a bell
-//  - subscribed:     success "You'll be notified" (tap -> caller asks to unsubscribe)
+//  - subscribed:     chip "Alert on" with "Cancel Alert" (tap -> caller asks to confirm)
 //  - busy:           spinner, taps ignored (the hook also guards double taps)
 function AvailabilityNotifyButton({
   subscribed,
@@ -441,21 +442,18 @@ function AvailabilityNotifyButton({
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
-  const label = subscribed ? t("availNotifiedTag") : t("notifyMeWhenAvailable");
-  const tint = subscribed ? d.okIcon : d.ink;
-  return (
+  const label = subscribed ? t("availCancelAlert") : t("notifyMeWhenAvailable");
+  const button = (
     <Pressable
       onPress={onPress}
       disabled={busy || disabled}
       accessibilityRole="button"
-      accessibilityLabel={subscribed ? t("availNotifiedA11y") : label}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: busy || !!disabled, busy }}
       style={({ pressed }) => [
         styles.notifyBtn,
         { flexDirection: isRTL ? "row-reverse" : "row" },
-        subscribed
-          ? { backgroundColor: d.okBg, borderColor: d.okBorder }
-          : { backgroundColor: d.surface, borderColor: d.border },
+        { backgroundColor: d.surface, borderColor: d.border },
         { opacity: busy ? 1 : disabled ? 0.5 : pressed ? 0.85 : 1 },
       ]}
     >
@@ -463,21 +461,34 @@ function AvailabilityNotifyButton({
         <ActivityIndicator size="small" color={d.ink} />
       ) : (
         <Icon
-          name={subscribed ? "checkmark-circle" : "notifications-outline"}
+          name={subscribed ? "notifications-off-outline" : "notifications-outline"}
           size="small"
-          color={tint}
+          color={d.ink}
         />
       )}
       <Text
         style={[
           styles.notifyText,
-          { color: subscribed ? d.okText : d.ink },
+          { color: d.ink },
           isRTL ? { marginRight: 8 } : { marginLeft: 8 },
         ]}
       >
         {label}
       </Text>
     </Pressable>
+  );
+  if (!subscribed) return button;
+  return (
+    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+      <View
+        testID="avail-alert-on"
+        style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, borderColor: d.okBorder, backgroundColor: d.okBg, paddingHorizontal: 10, paddingVertical: 4 }}
+      >
+        <Icon name="notifications" size={14} color={d.okIcon} />
+        <Text style={[styles.panelText, { color: d.okText }]}>{t("availAlertOn")}</Text>
+      </View>
+      {button}
+    </View>
   );
 }
 

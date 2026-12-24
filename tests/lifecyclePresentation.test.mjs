@@ -78,6 +78,5 @@ test("TB-5: strict flags never fail open; the default behaviour is unchanged", (
 test("the app asks the server which engine to use and falls back to legacy", () => {
   const api = read("src/api/requests.ts");
   assert.match(api, /apiClient\.get<[^>]+>\("\/v2\/engine"\)/);
-  assert.match(api, /catch \{\s*return "legacy";/);
-  assert.match(api, /=== "v2" \? "v2" : "legacy"/);
+  assert.match(api, /state = engineAfterFailure\(lastAnswer, failure\)/); // the rules: tests/requestEngine.test.mjs
 });

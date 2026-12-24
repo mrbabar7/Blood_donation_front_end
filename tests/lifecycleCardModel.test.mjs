@@ -1,6 +1,6 @@
 // Phase 1, Step 3 (app): display rules of the new Request Lifecycle card (boards
 // 02, 07, 16) and the new request flow wiring.
-// Run: node --experimental-strip-types --test tests/lifecycleCardModel.test.mjs
+// Run: npx tsx --test tests/lifecycleCardModel.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -320,4 +320,21 @@ test("Start a request and Sort by Seekability are wired on the new engine only",
   assert.match(read("src/components/FilterSheet.tsx"), /\{lifecycle \? \(/);
   assert.match(read("app/guided-search.tsx"), /gs-method-step/);
   for (const k of ["lc2StartRequest", "lc2StartAppointmentNote", "lc2SortDistance", "lc2SortSeekability", "lc2SortSeekabilityHint"]) assert.ok(hasBoth(k), k);
+});
+
+test("the countdown is written in the app language, in PKT", () => {
+  const at = Date.UTC(2026, 0, 6, 13, 5, 0); // 6 Jan 18:05 PKT
+  const c = { role: "seeker", deadline: { kind: "t1", at: new Date(at).toISOString(), pktTime: "6:05 PM", pktDate: "2026-01-06", remainingMs: 1 } };
+  assert.equal(m.countdown(c, NOW).when, "6 Jan, 6:05 PM");
+  assert.equal(m.countdown(c, NOW, "ur").when, "6 جنوری، 18:05");
+  assert.equal(m.countdown(c, NOW, "ur").left, "\u200F1 دن 9 گھنٹے");
+  const cd = { role: "seeker", deadline: { ...c.deadline, kind: "cd", at: "2026-01-07T19:00:00Z", pktTime: "12:00 AM" } };
+  assert.equal(m.countdown(cd, NOW).when, "7 Jan, 24:00", "the same words as the campaign screen");
+  assert.equal(m.countdown(c, at - 30 * 60000, "ur").when, "18:05");
+});
+
+test("a donor's answer to a failure report is their next move", () => {
+  const card = { role: "donor", holdReasons: [], allowedActions: [{ action: "i_have_donated", enabled: true, reason: null }], failure: { byMe: false } };
+  assert.equal(m.primaryAction(card), "i_have_donated");
+  assert.equal(m.primaryAction({ ...card, failure: null }), null);
 });

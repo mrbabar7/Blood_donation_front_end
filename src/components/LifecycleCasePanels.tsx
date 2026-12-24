@@ -10,12 +10,11 @@ import Icon from "./Icon";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
+import { lang, pktDateTime } from "../utils/lifecycleTime";
 import { finalNameKey } from "../utils/lifecyclePresentation";
 import { appealDaysLeft, outcomeMeaningKey, statementLabelKey, type LcCardView } from "../utils/lifecycleCardModel";
 
 export type PickedFile = { uri: string; name: string; type: string };
-
-const at = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString() : "");
 
 /** Lets the user pick one photo for evidence. Null when cancelled or not allowed. */
 export async function pickEvidencePhoto(): Promise<PickedFile | null> {
@@ -74,7 +73,7 @@ export function StatementSheet({
   onClose: () => void; onSend: (action: string, details: string, file: PickedFile | null) => void;
 }) {
   const d = useDesign();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
   const [details, setDetails] = useState("");
   const [file, setFile] = useState<PickedFile | null>(null);
@@ -86,7 +85,7 @@ export function StatementSheet({
       <View style={{ alignSelf: "flex-start", backgroundColor: d.amberTint, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
         <AppText variant="caption" style={{ color: d.amber }}>{t("lc2StmtChip")}</AppText>
       </View>
-      {card.needsAttentionAt ? <AppText variant="caption" style={{ color: d.muted }}>{t("lc2StmtSince").replace("{time}", at(card.needsAttentionAt))}</AppText> : null}
+      {card.needsAttentionAt ? <AppText variant="caption" style={{ color: d.muted }}>{t("lc2StmtSince").replace("{time}", pktDateTime(card.needsAttentionAt, lang(language)))}</AppText> : null}
       <AppText variant="h3" weight="semibold" style={{ color: d.ink }}>{t("lc2StmtTitle")}</AppText>
       <AppText variant="bodySmall" style={{ color: d.text2 }}>{t("lc2StmtContext")}</AppText>
       <View style={{ gap: 8 }}>
@@ -160,7 +159,7 @@ export function AppealSheet({
 /** Under the card: the sent statement, the Admin outcome with "Appeal · n days left", and a restriction. */
 export function CasePanel({ card, nowMs, onAppeal, onAppealRestriction }: { card: LcCardView; nowMs: number; onAppeal: () => void; onAppealRestriction: () => void }) {
   const d = useDesign();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
   const c = card.case;
   if (!c) return null;
@@ -175,7 +174,7 @@ export function CasePanel({ card, nowMs, onAppeal, onAppealRestriction }: { card
           <AppText variant="label" weight="semibold" style={{ color: d.ink }}>{t("lc2StmtYours")}</AppText>
           <AppText variant="body" style={{ color: d.ink }}>{tr(statementLabelKey(c.myStatement.via))}</AppText>
           {c.myStatement.details ? <AppText variant="bodySmall" style={{ color: d.text2 }}>{c.myStatement.details}</AppText> : null}
-          <AppText variant="caption" style={{ color: d.muted }}>{t("lc2StmtSent")} · {at(c.myStatement.at)}</AppText>
+          <AppText variant="caption" style={{ color: d.muted }}>{t("lc2StmtSent")} · {pktDateTime(c.myStatement.at, lang(language))}</AppText>
           {c.otherStatementGiven ? <AppText variant="caption" style={{ color: d.muted }}>{t("lc2StmtOtherGiven")}</AppText> : null}
         </View>
       ) : null}
@@ -185,7 +184,7 @@ export function CasePanel({ card, nowMs, onAppeal, onAppealRestriction }: { card
           <AppText variant="label" style={{ color: d.muted }}>{t("lc2OutcomeTitle")}</AppText>
           <AppText variant="h3" weight="semibold" style={{ color: d.ink }}>{tr(finalNameKey(c.outcome.status))}</AppText>
           <AppText variant="caption" style={{ color: d.muted }}>
-            {t("lc2OutcomeDecided").replace("{time}", at(c.outcome.at))}{c.outcome.appealedFrom ? ` · ${t("lc2OutcomeChanged")}` : ""}
+            {t("lc2OutcomeDecided").replace("{time}", pktDateTime(c.outcome.at, lang(language)))}{c.outcome.appealedFrom ? ` · ${t("lc2OutcomeChanged")}` : ""}
           </AppText>
           {meaning ? (
             <>
@@ -198,7 +197,7 @@ export function CasePanel({ card, nowMs, onAppeal, onAppealRestriction }: { card
               <AppText variant="label" weight="semibold" style={{ color: d.ink }}>
                 {days === 1 ? t("lc2AppealDayLeft") : t("lc2AppealDaysLeft").replace("{n}", String(days))}
               </AppText>
-              <AppText variant="caption" style={{ color: d.muted }}>{t("lc2AppealUntil").replace("{time}", at(c.appeal.deadline))}</AppText>
+              <AppText variant="caption" style={{ color: d.muted }}>{t("lc2AppealUntil").replace("{time}", pktDateTime(c.appeal.deadline, lang(language)))}</AppText>
               <AppButton testID="lc-appeal" label={t("lc2AppealOpen")} variant="outline" height={44} onPress={onAppeal} />
             </View>
           ) : null}
@@ -214,7 +213,7 @@ export function CasePanel({ card, nowMs, onAppeal, onAppealRestriction }: { card
         <View style={[box, { borderColor: d.red }]} testID="lc-restriction">
           <AppText variant="label" weight="semibold" style={{ color: d.red }}>{t("lc2RestrictionTitle")}</AppText>
           <AppText variant="bodySmall" style={{ color: d.text2 }}>
-            {(card.role === "seeker" ? t("lc2RestrictionSeeker") : t("lc2RestrictionDonor")).replace("{time}", at(c.restriction.until))}
+            {(card.role === "seeker" ? t("lc2RestrictionSeeker") : t("lc2RestrictionDonor")).replace("{time}", pktDateTime(c.restriction.until, lang(language)))}
           </AppText>
           {c.restriction.appeal ? (
             <AppText variant="caption" style={{ color: d.muted }}>{t("lc2RestrictionAppealPending")}</AppText>

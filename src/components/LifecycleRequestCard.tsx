@@ -27,7 +27,7 @@ import {
   primaryAction,
   type LcCardView,
 } from "../utils/lifecycleCardModel";
-import { pktLabel, shortDay } from "../utils/lifecycleCampaignModel";
+import { lang, pktLabel, shortDay } from "../utils/lifecycleTime";
 
 type Props = {
   card: LcCardView;
@@ -61,11 +61,12 @@ function useNow() {
 
 export default function LifecycleRequestCard({ card, busyAction = null, onAction, extras = [], onHelp, onReportProblem }: Props) {
   const d = useDesign();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
+  const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const now = useNow();
   const look = presentCard(card as LcCardState);
-  const cd = countdown(card, now);
+  const cd = countdown(card, now, l);
   const primary = primaryAction(card);
   const next = nextLineKey(card);
   const row = isRTL ? "row-reverse" : "row";
@@ -115,7 +116,7 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
             ? ` · ${tr("lc2UnitOfN").replace("{n}", String(appointmentUnitLine(card)!.unit)).replace("{total}", String(appointmentUnitLine(card)!.total))}`
             : ""}
           {/* Appointment cards add the date (G.5) */}
-          {card.appointment ? ` · ${shortDay(card.appointment.date)}` : ""}
+          {card.appointment ? ` · ${shortDay(card.appointment.date, l)}` : ""}
         </AppText>
       </View>
 
@@ -176,7 +177,7 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
         <View style={{ flexDirection: row, alignItems: "center", gap: 6 }}>
           <Icon name="pause-circle-outline" size={16} tone="secondary" />
           <AppText variant="label" style={{ color: d.text2 }}>
-            {t("lc2Paused").replace("{time}", formatLeft(card.paused.remainingMs))}
+            {t("lc2Paused").replace("{time}", formatLeft(card.paused.remainingMs, l))}
           </AppText>
         </View>
       ) : !finalCard && !look.held && card.validity?.unlimited && card.stage === "pending" ? (
@@ -193,7 +194,7 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
 
       {apptConfirmedNotes(card).map((n) => (
         <AppText key={n.key} testID={`lc-appt-note-${n.key}`} variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
-          {n.time ? tr(n.key).replace("{time}", pktLabel(n.time)) : tr(n.key)}
+          {n.time ? tr(n.key).replace("{time}", pktLabel(n.time, l)) : tr(n.key)}
         </AppText>
       ))}
 

@@ -18,25 +18,26 @@ export function appointmentTimes(dateKey: string) {
 /** True when the date is still more than 6h from its cutoff (create, add a donor, +24h). */
 export const apptOpen = (cutoffMs: number, nowMs: number) => cutoffMs - nowMs > MIN_BEFORE_CUTOFF;
 
-export type DayChoice = { key: string; tooSoon: boolean; past: boolean };
-
-/**
- * The calendar days from today (PKT) for `count` days (I.1): a day whose start has
- * passed is crossed out; a day within 6h of its cutoff is "too soon" (Simple instead).
- */
-export function appointmentDays(nowMs: number, count = 21): DayChoice[] {
-  const out: DayChoice[] = [];
-  let day = Math.floor((nowMs + PKT) / DAY) * DAY;
-  for (let i = 0; i < count; i += 1, day += DAY) {
-    const key = new Date(day).toISOString().slice(0, 10);
-    const { cutoff } = appointmentTimes(key);
-    out.push({ key, past: cutoff <= nowMs, tooSoon: cutoff > nowMs && !apptOpen(cutoff, nowMs) });
-  }
-  return out;
+/** How a calendar day of the date picker behaves (I.1), at `nowMs`. */
+export type DayState = "open" | "past" | "too_soon";
+export function appointmentDayState(key: string, nowMs: number): DayState {
+  const today = new Date(nowMs + PKT).toISOString().slice(0, 10);
+  if (key < today) return "past"; // crossed out
+  // Today has already started, so it is "too soon" as well: a Simple Request fits
+  return apptOpen(appointmentTimes(key).cutoff, nowMs) ? "open" : "too_soon";
 }
 
-/** The first day that can be picked. */
-export const firstOpenDay = (nowMs: number) => appointmentDays(nowMs, 3).find((d) => !d.past && !d.tooSoon)?.key ?? null;
+/** The first day that can be picked: tomorrow, or the day after when tomorrow is too soon. */
+export function firstOpenDay(nowMs: number): string {
+  const day = (n: number) => new Date(nowMs + PKT + n * DAY).toISOString().slice(0, 10);
+  return appointmentDayState(day(1), nowMs) === "open" ? day(1) : day(2);
+}
+
+/** The calendar goes one year ahead (YYYY-MM). */
+export const lastAppointmentMonth = (nowMs: number) => {
+  const d = new Date(nowMs + PKT);
+  return `${d.getUTCFullYear() + 1}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
 
 /**
  * Timeline (I.2): three zones on one bar from `from` (sending) to the date end:
@@ -59,8 +60,8 @@ export function timeline(a: { chooseOpensAt: number; cutoff: number; dateEnd: nu
 export const keyTimes = (dateKey: string) => {
   const t = appointmentTimes(dateKey);
   return [
-    { key: "lc2ApptChooseOpens", at: t.chooseOpensAt },
-    { key: "lc2ApptCutoff", at: t.cutoff },
-    { key: "lc2ApptDateEnds", at: t.dateEnd },
+    { key: "lc2ApptChooseOpens", at: t.chooseOpensAt, start: true },
+    { key: "lc2ApptCutoff", at: t.cutoff, start: true },
+    { key: "lc2ApptDateEnds", at: t.dateEnd, start: false },
   ];
 };

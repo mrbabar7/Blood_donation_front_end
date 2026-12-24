@@ -1,17 +1,18 @@
 // Requests screen of the new Request Lifecycle (boards 12–15, UI/UX G): Active /
 // History tabs with counts, a chip row with counts (empty chips hidden), a filter
 // and sort sheet, then the cards. Chips, counts, the default chip (N-4) and the
-// order all come from the server. Shown only while the server answers engine "v2";
-// requests made before stay reachable through "Earlier requests".
+// order all come from the server. Shown while the server answers engine "v2", and for
+// existing new-engine requests after the switch goes off; requests of the classic
+// engine stay reachable through "Earlier requests".
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import AppText from "./AppText";
 import AppButton from "./AppButton";
 import Chip from "./Chip";
 import Icon from "./Icon";
 import ScreenLoader from "./ScreenLoader";
-import LifecycleCardRow from "./LifecycleCardRow";
+import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
@@ -27,34 +28,32 @@ import {
   sortLabelKey,
   type DateRange,
 } from "../utils/lifecycleListModel";
+import { dayMonth, lang, pktDate, pktKey } from "../utils/lifecycleTime";
 import LifecycleDateRange from "./LifecycleDateRange";
 import SeekerCoachMarks from "./SeekerCoachMarks";
 import { useAuth } from "../context/AuthContext";
 
 type Tab = "active" | "history";
 type Query = { tab: Tab; chip: string | null; sort: string | null; days: number | null; methods: string[]; range: DateRange; q: string };
-const PKT = 5 * 3600 * 1000;
-const todayKey = () => new Date(Date.now() + PKT).toISOString().slice(0, 10);
-const shortDate = (k: string) => {
-  const [, m, d] = k.split("-").map(Number);
-  return `${d} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]}`;
-};
 
 export default function LifecycleRequestsView({
   role,
   onShowEarlier,
   initialChip = null,
   initialTab = "active",
+  notice,
 }: {
   role: "seeker" | "donor";
   /** Opens the requests made before the new engine (legacy list). */
   onShowEarlier?: () => void;
   initialChip?: string | null;
   initialTab?: Tab;
+  /** Shown above the list, e.g. the way back to the classic list while the switch is off. */
+  notice?: React.ReactNode;
 }) {
   const d = useDesign();
-  const router = useRouter();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
+  const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const { user } = useAuth();
   const tabsCoachRef = useRef<View>(null);
@@ -168,7 +167,7 @@ export default function LifecycleRequestsView({
         <View testID="lc-elig-strip" style={{ flexDirection: row, alignItems: "center", gap: 8, backgroundColor: d.surface, borderRadius: 12, borderWidth: 1, borderColor: d.border, paddingHorizontal: 12, paddingVertical: 8 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stripColor }} />
           <AppText variant="caption" weight="semibold" style={{ color: d.text2, flex: 1, textAlign: isRTL ? "right" : "left" }}>
-            {tr(strip.key).replace("{date}", strip.date ? new Date(strip.date).toLocaleDateString() : "")}
+            {tr(strip.key).replace("{date}", pktDate(strip.date, l))}
           </AppText>
         </View>
       ) : null}
@@ -250,6 +249,7 @@ export default function LifecycleRequestsView({
 
   return (
     <View style={{ flex: 1 }}>
+      {notice}
       {loading ? (
         <ScreenLoader />
       ) : (
@@ -259,7 +259,7 @@ export default function LifecycleRequestsView({
           contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }}
           ListHeaderComponent={header}
           renderItem={({ item }) => (
-            <LifecycleCardRow card={item} needsYou={item.needsYou} onPress={() => router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: item.id } } as any)} />
+            <LifecycleItemRow item={item} />
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -308,12 +308,12 @@ export default function LifecycleRequestsView({
               <Chip key={c.key} label={tr(c.key)} selected={!range.from && !picking && days === c.days} onPress={() => { setDays(c.days); setRange({ from: null, to: null }); setPicking(false); }} />
             ))}
             <Chip
-              label={range.from ? `${shortDate(range.from)}${range.to && range.to !== range.from ? ` – ${shortDate(range.to)}` : ""}` : tr("lc2DatePick")}
+              label={range.from ? `${dayMonth(range.from, l)}${range.to && range.to !== range.from ? ` – ${dayMonth(range.to, l)}` : ""}` : tr("lc2DatePick")}
               selected={picking || !!range.from}
               onPress={() => setPicking(true)}
             />
           </View>
-          {picking ? <LifecycleDateRange value={range} onChange={(r) => { setRange(r); setDays(null); }} todayKey={todayKey()} /> : null}
+          {picking ? <LifecycleDateRange value={range} onChange={(r) => { setRange(r); setDays(null); }} todayKey={pktKey(Date.now())} /> : null}
           <View style={{ flexDirection: row, gap: 10, marginTop: 6 }}>
             <View style={{ flex: 1 }}>
               <AppButton

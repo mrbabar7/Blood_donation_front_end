@@ -5,7 +5,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { seekerApi } from "../api/seeker";
 import { apiError } from "../api/client";
 
-// "Notify me when available" for RESTING donor cards (Seeker Home + Guided Search).
+// "Notify me when available" (D-61) for donor cards (Seeker Home + Guided Search).
 //
 // The hook owns only the interaction: the in-flight guard, the unsubscribe
 // confirmation, the success toast and the error modal. The caller owns the
@@ -61,9 +61,9 @@ export function useAvailabilityNotify(onPatch: (donorId: string, patch: Availabi
           // The cooldown ended while the list was on screen: show the live state.
           onPatch(donor._id, { isSubscribed: false, isAvailable: true, isResting: false, nextAvailableDate: null });
           setErrorModal({ title: t("notifyMeWhenAvailable"), message: t("notifyAlreadyAvailable") });
-        } else if (code === "NOT_RESTING") {
-          onPatch(donor._id, { isSubscribed: false, isResting: false, nextAvailableDate: null });
-          setErrorModal({ title: t("notifyMeFailedTitle"), message: apiError(err).message });
+        } else if (code === "NOT_OFFERED" || code === "NOT_RESTING") {
+          onPatch(donor._id, { isSubscribed: false });
+          setErrorModal({ title: t("notifyMeFailedTitle"), message: t("availAlertNotOffered") });
         } else {
           setErrorModal({ title: t("notifyMeFailedTitle"), message: apiError(err).message });
         }

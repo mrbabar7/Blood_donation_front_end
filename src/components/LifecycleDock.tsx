@@ -1,5 +1,6 @@
 // Priority dock + bottom sheet on both Homes (UI/UX F, N-1; boards 04, 05, 10, 11).
-// Shown only while the server answers engine "v2" and the user has an active card.
+// Shown while the user has an active new-engine request: with engine "v2", and also
+// after the switch goes off, until those requests are finished.
 // It sits in its own band above the tab bar (never over Home content), never opens
 // by itself, and shows only what the server returns. Tapping a row opens the card.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -9,15 +10,17 @@ import { useFocusEffect, useRouter } from "expo-router";
 import AppText from "./AppText";
 import AppButton from "./AppButton";
 import Icon from "./Icon";
-import LifecycleCardRow from "./LifecycleCardRow";
+import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
 import type { TranslationKey } from "../i18n/translations";
 import { apiError } from "../api/client";
-import { fetchRequestEngine, newIdempotencyKey, requestsV2Api, type LcHomeSummary, type LcListItem } from "../api/requests";
+import { fetchEngineState, newIdempotencyKey, requestsV2Api, type LcHomeSummary, type LcListItem } from "../api/requests";
 import { dockContent, dockItems, swipeIndex } from "../utils/lifecycleListModel";
 import { publishHome } from "../utils/lifecycleHomeStore";
+import { lang } from "../utils/lifecycleTime";
+import { showsV2 } from "../utils/requestEngine";
 import SeekerCoachMarks from "./SeekerCoachMarks";
 import { useAuth } from "../context/AuthContext";
 
@@ -26,7 +29,7 @@ const REFRESH_MS = 60 * 1000;
 export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const d = useDesign();
   const router = useRouter();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
   const alert = useAlert();
   const { width } = useWindowDimensions();
@@ -46,12 +49,13 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       .catch(() => {});
   }, [role, summary, homeCoachDone, user?.userId]);
 
-  // While the switch is off the dock checks the engine on focus only, so legacy
-  // users add no background traffic.
+  // Users without new-engine requests only check the engine on focus, so they add no
+  // background traffic.
   const isV2 = useRef(false);
   const load = useCallback(async () => {
     try {
-      isV2.current = (await fetchRequestEngine()) === "v2";
+      const state = await fetchEngineState();
+      isV2.current = showsV2(state);
       if (!isV2.current) {
         setSummary(null);
         publishHome(role, null);
@@ -59,7 +63,9 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       }
       const res = await requestsV2Api.home(role);
       setSummary(res.data);
-      publishHome(role, res.data);
+      // With the switch off the Home numbers stay the classic ones; the dock alone
+      // keeps the existing new-engine requests in reach.
+      publishHome(role, state.engine === "v2" ? res.data : null);
     } catch {
       /* keep the last answer; the next refresh retries */
     }
@@ -89,16 +95,11 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       }),
     [isRTL],
   );
-  const dock = summary ? dockContent(summary, Date.now(), items[at] || null) : null;
+  const dock = summary ? dockContent(summary, Date.now(), items[at] || null, tr, lang(language)) : null;
   if (!dock || !summary) return null;
 
   const row = isRTL ? "row-reverse" : "row";
   const narrow = width < 360;
-  const openCard = (c: LcListItem) => {
-    setOpen(false);
-    router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: c.id } } as any);
-  };
-
   const releaseAll = () => {
     alert(tr("lc2ReleaseAll"), tr("lc2ReleaseAllBody"), [
       { text: t("cancel"), style: "cancel" },
@@ -133,7 +134,7 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
           {extra}
         </View>
         {items.map((c) => (
-          <LifecycleCardRow key={c.id} card={c} needsYou={c.needsYou} onPress={() => openCard(c)} />
+          <LifecycleItemRow key={c.id} item={c} onOpen={() => setOpen(false)} />
         ))}
       </View>
     ) : null;
@@ -157,9 +158,9 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
           <AppText variant="caption" weight="semibold" style={{ color: "#BFE8D2", letterSpacing: 0.5 }}>
             {dock.activeCount} {tr("lc2DockActive")} · {dock.needsYouCount} {tr("lc2DockNeedYou")}
           </AppText>
-          {!narrow && (dock.actionKey || dock.party) ? (
+          {!narrow && (dock.action || dock.party) ? (
             <AppText variant="body" weight="semibold" style={{ color: "#fff" }} numberOfLines={1}>
-              {[dock.actionKey ? tr(dock.actionKey) : null, dock.party].filter(Boolean).join(" · ")}
+              {[dock.action, dock.party].filter(Boolean).join(" · ")}
             </AppText>
           ) : null}
           {dock.countdown ? (
@@ -217,7 +218,7 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
               accessibilityRole="button"
               onPress={() => {
                 setOpen(false);
-                router.push("/(tabs)/requests" as any);
+                router.push({ pathname: "/(tabs)/requests", params: { lcTab: "active", n: String(Date.now()) } } as any);
               }}
               style={{ alignItems: "center", paddingVertical: 12 }}
             >
