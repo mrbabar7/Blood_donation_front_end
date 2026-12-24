@@ -1,4 +1,4 @@
-// Run with:  node --experimental-strip-types --test tests/lifecycleAppointmentModel.test.mjs
+// Run: npx tsx --test tests/lifecycleAppointmentModel.test.mjs
 // Appointment Request display rules (UI/UX I; FD 10): date picker, key times, timeline,
 // card lines and the single-unit / multi-unit donor offers.
 import test from "node:test";
@@ -21,12 +21,13 @@ test("times: cutoff 00:00 PKT at the start of the date, Choose 48h before, date 
 test("calendar: today is past, a date within 6h of its cutoff is too soon, later dates are open", () => {
   // 5 Jan 20:00 PKT: 5 Jan has started (past); 6 Jan starts in 4h (too soon); 7 Jan open
   const late = Date.parse("2026-01-05T15:00:00Z");
-  const days = a.appointmentDays(late, 3);
-  assert.deepEqual(days.map((d) => [d.key, d.past, d.tooSoon]), [
-    ["2026-01-05", true, false],
-    ["2026-01-06", false, true],
-    ["2026-01-07", false, false],
-  ]);
+  const state = (k) => a.appointmentDayState(k, late);
+  assert.equal(state("2026-01-04"), "past", "before today: crossed out");
+  assert.equal(state("2026-01-05"), "too_soon", "today has started: Simple Request instead");
+  assert.equal(state("2026-01-06"), "too_soon", "within 6 hours of its cutoff");
+  assert.equal(state("2026-01-07"), "open");
+  assert.equal(a.appointmentDayState("2026-01-06", NOW), "open");
+  assert.equal(a.lastAppointmentMonth(NOW), "2027-01");
   assert.equal(a.firstOpenDay(late), "2026-01-07");
   assert.equal(a.firstOpenDay(NOW), "2026-01-06");
 });

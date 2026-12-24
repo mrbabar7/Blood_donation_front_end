@@ -20,16 +20,18 @@ import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../src/ap
 import { errorKey, VALIDITY_CHOICES } from "../../src/utils/lifecycleCardModel";
 import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
 import { clearStartMethod } from "../../src/utils/lifecycleStartMethod";
-import { campaignDateChoices, MAX_UNITS, MIN_UNITS, shortDay } from "../../src/utils/lifecycleCampaignModel";
+import { campaignDateChoices, MAX_UNITS, MIN_UNITS } from "../../src/utils/lifecycleCampaignModel";
 import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
-import { appointmentDays, firstOpenDay, keyTimes } from "../../src/utils/lifecycleAppointmentModel";
-import { pktLabel } from "../../src/utils/lifecycleCampaignModel";
+import LifecycleAppointmentCalendar from "../../src/components/LifecycleAppointmentCalendar";
+import { firstOpenDay, keyTimes } from "../../src/utils/lifecycleAppointmentModel";
+import { lang, pktLabel, pktStart, shortDay } from "../../src/utils/lifecycleTime";
 
 export default function NewLifecycleRequest() {
   const params = useLocalSearchParams<{ donorId: string; donorName?: string; bloodGroup: string; requestId?: string; method?: string }>();
   const router = useRouter();
   const d = useDesign();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
+  const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const alert = useAlert();
   const align = isRTL ? "right" : "left";
@@ -39,9 +41,7 @@ export default function NewLifecycleRequest() {
     params.method === "streak" ? "streak" : params.method === "appointment" ? "appointment" : "simple",
   );
   // Appointment: the date (PKT) and the Units (1 or more)
-  const [apptDays] = useState(() => appointmentDays(Date.now(), 28));
   const [apptDate, setApptDate] = useState<string | null>(() => firstOpenDay(Date.now()));
-  const [tooSoonDay, setTooSoonDay] = useState<string | null>(null);
   const [apptUnits, setApptUnits] = useState(1);
   const [validity, setValidity] = useState(VALIDITY_CHOICES[0]);
   // Streak: number of Units, Campaign Deadline date (null = 24 hours) and the other donors
@@ -255,7 +255,7 @@ export default function NewLifecycleRequest() {
                       onPress={() => setDate(k)}
                       style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : d.surface }}
                     >
-                      <AppText variant="label" weight={on ? "semibold" : "regular"} style={{ color: on ? d.teal : d.ink }}>{k ? shortDay(k) : t("lc2CampaignNoDate")}</AppText>
+                      <AppText variant="label" weight={on ? "semibold" : "regular"} style={{ color: on ? d.teal : d.ink }}>{k ? shortDay(k, l) : t("lc2CampaignNoDate")}</AppText>
                     </Pressable>
                   );
                 })}
@@ -279,36 +279,9 @@ export default function NewLifecycleRequest() {
         {!addTo && method === "appointment" ? (
           <>
             <Section title={t("lc2ApptDate")}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
-                {apptDays.map((day) => {
-                  const on = day.key === apptDate;
-                  return (
-                    <Pressable
-                      key={day.key}
-                      testID={`lc-appt-day-${day.key}`}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: on, disabled: day.past }}
-                      disabled={day.past}
-                      onPress={() => {
-                        if (day.tooSoon) {
-                          setTooSoonDay(day.key);
-                          return;
-                        }
-                        setTooSoonDay(null);
-                        setApptDate(day.key);
-                      }}
-                      style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : day.past || day.tooSoon ? d.segment : d.surface, opacity: day.past ? 0.45 : 1 }}
-                    >
-                      <AppText variant="label" weight={on ? "semibold" : "regular"} style={{ color: on ? d.teal : d.ink, textDecorationLine: day.past ? "line-through" : "none" }}>{shortDay(day.key)}</AppText>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-              {tooSoonDay ? (
-                <View testID="lc-appt-too-soon" style={{ backgroundColor: d.warnBg, borderColor: d.warnBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
-                  <AppText variant="bodySmall" style={{ color: d.warnText, textAlign: align }}>{t("lc2ApptTooSoon").replace("{date}", shortDay(tooSoonDay))}</AppText>
-                  <AppButton testID="lc-appt-use-simple" label={t("lc2ApptUseSimple")} variant="outline" height={40} onPress={() => { setTooSoonDay(null); setMethod("simple"); }} />
-                </View>
+              <LifecycleAppointmentCalendar value={apptDate} onChange={setApptDate} onUseSimple={() => setMethod("simple")} />
+              {apptDate ? (
+                <AppText testID="lc-appt-chosen" variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{shortDay(apptDate, l)}</AppText>
               ) : null}
               <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptNoSlot")}</AppText>
             </Section>
@@ -327,7 +300,7 @@ export default function NewLifecycleRequest() {
                 <AppText variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptFromSending")}</AppText>
                 {keyTimes(apptDate).map((k) => (
                   <AppText key={k.key} variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>
-                    {tr(k.key).replace("{when}", pktLabel(new Date(k.at).toISOString()))}
+                    {tr(k.key).replace("{when}", (k.start ? pktStart : pktLabel)(new Date(k.at).toISOString(), l))}
                   </AppText>
                 ))}
                 <AppText variant="caption" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptChangeDateHint")}</AppText>

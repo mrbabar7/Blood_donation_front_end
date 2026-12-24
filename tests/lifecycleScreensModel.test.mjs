@@ -1,7 +1,7 @@
 // Simple Request mobile areas (UI/UX A, D, F, G, J): discovery card states, the
 // dock swipe, Pick dates, the donor eligibility strip and the "How requests work"
 // guide.
-// Run: node --experimental-strip-types --import ./tests/mocks/verify/register.mjs --test tests/lifecycleScreensModel.test.mjs
+// Run: npx tsx --test tests/lifecycleScreensModel.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

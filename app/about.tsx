@@ -64,13 +64,6 @@
 //     cms.en ||
 //     t("abBody").replace("{app}", APP_NAME);
 //   const version = Constants.expoConfig?.version ?? "1.0";
-  const serverHost = (() => {
-    try {
-      return new URL(API_URL).host;
-    } catch {
-      return String(API_URL || "not set");
-    }
-  })();
 
 //   const how = [
 //     {
@@ -267,7 +260,6 @@
 
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable } from "react-native";
-import { API_URL } from "../src/config";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
@@ -280,6 +272,7 @@ import { textStyle } from "../src/theme/typography";
 import GradientTile from "../src/components/GradientTile";
 import Icon from "../src/components/Icon";
 import FadeUp from "../src/components/FadeUp";
+import ServerInfo from "../src/components/ServerInfo";
 
 /* -------------------------------------------------------
    HELPERS
@@ -887,13 +880,7 @@ export default function About() {
             <Text style={[styles.version, { color: d.muted }]}>
               {t("abVersion").replace("{v}", version).toUpperCase()}
             </Text>
-            {/* Which server this build talks to, so testers can confirm staging. Hidden on
-                the production server. */}
-            {!/(^|\.)blooddonation\.pk$/i.test(serverHost) && (
-              <Text style={[styles.version, { color: d.muted, textTransform: "none" }]} accessibilityLabel={`Server ${serverHost}`}>
-                Server: {serverHost}
-              </Text>
-            )}
+            <ServerInfo />
 
             <Text style={[styles.footerBrand, { color: d.ink }]}>
               {APP_NAME}

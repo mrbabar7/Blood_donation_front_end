@@ -12,8 +12,9 @@ import type { TranslationKey } from "../i18n/translations";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
 import { actionLabelKey, appointmentUnitLine, campaignLine, countdown, formatLeft, nextLineKey, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
 import { shortName } from "../utils/lifecycleListModel";
+import { lang } from "../utils/lifecycleTime";
 
-function useNow() {
+export function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60 * 1000);
@@ -32,11 +33,12 @@ export default function LifecycleCardRow({
   onPress: () => void;
 }) {
   const d = useDesign();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
+  const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const now = useNow();
   const look = presentCard(card as LcCardState);
-  const cd = countdown(card, now);
+  const cd = countdown(card, now, l);
   const next = nextLineKey(card);
   const primary = needsYou ? primaryAction(card) : null;
   const other = card.role === "seeker" ? card.donor?.name || "" : card.seeker?.name || "";
@@ -71,7 +73,7 @@ export default function LifecycleCardRow({
             {cd.left}
           </AppText>
         ) : card.paused ? (
-          <AppText variant="caption" style={{ color: d.muted }}>{tr("lc2Paused").replace("{time}", formatLeft(card.paused.remainingMs))}</AppText>
+          <AppText variant="caption" style={{ color: d.muted }}>{tr("lc2Paused").replace("{time}", formatLeft(card.paused.remainingMs, l))}</AppText>
         ) : null}
       </View>
       <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>

@@ -7,11 +7,12 @@ import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import AppText from "./AppText";
 import Icon from "./Icon";
-import LifecycleCardRow from "./LifecycleCardRow";
+import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
 import type { LcListItem } from "../api/requests";
+import { isCampaignItem } from "../utils/lifecycleListModel";
 import { useLifecycleHome } from "../utils/lifecycleHomeStore";
 
 const TILES = [
@@ -30,13 +31,12 @@ export default function LifecycleDonorHome() {
   if (!summary || !summary.tiles) return null;
   const row = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
-  const open = (c: LcListItem) => router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: c.id } } as any);
-  const go = (tab: string, chip: string) => router.push({ pathname: "/(tabs)/requests", params: { lcTab: tab, lcChip: chip } } as any);
+  const go = (tab: string, chip: string) => router.push({ pathname: "/(tabs)/requests", params: { lcTab: tab, lcChip: chip, n: String(Date.now()) } } as any);
 
   const needs = summary.groups.needs_you;
   // Waiting on the seeker: Pending in the seeker's decision window, and Accepted
   // cards the donor has not chosen yet are "in progress" without a move for the donor.
-  const waiting = summary.groups.in_progress.filter((c) => c.label === "waiting_for_seeker_decision" || c.stage === "pending" || c.stage === "accepted");
+  const waiting = summary.groups.in_progress.filter((c) => !isCampaignItem(c) && ( c.label === "waiting_for_seeker_decision" || c.stage === "pending" || c.stage === "accepted"));
 
   const section = (titleKey: string, items: LcListItem[], testID: string) =>
     items.length ? (
@@ -45,7 +45,7 @@ export default function LifecycleDonorHome() {
           {tr(titleKey)} · {items.length}
         </AppText>
         {items.slice(0, 3).map((c) => (
-          <LifecycleCardRow key={c.id} card={c} needsYou={c.needsYou} onPress={() => open(c)} />
+          <LifecycleItemRow key={c.id} item={c} />
         ))}
         {items.length > 3 ? (
           <Pressable accessibilityRole="button" onPress={() => go("active", titleKey === "lc2SectionNeedsReply" ? "needs_you" : "all")} style={{ alignSelf: isRTL ? "flex-start" : "flex-end" }}>

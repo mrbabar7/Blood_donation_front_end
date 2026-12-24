@@ -21,6 +21,7 @@ import { F } from "../theme/fonts";
 import { authApi } from "../api/auth";
 import { donorApi } from "../api/donor";
 import { seekerApi } from "../api/seeker";
+import { fetchLifecycleBadge } from "../api/requests";
 import { APP_NAME } from "../constants/brand";
 import LogoutOverlay from "./LogoutOverlay";
 import { MaterialSymbolName } from "../theme/materialSymbolPaths";
@@ -172,14 +173,12 @@ export default function SideDrawer({
       )
       .catch(() => {});
     if (role === "donor") {
-      donorApi
-        .myIncomingRequests("pending")
-        .then((res) => setOpenRequests((res.data.requests ?? []).length))
+      Promise.all([donorApi.myIncomingRequests("pending"), fetchLifecycleBadge("donor").catch(() => 0)])
+        .then(([res, n]) => setOpenRequests((res.data.requests ?? []).length + n))
         .catch(() => setOpenRequests(0));
     } else if (role === "seeker") {
-      seekerApi
-        .myRequestCounts()
-        .then(({ active }) => setOpenRequests(active))
+      Promise.all([seekerApi.myRequestCounts(), fetchLifecycleBadge("seeker").catch(() => 0)])
+        .then(([{ active }, n]) => setOpenRequests(active + n))
         .catch(() => setOpenRequests(0));
     }
   }, [visible, role, user?.email]);

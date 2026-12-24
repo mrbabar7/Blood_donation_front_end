@@ -37,6 +37,8 @@ import ScreenLoader from "../../src/components/ScreenLoader";
 import { textStyle, textScale } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
 import AvailabilitySummary from "../../src/components/AvailabilitySummary";
+import { useActionToast } from "../../src/components/ActionToast";
+import { lang, pktDate } from "../../src/utils/lifecycleTime";
 import {
   isAcceptedFamily,
   RequestStatus,
@@ -69,6 +71,10 @@ type Donor = {
     progressPercent: number | null;
     serverNow: string;
     isSubscribed: boolean;
+    /** The seeker's own alert (D-61). Older servers send only isSubscribed. */
+    alert?: { state: "none" | "on" | "delivered" | "cancelled"; at: string | null };
+    /** Live check: this donor can't take a new request now. Never says why. */
+    alertOffered?: boolean;
   };
   verification?: { verified: boolean };
   stats?: {
@@ -122,6 +128,8 @@ export default function DonorProfile() {
   const [subscribedOverride, setSubscribedOverride] = useState<boolean | null>(
     null,
   );
+  const [cancelledAt, setCancelledAt] = useState<string | null>(null);
+  const { toast, showToast } = useActionToast();
   const [notifyBusy, setNotifyBusy] = useState(false);
   // Countdown runs against the SERVER clock (offset captured on each load), so
   // a wrong device clock can't show a wrong "time remaining".
@@ -408,18 +416,25 @@ export default function DonorProfile() {
       if (subscribed) {
         await seekerApi.cancelAvailabilityNotify(id);
         setSubscribedOverride(false);
-        alert(t("notifyMeWhenAvailable"), t("notifyMeCancelled"));
+        setCancelledAt(new Date().toISOString());
+        showToast(t("notifyMeCancelled"));
       } else {
         await seekerApi.notifyWhenAvailable(id);
         setSubscribedOverride(true);
-        alert(
-          t("notifyMeOnTitle"),
-          t("notifyMeConfirmTemplate").replace("{name}", donor.fullName ?? ""),
+        setCancelledAt(null);
+        showToast(
+          t("notifyMeConfirmTemplate").replace(
+            "{name}",
+            (donor.fullName ?? "").split(" ")[0],
+          ),
         );
       }
     } catch (err: any) {
       if (err?.response?.data?.code === "ALREADY_AVAILABLE") {
         alert(t("notifyMeWhenAvailable"), t("notifyAlreadyAvailable"));
+        load();
+      } else if (err?.response?.data?.code === "NOT_OFFERED") {
+        alert(t("notifyMeFailedTitle"), t("availAlertNotOffered"));
         load();
       } else {
         alert(t("notifyMeFailedTitle"), apiError(err).message);
@@ -480,6 +495,73 @@ export default function DonorProfile() {
   const avail = donor.availability;
   const resting = !!avail?.isResting;
   const subscribed = subscribedOverride ?? !!avail?.isSubscribed;
+  // Opened from an old notification, or changed since the search: the donor can't take
+  // a request now. The reason is never shown (it could reveal another seeker's
+  // arrangement). Reasons on the seeker's own side (already requested) keep Send
+  // request, whose refusal explains them.
+  const notNow = !resting && (!donor.isAvailable || !!avail?.alertOffered);
+  const canAlert = subscribed || resting || !!avail?.alertOffered;
+  const cancelledOn =
+    cancelledAt ?? (avail?.alert?.state === "cancelled" ? avail.alert.at : null);
+  const alertControls = canAlert ? (
+    <>
+      {subscribed ? (
+        <View
+          testID="avail-alert-on"
+          style={{
+            flexDirection: rowDir,
+            alignItems: "center",
+            alignSelf: isRTL ? "flex-end" : "flex-start",
+            gap: 6,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: d.okBorder,
+            backgroundColor: d.okBg,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            marginBottom: 10,
+          }}
+        >
+          <Icon name="notifications" size="small" color={d.okIcon} />
+          <Text style={{ ...textStyle("label", "semibold"), color: d.okText }}>
+            {t("availAlertOn")}
+          </Text>
+        </View>
+      ) : cancelledOn ? (
+        <Text
+          testID="avail-alert-cancelled"
+          style={{
+            ...textStyle("label", "regular"),
+            color: d.text2,
+            textAlign: align,
+            marginBottom: 10,
+          }}
+        >
+          {t("availAlertCancelledOn").replace(
+            "{date}",
+            pktDate(cancelledOn, lang(language)),
+          )}
+        </Text>
+      ) : null}
+      <LargeButton
+        label={
+          subscribed ? t("availCancelAlert") : t("notifyMeWhenAvailable")
+        }
+        variant={subscribed ? "outline" : "primary"}
+        onPress={toggleNotify}
+        disabled={notifyBusy}
+        icon={
+          <Icon
+            name={
+              subscribed ? "notifications-off-outline" : "notifications-outline"
+            }
+            size="medium"
+            color={subscribed ? d.teal : "#FFFFFF"}
+          />
+        }
+      />
+    </>
+  ) : null;
   const totalDonations = donor.stats?.totalDonations ?? donor.livesSaved ?? 0;
   const rank = donor.stats?.rank;
   const distanceText =
@@ -552,6 +634,7 @@ export default function DonorProfile() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("donorProfileTitle")} onBack={goBack} />
+      {toast}
       <KeyboardFormView
         style={{ flex: 1, backgroundColor: d.canvasAlt }}
         contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
@@ -1169,21 +1252,7 @@ export default function DonorProfile() {
               </Text>
             </DCard>
 
-            <LargeButton
-              label={
-                subscribed ? t("notifyMeOnLabel") : t("notifyMeWhenAvailable")
-              }
-              variant={subscribed ? "outline" : "primary"}
-              onPress={toggleNotify}
-              disabled={notifyBusy}
-              icon={
-                <Icon
-                  symbol={subscribed ? "taskAlt" : "notifications"}
-                  size="medium"
-                  color={subscribed ? d.teal : "#FFFFFF"}
-                />
-              }
-            />
+            {alertControls}
             <LargeButton
               label={t("findSimilarDonors")}
               variant="outline"
@@ -1192,14 +1261,45 @@ export default function DonorProfile() {
               icon={<Icon symbol="search" size="medium" tone="primary" />}
             />
           </>
-        ) : !donor.isAvailable ? (
-          noteCard(t("donorRestingNotTaking"))
+        ) : notNow ? (
+          <>
+            <View testID="donor-not-now" style={{ marginBottom: 12 }}>
+              {noteCard(t("donorCantTakeRequests"))}
+            </View>
+            {alertControls}
+            <LargeButton
+              label={t("findSimilarDonors")}
+              variant="outline"
+              onPress={findSimilar}
+              style={{ marginTop: 10 }}
+              icon={<Icon symbol="search" size="medium" tone="primary" />}
+            />
+          </>
         ) : (
-          <LargeButton
-            label={t("sendBloodRequestBtn")}
-            variant="primary"
-            onPress={startSend}
-          />
+          <>
+            <LargeButton
+              label={t("sendBloodRequestBtn")}
+              variant="primary"
+              onPress={startSend}
+            />
+            {/* Opened from a delivered alert: the alert itself sent nothing (UI/UX R) */}
+            {avail?.alert?.state === "delivered" ? (
+              <Text
+                testID="avail-nothing-sent"
+                style={{
+                  ...textStyle("label", "regular"),
+                  color: d.text2,
+                  textAlign: align,
+                  marginTop: 8,
+                }}
+              >
+                {t("availNothingSent").replace(
+                  "{name}",
+                  (donor.fullName ?? "").split(" ")[0],
+                )}
+              </Text>
+            ) : null}
+          </>
         )}
 
         {/* Ratings & reviews - real ratings only; reviewers shown as a city. */}

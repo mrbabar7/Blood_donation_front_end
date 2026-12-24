@@ -1,6 +1,6 @@
 // Phase 1, Step 8 (app): Requests screen and Home dock display rules (boards 04,
 // 05, 10–15) and the Step 8 server refusals.
-// Run: node --experimental-strip-types --import ./tests/mocks/verify/register.mjs --test tests/lifecycleListModel.test.mjs
+// Run: npx tsx --test tests/lifecycleListModel.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,6 +12,7 @@ const hasBoth = (k) => (translations.match(new RegExp(`\\b${k}:`, "g")) || []).l
 
 const H = 3600 * 1000;
 const NOW = Date.UTC(2026, 0, 5, 4, 0, 0); // 09:00 PKT
+const key = (k) => k; // a "translator" that returns the text key
 const card = (over = {}) => ({
   id: "c1", engine: "v2", role: "seeker", method: "simple", requestId: "r1", unitId: "u1", bloodGroup: "O+",
   stage: "seeker_selected", label: null, holdReasons: [], final: null,
@@ -41,20 +42,20 @@ test("N-9: the deletion refusal is the owner's exact wording", () => {
 });
 
 test("dock: counts, the top item's action and short party name, countdown", () => {
-  const dock = m.dockContent({ activeCount: 3, needsYouCount: 1, top: card() }, NOW);
+  const dock = m.dockContent({ activeCount: 3, needsYouCount: 1, top: card() }, NOW, null, key);
   assert.equal(dock.activeCount, 3);
   assert.equal(dock.needsYouCount, 1);
-  assert.equal(dock.actionKey, "lc2ActConfirmArrangement");
+  assert.equal(dock.action, "lc2ActConfirmArrangement");
   assert.equal(dock.party, "Usman J.");
   assert.equal(dock.countdown.urgent, true, "under 3 hours left turns red");
 });
 
 test("dock: no action shown when nothing waits on the user; hidden with no active card", () => {
-  const dock = m.dockContent({ activeCount: 1, needsYouCount: 0, top: card({ needsYou: false }) }, NOW);
-  assert.equal(dock.actionKey, null);
-  assert.equal(m.dockContent({ activeCount: 0, needsYouCount: 0, top: null }, NOW), null);
+  const dock = m.dockContent({ activeCount: 1, needsYouCount: 0, top: card({ needsYou: false }) }, NOW, null, key);
+  assert.equal(dock.action, null);
+  assert.equal(m.dockContent({ activeCount: 0, needsYouCount: 0, top: null }, NOW, null, key), null);
   // the donor sees the seeker's name
-  assert.equal(m.dockContent({ activeCount: 1, needsYouCount: 0, top: card({ role: "donor", needsYou: false }) }, NOW).party, "Ali R.");
+  assert.equal(m.dockContent({ activeCount: 1, needsYouCount: 0, top: card({ role: "donor", needsYou: false }) }, NOW, null, key).party, "Ali R.");
 });
 
 test("shortName and the filter badge count", () => {
@@ -78,9 +79,10 @@ test("Step 8 refusals are recognised only for their own codes", () => {
 
 test("the Requests tab, Home dock and switch only appear with the server's v2 answer", () => {
   const tab = read("app/(tabs)/requests.tsx");
-  assert.match(tab, /engine === "v2" && !showEarlier/);
+  assert.match(tab, /showsV2\(state\) && \(picked \?\? \(on \? "new" : "classic"\)\) === "new"/);
   const dock = read("src/components/LifecycleDock.tsx");
-  assert.match(dock, /isV2.current = \(await fetchRequestEngine\(\)\) === "v2"/);
+  assert.match(dock, /isV2\.current = showsV2\(state\)/);
+  assert.match(dock, /publishHome\(role, state\.engine === "v2" \? res\.data : null\)/);
   assert.match(dock, /if \(isV2.current\) load\(\)/);
   const sw = read("src/components/LifecycleAvailabilitySwitch.tsx");
   assert.match(sw, /engine !== "v2"/);
@@ -93,4 +95,74 @@ test("Step 9: Help on every card, Report a Problem only when the server allows i
   const screen = read("app/lifecycle/card/[cardId].tsx");
   assert.match(screen, /requestsV2Api\.reportProblem\(card\.id, reportText\.trim\(\), reportKey\.current\)/);
   assert.match(read("src/api/requests.ts"), /\/v2\/cards\/\$\{cardId\}\/problem-report/);
+});
+
+// ------------------------------------------------------------------ Streak campaigns as one item (audit issues 3, 4, 5)
+const campaign = (over = {}) => ({
+  id: "r9", kind: "campaign", engine: "v2", role: "seeker", method: "streak", requestId: "r9", bloodGroup: "B+", final: null,
+  deadline: { kind: "campaign_decision", at: new Date(NOW + 2 * H).toISOString(), pktTime: "11:00 AM", pktDate: "2026-01-05", remainingMs: 2 * H },
+  campaign: { status: "awaiting_decision", unitsTotal: 3, counts: { completed: 1, in_progress: 1, open: 1 }, units: [], cd: null, unlimited: false },
+  attention: { kind: "campaign_decision", at: new Date(NOW + 2 * H).toISOString(), count: 2 },
+  donorNames: [], holdReasons: [], createdAt: null, version: 1, needsYou: true, historyGroup: null,
+  ...over,
+});
+
+test("a campaign is one dock item: its decision, its name and a red countdown", () => {
+  const dock = m.dockContent({ activeCount: 2, needsYouCount: 1, top: campaign() }, NOW, null, key);
+  assert.deepEqual([dock.activeCount, dock.needsYouCount, dock.action, dock.party], [2, 1, "lc2CampaignNeedsDecision", "lc2CampaignTitle"]);
+  assert.equal(dock.countdown.whatKey, "lc2CdCampaignDecisionDue");
+  assert.equal(dock.countdown.urgent, true);
+});
+
+test("a campaign shows a donor's action by name, or the Unit that needs a donor", () => {
+  const confirm = campaign({ attention: { kind: "confirm_arrangement", at: null, cardId: "c1", donorName: "Usman Javed", count: 1 } });
+  const dock = m.dockContent({ activeCount: 1, needsYouCount: 1, top: confirm }, NOW, null, key);
+  assert.deepEqual([dock.action, dock.party], ["lc2ActConfirmArrangement", "Usman J."]);
+  assert.equal(m.attentionText({ kind: "open_unit", unitNumber: 2 }, () => "Unit {n} needs a donor"), "Unit 2 needs a donor");
+});
+
+test("a campaign with nothing waiting shows its deadline and no action", () => {
+  const quiet = campaign({ needsYou: false, attention: null, deadline: { ...campaign().deadline, kind: "cd" } });
+  const dock = m.dockContent({ activeCount: 1, needsYouCount: 0, top: quiet }, NOW, null, key);
+  assert.equal(dock.action, null);
+  assert.equal(dock.countdown.whatKey, "lc2CdCampaignDeadline");
+  assert.equal(m.itemCountdown({ ...quiet, deadline: null }, NOW), null, "Unlimited has no countdown");
+});
+
+test("a campaign opens the campaign screen, a card opens the card", () => {
+  assert.deepEqual(m.itemRoute(campaign()), { pathname: "/lifecycle/campaign/[requestId]", params: { requestId: "r9" } });
+  assert.deepEqual(m.itemRoute(card()), { pathname: "/lifecycle/card/[cardId]", params: { cardId: "c1" } });
+  for (const f of ["src/components/LifecycleDock.tsx", "src/components/LifecycleRequestsView.tsx", "src/components/LifecycleDonorHome.tsx"]) assert.match(read(f), /<LifecycleItemRow /, f);
+});
+
+test("the dock steps through campaigns and cards alike", () => {
+  const items = m.dockItems({ top: campaign(), commitment: null, groups: { needs_you: [campaign(), card()] } });
+  assert.deepEqual(items.map((x) => x.id), ["r9", "c1"]);
+});
+
+test("the Requests badge and the drawer add the new engine's number to the classic one", () => {
+  assert.match(read("src/hooks/useTabCounts.ts"), /setRequests\(active \+ \(await newEngine\)\)/);
+  assert.match(read("src/components/SideDrawer.tsx"), /setOpenRequests\(active \+ n\)/);
+});
+
+test("campaign, calendar and alert texts exist in both languages", () => {
+  for (const k of ["lc2CampaignNeedsDecision", "lc2CampaignNeedsCheckin", "lc2CampaignNeedsDonor", "lc2CampaignMoreWaiting", "lc2CalPrevious", "lc2CalNext", "lc2CalPast", "lc2CalTooSoon",
+    "lc2ApptChangeTo", "lc2ApptPickNewDate", "availAlertOn", "availCancelAlert", "availAlertCancelledOn", "availAlertNotOffered", "donorCantTakeRequests", "availNothingSent", "notifyMeConfirmTemplate"])
+    assert.ok(hasBoth(k), k);
+});
+
+test("the donor alert says what it does, never why the donor can't take requests", () => {
+  assert.ok(translations.includes("Alert set. You'll get one notification when {name} is available for new requests in the app."));
+  assert.ok(translations.includes("You cancelled your alert on {date}. You can set it again any time."));
+  const profile = read("app/donor-profile/[id].tsx");
+  assert.match(profile, /alertOffered/);
+  assert.doesNotMatch(profile, /DONOR_COMMITTED|DONOR_RESTRICTED|committed elsewhere/i);
+});
+
+test("the appointment date is a calendar in both places, not a row of chips", () => {
+  for (const f of ["app/lifecycle/new.tsx", "app/lifecycle/appointment/[requestId].tsx"]) {
+    const src = read(f);
+    assert.match(src, /<LifecycleAppointmentCalendar/, f);
+    assert.doesNotMatch(src, /appointmentDays/, f);
+  }
 });

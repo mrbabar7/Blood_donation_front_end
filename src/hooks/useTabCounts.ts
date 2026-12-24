@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { donorApi } from "../api/donor";
 import { seekerApi } from "../api/seeker";
 import { chatApi } from "../api/chat";
+import { fetchLifecycleBadge } from "../api/requests";
 import { useRole } from "../context/RoleContext";
 import { useSocket } from "../context/SocketContext";
 
@@ -12,24 +13,34 @@ import { useSocket } from "../context/SocketContext";
 //
 //   donor  -> requests waiting for the donor's answer
 //   seeker -> requests still open (pending or accepted)
+//   both   -> plus the same number of new-engine requests (a campaign counts once)
 export function useTabCounts(refreshKey: unknown) {
   const { role } = useRole();
   const socket = useSocket();
   const [requests, setRequests] = useState(0);
   const [chats, setChats] = useState(0);
+  const lifecycleCount = useRef(0);
+  useEffect(() => {
+    lifecycleCount.current = 0; // the other role has its own number
+  }, [role]);
 
   const load = useCallback(async () => {
     // The two counts are independent, so fetch them at the same time instead
     // of one after the other (halves the wait on every tab switch).
     const loadRequests = async () => {
+      // Never fails the classic count: on an error the new-engine part is its last value.
+      const newEngine = fetchLifecycleBadge(role === "seeker" ? "seeker" : "donor").then(
+        (n) => (lifecycleCount.current = n),
+        () => lifecycleCount.current,
+      );
       try {
         if (role === "seeker") {
           // Only the number is needed: the light /counts call, not the whole history.
           const { active } = await seekerApi.myRequestCounts();
-          setRequests(active);
+          setRequests(active + (await newEngine));
         } else {
           const res = await donorApi.myIncomingRequests("pending");
-          setRequests((res.data.requests ?? []).length);
+          setRequests((res.data.requests ?? []).length + (await newEngine));
         }
       } catch {
         // Keep the last known count: a dropped connection is not "nothing to do".

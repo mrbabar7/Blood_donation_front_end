@@ -21,7 +21,8 @@ import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api, type LcCampaign, type LcCampaignUnit } from "../../../src/api/requests";
 import { errorKey, formatLeft } from "../../../src/utils/lifecycleCardModel";
-import { adjustBounds, campaignStatusKey, extendPreview, isFinalCampaign, pktLabel, segments, unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
+import { adjustBounds, campaignStatusKey, extendPreview, isFinalCampaign, segments, unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
+import { lang, pktLabel } from "../../../src/utils/lifecycleTime";
 
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
@@ -36,7 +37,8 @@ export default function CampaignScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const router = useRouter();
   const d = useDesign();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
+  const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const alert = useAlert();
   const now = useNow();
@@ -163,12 +165,12 @@ export default function CampaignScreen() {
             <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
               {t("lc2CampaignCounts").replace("{c}", String(c.counts.completed)).replace("{p}", String(c.counts.in_progress)).replace("{o}", String(c.counts.open))}
             </AppText>
-            {!final ? (
+            {!final && c.status !== "awaiting_decision" ? (
               <AppText testID="lc-campaign-deadline" variant="bodySmall" style={{ color: d.ink, textAlign: align }}>
                 {c.unlimited
-                  ? t("lc2CampaignUnlimitedLine").replace("{when}", c.checkIn?.nextAt ? pktLabel(c.checkIn.nextAt) : "-")
+                  ? t("lc2CampaignUnlimitedLine").replace("{when}", c.checkIn?.nextAt ? pktLabel(c.checkIn.nextAt, l) : "-")
                   : c.cd
-                    ? t("lc2CampaignDeadlineLine").replace("{when}", pktLabel(c.cd)).replace("{left}", formatLeft(Date.parse(c.cd) - now))
+                    ? t("lc2CampaignDeadlineLine").replace("{when}", pktLabel(c.cd, l)).replace("{left}", formatLeft(Date.parse(c.cd) - now, l))
                     : ""}
               </AppText>
             ) : null}
@@ -188,7 +190,7 @@ export default function CampaignScreen() {
             <View testID="lc-campaign-decision" style={{ backgroundColor: d.warnBg, borderColor: d.warnBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
               <AppText variant="body" weight="semibold" style={{ color: d.warnText, textAlign: align }}>{t("lc2DecisionTitle")}</AppText>
               <AppText variant="bodySmall" style={{ color: d.warnText, textAlign: align }}>
-                {t("lc2DecisionBody").replace("{left}", c.decisionDueAt ? formatLeft(Date.parse(c.decisionDueAt) - now) : "-")}
+                {t("lc2DecisionBody").replace("{left}", c.decisionDueAt ? formatLeft(Date.parse(c.decisionDueAt) - now, l) : "-")}
               </AppText>
               <View style={{ flexDirection: row, gap: 8, flexWrap: "wrap" }}>
                 {[1, 2, 3].map((n) => (
@@ -231,7 +233,7 @@ export default function CampaignScreen() {
                 <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: d.border, borderRadius: 14, padding: 12, gap: 8, backgroundColor: d.surface }}>
                   <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
                     {u.offerUntil && Date.parse(u.offerUntil) > now
-                      ? t("lc2UnitOfferLine").replace("{left}", formatLeft(Date.parse(u.offerUntil) - now))
+                      ? t("lc2UnitOfferLine").replace("{left}", formatLeft(Date.parse(u.offerUntil) - now, l))
                       : t("lc2UnitNeedsDonor")}
                   </AppText>
                   {c.allowed.findAnother ? (
@@ -307,7 +309,7 @@ function Sheet({ visible, onClose, title, children }: { visible: boolean; onClos
 // H.5.1 early extension: +1/+2/+3 days from the later of the deadline and now, or Unlimited
 function ExtendSheet({ visible, c, now, busy, onClose, onExtend, onUnlimited }: { visible: boolean; c: LcCampaign; now: number; busy: string | null; onClose: () => void; onExtend: (n: number) => void; onUnlimited: () => void }) {
   const d = useDesign();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
   const [days, setDays] = useState(1);
   const p = extendPreview(c.cd, now, days);
   return (
@@ -329,7 +331,7 @@ function ExtendSheet({ visible, c, now, busy, onClose, onExtend, onUnlimited }: 
             ))}
           </View>
           <AppText testID="lc-extend-preview" variant="bodySmall" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
-            {t("lc2ExtendPreview").replace("{when}", pktLabel(new Date(p.atMs).toISOString()))}
+            {t("lc2ExtendPreview").replace("{when}", pktLabel(new Date(p.atMs).toISOString(), lang(language)))}
           </AppText>
           <AppButton testID="lc-extend-send" label={t("lc2Extend")} isLoading={busy === "extend"} onPress={() => onExtend(days)} />
         </>

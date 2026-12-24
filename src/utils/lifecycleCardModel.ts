@@ -1,7 +1,9 @@
 // Display rules of the new Request Lifecycle card (boards 02, 07, 16; UI/UX G.5, K).
 // Pure: it turns the server's card view into what the card shows. The server decides
 // every state and every action (D-22); nothing here allows or refuses anything.
-// No imports, so tests run it directly in Node.
+import { dayMonth, formatLeft, pktClock, pktKey, pktLabel, type Lang } from "./lifecycleTime";
+
+export { formatLeft };
 
 export type LcRole = "seeker" | "donor";
 
@@ -99,7 +101,8 @@ export function primaryAction(card: LcCardView): string | null {
   if (held && card.role === "seeker" && card.holdReasons.includes("donor_busy")) {
     return enabled.find((a) => a === "cancel_request" || a === "no_longer_need") ?? null;
   }
-  const order = ["accept", "extend_24h", "choose", "keep", "confirm_arrangement", "donation_started", "mark_complete", "release"];
+  // "I Have Donated" is the donor's answer to a failure report, so it is only a prompt then
+  const order = ["accept", "extend_24h", "choose", "keep", "confirm_arrangement", "donation_started", "mark_complete", "release", ...(card.failure && !card.failure.byMe ? ["i_have_donated"] : [])];
   return order.find((a) => enabled.includes(a)) ?? null;
 }
 
@@ -132,22 +135,6 @@ const WHAT: Record<string, { seeker: string; donor: string }> = {
   cutoff: { seeker: "lc2CdChoosingCloses", donor: "lc2CdChoosingCloses" },
 };
 
-/** "2d 4h", "7h 20m", "45m", "<1m". */
-export function formatLeft(ms: number): string {
-  const m = Math.floor(Math.max(0, ms) / 60000);
-  if (m < 1) return "<1m";
-  const d = Math.floor(m / 1440);
-  const h = Math.floor((m % 1440) / 60);
-  const mm = m % 60;
-  if (d > 0) return h ? `${d}d ${h}h` : `${d}d`;
-  if (h > 0) return mm ? `${h}h ${mm}m` : `${h}h`;
-  return `${mm}m`;
-}
-
-const PKT_OFFSET_MS = 5 * 3600 * 1000;
-const pktKey = (t: number) => new Date(t + PKT_OFFSET_MS).toISOString().slice(0, 10);
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export type Countdown = { whatKey: string; when: string; left: string; urgent: boolean; overdue: boolean };
 
 /**
@@ -155,18 +142,25 @@ export type Countdown = { whatKey: string; when: string; left: string; urgent: b
  * left is counted from the server's deadline and the device clock; under 3 hours it
  * turns red. Null when the card has no running countdown (held, final, Unlimited).
  */
-export function countdown(card: LcCardView, nowMs: number): Countdown | null {
+export function countdown(card: Pick<LcCardView, "deadline" | "role" | "failure">, nowMs: number, lang: Lang = "en"): Countdown | null {
   const d = card.deadline;
   if (!d) return null;
   const what = WHAT[d.kind];
   if (!what) return null;
+  const whatKey = d.kind === "fail" && card.failure?.byMe ? "lc2CdOtherRepliesBy" : what[card.role];
+  return deadlineCountdown(d, whatKey, nowMs, lang);
+}
+
+/** The countdown of any server deadline, in the app language. */
+export function deadlineCountdown(d: NonNullable<LcDeadline>, whatKey: string, nowMs: number, lang: Lang = "en"): Countdown {
   const at = Date.parse(d.at);
   const leftMs = at - nowMs;
   const sameDay = pktKey(at) === pktKey(nowMs);
-  const [, mo, da] = d.pktDate.split("-").map(Number);
-  const when = sameDay ? d.pktTime : `${da} ${MONTHS[mo - 1]}, ${d.pktTime}`;
-  const whatKey = d.kind === "fail" && card.failure?.byMe ? "lc2CdOtherRepliesBy" : what[card.role];
-  return { whatKey, when, left: formatLeft(leftMs), urgent: leftMs < 3 * 3600 * 1000, overdue: leftMs <= 0 };
+  // The server's pktTime is English ("6:05 PM"); Urdu writes the same instant as 18:05
+  const clock = lang === "ur" ? pktClock(at) : d.pktTime;
+  // The Campaign Deadline is the end of a day: "28 Dec, 24:00", as on the campaign screen
+  const when = d.kind === "cd" ? pktLabel(d.at, lang) : sameDay ? clock : `${dayMonth(pktKey(at), lang)}${lang === "ur" ? "، " : ", "}${clock}`;
+  return { whatKey, when, left: formatLeft(leftMs, lang), urgent: leftMs < 3 * 3600 * 1000, overdue: leftMs <= 0 };
 }
 
 /** Footer chat line (UI/UX C): open, read-only, not yet, none while held. */

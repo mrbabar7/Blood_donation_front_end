@@ -21,7 +21,8 @@ import {
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import LifecycleRequestsView from "../../src/components/LifecycleRequestsView";
 import AppText from "../../src/components/AppText";
-import { fetchRequestEngine, type RequestEngine } from "../../src/api/requests";
+import { fetchEngineState } from "../../src/api/requests";
+import { LEGACY, showsV2, type EngineState } from "../../src/utils/requestEngine";
 import { useFocusRefresh } from "../../src/hooks/useFocusRefresh";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../../src/theme/ThemeContext";
@@ -347,46 +348,85 @@ const DONOR_RULES: RowRules = { tabOf: (r) => donorTabFor(r.status) };
 const NEAR_BOTTOM_PX = 480;
 
 // New Request Lifecycle (Step 8): while the server answers engine "v2", the tab
-// shows the new Requests screen (boards 12–15). Requests made before stay here,
-// one tap away ("Earlier requests"). A legacy notification deep link (focus=…)
-// opens this list directly. With the switch off nothing changes.
+// shows the new Requests screen (boards 12–15) and the classic list is one tap away
+// ("Earlier requests"). After the switch goes off, the classic list is back as the
+// first view and requests made with the new engine stay one tap away, so no request
+// is ever out of reach. A classic notification deep link (focus=…) opens the classic
+// list, a new-engine link (lcTab=…) the new one. If the server could not be asked,
+// a notice says so instead of silently showing the classic list as if it were all.
 export default function Requests() {
   const { role } = useRole();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const d = useDesign();
   const params = useLocalSearchParams<{ focus?: string; n?: string; lcTab?: string; lcChip?: string }>();
-  const [engine, setEngine] = useState<RequestEngine>("legacy");
-  const [showEarlier, setShowEarlier] = useState(false);
+  const [state, setState] = useState<EngineState>(LEGACY);
+  // The list the user asked for; null follows the server's engine.
+  const [picked, setPicked] = useState<"new" | "classic" | null>(null);
+  const check = useCallback(() => {
+    let alive = true;
+    fetchEngineState().then((s) => alive && setState(s));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useFocusEffect(check);
+  useEffect(() => {
+    if (params.focus) setPicked("classic");
+    else if (params.lcTab) setPicked("new");
+  }, [params.focus, params.lcTab, params.n]);
+
+  // With the new engine on, classic requests that are still open are announced above
+  // the new list, so none is forgotten behind "Earlier requests".
+  const on = state.engine === "v2";
+  const [earlierOpen, setEarlierOpen] = useState(0);
   useFocusEffect(
     useCallback(() => {
+      if (!on) return;
       let alive = true;
-      fetchRequestEngine().then((e) => alive && setEngine(e));
+      const count =
+        role === "donor"
+          ? donorApi.myIncomingRequests("pending").then((res) => (res.data.requests ?? []).length)
+          : seekerApi.myRequestCounts().then(({ active }) => active);
+      count.then((n) => alive && setEarlierOpen(n)).catch(() => {});
       return () => {
         alive = false;
       };
-    }, []),
+    }, [on, role]),
   );
-  useEffect(() => {
-    if (params.focus) setShowEarlier(true);
-  }, [params.focus, params.n]);
-  if (engine === "v2" && !showEarlier) {
+
+  const align = isRTL ? "right" : "left";
+  const strip = (testID: string, text: string, action: string, onPress: () => void) => (
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={{ paddingVertical: 10, paddingHorizontal: 16, gap: 2, backgroundColor: d.tealTint }}>
+      <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{text}</AppText>
+      <AppText variant="label" weight="semibold" style={{ color: d.teal, textAlign: align }}>{action}</AppText>
+    </Pressable>
+  );
+  if (showsV2(state) && (picked ?? (on ? "new" : "classic")) === "new") {
     return (
       <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
         <TabHeader title={t(role === "seeker" ? "myRequests" : "lc2RequestsForYou")} />
         <LifecycleRequestsView
           key={`${role ?? "none"}:${params.lcTab ?? ""}:${params.lcChip ?? ""}`}
           role={role === "donor" ? "donor" : "seeker"}
-          onShowEarlier={() => setShowEarlier(true)}
+          onShowEarlier={() => setPicked("classic")}
           initialTab={params.lcTab === "history" ? "history" : "active"}
           initialChip={params.lcChip || null}
+          notice={on ? (
+            earlierOpen ? strip("lc-earlier-open", t("lc2EarlierOpen").replace("{n}", String(earlierOpen)), t("lc2EarlierOpenAction"), () => setPicked("classic")) : undefined
+          ) : strip("lc-manage-notice", t("lc2ManageNotice"), t("lc2ManageBack"), () => setPicked("classic"))}
         />
       </View>
     );
   }
-  return <LegacyRequests onShowNew={engine === "v2" ? () => setShowEarlier(false) : undefined} />;
+  const notice = !state.ok && state.failure !== "sign_in" && state.failure !== "not_found"
+    ? strip("lc-engine-failed", t("lc2EngineCheckFailed"), t("lc2EngineRetry"), check)
+    : showsV2(state) && !on
+      ? strip("lc-manage-open", t("lc2ManageNotice"), t("lc2ManageOpen"), () => setPicked("new"))
+      : undefined;
+  return <LegacyRequests onShowNew={on ? () => setPicked("new") : undefined} notice={notice} />;
 }
 
-function LegacyRequests({ onShowNew }: { onShowNew?: () => void }) {
+function LegacyRequests({ onShowNew, notice }: { onShowNew?: () => void; notice?: React.ReactNode }) {
   const { theme } = useAppTheme();
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
@@ -2229,6 +2269,7 @@ function LegacyRequests({ onShowNew }: { onShowNew?: () => void }) {
           onTab={(k) => setDonorTab(k as any)}
         />
       )}
+      {notice}
       {onShowNew ? (
         <Pressable testID="lc-show-new" accessibilityRole="button" onPress={onShowNew} style={{ paddingVertical: 10, alignItems: "center", backgroundColor: d.tealTint }}>
           <AppText variant="label" weight="semibold" style={{ color: d.teal }}>{t("lc2BackToNewRequests")}</AppText>
