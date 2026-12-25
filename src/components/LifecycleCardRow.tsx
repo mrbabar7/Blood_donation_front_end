@@ -32,7 +32,7 @@ export default function LifecycleCardRow({ card, needsYou, onPress }: { card: Lc
     <Pressable
       testID={`lc-row-${card.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${status}, ${name}`}
+      accessibilityLabel={[status, methodTag(card, tr, l), name, cd ? leftText(cd, tr) : "", next].filter(Boolean).join(", ")}
       onPress={onPress}
       style={({ pressed }) => ({
         backgroundColor: look.isFinal ? d.canvasAlt : d.surface,

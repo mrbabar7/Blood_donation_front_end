@@ -134,7 +134,7 @@ const listParams = (q: LcListQuery) => {
 };
 
 // ------------------------------------------------------------------ Streak Parent Campaign (FD 11; H)
-export type LcUnitAttempt = { number: number; cardId: string; donorId: string; donorName?: string; createdAt: string | null; stage: string | null; final: { status: string; at: string | null } | null };
+export type LcUnitAttempt = { number: number; cardId: string; donorId: string; donorName?: string; createdAt: string | null; stage: string | null; final: { status: string; at: string | null; reason?: string | null } | null };
 export type LcCampaignUnit = {
   id: string;
   number: number;

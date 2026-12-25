@@ -93,8 +93,8 @@ test("chat line and next line", () => {
   assert.equal(m.nextLineKey(card({ role: "seeker" })), "lc2WaitDonorResponds");
   assert.equal(m.nextLineKey(card({ label: "waiting_for_seeker_decision" })), "lc2WaitSeekerDecides");
   assert.equal(m.nextLineKey(card({ role: "seeker", stage: "accepted" })), "lc2WaitDonorChooses");
-  assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "rejected" } })), "lc2NextFindAnother");
-  assert.equal(m.nextLineKey(card({ stage: null, final: { status: "rejected" } })), null);
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "rejected" } })), "lc2EndDeclined");
+  assert.equal(m.nextLineKey(card({ stage: null, final: { status: "rejected" } })), "lc2EndYouDeclined");
 });
 
 test("server refusals map to strings; anything unknown is 'This request has changed.'", () => {
@@ -152,7 +152,10 @@ test("held cards: next line per hold and role; confirmations; Find / Add Another
   assert.equal(m.addDonorOffer(card({ role: "seeker" })), "add");
   assert.equal(m.addDonorOffer(card({ role: "seeker", stage: "accepted", holdReasons: ["donor_busy"] })), "find");
   assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "released" } })), "find");
-  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "cancelled_by_seeker" } })), null);
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "cancelled_by_seeker" } })), "find");
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "donor_donated_elsewhere" }, unitOpen: true })), "find"); // T-13
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "account_closed" }, unitOpen: true })), "find"); // T-41
+  assert.equal(m.addDonorOffer(card({ role: "seeker", stage: null, final: { status: "released" }, unitOpen: false })), null); // another donor filled the Unit
   assert.equal(m.addDonorOffer(card({ role: "seeker", stage: "seeker_selected" })), null);
   assert.equal(m.addDonorOffer(card()), null); // donors never get it
 });
@@ -190,7 +193,7 @@ test("arrangement and donation: next lines per stage and role; completion lines;
   assert.equal(at("needs_attention", "donor"), "lc2NeedsAttentionNote");
   assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "completed_seeker_confirmed" } })), "lc2NextThanks");
   assert.equal(m.nextLineKey(card({ stage: null, final: { status: "completed_seeker_confirmed" } })), "lc2NextRestDonor");
-  assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "arrangement_cancelled" } })), "lc2NextFindAnother");
+  assert.equal(m.nextLineKey(card({ role: "seeker", stage: null, final: { status: "arrangement_cancelled", by: "donor" } })), "lc2EndTheyCancelled");
   for (const a of ["confirm_arrangement", "donation_started", "mark_complete", "cant_proceed", "cancel_arrangement"]) assert.equal(m.needsConfirm(a), true, a);
   assert.equal(m.needsConfirm("extend_start_time"), false);
   assert.equal(m.needsConfirm("remind_seeker"), false);
@@ -268,7 +271,7 @@ test("every new failure, statement, outcome and appeal string exists in English 
   const keys = [
     "lc2ActDonationDidntHappen", "lc2ActIHaveDonated", "lc2AgreeDidntHappen", "lc2AgreeCantProceed", "lc2DisagreeMarkComplete", "lc2DisagreeIHaveDonated",
     "lc2LabelFailureReportedWaitDonor", "lc2LabelFailureReportedWaitSeeker", "lc2CdReplyBy", "lc2CdOtherRepliesBy", "lc2WaitFailureReply", "lc2MoveFailureReply",
-    "lc2NeedsAttentionSent", "lc2StmtChip", "lc2StmtContext", "lc2StmtPrivacy", "lc2StmtWarning", "lc2StmtSend", "lc2StmtHappenedSeeker", "lc2StmtNotHappenedSeeker",
+    "lc2NeedsAttentionSent", "lc2StmtContext", "lc2StmtPrivacy", "lc2StmtWarning", "lc2StmtSend", "lc2StmtHappenedSeeker", "lc2StmtNotHappenedSeeker",
     "lc2StmtHappenedDonor", "lc2StmtNotHappenedDonor", "lc2OutcomeTitle", "lc2OutcomeMeaning", "lc2OutcomeCompletedSeeker", "lc2OutcomeCompletedDonor",
     "lc2OutcomeNotCompletedSeeker", "lc2OutcomeNotCompletedDonor", "lc2OutcomeUnverifiedSeeker", "lc2OutcomeUnverifiedDonor", "lc2AppealDaysLeft", "lc2AppealWarning",
     "lc2AppealSent", "lc2RestrictionTitle", "lc2RestrictionSeeker", "lc2RestrictionDonor", "lc2ErrSeekerRestricted", "lc2WhyStatementGiven",
@@ -363,4 +366,14 @@ test("the donor is rated from a completed card, by the seeker", () => {
   const live = read("src/components/LifecycleLiveCard.tsx");
   assert.match(live, /requestsV2Api\.rateDonor\(card\.id/);
   assert.match(read("src/api/requests.ts"), /\/v2\/cards\/\$\{cardId\}\/rating/);
+});
+
+test("every final status says why it ended, for both roles, in both languages (K.3)", () => {
+  const finals = JSON.parse(read("src/constants/requestLifecycleStatuses.json")).finals.map((f) => f.key);
+  for (const status of finals)
+    for (const role of ["seeker", "donor"])
+      for (const by of ["seeker", "donor"]) {
+        const key = m.nextLineKey(card({ role, stage: null, final: { status, at: null, by } }));
+        assert.ok(key && hasBoth(key), `${status} for the ${role}: ${key}`);
+      }
 });

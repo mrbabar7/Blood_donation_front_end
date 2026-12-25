@@ -85,7 +85,7 @@ test("card: Choose countdowns, reasons and endings", () => {
   assert.equal(m.disabledReasonKey({ action: "choose", enabled: false, reason: "CHOOSE_NOT_OPEN" }), "lc2WhyChooseNotOpen");
   assert.equal(m.errorKey("APPOINTMENT_TOO_SOON"), "lc2ErrAppointmentTooSoon");
   assert.equal(m.nextLineKey(appt({ stage: null, final: { status: "appointment_date_passed", at: null, by: "system" } })), "lc2NextApptDatePassed");
-  assert.equal(m.nextLineKey(appt({ stage: null, final: { status: "appointment_window_closed", at: null, by: "system" } })), "lc2NextApptNewRequest");
+  assert.equal(m.nextLineKey(appt({ stage: null, final: { status: "appointment_window_closed", at: null, by: "system" } })), "lc2EndCutoff");
 });
 
 test("Add Another Donor on a single-unit appointment (not within 6h); never on a multi-unit card", () => {

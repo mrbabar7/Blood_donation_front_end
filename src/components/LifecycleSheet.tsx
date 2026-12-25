@@ -6,14 +6,16 @@ import { Modal, Pressable, ScrollView, View } from "react-native";
 import AppText from "./AppText";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
+import { useReduceMotion } from "../hooks/useReduceMotion";
 
 export default function LifecycleSheet({ visible, onClose, error, children, testID }: {
   visible: boolean; onClose: () => void; error?: string | null; children: React.ReactNode; testID: string;
 }) {
   const d = useDesign();
   const { isRTL } = useLanguage();
+  const still = useReduceMotion();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={still ? "none" : "slide"} onRequestClose={onClose}>
       <Pressable testID={`${testID}-scrim`} style={{ flex: 1, minHeight: 60, backgroundColor: d.scrim }} onPress={onClose} />
       <View style={{ backgroundColor: d.canvasAlt, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "88%" }}>
         <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: d.dot, marginTop: 10 }} />
