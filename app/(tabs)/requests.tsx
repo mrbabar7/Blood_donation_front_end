@@ -4,7 +4,6 @@ import React from "react";
 import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import LifecycleRequestsView from "../../src/components/LifecycleRequestsView";
-import { TabHeader } from "../../src/components/DesignKit";
 import { useRole } from "../../src/context/RoleContext";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useDesign } from "../../src/theme/redesign";
@@ -17,9 +16,9 @@ export default function Requests() {
   const side = role === "donor" ? "donor" : "seeker";
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <TabHeader title={t(side === "seeker" ? "myRequests" : "lc2RequestsForYou")} />
       <LifecycleRequestsView
         key={`${side}:${lcTab ?? ""}:${lcChip ?? ""}:${n ?? ""}`}
+        title={t(side === "seeker" ? "myRequests" : "lc2RequestsForYou")}
         role={side}
         initialTab={lcTab === "history" ? "history" : "active"}
         initialChip={lcChip || null}

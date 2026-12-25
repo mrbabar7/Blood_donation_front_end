@@ -12,6 +12,7 @@ import AppText from "../../../src/components/AppText";
 import AppButton from "../../../src/components/AppButton";
 import Icon from "../../../src/components/Icon";
 import { BloodTag } from "../../../src/components/DesignKit";
+import { useNow } from "../../../src/hooks/useNow";
 import LifecycleCardRow from "../../../src/components/LifecycleCardRow";
 import LifecycleDonorPicker from "../../../src/components/LifecycleDonorPicker";
 import { useDesign } from "../../../src/theme/redesign";
@@ -23,15 +24,6 @@ import { lifecycleRefusal, newIdempotencyKey, requestsV2Api, type LcCampaign, ty
 import { errorKey, formatLeft } from "../../../src/utils/lifecycleCardModel";
 import { adjustBounds, campaignStatusKey, extendPreview, isFinalCampaign, segments, unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
 import { lang, pktLabel } from "../../../src/utils/lifecycleTime";
-
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60 * 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 export default function CampaignScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();

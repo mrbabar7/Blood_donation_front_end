@@ -246,6 +246,7 @@ export const requestsV2Api = {
   releaseAll: (key: string) => apiClient.post<{ success: boolean; released: string[] }>("/v2/donor/release-all", {}, keyed(key)),
   getCard: (cardId: string) => apiClient.get<CardAnswer>(`/v2/cards/${cardId}`),
   /** "Hide from My List" (D-3): a finished request leaves the caller's own list only. */
+  rateDonor: (cardId: string, stars: number, key: string) => apiClient.post<CardAnswer>(`/v2/cards/${cardId}/rating`, { stars }, keyed(key)),
   hideCard: (cardId: string, key: string) => apiClient.post<{ success: boolean; hidden: boolean }>(`/v2/cards/${cardId}/hide`, {}, keyed(key)),
   // Needs Attention evidence, Admin outcome appeals and restrictions (G.7, G.8)
   addEvidence: (cardId: string, file: { uri: string; name: string; type: string }, key: string) => {

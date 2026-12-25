@@ -48,7 +48,7 @@ export default function RatingModal({
     >
       <View style={{ flexDirection: "row", justifyContent: "center" }}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable key={n} onPress={() => setStars(n)} hitSlop={6} style={{ marginHorizontal: 4 }}>
+          <Pressable key={n} testID={`star-${n}`} accessibilityRole="radio" accessibilityLabel={`${n} / 5`} accessibilityState={{ selected: n === stars }} onPress={() => setStars(n)} hitSlop={6} style={{ marginHorizontal: 4 }}>
             <Icon
               name={n <= stars ? "star" : "star-outline"}
               size={34}

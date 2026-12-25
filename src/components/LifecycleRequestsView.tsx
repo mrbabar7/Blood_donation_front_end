@@ -4,10 +4,12 @@
 // before the Request Lifecycle are in History like any other finished request.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import AppText from "./AppText";
-import AppButton from "./AppButton";
+import LifecycleButton from "./LifecycleButton";
 import Chip from "./Chip";
+import LifecycleMessage from "./LifecycleMessage";
+import { DetailHeader } from "./DesignKit";
 import Icon from "./Icon";
 import ScreenLoader from "./ScreenLoader";
 import LifecycleItemRow from "./LifecycleItemRow";
@@ -18,6 +20,7 @@ import { requestsV2Api, type LcListItem, type LcListPage } from "../api/requests
 import {
   activeFilterCount,
   chipLabelKey,
+  isCampaignItem,
   DATE_CHOICES,
   eligibilityStrip,
   METHOD_CHOICES,
@@ -26,6 +29,7 @@ import {
   sortLabelKey,
   type DateRange,
 } from "../utils/lifecycleListModel";
+import type { LcCardView } from "../utils/lifecycleCardModel";
 import { dayMonth, lang, pktDate, pktKey } from "../utils/lifecycleTime";
 import LifecycleDateRange from "./LifecycleDateRange";
 import BloodBankReservations from "./BloodBankReservations";
@@ -35,12 +39,16 @@ import { useAuth } from "../context/AuthContext";
 
 type Tab = "active" | "history";
 type Query = { tab: Tab; chip: string | null; sort: string | null; days: number | null; methods: string[]; range: DateRange; q: string };
+type Draft = Pick<Query, "sort" | "days" | "methods" | "range">;
+const NO_DATES: DateRange = { from: null, to: null };
 
 export default function LifecycleRequestsView({
+  title,
   role,
   initialChip = null,
   initialTab = "active",
 }: {
+  title: string;
   role: "seeker" | "donor";
   initialChip?: string | null;
   initialTab?: Tab;
@@ -57,7 +65,12 @@ export default function LifecycleRequestsView({
   const [days, setDays] = useState<number | null>(null);
   const [methods, setMethods] = useState<string[]>([]);
   const [range, setRange] = useState<DateRange>({ from: null, to: null });
+  // The sheet edits a draft; "Show n requests" applies it.
+  const [draft, setDraft] = useState<Draft>({ sort: null, days: null, methods: [], range: NO_DATES });
+  const [matching, setMatching] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
+  const router = useRouter();
+  const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<LcListPage | null>(null);
   const [items, setItems] = useState<LcListItem[]>([]);
@@ -140,6 +153,43 @@ export default function LifecycleRequestsView({
     }
   };
 
+  const openSheet = () => {
+    setDraft({ sort, days, methods, range });
+    setPicking(false);
+    setSheet(true);
+  };
+  const applyDraft = (x: Draft) => {
+    setSort(x.sort);
+    setDays(x.days);
+    setMethods(x.methods);
+    setRange(x.range);
+    setSheet(false);
+    reload({ ...x, chip: null });
+    setChip(null);
+  };
+  // "Show n requests": how many the draft matches, before it is applied
+  useEffect(() => {
+    if (!sheet) return;
+    let live = true;
+    setMatching(null);
+    const id = setTimeout(() => {
+      requestsV2Api
+        .listCards({ ...params({ ...current(), ...draft }), chip: "all", limit: 1 })
+        .then((r) => live && setMatching(r.data.total))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet, draft]);
+
+  const replaceCard = (c: LcCardView) => {
+    setItems((prev) => prev.map((x) => (x.id === c.id && !isCampaignItem(x) ? { ...x, ...c } : x)));
+    reload();
+  };
+
   const switchTab = (next: Tab) => {
     if (next === tab) return;
     setTab(next);
@@ -170,10 +220,12 @@ export default function LifecycleRequestsView({
       ) : null}
 
       {/* Search (G.1) */}
+      {searching ? (
       <View style={{ flexDirection: row, alignItems: "center", gap: 8, backgroundColor: d.surface, borderRadius: 12, borderWidth: 1, borderColor: d.border, paddingHorizontal: 12 }}>
         <Icon name="search" size={18} tone="secondary" />
         <TextInput
           testID="lc-search"
+          autoFocus
           value={search}
           onChangeText={setSearch}
           placeholder={tr("lc2SearchPlaceholder")}
@@ -188,8 +240,9 @@ export default function LifecycleRequestsView({
           </Pressable>
         ) : null}
       </View>
+      ) : null}
       {/* Active / History tabs with counts */}
-      <View ref={tabsCoachRef} collapsable={false} style={{ flexDirection: row, backgroundColor: d.segment, borderRadius: 12, padding: 4 }}>
+      <View ref={tabsCoachRef} collapsable={false} style={{ flexDirection: row, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 999, padding: 4 }}>
         {(["active", "history"] as Tab[]).map((k) => {
           const on = tab === k;
           const count = page ? page.tabs[k] : null;
@@ -200,133 +253,153 @@ export default function LifecycleRequestsView({
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               onPress={() => switchTab(k)}
-              style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: "center", backgroundColor: on ? d.surface : "transparent" }}
+              style={{ flex: 1, minHeight: 40, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: on ? d.teal : "transparent" }}
             >
-              <AppText variant="label" weight={on ? "semibold" : "regular"} style={{ color: on ? d.ink : d.muted }}>
+              <AppText variant="label" weight="bold" style={{ color: on ? d.onTeal : d.text2 }}>
                 {tr(k === "active" ? "lc2TabActive" : "lc2TabHistory")}
                 {count != null ? ` · ${count}` : ""}
               </AppText>
             </Pressable>
           );
         })}
-        <Pressable
-          testID="lc-filter"
-          accessibilityRole="button"
-          accessibilityLabel={tr("lc2Filters")}
-          onPress={() => setSheet(true)}
-          style={{ paddingHorizontal: 12, justifyContent: "center" }}
-        >
-          <View>
-            <Icon name="options-outline" size={20} tone="secondary" />
-            {filters ? (
-              <View style={{ position: "absolute", top: -4, right: -6, backgroundColor: d.red, borderRadius: 8, minWidth: 16, paddingHorizontal: 3, alignItems: "center" }}>
-                <AppText variant="caption" style={{ color: "#fff", fontSize: 10 }}>{filters}</AppText>
-              </View>
-            ) : null}
-          </View>
-        </Pressable>
       </View>
 
       {/* Chip row: counts, empty chips hidden (G.2) */}
       {page && page.chips.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
           {page.chips.map((c) => (
-            <Chip key={c.chip} label={`${tr(chipLabelKey(c.chip))} · ${c.count}`} selected={page.chip === c.chip} onPress={() => pickChip(c.chip)} />
+            <CountChip key={c.chip} label={tr(chipLabelKey(c.chip))} count={c.count} dot={c.chip === "needs_you"} selected={page.chip === c.chip} onPress={() => pickChip(c.chip)} />
           ))}
         </ScrollView>
       ) : null}
 
-      {page ? (
+      {page && page.total ? (
         <AppText variant="caption" style={{ color: d.muted, textAlign: isRTL ? "right" : "left" }}>
-          {tr("lc2ShowingSorted").replace("{n}", String(page.total)).replace("{sort}", tr(sortLabelKey(page.sort)))}
+          {tr(page.chip === "needs_you" ? "lc2ShowingNeedYou" : "lc2ShowingSorted").replace("{n}", String(page.total)).replace("{sort}", tr(sortLabelKey(page.sort)))}
         </AppText>
       ) : null}
     </View>
   );
 
+  const roundButton = (testID: string, label: string, onPress: () => void, icon: React.ReactNode, badge = 0) => (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={badge ? `${label}, ${badge}` : label}
+      onPress={onPress}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, alignItems: "center", justifyContent: "center" }}
+    >
+      {icon}
+      {badge ? (
+        <View style={{ position: "absolute", top: -3, right: -3, backgroundColor: d.teal, borderRadius: 8, minWidth: 16, paddingHorizontal: 3, alignItems: "center" }}>
+          <AppText variant="caption" weight="bold" style={{ color: d.onTeal, fontSize: 10, lineHeight: 16 }}>{badge}</AppText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+  const heading = (k: string) => <AppText variant="caption" weight="bold" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>{tr(k)}</AppText>;
+  const narrowed = !!search.trim() || !!filters;
+  const empty = failed ? (
+    <LifecycleMessage testID="lc-list-failed" symbol="error" title={tr("lc2ListFailed")} action={{ label: tr("retryLabel"), onPress: () => { setLoading(true); reload(); } }} />
+  ) : narrowed ? (
+    <LifecycleMessage symbol="search" title={tr("lc2ListEmptyFiltered")} action={{ label: tr("lc2Clear"), onPress: () => { firstSearch.current = true; setSearch(""); setSearching(false); setSort(null); setDays(null); setMethods([]); setRange(NO_DATES); setChip(null); reload({ q: "", sort: null, days: null, methods: [], range: NO_DATES, chip: null }); } }} />
+  ) : tab === "history" ? (
+    <LifecycleMessage symbol="history" title={tr("lc2ListEmptyHistory")} body={tr("lc2ListEmptyHistoryBody")} />
+  ) : (
+    <LifecycleMessage
+      symbol="listAlt"
+      title={tr("lc2ListEmptyActive")}
+      body={tr(role === "seeker" ? "lc2ListEmptyActiveSeeker" : "lc2ListEmptyActiveDonor")}
+      action={role === "seeker" ? { label: tr("lc2StartRequest"), onPress: () => router.push("/(tabs)/home" as any) } : undefined}
+    />
+  );
+
   return (
     <View style={{ flex: 1 }}>
+      <DetailHeader
+        title={title}
+        menu
+        onBack={() => {}}
+        right={
+          <View style={{ flexDirection: row, gap: 8 }}>
+            {roundButton("lc-search-toggle", tr("lc2SearchRequests"), () => { if (searching && search) setSearch(""); setSearching((x) => !x); }, <Icon name={searching ? "close" : "search"} size={18} color={d.ink} />)}
+            {roundButton("lc-filter", tr("lc2Filters"), openSheet, <Icon symbol="filterList" size={20} color={d.ink} />, filters)}
+          </View>
+        }
+      />
       {loading ? (
         <ScreenLoader />
       ) : (
         <FlatList
           data={items}
           keyExtractor={(x) => x.id}
-          contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
           ListHeaderComponent={header}
           renderItem={({ item }) => (
-            <LifecycleItemRow item={item} />
+            <LifecycleItemRow item={item} live="full" onCard={replaceCard} onReload={reload} />
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setRefreshes((n) => n + 1); reload(); }} />}
-          ListEmptyComponent={
-            <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 32 }}>
-              {tr(failed ? "lc2ListFailed" : search.trim() || filters ? "lc2ListEmptyFiltered" : tab === "active" ? "lc2ListEmptyActive" : "lc2ListEmptyHistory")}
-            </AppText>
-          }
+          ListEmptyComponent={empty}
           ListFooterComponent={
             role === "seeker" ? <BloodBankReservations tab={tab} refreshKey={refreshes} /> : null
           }
         />
       )}
 
-      {/* Filter and sort sheet (G.4): method, sort, date (Pick dates opens the calendar). */}
+      {/* Filter and sort sheet (board 14): method, sort, date (Pick dates opens the calendar). */}
       <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
         <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setSheet(false)} />
-        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "90%" }}>
+        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "90%" }}>
+          <View style={{ alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: d.dot, marginTop: 10 }} />
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-          <AppText variant="h3" weight="semibold" style={{ color: d.ink }}>{tr("lc2Filters")}</AppText>
-          <AppText variant="label" style={{ color: d.text2 }}>{tr("lc2MethodLabel")}</AppText>
-          <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
-            {METHOD_CHOICES.map((m) => (
+            <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between" }}>
+              <AppText variant="h3" weight="bold" style={{ color: d.ink }}>{tr("lc2Filters")}</AppText>
+              <Pressable testID="lc-filter-reset" accessibilityRole="button" hitSlop={10} onPress={() => { setDraft({ sort: null, days: null, methods: [], range: NO_DATES }); setPicking(false); }}>
+                <AppText variant="label" weight="bold" style={{ color: d.teal }}>{tr("lc2Reset")}</AppText>
+              </Pressable>
+            </View>
+            {heading("lc2MethodLabel")}
+            <View style={{ flexDirection: row, flexWrap: "wrap" }}>
+              {METHOD_CHOICES.map((m) => (
+                <Chip
+                  key={m}
+                  label={tr(methodLabelKey(m))}
+                  selected={draft.methods.includes(m)}
+                  onPress={() => setDraft((x) => ({ ...x, methods: x.methods.includes(m) ? x.methods.filter((y) => y !== m) : [...x.methods, m] }))}
+                />
+              ))}
+            </View>
+            {heading("lc2SortBy")}
+            <View style={{ flexDirection: row, flexWrap: "wrap" }}>
+              {SORT_CHOICES.map((s) => (
+                <Chip key={s} label={tr(sortLabelKey(s))} selected={(draft.sort || "needs_action") === s} onPress={() => setDraft((x) => ({ ...x, sort: s === "needs_action" ? null : s }))} />
+              ))}
+            </View>
+            {heading("lc2DateLabel")}
+            <View style={{ flexDirection: row, flexWrap: "wrap" }}>
+              {DATE_CHOICES.map((c) => (
+                <Chip key={c.key} label={tr(c.key)} selected={!draft.range.from && !picking && draft.days === c.days} onPress={() => { setDraft((x) => ({ ...x, days: c.days, range: NO_DATES })); setPicking(false); }} />
+              ))}
               <Chip
-                key={m}
-                label={tr(methodLabelKey(m))}
-                selected={methods.includes(m)}
-                onPress={() => setMethods((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]))}
+                label={draft.range.from ? `${dayMonth(draft.range.from, l)}${draft.range.to && draft.range.to !== draft.range.from ? ` – ${dayMonth(draft.range.to, l)}` : ""}` : tr("lc2DatePick")}
+                selected={picking || !!draft.range.from}
+                onPress={() => setPicking(true)}
               />
-            ))}
-          </View>
-          <AppText variant="label" style={{ color: d.text2 }}>{tr("lc2SortBy")}</AppText>
-          <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
-            {SORT_CHOICES.map((s) => (
-              <Chip key={s} label={tr(sortLabelKey(s))} selected={(sort || "needs_action") === s} onPress={() => setSort(s === "needs_action" ? null : s)} />
-            ))}
-          </View>
-          <AppText variant="label" style={{ color: d.text2 }}>{tr("lc2DateLabel")}</AppText>
-          <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
-            {DATE_CHOICES.map((c) => (
-              <Chip key={c.key} label={tr(c.key)} selected={!range.from && !picking && days === c.days} onPress={() => { setDays(c.days); setRange({ from: null, to: null }); setPicking(false); }} />
-            ))}
-            <Chip
-              label={range.from ? `${dayMonth(range.from, l)}${range.to && range.to !== range.from ? ` – ${dayMonth(range.to, l)}` : ""}` : tr("lc2DatePick")}
-              selected={picking || !!range.from}
-              onPress={() => setPicking(true)}
+            </View>
+            {picking ? <LifecycleDateRange value={draft.range} onChange={(r) => setDraft((x) => ({ ...x, range: r, days: null }))} todayKey={pktKey(Date.now())} /> : null}
+          </ScrollView>
+          <View style={{ flexDirection: row, gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, borderTopWidth: 1, borderTopColor: d.divider }}>
+            <LifecycleButton label={tr("cancel")} onPress={() => setSheet(false)} style={{ flex: 1 }} />
+            <LifecycleButton
+              testID="lc-filter-apply"
+              kind="primary"
+              label={matching == null ? tr("lc2ShowRequests") : tr("lc2ShowNRequests").replace("{n}", String(matching))}
+              onPress={() => applyDraft(draft)}
+              style={{ flex: 1.4 }}
             />
           </View>
-          {picking ? <LifecycleDateRange value={range} onChange={(r) => { setRange(r); setDays(null); }} todayKey={pktKey(Date.now())} /> : null}
-          <View style={{ flexDirection: row, gap: 10, marginTop: 6 }}>
-            <View style={{ flex: 1 }}>
-              <AppButton
-                label={tr("lc2Reset")}
-                variant="outline"
-                onPress={() => {
-                  setSort(null);
-                  setDays(null);
-                  setMethods([]);
-                  setRange({ from: null, to: null });
-                  setPicking(false);
-                  setSheet(false);
-                  reload({ sort: null, days: null, methods: [], range: { from: null, to: null } });
-                }}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppButton label={tr("lc2ShowRequests")} onPress={() => { setSheet(false); setPicking(false); reload({ chip: null }); }} />
-            </View>
-          </View>
-          </ScrollView>
         </View>
       </Modal>
       {/* First-visit guidance for the Requests screen (J.1, board 22). */}
@@ -339,5 +412,27 @@ export default function LifecycleRequestsView({
         ]}
       />
     </View>
+  );
+}
+
+/** A chip of the status row: label and count; "Needs you" carries a dot (board 12). */
+function CountChip({ label, count, dot, selected, onPress }: { label: string; count: number; dot: boolean; selected: boolean; onPress: () => void }) {
+  const d = useDesign();
+  const { isRTL } = useLanguage();
+  const dark = d.dark ? d.teal : "#0F3B32";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${label}, ${count}`}
+      onPress={onPress}
+      style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6, minHeight: 38, borderRadius: 999, borderWidth: 1, borderColor: selected ? dark : d.border, backgroundColor: selected ? dark : d.surface, paddingHorizontal: 12 }}
+    >
+      {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: selected ? "#FF8FA3" : d.red }} /> : null}
+      <AppText variant="label" weight="bold" style={{ color: selected ? "#FFFFFF" : d.ink }}>{label}</AppText>
+      <View style={{ backgroundColor: selected ? "rgba(255,255,255,0.16)" : d.segment, borderRadius: 999, paddingHorizontal: 6 }}>
+        <AppText variant="caption" weight="bold" style={{ color: selected ? "#FFFFFF" : d.text2 }}>{count}</AppText>
+      </View>
+    </Pressable>
   );
 }

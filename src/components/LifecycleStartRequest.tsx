@@ -12,9 +12,9 @@ import type { TranslationKey } from "../i18n/translations";
 import { setStartMethod, START_METHODS, type StartMethod } from "../utils/lifecycleStartMethod";
 
 const ROWS: Record<StartMethod, { title: string; desc: string; icon: string }> = {
-  simple: { title: "lc2MethodSimple", desc: "lc2MethodSimpleDesc", icon: "water-outline" },
-  streak: { title: "lc2MethodStreak", desc: "lc2MethodStreakDesc", icon: "layers-outline" },
-  appointment: { title: "lc2MethodAppointment", desc: "lc2MethodAppointmentDesc", icon: "calendar-outline" },
+  simple: { title: "lc2MethodSimple", desc: "lc2HomeSimpleDesc", icon: "water-outline" },
+  streak: { title: "lc2MethodStreak", desc: "lc2HomeStreakDesc", icon: "layers-outline" },
+  appointment: { title: "lc2MethodAppointment", desc: "lc2HomeAppointmentDesc", icon: "calendar-outline" },
 };
 
 export default function LifecycleStartRequest() {
