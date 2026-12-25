@@ -97,7 +97,7 @@ test("Step 9: Help on every card, Report a Problem only when the server allows i
   for (const k of ["lc2Help", "lc2ReportProblem", "lc2ReportHint", "lc2ReportPlaceholder", "lc2ReportSend", "lc2ReportSentTitle", "lc2ReportSentBody"]) assert.ok(hasBoth(k), k);
   const cardSrc = read("src/components/LifecycleRequestCard.tsx");
   assert.match(cardSrc, /onReportProblem && card\.canReportProblem/);
-  const screen = read("app/lifecycle/card/[cardId].tsx");
+  const screen = read("src/components/LifecycleLiveCard.tsx");
   assert.match(screen, /requestsV2Api\.reportProblem\(card\.id, reportText\.trim\(\), reportKey\.current\)/);
   assert.match(read("src/api/requests.ts"), /\/v2\/cards\/\$\{cardId\}\/problem-report/);
 });
@@ -170,4 +170,9 @@ test("the appointment date is a calendar in both places, not a row of chips", ()
     assert.match(src, /<LifecycleAppointmentCalendar/, f);
     assert.doesNotMatch(src, /appointmentDays/, f);
   }
+});
+
+test("a confirmation asked from the Home sheet opens above the sheet", () => {
+  const dock = read("src/components/LifecycleDock.tsx");
+  assert.match(dock, /<Modal visible=\{open\}[\s\S]*<AlertProvider>[\s\S]*<ReleaseAll[\s\S]*<\/AlertProvider>\s*<\/Modal>/);
 });

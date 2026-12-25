@@ -1,37 +1,19 @@
-// One compact row of a request card, for the Requests list and the Home sheet
-// (UI/UX F: status chip, method, party, one line of what is happening, countdown,
-// one primary button). Tapping opens the full card, where the actions are sent.
-import React, { useEffect, useState } from "react";
+// One short row of a request card, for the seeker's Home sheet and the campaign and
+// appointment screens (board 05): status, method, countdown, party, one line of what is
+// happening, and the action it asks for. Tapping opens the card, where actions are sent.
+import React from "react";
 import { Pressable, View } from "react-native";
 import AppText from "./AppText";
 import Icon from "./Icon";
-import { BloodTag } from "./DesignKit";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
+import { useNow } from "../hooks/useNow";
 import type { TranslationKey } from "../i18n/translations";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
-import { actionLabelKey, appointmentUnitLine, campaignLine, countdown, formatLeft, nextLineKey, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
-import { shortName } from "../utils/lifecycleListModel";
+import { actionLabelKey, compactTitle, countdown, methodTag, nextLineKey, primaryAction, splitLead, type LcCardView } from "../utils/lifecycleCardModel";
 import { lang } from "../utils/lifecycleTime";
 
-export function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60 * 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
-
-export default function LifecycleCardRow({
-  card,
-  needsYou,
-  onPress,
-}: {
-  card: LcCardView;
-  needsYou?: boolean;
-  onPress: () => void;
-}) {
+export default function LifecycleCardRow({ card, needsYou, onPress }: { card: LcCardView; needsYou?: boolean; onPress: () => void }) {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const l = lang(language);
@@ -41,7 +23,8 @@ export default function LifecycleCardRow({
   const cd = countdown(card, now, l);
   const next = nextLineKey(card);
   const primary = needsYou ? primaryAction(card) : null;
-  const other = card.role === "seeker" ? card.donor?.name || "" : card.seeker?.name || "";
+  const name = (card.role === "seeker" ? card.donor.name : card.seeker.name) || tr(card.role === "seeker" ? "lc2Donor" : "lc2Seeker");
+  const status = `${look.held ? `${tr("lc2TileOnHold")} · ` : ""}${tr(look.nameKey)}`;
   const row = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
 
@@ -49,65 +32,51 @@ export default function LifecycleCardRow({
     <Pressable
       testID={`lc-row-${card.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${tr(look.nameKey)}, ${other}`}
+      accessibilityLabel={`${status}, ${name}`}
       onPress={onPress}
       style={({ pressed }) => ({
         backgroundColor: look.isFinal ? d.canvasAlt : d.surface,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: needsYou ? d.teal : d.border,
+        borderRadius: 18,
+        borderWidth: look.held ? 1.5 : 1,
+        borderStyle: look.held ? "dashed" : "solid",
+        borderColor: look.family === "needs_attention" ? look.text : look.held ? d.muted : needsYou ? d.red + "66" : d.border,
         padding: 12,
-        gap: 6,
+        gap: 8,
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexDirection: row, alignItems: "center", gap: 6, backgroundColor: look.tint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 }}>
+      <View style={{ flexDirection: row, alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <View style={{ flexDirection: row, alignItems: "center", gap: 5, backgroundColor: look.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
           <Icon symbol={look.icon} size={14} color={look.text} />
-          <AppText variant="caption" weight="semibold" style={{ color: look.text }} numberOfLines={1}>
-            {tr(look.nameKey)}
-          </AppText>
+          <AppText variant="caption" weight="bold" style={{ color: look.text }}>{status}</AppText>
         </View>
-        {cd ? (
-          <AppText variant="caption" weight="semibold" style={{ color: cd.urgent ? d.red : d.text2 }}>
-            {cd.left}
-          </AppText>
-        ) : card.paused ? (
-          <AppText variant="caption" style={{ color: d.muted }}>{tr("lc2Paused").replace("{time}", formatLeft(card.paused.remainingMs, l))}</AppText>
-        ) : null}
+        <View style={{ backgroundColor: d.segment, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+          <AppText variant="caption" weight="semibold" style={{ color: d.text2 }}>{methodTag(card, tr, l)}</AppText>
+        </View>
+        <AppText variant="caption" weight="bold" style={{ color: cd?.urgent ? d.red : d.text2, flexGrow: 1, textAlign: isRTL ? "left" : "right" }}>
+          {cd ? tr("lc2CdLeft").replace("{time}", cd.left) : card.paused ? tr("lc2TimerPaused") : ""}
+        </AppText>
       </View>
       <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-        <BloodTag group={card.bloodGroup} />
-        <View style={{ flex: 1 }}>
-          <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>
-            {shortName(other) || tr(card.role === "seeker" ? "lc2Donor" : "lc2RequestCard")}
-          </AppText>
-          {appointmentUnitLine(card) ? (
-            <AppText variant="caption" style={{ color: d.text2, textAlign: align }} numberOfLines={1}>
-              {tr("lc2UnitOfN").replace("{n}", String(appointmentUnitLine(card)!.unit)).replace("{total}", String(appointmentUnitLine(card)!.total))}
-            </AppText>
-          ) : null}
-          {campaignLine(card) ? (
-            <AppText variant="caption" style={{ color: d.text2, textAlign: align }} numberOfLines={1}>
-              {tr("lc2UnitOfNCampaign").replace("{n}", String(campaignLine(card)!.unit)).replace("{total}", String(campaignLine(card)!.total))}
-            </AppText>
-          ) : null}
-          {next ? (
-            <AppText variant="bodySmall" style={{ color: d.muted, textAlign: align }} numberOfLines={2}>
-              {tr(next)}
-            </AppText>
-          ) : null}
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{compactTitle(card, name, tr)}</AppText>
+          {next ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={2}>{splitLead(tr(next)).text}</AppText> : null}
         </View>
         {primary ? (
-          <View style={{ backgroundColor: d.tealTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
-            <AppText variant="caption" weight="semibold" style={{ color: d.teal }}>
-              {tr(actionLabelKey(primary))}
-            </AppText>
+          <View style={{ backgroundColor: d.teal, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, maxWidth: "45%" }}>
+            <AppText variant="caption" weight="bold" style={{ color: d.onTeal, textAlign: "center" }}>{tr(actionLabelKey(primary))}</AppText>
           </View>
         ) : (
           <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={18} tone="secondary" />
         )}
       </View>
+      {needsYou && look.stageIndex ? (
+        <View style={{ flexDirection: row, gap: 3 }}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < look.stageIndex! ? d.teal : i === look.stageIndex ? look.text : d.track }} />
+          ))}
+        </View>
+      ) : null}
     </Pressable>
   );
 }

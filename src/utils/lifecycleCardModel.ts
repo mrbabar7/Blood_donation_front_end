@@ -1,7 +1,7 @@
 // Display rules of the new Request Lifecycle card (boards 02, 07, 16; UI/UX G.5, K).
 // Pure: it turns the server's card view into what the card shows. The server decides
 // every state and every action (D-22); nothing here allows or refuses anything.
-import { dayMonth, formatLeft, pktClock, pktKey, pktLabel, type Lang } from "./lifecycleTime";
+import { dayMonth, formatLeft, pktClock, pktKey, pktLabel, shortDay, type Lang } from "./lifecycleTime";
 
 export { formatLeft };
 
@@ -54,7 +54,13 @@ export type LcCardView = {
   appointment?: LcCardAppointment | null;
   seeker: { id: string; name: string; phone: string };
   location: { province: string; city: string; addressLine: string };
-  donor: { id: string; name?: string; bloodType?: string; phone?: string };
+  donor: { id: string; name?: string; bloodType?: string; area?: string; phone?: string };
+  /** Declined: from when the seeker can ask this donor again (K.3). */
+  requestAgainAt?: string | null;
+  /** Completed: from when the donor can receive requests again (K.3). */
+  availableAgainAt?: string | null;
+  /** The seeker's rating of a completed donation; `stars` is null until given. */
+  rating?: { stars: number | null } | null;
 };
 
 export type LcCardAppointment = {
@@ -220,6 +226,74 @@ export function nextLineKey(card: LcCardView): string | null {
   return pair ? (card.role === "seeker" ? pair[0] : pair[1]) : null;
 }
 
+/** The card asks this user to do something now: the sentence is highlighted (board 02). */
+export const isYourMove = (card: LcCardView): boolean => {
+  const key = nextLineKey(card);
+  return !card.final && !!key && (key.startsWith("lc2Move") || key.startsWith("lc2Checkin"));
+};
+
+/** "Your move: confirm it." -> the bold lead and the rest. No lead: the whole text. */
+export function splitLead(text: string): { lead: string; text: string } {
+  const m = /^([^:.]{1,24}:)\s+(.+)$/s.exec(text);
+  return m ? { lead: m[1], text: m[2] } : { lead: "", text };
+}
+
+/** What a final card says instead of the general line, with the date it names (K.3). */
+export function finalNote(card: LcCardView, nowMs: number): { key: string; at: string } | null {
+  if (!card.final) return null;
+  if (card.requestAgainAt && Date.parse(card.requestAgainAt) > nowMs) return { key: "lc2RequestAgainAfter", at: card.requestAgainAt };
+  if (card.availableAgainAt && Date.parse(card.availableAgainAt) > nowMs) return { key: "lc2AvailableAgainFrom", at: card.availableAgainAt };
+  return null;
+}
+
+/** "Simple", "Streak · Unit 2 of 5", "Appointment · Wed 7 Jan · Unit 1 of 3" (G.5). */
+export function methodTag(card: LcCardView, t: (k: string) => string, l: Lang = "en"): string {
+  if (card.earlier) return t("lc2EarlierRequest");
+  const unit = campaignLine(card) ?? appointmentUnitLine(card);
+  return [
+    t(`lc2Method${camel(card.method || "simple")}`),
+    card.appointment ? shortDay(card.appointment.date, l) : "",
+    unit ? t("lc2UnitOfN").replace("{n}", String(unit.unit)).replace("{total}", String(unit.total)) : "",
+  ].filter(Boolean).join(" · ");
+}
+
+/** Compact title (boards 05, 10): "Bushra Khan needs A+ · Okara" for a donor, "Usman Javed · A+" for a seeker. */
+export function compactTitle(card: LcCardView, name: string, t: (k: string) => string): string {
+  const group = `\u200E${card.bloodGroup}\u200E`;
+  if (card.role === "seeker") return `${name} · ${group}`;
+  return [t("lc2NeedsGroup").replace("{name}", name).replace("{group}", group), card.location.city].filter(Boolean).join(" · ");
+}
+
+/**
+ * The one filled button. A reply to a failure report leads with Agree (K.1); Needs
+ * Attention statements, Release and actions that end something are never filled.
+ */
+function filledAction(card: LcCardView): string | null {
+  if (card.stage === "needs_attention") return null;
+  if (card.failure && !card.failure.byMe) return card.allowedActions.find((a) => a.enabled && ["donation_didnt_happen", "cant_proceed"].includes(a.action))?.action ?? null;
+  const main = primaryAction(card);
+  return main && main !== "release" && !isEndingAction(main) ? main : null;
+}
+
+/**
+ * The card's buttons in the order of the boards: the main action, then Chat while it is
+ * open, then the rest, with those that end something last. With no main action to take,
+ * Chat is the main one once the arrangement is confirmed (K.1).
+ */
+export function cardButtons(card: LcCardView, withChat: boolean): { action: string; enabled: boolean; kind: "primary" | "outline" | "ending" }[] {
+  const primary = filledAction(card);
+  const plain = card.stage === "needs_attention";
+  const own = card.allowedActions.map((a) => ({
+    action: a.action,
+    enabled: a.enabled,
+    kind: a.action === primary ? ("primary" as const) : isEndingAction(a.action) && !plain ? ("ending" as const) : ("outline" as const),
+  }));
+  const chat = withChat && card.chatState === "open" && !card.final
+    ? [{ action: "chat", enabled: true, kind: !primary && card.stage === "arrangement_confirmed" ? ("primary" as const) : ("outline" as const) }]
+    : [];
+  return [...own.filter((b) => b.kind === "primary"), ...chat, ...own.filter((b) => b.kind === "outline"), ...own.filter((b) => b.kind === "ending")];
+}
+
 /** Translation key for a server refusal code; "This request has changed." by default (K.4). */
 export function errorKey(code: string | undefined | null): string {
   const known = [
@@ -266,7 +340,6 @@ export function errorKey(code: string | undefined | null): string {
 export const VALIDITY_CHOICES: { key: string; hours: number | null; unlimited: boolean }[] = [
   { key: "24h", hours: 24, unlimited: false },
   ...[2, 3, 4, 5, 6, 7].map((d) => ({ key: `${d}d`, hours: d * 24, unlimited: false })),
-  { key: "unlimited", hours: null, unlimited: true },
 ];
 
 /** Actions confirmed before sending: everything that ends something, plus Release and Choose. */

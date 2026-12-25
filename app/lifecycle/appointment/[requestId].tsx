@@ -11,6 +11,7 @@ import ScreenLoader from "../../../src/components/ScreenLoader";
 import AppText from "../../../src/components/AppText";
 import AppButton from "../../../src/components/AppButton";
 import { BloodTag } from "../../../src/components/DesignKit";
+import { useNow } from "../../../src/hooks/useNow";
 import LifecycleCardRow from "../../../src/components/LifecycleCardRow";
 import LifecycleDonorPicker from "../../../src/components/LifecycleDonorPicker";
 import { useDesign } from "../../../src/theme/redesign";
@@ -24,15 +25,6 @@ import { unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
 import { lang, pktLabel, pktStart, shortDay } from "../../../src/utils/lifecycleTime";
 import LifecycleAppointmentCalendar from "../../../src/components/LifecycleAppointmentCalendar";
 import { timeline } from "../../../src/utils/lifecycleAppointmentModel";
-
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60 * 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 export default function AppointmentScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();

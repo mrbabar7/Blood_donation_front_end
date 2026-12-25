@@ -25,7 +25,7 @@ type Props = {
   city?: string;
   /** Donors never to show (e.g. the donor already chosen from a profile). */
   exclude?: string[];
-  onChange: (ids: string[]) => void;
+  onChange: (ids: string[], donors: LcSuggestedDonor[]) => void;
 };
 
 export default function LifecycleDonorPicker({ mode, count, requestId, bloodGroup, city, exclude = [], onChange }: Props) {
@@ -55,7 +55,7 @@ export default function LifecycleDonorPicker({ mode, count, requestId, bloodGrou
   useEffect(() => {
     if (count <= 0 || (!requestId && !bloodGroup)) {
       setList([]);
-      onChangeRef.current([]);
+      onChangeRef.current([], []);
       return;
     }
     let alive = true;
@@ -68,7 +68,7 @@ export default function LifecycleDonorPicker({ mode, count, requestId, bloodGrou
         const picks = data.donors.map((x) => ({ id: x._id, selected: mode === "multi" }));
         setList(picks);
         setNextSkip(data.nextSkip);
-        onChangeRef.current(picks.filter((p) => p.selected).map((p) => p.id));
+        onChangeRef.current(picks.filter((p) => p.selected).map((p) => p.id), data.donors.filter(() => mode === "multi"));
       })
       .catch(() => alive && setFailed(true))
       .finally(() => alive && setLoading(false));
@@ -77,10 +77,15 @@ export default function LifecycleDonorPicker({ mode, count, requestId, bloodGrou
     };
   }, [load, count, mode, requestId, bloodGroup]);
 
+  const send = (picks: Pick[], known: Record<string, LcSuggestedDonor>) => {
+    const ids = picks.filter((p) => p.selected).map((p) => p.id);
+    onChange(ids, ids.map((id) => known[id]).filter(Boolean));
+  };
+
   const toggle = (id: string) => {
     const next = list.map((p) => (mode === "single" ? { ...p, selected: p.id === id } : p.id === id ? { ...p, selected: !p.selected } : p));
     setList(next);
-    onChange(next.filter((p) => p.selected).map((p) => p.id));
+    send(next, donors);
   };
 
   const more = async () => {
@@ -89,11 +94,12 @@ export default function LifecycleDonorPicker({ mode, count, requestId, bloodGrou
     try {
       const need = list.filter((p) => !p.selected).length || 1;
       const data = await load(nextSkip, need);
-      setDonors((m) => ({ ...m, ...Object.fromEntries(data.donors.map((x) => [x._id, x])) }));
+      const known = { ...donors, ...Object.fromEntries(data.donors.map((x) => [x._id, x])) };
+      setDonors(known);
       const next = showMore(list, data.donors.map((x) => x._id));
       setList(next);
       setNextSkip(data.nextSkip);
-      onChange(next.filter((p) => p.selected).map((p) => p.id));
+      send(next, known);
     } catch {
       setFailed(true);
     } finally {

@@ -84,5 +84,5 @@ test("'Hide from My List' hides a finished request and never deletes one", () =>
   const api = read("src/api/requests.ts");
   assert.match(api, /\/v2\/cards\/\$\{cardId\}\/hide/);
   assert.doesNotMatch(api, /apiClient\.delete/);
-  assert.match(read("app/lifecycle/card/[cardId].tsx"), /card\?\.final && !card\.campaign/);
+  assert.match(read("src/components/LifecycleLiveCard.tsx"), /card\.final && !card\.campaign/);
 });
