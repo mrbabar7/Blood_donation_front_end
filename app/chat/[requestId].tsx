@@ -254,10 +254,6 @@ export default function Chat() {
   const otherUserIdRef = useRef<string | null>(null);
   const activeRequestIdRef = useRef<string>(requestId);
   const socketRef = useRef<typeof socket>(socket);
-  const [chatDeletedInfo, setChatDeletedInfo] = useState<{
-    reason: string;
-    at: string;
-  } | null>(null);
   const listRef = useRef<FlatList>(null);
   // Prevent onContentSizeChange from repeatedly calling scrollToEnd while
   // images/maps and other native children finish mounting.
@@ -451,12 +447,6 @@ export default function Chat() {
         if (typeof data.otherProfilePicture === "string")
           setOtherPhoto(data.otherProfilePicture);
         if (typeof data.otherIsOnline === "boolean") setPeerOnline(data.otherIsOnline);
-        if (data.chatDeletedAt) {
-          setChatDeletedInfo({
-            reason: data.chatDeletedReason,
-            at: data.chatDeletedAt,
-          });
-        }
         setRequestIds((data.requestIds ?? [requestId]).map(String));
         setActiveRequestId(String(data.activeRequestId ?? requestId));
         setReadOnly(data.readOnly === true);
@@ -1591,47 +1581,6 @@ export default function Chat() {
                 ]}
               >
                 {t("chatLoadingMessages")}
-              </Text>
-            </View>
-          ) : chatDeletedInfo ? (
-            <View
-              style={{
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingTop: 60,
-                paddingHorizontal: 24,
-              }}
-            >
-              <View
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 32,
-                  backgroundColor: theme.accent + "1A",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: 14,
-                }}
-              >
-                <Icon name="trash-outline" size="large" color={theme.accent} />
-              </View>
-              <Text
-                style={[
-                  typography.bodyBold,
-                  {
-                    color: theme.textPrimary,
-                    marginBottom: 4,
-                    textAlign: "center",
-                  },
-                ]}
-              >
-                {t("chatHistoryDeletedTitle")}
-              </Text>
-              <Text style={{ color: theme.textSecondary, textAlign: "center" }}>
-                {chatDeletedInfo.reason === "completed"
-                  ? t("chatHistoryDeletedCompletedDesc")
-                  : t("chatHistoryDeletedTimeoutDesc")}
               </Text>
             </View>
           ) : (

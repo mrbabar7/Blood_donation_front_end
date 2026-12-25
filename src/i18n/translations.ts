@@ -55,7 +55,7 @@ export const translations = {
     notifNewRequests: "New blood requests",
     notifNewRequestsDesc: "Direct requests sent to you",
     notifStatusChanges: "Status changes",
-    notifStatusChangesDesc: "Accepted, declined or completed",
+    notifStatusChangesDesc: "Accepted, confirmed, on hold, ended or completed",
     notifSecMessages: "Messages",
     notifChat: "Chat messages",
     notifChatDesc: "Push for every new message",
@@ -79,8 +79,7 @@ export const translations = {
     privDownloadDesc: "Emailed as a JSON archive",
     privLocationHistory: "Location history",
     privNotStored: "Not stored",
-    privNote:
-      "We never sell donor data. Contact details are shared only between two people who both accepted a request.",
+    privNote: "We never sell donor data. Phone numbers are shared only between the seeker and the donor, once their arrangement is confirmed.",
     privDeleteBody:
       "Removes everything permanently, including donation history.",
     privStartDeletion: "Start deletion",
@@ -96,20 +95,10 @@ export const translations = {
     pushBlockedBody:
       "Emergency alerts won't reach you while the app is closed.",
     enableInSettings: "Enable in settings",
-    deleteNotificationTitle: "Delete this notification?",
-    deleteWord: "Delete",
     activeRoleLabel: "Active role",
-    myDonorIdentity: "My donor identity",
-    communityNetwork: "Community & network",
-    accountGroupLabel: "Account",
-    supportLegalGroup: "Support & legal",
     editDonorProfile: "Edit donor profile",
     savedCountTemplate: "{n} saved",
-    helpCentreRow: "Help centre",
     aboutRow: "About, contact, team & legal",
-    languageEnglishValue: "English",
-    reqNeededAt: "Needed at",
-    reqEarlier: "Earlier",
     reqDeclined: "Declined",
     reqWaitingPill: "Waiting",
     reqRequiredWord: "Required",
@@ -123,10 +112,7 @@ export const translations = {
     blockUserBody:
       "They won't be able to find you, send you requests or message you. You can unblock them anytime in Privacy & data.",
     blockWord: "Block",
-    userBlockedToast: "User blocked",
     todayWord: "Today",
-    reqNoDonorsNow:
-      "No matching donors are available right now. Try widening your search, or check back soon.",
     reqReservationsTitle: "Blood bank reservations",
     reqReservationMeta: "{group} reservation · requested {ago}",
     reqReservationConfirmed: "Confirmed",
@@ -144,9 +130,7 @@ export const translations = {
     reqResCall: "Call",
     reqResDirections: "Directions",
     reqResFindOther: "Find another blood bank",
-    resNeededBy: "Needed by (optional)",
     resNote: "Hospital or note for the blood bank (optional)",
-    reservationCancelledToast: "Reservation cancelled",
     contactMessageSent: "Message sent",
     contactReferenceLine: "Reference #{ref} · reply within 1 working day",
     contactNewMessage: "New message",
@@ -170,12 +154,6 @@ export const translations = {
     reserveSentTitle: "Reservation sent",
     reserveSentBody: "{bank} will confirm shortly.",
     reservationsTitle: "Reservations",
-    reservationsEmpty: "No reservations yet.",
-    reservationsIncomingNote:
-      "Requests from people asking you to hold blood. Confirm only what you can keep in stock.",
-    reservationConfirm: "Confirm",
-    reservationDecline: "Decline",
-    reservationUnitsTemplate: "{n} unit(s) · {group}",
     regUnder2Min: "Under 2 minutes · 1 of 2",
     regAboutYou: "About you",
     regAgeHint: "18–65 can donate",
@@ -225,13 +203,11 @@ export const translations = {
     permPhotosWhy:
       "Pick pictures to send in chat or use as your profile photo, and save received photos.",
     permPhotosLimited: "You can't attach or save pictures.",
-    secureSessionCheck: "Secure session check",
     onboarding2Title: "Every drop finds the\nright person, faster",
     onboarding2Body:
       "AI-ranked matching by distance, eligibility and reliability — not just a static list of names.",
     onboarding3Title: "Verified,\nprivacy-first, always",
-    onboarding3Body:
-      "Every donor is ID-verified. Contact details stay hidden until a request is mutually accepted.",
+    onboarding3Body: "Every donor is ID-verified. Phone numbers stay hidden until an arrangement is confirmed.",
     next: "Next",
     continueLabel: "Continue",
     skip: "Skip",
@@ -240,10 +216,10 @@ export const translations = {
     guestHowSub: "Two simple paths. Pick the one you need today.",
     guestStep1Title: "Search verified donors nearby",
     guestStep1Desc: "Pick the blood group and see who is close to you.",
-    guestStep2Title: "Notify them one by one",
-    guestStep2Desc: "Tap Notify on a donor and wait for a reply.",
+    guestStep2Title: "Send a request",
+    guestStep2Desc: "Ask one donor or several, and see each reply live.",
     guestStep3Title: "Chat once they accept",
-    guestStep3Desc: "Real-time chat & requests once matched.",
+    guestStep3Desc: "Agree the time and place, then confirm the arrangement.",
     guestDStep1Title: "Join in four minutes",
     guestDStep1Desc: "A verified profile, free for individuals, forever.",
     guestDStep2Title: "Quick eligibility check",
@@ -259,14 +235,10 @@ export const translations = {
     logIn: "Log in",
     donor: "Donor",
     seeker: "Seeker",
-    becomeADonor: "Become a donor",
-    saveUpTo3Lives: "Save up to 3 lives per donation",
-    signUpFree: "Sign up free",
     tabHome: "Home",
     tabCalls: "Calls",
     tabRequests: "Requests",
     tabChats: "Chats",
-    tabAlerts: "Alerts",
     tabProfile: "Profile",
     welcomeBack: "Welcome back",
     signInToContinue: "Sign in to manage your requests and donations.",
@@ -280,9 +252,6 @@ export const translations = {
     email: "Email",
     password: "Password",
     signIn: "Sign In",
-    createAccount: "Create Account",
-    newHere: "New here?",
-    alreadyHaveAccount: "Already have an account?",
     save: "Save",
     cancel: "Cancel",
     delete: "Delete",
@@ -290,15 +259,10 @@ export const translations = {
 
     // Seeker dashboard / donor search results — added so language switching
     // updates this screen live instead of staying stuck in English.
-    emergencyDashboard: "EMERGENCY DASHBOARD",
-    findBloodFast: "Find blood, fast",
-    activeRequests: "Active requests",
     fulfilledLabel: "Fulfilled",
     donorsShown: "Donors shown",
     donorsShownPickGroup: "Select a blood group to see nearby donors",
-    reachEveryDonor: "Reach every verified nearby donor in seconds.",
     directoriesLabel: "Other Services",
-    filtersLabel: "Filters",
     guidedSearchLabel: "Guided search",
     donorTypeVoluntary: "Voluntary",
     donorTypeCompensation: "With Compensation / Travel Allowance",
@@ -322,20 +286,12 @@ export const translations = {
     locationOffBody:
       "We use your live location to show donors actually near you. Since location access is off, pick a blood group or set a filter manually to search.",
     setFiltersManually: "Set filters manually",
-    usingLiveLocationNote: "Showing donors near your current location",
 
     // Filter sheet
-    resetLabel: "Reset",
     bloodGroupLabel: "BLOOD GROUP",
-    availabilityLabel: "AVAILABILITY",
-    availableNow: "Available now",
-    anyTime: "Any time",
-    distanceLabel: "DISTANCE",
-    upTo: "UP TO",
     km: "KM",
     gettingLocation: "Getting your location…",
     enableDistanceFiltering: "📍 Enable distance filtering",
-    turnOffDistance: "Turn off distance filtering",
     showLabel: "Show",
     donorWord: "donor",
     donorsWord: "donors",
@@ -358,12 +314,6 @@ export const translations = {
     gsSelectProvinceFirst: "Select a province first",
     gsShowDonorsIn: "Show Nearby {group} Donors in {city}",
     gsSearchFailedTitle: "Search failed",
-    quickOption: "QUICK OPTION",
-    useMyLiveLocation: "📍 Use my live location (30km)",
-    provinceStep: "1 · PROVINCE",
-    cityStep: "2 · CITY",
-    bloodGroupStep: "3 · BLOOD GROUP",
-    showNearby: "Show nearby",
     pickBloodGroupTitle: "Pick a blood group first",
     pickBloodGroupBody:
       "Choose which blood group you need, then search nearby.",
@@ -378,8 +328,6 @@ export const translations = {
 
     // Requests tab (seeker + donor)
     myRequests: "My Requests",
-    cancelThisRequestBody:
-      "Donors who haven't responded yet will be pulled back.",
     couldntCancel: "Couldn't cancel",
     pleaseTryAgain: "Please try again.",
     cancelledStatus: "Cancelled",
@@ -409,17 +357,13 @@ export const translations = {
 
     // Donor dashboard
     becomeDonorTitle: "Become a Donor",
-    completeDonorProfileDesc:
-      "Complete your donor profile (blood group, city, contact) to start receiving nearby requests.",
     registerAsDonor: "Register as a donor",
-    goodToSeeYou: "Good to see you",
     donorModeLabel: "DONOR MODE",
     seekerModeLabel: "SEEKER MODE",
     navigateSectionLabel: "NAVIGATE",
     manageSectionLabel: "MANAGE",
     preferencesSectionLabel: "PREFERENCES",
     donorFallbackName: "Donor",
-    yourBloodType: "Your blood type",
     eligibleToDonate: "Eligible to donate",
     notEligibleYet: "Not eligible yet",
     lastDonationOn: "Last donation",
@@ -428,17 +372,11 @@ export const translations = {
     communitySectionLabel: "COMMUNITY & NETWORK",
     accountSectionLabel: "ACCOUNT",
     supportLegalSectionLabel: "SUPPORT & LEGAL",
-    donorCardLabel: "Donor Card",
     declineLabel: "Decline",
     errorTitle: "Error",
     quickActionsTitle: "Quick Actions",
-    directoriesDesc: "Browse listings",
-    donorCardDesc: "Your digital ID",
-    newRequestBadge: "New",
 
     // Directories list + org type labels
-    directoriesTagline:
-      "Verified blood banks, hospitals and ambulance services — one tap away.",
     orgTypeBloodbanks: "Blood Banks",
     orgTypeHospitals: "Hospitals",
     orgTypeAmbulances: "Ambulances",
@@ -447,16 +385,12 @@ export const translations = {
     orgDescHospitals:
       "Emergency contacts and locations for verified hospitals nearby.",
     orgDescAmbulances: "Book or live-track a verified ambulance in your area.",
-    registerYourOrgDesc:
-      "Hospitals, ambulance services and blood banks can list themselves here.",
-    manageMyListings: "Manage my listings",
 
     // Role select
     whatBringsYouHere: "What brings you here?",
     switchRolesAnytime:
       "Pick the path you need today. You can switch roles anytime from your profile.",
-    roleContactNote:
-      "Your contact details stay hidden until both sides accept a request.",
+    roleContactNote: "Phone numbers stay hidden until the arrangement is confirmed.",
     continueAsDonor: "Continue as donor",
     continueAsSeeker: "Continue as seeker",
     roleSameAccount: "Both roles use the same account.",
@@ -464,13 +398,10 @@ export const translations = {
     wantToDonateDesc:
       "Register as a donor and get matched to nearby patients who need your blood group.",
     needBlood: "I need blood",
-    needBloodDesc: "Search verified donors nearby and notify them one by one.",
+    needBloodDesc: "Search verified donors nearby and send them a blood request.",
 
     // OTP screen
-    verifyItsYou: "Verify it's you",
-    enterCodeTemplate: "Enter the {n}-digit code we sent to {email}",
     enterFullCode: "Enter the full code",
-    resendCodeInTemplate: "Resend code in 00:{ss}",
     resendCode: "Resend code",
     verifyAndContinue: "Verify and continue",
     verificationFailed: "Verification failed",
@@ -482,15 +413,9 @@ export const translations = {
     hidePassword: "Hide password",
     showPassword: "Show password",
     forgotPasswordTitle: "Forgot your password?",
-    forgotPasswordSubtitle: "Enter your email and we'll send you a reset code.",
     enterEmailBody: "Please enter your email address.",
-    sendResetCode: "Send reset code",
     couldntSendResetCode: "Couldn't send code",
     backToLogin: "Back to login",
-    resetPasswordTitle: "Reset your password",
-    resetPasswordSubtitleTemplate:
-      "Enter the {n}-digit code sent to {email} and choose a new password.",
-    resetPasswordButton: "Reset password",
     passwordTooShortBody: "Password must be at least 6 characters.",
     couldntResetPassword: "Couldn't reset password",
     passwordResetSuccessTitle: "Password updated",
@@ -504,50 +429,25 @@ export const translations = {
     yourNameFirstTime: "Your name (only needed the first time)",
     sendCode: "Send code",
     couldntSendCode: "Couldn't send code",
-    enterTheCode: "Enter the code",
-    sentToTemplate: "Sent to {phone}",
     wrongNumberGoBack: "Wrong number? Go back",
 
     // Contact us
     contactUsTitle: "Contact Us",
-    emergencyCallHelplineNote:
-      "For medical emergencies, please call the helpline directly instead of messaging.",
     callHelpline: "📞 Call our 24/7 helpline",
-    emailSupport: "✉️ Email support",
-    sendMessageLabel: "SEND A MESSAGE",
     yourNameLabel: "Your name",
-    yourEmailLabel: "Your email",
-    subjectLabel: "Subject",
-    howCanWeHelp: "How can we help?",
-    sendMessageBtn: "Send message",
     missingInfoTitle: "Missing info",
     fillEveryField: "Please fill in every field.",
-    weUsuallyRespond: "We usually respond within an hour.",
     couldntSend: "Couldn't send",
 
     // About Us
     aboutUsTitle: "About Us",
-    ourMission: "Our mission",
-    aboutMissionFallback:
-      "{app} exists so that no one has to search social media in a panic for a blood donor ever again. We connect donors, seekers, hospitals, blood banks and ambulance services on one trusted, real-time platform.",
     verifiedDonors: "Verified donors",
     partnerFacilities: "Partner facilities",
-    requestsFulfilled: "Requests fulfilled",
-    ourStory: "OUR STORY",
-    ourStoryBodyTemplate:
-      "{app} started small — matching donors to requests by hand — and grew into a platform built by people who understand what it feels like to wait by a hospital bed for the right blood group to arrive.",
-    whatWeStandFor: "WHAT WE STAND FOR",
-    standFor1:
-      "Every donor & facility is reviewed before they appear in search",
-    standFor2: "Free for individuals, forever",
-    standFor3:
-      "Contact details stay private until a request is mutually accepted",
 
     // Our Team
     ourTeamTitle: "Our Team",
     teamTagline:
       "A small, dedicated team of engineers, clinicians and community organizers.",
-    setsProductDirection: "Sets product direction",
     headOfEngineering: "Head of Engineering",
     teamLeadershipTitle: "Leadership Team",
     teamSupportTitle: "Support Team",
@@ -560,46 +460,21 @@ export const translations = {
     teamRoleDigitalMarketingLead: "Digital Marketing Lead",
     teamRoleSupportManager: "Customer Support Manager",
     teamRoleSupportSpecialist: "Customer Support Specialist",
-    hiringNote:
-      "💼 We're hiring across engineering, operations and community partnerships.",
 
     // Legal pages (chrome only — clause bodies need lawyer review before
     // translation, so the bundled fallback legal text stays English until an
     // admin publishes reviewed contentEn/contentUr via the CMS).
     termsTitle: "Terms & Conditions",
     privacyTitle: "Privacy Policy",
-    legalPlaceholderNote:
-      "Placeholder — have this reviewed by a lawyer, then publish the real text in the admin dashboard's Content (CMS) screen to replace this.",
 
     // Help Center
-    helpCenterTitle: "Help Center",
-    searchForHelp: "Search for help…",
-    frequentlyAsked: "FREQUENTLY ASKED",
-    chatWithSupportTeam: "Chat with our support team",
-    realtimeSupportDesc: "Real-time — your message reaches our admin inbox",
     chatWithSupport: "Chat with Support",
     sendMsgSupportReply: "Send a message and our team will reply here.",
     describeYourIssue: "Describe your issue…",
     messageNotSent: "Message not sent",
-    faq1Q: "Who can donate blood?",
-    faq1A:
-      "Most healthy adults aged 18-65, weighing at least 50kg, can donate every 3 months. A quick eligibility check happens during donor registration.",
-    faq2Q: "What should I eat before donating?",
-    faq2A:
-      "Eat a normal meal and drink plenty of water in the hours before donating. Avoid donating on an empty stomach.",
-    faq3Q: "How often can I donate?",
-    faq3A: "Whole blood donation is generally safe every 12 weeks (3 months).",
-    faq4Q: "Is donating blood painful?",
-    faq4A:
-      "You'll feel a brief pinch when the needle is inserted, similar to a routine blood test. The donation itself typically takes 8-10 minutes.",
 
     // Privacy & Data
     privacyAndData: "Privacy & data",
-    appearInPublicSearch: "Appear in public donor search",
-    appearInPublicSearchDesc:
-      "Turn this off to hide your profile from seeker searches. You can still be reached via requests you've already accepted.",
-    requestCopyOfData: "Request a copy of your data",
-    emailExportDesc: "We'll email you an export within 5 business days.",
     readPrivacyPolicy: "Read our Privacy Policy",
     deleteMyAccount: "Delete my account",
     requestYourDataTitle: "Request your data",
@@ -607,14 +482,12 @@ export const translations = {
       "This sends a request to our team via Contact Us — we'll email you a copy of your data within 5 business days.",
     goToContactUs: "Go to Contact Us",
     deleteYourAccountTitle: "Delete your account",
-    deleteYourAccountBody:
-      "This permanently deletes your account and donor profile. This can't be undone.",
     deleteAccountInfoIntro: "This will immediately and permanently:",
     deleteAccountBulletAccount:
       "Delete your account and sign you out everywhere",
     deleteAccountBulletDonorProfile:
       "Delete your donor profile and remove you from public search",
-    deleteAccountBulletRequests: "Remove your pending and past blood requests",
+    deleteAccountBulletRequests: "End your open blood requests as Account Closed. The other people are told",
     deleteAccountBulletIrreversible: "This action cannot be undone",
     deleteAccountTypeToConfirm: 'Type "{phrase}" below to confirm',
     couldntSave: "Couldn't save",
@@ -623,44 +496,26 @@ export const translations = {
     // Notification Preferences
     notificationPreferencesTitle: "Notification preferences",
     pushNotifications: "Push notifications",
-    pushNotificationsDesc:
-      "Get notified when a nearby request matches your blood type, or when someone responds to your request.",
+    pushNotificationsDesc: "Get notified when you receive a request, or when one of your requests changes.",
 
     // Donor Card
     registerDonorFirst:
       "Register as a donor first to get your digital donor card.",
     digitalDonorCard: "Digital Donor Card",
-    showQrAtBank:
-      "Show this card's QR at any partner blood bank for instant, paperless check-in.",
     donorPillLabel: "DONOR",
-    donationsMetaTemplate: "{n} donations · {district}",
-    appDonorSuffixTemplate: "{app} donor",
     preparingLabel: "Preparing…",
     shareCard: "Share card",
     sharingUnavailableTitle: "Sharing unavailable",
     sharingUnavailableBody:
       "This device can't share files directly — try taking a screenshot instead.",
     couldntShareCard: "Couldn't share card",
-    partnerScanQrDesc:
-      "Partner facilities scan this QR to instantly pull up your verified donor profile — no paper card or manual ID lookup needed.",
 
     // Heroes
-    livesSupportedTemplate: "{n} lives supported by our community",
-    livesLabel: "lives",
 
     // My Directories (org listings management)
-    noOrgsRegisteredYet: "You haven't registered any organizations yet.",
-    registerAnOrg: "+ Register an organization",
-    verifiedLabel: "✓ Verified",
-    pendingVerification: "Pending verification",
 
     // Reviews
-    whatPeopleAreSaying: "What People Are Saying",
-    ratingFromCountTemplate: "{avg} ★ from {count} donors & seekers",
-    beFirstToReview: "Be the first to leave a review",
     writeAReview: "Write a review",
-    yourRating: "Your rating",
-    yourReview: "Your review",
     submitReview: "Submit review",
     addCommentFirst: "Add a comment first",
     popupDontShowAgain: "Don't show this again",
@@ -688,7 +543,6 @@ export const translations = {
 
     // Post Request
     unitsNeeded: "UNITS NEEDED",
-    within24hLabel: "Within 24h",
     fullNameLabel: "Full name",
     provinceLabel: "Province",
     cityLabel: "City",
@@ -705,10 +559,8 @@ export const translations = {
     // Chat screen
     chatWithYourMatch: "Chat with your match",
     chatUnavailable: "Chat unavailable",
-    liveLocationShared: "📍 Live location shared",
     typeAMessage: "Type a message…",
     chatReadOnlyNotice: "This conversation has ended. You can read it, but new messages and calls are closed.",
-    realtimeReconnecting: "Reconnecting to live Chat and Calls…",
     chatTypingLabel: "typing…",
     chatLoadingChats: "Loading your chats…",
     chatLoadingMessages: "Loading messages…",
@@ -718,7 +570,6 @@ export const translations = {
     listLoadMoreFailed: "Couldn't load more. Tap to retry",
     callsEndOfList: "That's all your calls",
     notificationsEndOfList: "That's all your notifications",
-    chatSendingLabel: "Sending…",
     chatFailedToSend: "Not sent · Tap to retry",
     chatRetryLabel: "Retry",
     chatBackLabel: "Back",
@@ -749,12 +600,9 @@ export const translations = {
     onlineNowLabel: "● Online now",
     offlineLabel: "Offline",
     bloodGroupLabel2: "Blood group",
-    livesSavedLabel: "Lives saved",
     availableLabelWord: "Available",
     yesLabel: "Yes",
     contactLabel: "Contact",
-    yourPhoneLabel: "Your phone",
-    sendRequestBtn: "Send request",
     restingProfileTitle: "Taking a well-earned rest",
     restingProfileIntro:
       "{name} donated recently and is recovering. Donors rest between donations to stay healthy, so they'll be ready to help again soon.",
@@ -803,8 +651,6 @@ export const translations = {
     donatedToTemplate: "Donated to a seeker in {city}",
     donatedToAnon: "Donated to a seeker",
     sendBloodRequestBtn: "Send blood request",
-    fillLocationPhoneDesc:
-      "Please fill in your location and phone so this donor can reach you.",
     donorNotFoundLabel: "Donor not found.",
 
     // Profile screen
@@ -821,16 +667,12 @@ export const translations = {
     districtCityLabel: "District / city",
     locationCapturedTapRefresh: "📍 Location captured — tap to refresh",
     useMyCurrentLocationRecommended: "📍 Use my current location (recommended)",
-    liveLocationRecommendedDesc:
-      "We recommend using your live location every time you register — it's the fastest way to register and helps nearby seekers find you accurately. We'll fill in your province and city for you.",
     areaAutoFilledFromLocation:
       "📍 Location captured — province & city auto-filled below. You can adjust them if needed.",
     couldntDetectAreaTitle: "Couldn't match your area",
     couldntDetectAreaBody:
       "We got your location, but couldn't match it to a listed province and city. Please select them manually below.",
     orDividerLabel: "or select manually",
-    contactHiddenUntilAccepted:
-      "Your contact details stay hidden until you accept a specific request. Sharing your location lets nearby seekers find you by real distance, not just city name.",
     saveAndContinue: "Save & Continue",
     missingNameTitle: "Missing name",
     fillFullName: "Please enter your full name.",
@@ -868,7 +710,6 @@ export const translations = {
     heroShare: "Share",
     reviewsRatings: "Reviews & Ratings",
     accountSettingsMenu: "Account settings",
-    editProfileMenu: "Edit profile",
     notificationPrefsMenu: "Notification preferences",
     languageMenuPrefix: "Language",
     privacyDataMenu: "Privacy & data",
@@ -879,11 +720,8 @@ export const translations = {
 
     // Account Settings
     accountSettingsTitle: "Account settings",
-    personalInfoSection: "Personal information",
     couldntLoadProfile: "Couldn't load profile",
     emailSection: "Email address",
-    currentEmailLabel: "Current email",
-    newEmailLabel: "New email address",
     sendVerificationCode: "Send verification code",
     verificationCodeLabel: "Verification code",
     verifyAndUpdateEmail: "Verify & update email",
@@ -929,7 +767,6 @@ export const translations = {
     dangerZoneSection: "Danger zone",
 
     // Edit Profile
-    editProfileTitle: "Edit Profile",
     savedTitle: "Saved",
     profileUpdatedBody: "Your profile has been updated.",
     saveChanges: "Save changes",
@@ -950,7 +787,6 @@ export const translations = {
     verifiedBadge: "VERIFIED",
     callAction: "Call",
     directionsAction: "Directions",
-    manageStockAction: "Manage stock",
     searchPlaceholderTemplate: "Search {type}…",
     noEntriesYet: "No entries yet. Be the first to register one.",
     couldntLoadDirectory: "Couldn't load this directory",
@@ -972,36 +808,16 @@ export const translations = {
       "We couldn't open that request right now. Here are your requests instead.",
 
     // Track ambulance
-    trackAmbulanceTemplate: "Track {name}",
-    ambulanceFallbackName: "Ambulance",
 
     // Manage ambulance
-    broadcastPositionDesc:
-      "Broadcast this ambulance's real position while on a dispatch — anyone with the tracking link sees it update live.",
-    broadcastPermissionDesc:
-      "Location access is needed to broadcast your position.",
-    couldntStartSharing: "Couldn't start sharing",
-    couldntUpdateStatus: "Couldn't update status",
 
     // Manage stock
-    liveBloodStockTitle: "Live Blood Stock",
-    stockLevelDesc:
-      "Set today's stock level per blood group — seekers see this update instantly.",
-    lowGroupsLabel: "Low groups",
-    groupsStockedLabel: "Groups stocked",
-    totalGroupsLabel: "Total groups",
-    discardLabel: "Discard",
     levelHigh: "High",
     levelMedium: "Medium",
     levelLow: "Low",
-    levelNone: "None",
-    stockUpdatedBody:
-      "Live stock levels updated — seekers will see this immediately.",
-    saveStockLevels: "Save stock levels",
 
     // Request actions (rating / confirmation dialogs)
     cancelLabel: "Cancel",
-    markedCompleteStaySafe: "Marked complete. Stay safe!",
 
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "OK",
@@ -1249,6 +1065,10 @@ export const translations = {
     lc2WaitDonorChooses: "Waiting: the donor chooses you to start the arrangement.",
     lc2MoveAcceptedDecision: "Your move: keep this donor or end the request with them.",
     lc2NextFindAnother: "Next: you can find another donor.",
+    lc2FiltersNote: "Filters only narrow the list. Donors who are committed, have Availability off or are restricted are never listed, whatever you choose.",
+    lc2PhoneHiddenTitle: "Phone number hidden",
+    lc2PhoneHiddenBody: "It is shared with you when you confirm an arrangement with this donor.",
+    availAlertAppOnly: "This is about the app only. It is not medical clearance; the blood bank decides who can donate.",
     lc2EndDeclined: "{name} couldn't help this time.",
     lc2EndYouDeclined: "You let {name} know you can't help this time. Nothing else is needed.",
     lc2EndWithdrawn: "{name} can no longer help with this request.",
@@ -1325,9 +1145,7 @@ export const translations = {
     lc2WhatNext3: "Phone numbers are shared once you confirm the arrangement.",
     lc2Send: "Send request",
     lc2Sending: "Sending…",
-    lc2Sent: "Request sent",
     lc2RequestCard: "Request",
-    lc2Refresh: "Refresh",
     lc2Paused: "Paused · {time} kept",
     lc2HeldDonorBusySeeker: "The donor is committed to another request. You can end this one and find another donor.",
     lc2HeldDonorBusyDonor: "You're committed to another request. Release this one, or it resumes if that commitment ends.",
@@ -1473,7 +1291,6 @@ export const translations = {
     lc2ErrDonorRequired: "Choose at least one donor.",
     lc2ErrMaxUnits: "A campaign can have at most 20 Units.",
     lc2UnitOfN: "Unit {n} of {total}",
-    lc2UnitOfNCampaign: "Unit {n} of {total} · Campaign",
     lc2LabelFrozenCampaign: "Frozen: campaign decision pending",
     lc2WhyAcceptFrozen: "Accept returns if the seeker extends the campaign.",
     lc2WhyKeepFrozen: "Keep returns if the campaign is extended.",
@@ -1650,11 +1467,6 @@ export const translations = {
     lc2WhyStatementGiven: "Your statement was sent and can't be edited.",
 
     // Audit fixes: engine state (About, Requests), campaign rows, calendar, alerts
-    chatHistoryDeletedTitle: "Chat history deleted",
-    chatHistoryDeletedCompletedDesc:
-      "This donation was completed successfully, so its chat history has been deleted to keep things tidy.",
-    chatHistoryDeletedTimeoutDesc:
-      "This chat wasn't confirmed as completed within 3 days, so its history has been automatically deleted.",
     lc2HideFromList: "Hide from My List",
     lc2HideFromListBody: "It leaves your list only. The request and its history are kept, and the other person still sees it.",
     lc2ServerStatusLabel: "Connection",
@@ -1708,7 +1520,6 @@ export const translations = {
     donorsLoadErrorTitle: "Couldn't load donors",
     donorsLoadErrorBody: "Check your connection and try again.",
     loadMoreDonorsFailed: "Couldn't load more donors",
-    reqShowMore: "Show more",
     allDonorsLoaded: "You've seen all matching donors",
     locationUnavailableTitle: "Couldn't get your location",
     locationUnavailableBody:
@@ -1735,16 +1546,8 @@ export const translations = {
     yourMatch: "Your match",
 
     // Register Organization
-    registerOrgPageTitle: "Register Your Organization",
-    orgStepTemplate: "Step {n} of {total}",
-    orgStepTypeDesc: "Pick the category that best describes your organization.",
-    orgMissingInfoDesc:
-      "Please fill in name, type, WhatsApp, category and address.",
-    fixServiceHoursTitle: "Fix service hours",
     submittedTitle: "Submitted",
-    organizationTypeLabel: "ORGANIZATION TYPE",
     liveLocationLabel: "LIVE LOCATION",
-    captureLiveLocation: "📍 Capture my live location",
     recaptureLocation: "Recapture",
     // Directories inner screens (My Listings / Register an Organization)
     useMyLocation: "Use my location",
@@ -1766,7 +1569,6 @@ export const translations = {
 
     // Incoming call (SocketContext)
     incomingCallTitle: "Incoming call",
-    isCallingYouTemplate: "{name} is calling you.",
     pushChannelNameTemplate: "{app} Alerts",
     themeLabel: "Theme",
 
@@ -1860,7 +1662,6 @@ export const translations = {
     clearCallHistoryBody:
       "All calls will be removed from your history. The other person's history isn't affected.",
     clearCallHistoryFailed: "Couldn't clear your call history",
-    callRowActionsHint: "Tap for details, long-press for options",
 
     // Login screen
     createYourAccount: "Create your account",
@@ -1875,7 +1676,6 @@ export const translations = {
     somethingWentWrongTryAgain: "Something went wrong. Please try again.",
 
     // Guest home
-    searchByGroupLabel: "Search by blood group",
     iAmA: "I am a…",
     donorTileDesc: "Give blood",
     seekerTileDesc: "Find blood",
@@ -1889,7 +1689,6 @@ export const translations = {
     partnerWithUs: "Partner with us",
     providersWelcome: "Hospitals, blood banks & ambulance services welcome",
     aboutTheApp: "About the app",
-    anonymousSeekerFallback: "A seeker",
 
     // Guest home — trust stats row + "Become a donor" feature card
     activeDonorsStat: "Active donors",
@@ -1904,10 +1703,9 @@ export const translations = {
 
     // Address management (Seeker Home "Add address" + /manage-addresses)
     addAddressAction: "Add address",
-    addAddressPromptTitle: "Add your address to notify donors",
+    addAddressPromptTitle: "Add your address to send requests",
     addAddressPromptBody:
       "You'll need a saved address before you can send a direct request to a donor.",
-    manageLabel: "Manage",
     manageAddressesLabel: "Manage addresses",
     myAddressesTitle: "My Addresses",
     addAddressTitle: "Add Address",
@@ -1928,7 +1726,6 @@ export const translations = {
     noAddressesYetSub: "Add one so donors know where to meet you.",
     addressNamePlaceholder: "e.g. Ahmed Khan",
     addressLinePlaceholder: "House / street / area",
-    changeAddressAction: "Change address",
     savedAddressesLabel: "Saved addresses",
     changePhotoLabel: "Change photo",
     dhClearedSince: "Last donation {last} · cleared since {since}",
@@ -1951,9 +1748,7 @@ export const translations = {
     dhFaqEligibleA:
       "Most healthy adults aged 18–65 weighing over 50 kg can donate every 90 days. We check this with you at registration.",
     dhFaqNumberQ: "Who can see my number?",
-    dhFaqNumberA:
-      "Only the person whose request you accept. Nobody else, ever, until you say yes.",
-    dhPhoneHidden: "Your phone number stays hidden until you accept a request.",
+    dhFaqNumberA: "Only the seeker you choose, and only once that seeker confirms the arrangement with you.",
     coachStep: "Step {current} of {total}",
     coachBack: "Back",
     coachHomeStartTitle: "Start a blood request",
@@ -2043,13 +1838,11 @@ export const translations = {
     shUseLiveLocation: "Use My Current Location",
     shSelectManually: "Select Manually",
     shLiveNearbyTitle: "{group} Donors Nearby in {city}",
-    shManualNearbyTitle: "{group} Donors in {province}, {city}",
     yourCurrentArea: "your area",
     shSearchDonors: "Search donors",
     shDonorsNearby: "donors nearby",
     shFound: "found",
     shSelected: "SELECTED",
-    viewProfileLabel: "View profile",
     modeSeekerSwitch: "Seeker mode",
     modeDonorSwitch: "Donor mode",
     donorPillLabel: "DONOR",
@@ -2059,7 +1852,6 @@ export const translations = {
     shRequestSent: "Request sent",
     notifiedLabel: "Notified",
     donorProfileTitle: "Donor profile",
-    useLiveLocationAction: "Use my live location (12 km)",
     shFilterCount: "Filter",
     fsTitle: "Filter donors",
     fsResetAll: "Reset all",
@@ -2111,9 +1903,7 @@ export const translations = {
     dtListedOpen: "{n} listed · {m} open now",
     dtOpenNow: "Open now",
     dtVerified: "Verified",
-    dtHasOPlus: "Has O+",
     dtAnyGroup: "Any blood group",
-    dtGroupAvailable: "{group} available",
     dtOtherBranches: "Other branches",
     dtManageInventory: "Manage inventory",
     dtNoGroupMatch: "No verified blood bank shows {group} in stock right now. Try another group, or call a blood bank to ask.",
@@ -2143,7 +1933,7 @@ export const translations = {
     abIdVerifiedSub:
       "Facilities are checked against their licence before listing.",
     abPrivate: "Contact details stay private",
-    abPrivateSub: "Numbers are exchanged only after both sides accept.",
+    abPrivateSub: "Numbers are shared only once the arrangement is confirmed.",
     abNeverSold: "Blood is never sold here",
     abNeverSoldSub: "We don't charge donors or patients, ever.",
     abLinkContact: "Contact us",
@@ -2160,11 +1950,11 @@ export const translations = {
     hcQ2: "How often can I donate?",
     hcA2: "Whole blood donation is generally safe every 12 weeks (3 months). The app shows when you're eligible again on your home screen.",
     hcQ3: "Why can't I see a donor's phone number?",
-    hcA3: "Phone numbers stay hidden until a donor accepts your request, so donors are never contacted by strangers. Once they accept, chat opens and your contact details are shared.",
+    hcA3: "Phone numbers stay hidden until the arrangement is confirmed, so donors are never contacted by strangers. Chat opens as soon as the donor accepts your request.",
     hcQ4: "How do blood requests work?",
-    hcA4: "Find donors near you (within 12 km) and notify them one by one. A donor has 12 hours to answer; after that the request expires and you can notify them again. Once a donor accepts you can message them, lock them for your donation, or release them.",
+    hcA4: "Send a Simple Request for one unit, a Streak Request for 2 to 20 units, or an Appointment Request for a set date. The donor accepts, then chooses you, and you confirm the arrangement. Each request shows its one deadline and what to do next. Open How requests work for the full steps.",
     hcQ5: "Nobody responded — what now?",
-    hcA5: "Widen the distance in a new search, notify donors directly, or call the hospital's emergency desk. You can also contact blood banks from Directories.",
+    hcA5: "Add another donor to the same request, or widen the distance in a new search. You can also contact blood banks and hospitals from Directories.",
     hcQ6: "How do I delete my account?",
     hcA6: "Go to Profile, then Account settings, then Delete my account. This permanently removes your profile, requests and chats.",
     hcQ7: "Switching between donor and seeker",
@@ -2274,7 +2064,7 @@ export const translations = {
     notifNewRequests: "خون کی نئی درخواستیں",
     notifNewRequestsDesc: "آپ کو براہ راست بھیجی گئی درخواستیں",
     notifStatusChanges: "اسٹیٹس میں تبدیلی",
-    notifStatusChangesDesc: "قبول، مسترد یا مکمل",
+    notifStatusChangesDesc: "قبول، تصدیق شدہ، ہولڈ پر، ختم یا مکمل",
     notifSecMessages: "پیغامات",
     notifChat: "چیٹ پیغامات",
     notifChatDesc: "ہر نئے پیغام پر اطلاع",
@@ -2298,8 +2088,7 @@ export const translations = {
     privDownloadDesc: "JSON آرکائیو کے طور پر ای میل",
     privLocationHistory: "مقام کی تاریخ",
     privNotStored: "محفوظ نہیں",
-    privNote:
-      "ہم عطیہ دہندگان کا ڈیٹا کبھی فروخت نہیں کرتے۔ رابطے کی تفصیلات صرف ان دو افراد کے درمیان شیئر ہوتی ہیں جنہوں نے درخواست قبول کی ہو۔",
+    privNote: "ہم عطیہ دہندگان کا ڈیٹا کبھی فروخت نہیں کرتے۔ فون نمبر صرف درخواست گزار اور عطیہ دہندہ کے درمیان، ان کے انتظام کی تصدیق کے بعد شیئر ہوتے ہیں۔",
     privDeleteBody: "سب کچھ مستقل طور پر ہٹا دیتا ہے، بشمول عطیات کی تاریخ۔",
     privStartDeletion: "حذف کا عمل شروع کریں",
     agoJustNow: "ابھی ابھی",
@@ -2313,20 +2102,10 @@ export const translations = {
     pushBlockedTitle: "پش نوٹیفکیشنز بلاک ہیں",
     pushBlockedBody: "ایپ بند ہونے پر ہنگامی الرٹس آپ تک نہیں پہنچیں گے۔",
     enableInSettings: "سیٹنگز میں فعال کریں",
-    deleteNotificationTitle: "یہ اطلاع حذف کریں؟",
-    deleteWord: "حذف کریں",
     activeRoleLabel: "فعال کردار",
-    myDonorIdentity: "میری عطیہ دہندہ شناخت",
-    communityNetwork: "کمیونٹی اور نیٹ ورک",
-    accountGroupLabel: "اکاؤنٹ",
-    supportLegalGroup: "معاونت اور قانونی",
     editDonorProfile: "عطیہ دہندہ پروفائل میں ترمیم",
     savedCountTemplate: "{n} محفوظ",
-    helpCentreRow: "مدد مرکز",
     aboutRow: "ہمارے بارے میں، رابطہ، ٹیم اور قانونی",
-    languageEnglishValue: "اردو",
-    reqNeededAt: "ضرورت کی جگہ",
-    reqEarlier: "پہلے",
     reqDeclined: "مسترد",
     reqWaitingPill: "انتظار",
     reqRequiredWord: "ضروری",
@@ -2341,10 +2120,7 @@ export const translations = {
     blockUserBody:
       "وہ آپ کو تلاش نہیں کر سکیں گے، آپ کو درخواست یا پیغام نہیں بھیج سکیں گے۔ آپ پرائیویسی اور ڈیٹا میں کسی بھی وقت اَن بلاک کر سکتے ہیں۔",
     blockWord: "بلاک کریں",
-    userBlockedToast: "صارف بلاک ہو گیا",
     todayWord: "آج",
-    reqNoDonorsNow:
-      "ابھی کوئی مطابقت رکھنے والا عطیہ دہندہ دستیاب نہیں۔ اپنی تلاش کا دائرہ بڑھائیں یا کچھ دیر بعد دوبارہ دیکھیں۔",
     reqReservationsTitle: "بلڈ بینک ریزرویشنز",
     reqReservationMeta: "{group} ریزرویشن · {ago} درخواست کی گئی",
     reqReservationConfirmed: "تصدیق شدہ",
@@ -2362,9 +2138,7 @@ export const translations = {
     reqResCall: "کال کریں",
     reqResDirections: "راستہ",
     reqResFindOther: "دوسرا بلڈ بینک تلاش کریں",
-    resNeededBy: "کب تک چاہیے (اختیاری)",
     resNote: "ہسپتال یا بلڈ بینک کے لیے نوٹ (اختیاری)",
-    reservationCancelledToast: "ریزرویشن منسوخ",
     contactMessageSent: "پیغام بھیج دیا گیا",
     contactReferenceLine: "حوالہ #{ref} · 1 کام کے دن میں جواب",
     contactNewMessage: "نیا پیغام",
@@ -2388,12 +2162,6 @@ export const translations = {
     reserveSentTitle: "ریزرویشن بھیج دیا گیا",
     reserveSentBody: "{bank} جلد تصدیق کرے گا۔",
     reservationsTitle: "ریزرویشنز",
-    reservationsEmpty: "ابھی کوئی ریزرویشن نہیں۔",
-    reservationsIncomingNote:
-      "ان لوگوں کی درخواستیں جو آپ سے خون محفوظ رکھنے کو کہہ رہے ہیں۔ صرف وہی تصدیق کریں جو اسٹاک میں رکھ سکیں۔",
-    reservationConfirm: "تصدیق کریں",
-    reservationDecline: "مسترد کریں",
-    reservationUnitsTemplate: "{n} یونٹ · {group}",
     regUnder2Min: "2 منٹ سے کم · 1 از 2",
     regAboutYou: "آپ کے بارے میں",
     regAgeHint: "18–65 سال کے افراد عطیہ دے سکتے ہیں",
@@ -2443,13 +2211,11 @@ export const translations = {
     permPhotosWhy:
       "چیٹ میں بھیجنے یا پروفائل تصویر کے لیے تصاویر چنیں اور موصول شدہ تصاویر محفوظ کریں۔",
     permPhotosLimited: "آپ تصاویر منسلک یا محفوظ نہیں کر سکیں گے۔",
-    secureSessionCheck: "محفوظ سیشن کی جانچ",
     onboarding2Title: "ہر قطرہ صحیح شخص تک تیزی سے پہنچتا ہے",
     onboarding2Body:
       "فاصلے، اہلیت اور اعتماد کی بنیاد پر AI کی مدد سے میچنگ — نہ کہ صرف ایک جامد فہرست۔",
     onboarding3Title: "ہمیشہ تصدیق شدہ، رازداری کو ترجیح",
-    onboarding3Body:
-      "ہر عطیہ دہندہ کی شناخت کی تصدیق کی جاتی ہے۔ رابطے کی تفصیلات اس وقت تک پوشیدہ رہتی ہیں جب تک درخواست دونوں طرف سے قبول نہ ہو۔",
+    onboarding3Body: "ہر عطیہ دہندہ کی شناخت کی تصدیق کی جاتی ہے۔ انتظام کی تصدیق تک فون نمبر پوشیدہ رہتے ہیں۔",
     next: "اگلا",
     continueLabel: "جاری رکھیں",
     skip: "نظرانداز کریں",
@@ -2459,10 +2225,10 @@ export const translations = {
     guestHowSub: "دو آسان راستے۔ آج جو آپ کو چاہیے وہ چنیں۔",
     guestStep1Title: "قریبی تصدیق شدہ ڈونرز تلاش کریں",
     guestStep1Desc: "بلڈ گروپ چنیں اور دیکھیں کہ آپ کے قریب کون ہے۔",
-    guestStep2Title: "ایک ایک کر کے انہیں اطلاع دیں",
-    guestStep2Desc: "ڈونر کو اطلاع بھیجیں اور جواب کا انتظار کریں۔",
+    guestStep2Title: "درخواست بھیجیں",
+    guestStep2Desc: "ایک یا کئی عطیہ دہندگان سے پوچھیں اور ہر جواب فوراً دیکھیں۔",
     guestStep3Title: "قبول کرنے پر چیٹ کریں",
-    guestStep3Desc: "میچ ہونے پر حقیقی وقت میں چیٹ اور درخواستیں۔",
+    guestStep3Desc: "وقت اور جگہ طے کریں، پھر انتظام کی تصدیق کریں۔",
     guestDStep1Title: "چار منٹ میں شامل ہوں",
     guestDStep1Desc: "تصدیق شدہ پروفائل، افراد کے لیے ہمیشہ مفت۔",
     guestDStep2Title: "فوری اہلیت چیک",
@@ -2478,14 +2244,10 @@ export const translations = {
     logIn: "لاگ ان کریں",
     donor: "عطیہ دہندہ",
     seeker: "طالب",
-    becomeADonor: "عطیہ دہندہ بنیں",
-    saveUpTo3Lives: "ہر عطیہ سے 3 جانیں بچائیں",
-    signUpFree: "مفت سائن اپ کریں",
     tabHome: "ہوم",
     tabRequests: "درخواستیں",
     tabCalls: "کالز",
     tabChats: "چیٹس",
-    tabAlerts: "اطلاعات",
     tabProfile: "پروفائل",
     welcomeBack: "خوش آمدید",
     signInToContinue:
@@ -2500,25 +2262,17 @@ export const translations = {
     email: "ای میل",
     password: "پاس ورڈ",
     signIn: "سائن ان کریں",
-    createAccount: "اکاؤنٹ بنائیں",
-    newHere: "نئے ہیں؟",
-    alreadyHaveAccount: "پہلے سے اکاؤنٹ ہے؟",
     save: "محفوظ کریں",
     cancel: "منسوخ کریں",
     delete: "حذف کریں",
     loading: "لوڈ ہو رہا ہے…",
 
     // Seeker dashboard / donor search results
-    emergencyDashboard: "ایمرجنسی ڈیش بورڈ",
-    findBloodFast: "تیزی سے خون تلاش کریں",
-    activeRequests: "فعال درخواستیں",
     fulfilledLabel: "مکمل شدہ",
     donorsShown: "دکھائے گئے عطیہ دہندگان",
     donorsShownPickGroup:
       "قریبی عطیہ دہندگان دیکھنے کے لیے بلڈ گروپ منتخب کریں",
-    reachEveryDonor: "سیکنڈوں میں ہر تصدیق شدہ قریبی عطیہ دہندہ تک پہنچیں۔",
     directoriesLabel: "دیگر خدمات",
-    filtersLabel: "فلٹرز",
     guidedSearchLabel: "رہنمائی شدہ تلاش",
     donorTypeVoluntary: "فی سبیل اللہ",
     donorTypeCompensation: "معاوضہ / سفری خرچ کے ساتھ",
@@ -2543,21 +2297,12 @@ export const translations = {
     locationOffBody:
       "ہم آپ کے حقیقی مقام کی بنیاد پر قریبی عطیہ دہندگان دکھاتے ہیں۔ چونکہ مقام تک رسائی بند ہے، براہ کرم بلڈ گروپ منتخب کریں یا دستی طور پر فلٹر لگائیں۔",
     setFiltersManually: "فلٹرز خود ترتیب دیں",
-    usingLiveLocationNote:
-      "آپ کے موجودہ مقام کے قریب عطیہ دہندگان دکھائے جا رہے ہیں",
 
     // Filter sheet
-    resetLabel: "دوبارہ ترتیب دیں",
     bloodGroupLabel: "بلڈ گروپ",
-    availabilityLabel: "دستیابی",
-    availableNow: "ابھی دستیاب",
-    anyTime: "کسی بھی وقت",
-    distanceLabel: "فاصلہ",
-    upTo: "زیادہ سے زیادہ",
     km: "کلومیٹر",
     gettingLocation: "آپ کا مقام حاصل کیا جا رہا ہے…",
     enableDistanceFiltering: "📍 فاصلے کے مطابق فلٹر فعال کریں",
-    turnOffDistance: "فاصلے کا فلٹر بند کریں",
     showLabel: "دکھائیں",
     donorWord: "عطیہ دہندہ",
     donorsWord: "عطیہ دہندگان",
@@ -2581,12 +2326,6 @@ export const translations = {
     gsSelectProvinceFirst: "پہلے صوبہ منتخب کریں",
     gsShowDonorsIn: "{city} میں قریبی {group} عطیہ دہندگان دکھائیں",
     gsSearchFailedTitle: "تلاش ناکام رہی",
-    quickOption: "فوری آپشن",
-    useMyLiveLocation: "📍 میرا موجودہ مقام استعمال کریں (30 کلومیٹر)",
-    provinceStep: "1 · صوبہ",
-    cityStep: "2 · شہر",
-    bloodGroupStep: "3 · بلڈ گروپ",
-    showNearby: "قریبی دکھائیں",
     pickBloodGroupTitle: "پہلے بلڈ گروپ منتخب کریں",
     pickBloodGroupBody: "آپ کو درکار بلڈ گروپ منتخب کریں، پھر قریبی تلاش کریں۔",
     locationAccessBody:
@@ -2602,8 +2341,6 @@ export const translations = {
 
     // Requests tab (seeker + donor)
     myRequests: "میری درخواستیں",
-    cancelThisRequestBody:
-      "جن عطیہ دہندگان نے ابھی جواب نہیں دیا، انہیں واپس بلا لیا جائے گا۔",
     couldntCancel: "منسوخ نہیں ہو سکا",
     pleaseTryAgain: "براہ کرم دوبارہ کوشش کریں۔",
     cancelledStatus: "منسوخ شدہ",
@@ -2630,17 +2367,13 @@ export const translations = {
 
     // Donor dashboard
     becomeDonorTitle: "عطیہ دہندہ بنیں",
-    completeDonorProfileDesc:
-      "قریبی درخواستیں موصول کرنا شروع کرنے کے لیے اپنا عطیہ دہندہ پروفائل (بلڈ گروپ، شہر، رابطہ) مکمل کریں۔",
     registerAsDonor: "بطور عطیہ دہندہ رجسٹر کریں",
-    goodToSeeYou: "آپ کو دیکھ کر خوشی ہوئی",
     donorModeLabel: "عطیہ دہندہ موڈ",
     seekerModeLabel: "طلب گار موڈ",
     navigateSectionLabel: "نیویگیٹ",
     manageSectionLabel: "انتظام",
     preferencesSectionLabel: "ترجیحات",
     donorFallbackName: "عطیہ دہندہ",
-    yourBloodType: "آپ کا بلڈ گروپ",
     eligibleToDonate: "عطیہ کرنے کے اہل",
     notEligibleYet: "ابھی اہل نہیں",
     lastDonationOn: "آخری عطیہ",
@@ -2649,17 +2382,11 @@ export const translations = {
     communitySectionLabel: "کمیونٹی اور نیٹ ورک",
     accountSectionLabel: "اکاؤنٹ",
     supportLegalSectionLabel: "معاونت اور قانونی",
-    donorCardLabel: "عطیہ دہندہ کارڈ",
     declineLabel: "مسترد کریں",
     errorTitle: "خرابی",
     quickActionsTitle: "فوری اقدامات",
-    directoriesDesc: "فہرستیں دیکھیں",
-    donorCardDesc: "آپ کا ڈیجیٹل کارڈ",
-    newRequestBadge: "نیا",
 
     // Directories list + org type labels
-    directoriesTagline:
-      "تصدیق شدہ بلڈ بینکس، ہسپتال اور ایمبولینس سروسز — ایک ٹیپ کی دوری پر۔",
     orgTypeBloodbanks: "بلڈ بینکس",
     orgTypeHospitals: "ہسپتال",
     orgTypeAmbulances: "ایمبولینسز",
@@ -2668,16 +2395,12 @@ export const translations = {
     orgDescHospitals: "قریبی تصدیق شدہ ہسپتالوں کے ہنگامی رابطے اور مقامات۔",
     orgDescAmbulances:
       "اپنے علاقے میں تصدیق شدہ ایمبولینس بک یا لائیو ٹریک کریں۔",
-    registerYourOrgDesc:
-      "ہسپتال، ایمبولینس سروسز اور بلڈ بینکس یہاں خود کو درج کر سکتے ہیں۔",
-    manageMyListings: "میری فہرستیں منظم کریں",
 
     // Role select
     whatBringsYouHere: "آپ یہاں کس لیے آئے ہیں؟",
     switchRolesAnytime:
       "آج جس راستے کی ضرورت ہے وہ چنیں۔ آپ اپنی پروفائل سے کسی بھی وقت کردار تبدیل کر سکتے ہیں۔",
-    roleContactNote:
-      "آپ کی رابطہ تفصیلات اس وقت تک پوشیدہ رہتی ہیں جب تک دونوں فریق درخواست قبول نہ کر لیں۔",
+    roleContactNote: "انتظام کی تصدیق تک فون نمبر پوشیدہ رہتے ہیں۔",
     continueAsDonor: "عطیہ دہندہ کے طور پر جاری رکھیں",
     continueAsSeeker: "طالب کے طور پر جاری رکھیں",
     roleSameAccount: "دونوں کردار ایک ہی اکاؤنٹ استعمال کرتے ہیں۔",
@@ -2685,14 +2408,10 @@ export const translations = {
     wantToDonateDesc:
       "بطور عطیہ دہندہ رجسٹر ہوں اور اپنے بلڈ گروپ کے ضرورت مند قریبی مریضوں سے میچ ہوں۔",
     needBlood: "مجھے خون کی ضرورت ہے",
-    needBloodDesc:
-      "قریبی تصدیق شدہ عطیہ دہندگان تلاش کریں اور ایک ایک کر کے انہیں اطلاع دیں۔",
+    needBloodDesc: "قریبی تصدیق شدہ عطیہ دہندگان تلاش کریں اور انہیں خون کی درخواست بھیجیں۔",
 
     // OTP screen
-    verifyItsYou: "تصدیق کریں کہ یہ آپ ہیں",
-    enterCodeTemplate: "{email} پر بھیجا گیا {n} ہندسوں کا کوڈ درج کریں",
     enterFullCode: "مکمل کوڈ درج کریں",
-    resendCodeInTemplate: "00:{ss} میں کوڈ دوبارہ بھیجیں",
     resendCode: "کوڈ دوبارہ بھیجیں",
     verifyAndContinue: "تصدیق کریں اور جاری رکھیں",
     verificationFailed: "تصدیق ناکام ہوئی",
@@ -2704,16 +2423,9 @@ export const translations = {
     hidePassword: "پاس ورڈ چھپائیں",
     showPassword: "پاس ورڈ دکھائیں",
     forgotPasswordTitle: "اپنا پاس ورڈ بھول گئے؟",
-    forgotPasswordSubtitle:
-      "اپنی ای میل درج کریں، ہم آپ کو ری سیٹ کوڈ بھیجیں گے۔",
     enterEmailBody: "براہ کرم اپنی ای میل ایڈریس درج کریں۔",
-    sendResetCode: "ری سیٹ کوڈ بھیجیں",
     couldntSendResetCode: "کوڈ نہیں بھیجا جا سکا",
     backToLogin: "لاگ ان پر واپس جائیں",
-    resetPasswordTitle: "اپنا پاس ورڈ ری سیٹ کریں",
-    resetPasswordSubtitleTemplate:
-      "{email} پر بھیجا گیا {n} ہندسوں کا کوڈ درج کریں اور نیا پاس ورڈ منتخب کریں۔",
-    resetPasswordButton: "پاس ورڈ ری سیٹ کریں",
     passwordTooShortBody: "پاس ورڈ کم از کم 6 حروف کا ہونا چاہیے۔",
     couldntResetPassword: "پاس ورڈ ری سیٹ نہیں ہو سکا",
     passwordResetSuccessTitle: "پاس ورڈ اپڈیٹ ہو گیا",
@@ -2728,49 +2440,25 @@ export const translations = {
     yourNameFirstTime: "آپ کا نام (صرف پہلی بار درکار)",
     sendCode: "کوڈ بھیجیں",
     couldntSendCode: "کوڈ نہیں بھیجا جا سکا",
-    enterTheCode: "کوڈ درج کریں",
-    sentToTemplate: "{phone} پر بھیجا گیا",
     wrongNumberGoBack: "غلط نمبر؟ واپس جائیں",
 
     // Contact us
     contactUsTitle: "ہم سے رابطہ کریں",
-    emergencyCallHelplineNote:
-      "طبی ہنگامی صورتحال میں، براہ کرم پیغام بھیجنے کے بجائے براہ راست ہیلپ لائن پر کال کریں۔",
     callHelpline: "📞 ہماری 24/7 ہیلپ لائن پر کال کریں",
-    emailSupport: "✉️ ای میل سپورٹ",
-    sendMessageLabel: "پیغام بھیجیں",
     yourNameLabel: "آپ کا نام",
-    yourEmailLabel: "آپ کی ای میل",
-    subjectLabel: "موضوع",
-    howCanWeHelp: "ہم کیسے مدد کر سکتے ہیں؟",
-    sendMessageBtn: "پیغام بھیجیں",
     missingInfoTitle: "معلومات نامکمل",
     fillEveryField: "براہ کرم ہر خانہ پُر کریں۔",
-    weUsuallyRespond: "ہم عام طور پر ایک گھنٹے کے اندر جواب دیتے ہیں۔",
     couldntSend: "بھیجا نہیں جا سکا",
 
     // About Us
     aboutUsTitle: "ہمارے بارے میں",
-    ourMission: "ہمارا مشن",
-    aboutMissionFallback:
-      "{app} اس لیے موجود ہے تاکہ کسی کو بھی گھبراہٹ میں خون کے عطیہ دہندہ کے لیے سوشل میڈیا پر تلاش نہ کرنی پڑے۔ ہم عطیہ دہندگان، طالبین، ہسپتالوں، بلڈ بینکس اور ایمبولینس سروسز کو ایک قابلِ اعتماد، حقیقی وقت کے پلیٹ فارم پر جوڑتے ہیں۔",
     verifiedDonors: "تصدیق شدہ عطیہ دہندگان",
     partnerFacilities: "شراکت دار سہولیات",
-    requestsFulfilled: "پوری ہونے والی درخواستیں",
-    ourStory: "ہماری کہانی",
-    ourStoryBodyTemplate:
-      "{app} چھوٹے پیمانے پر شروع ہوا — ہاتھ سے عطیہ دہندگان کو درخواستوں سے ملانا — اور ایک ایسے پلیٹ فارم میں بدل گیا جسے ان لوگوں نے بنایا جو جانتے ہیں کہ صحیح بلڈ گروپ کے پہنچنے کا انتظار ہسپتال کے بستر کے پاس کیسا محسوس ہوتا ہے۔",
-    whatWeStandFor: "ہم کس چیز کے لیے کھڑے ہیں",
-    standFor1: "ہر عطیہ دہندہ اور سہولت تلاش میں آنے سے پہلے جانچی جاتی ہے",
-    standFor2: "افراد کے لیے ہمیشہ مفت",
-    standFor3:
-      "درخواست دونوں طرف سے قبول ہونے تک رابطے کی تفصیلات نجی رہتی ہیں",
 
     // Our Team
     ourTeamTitle: "ہماری ٹیم",
     teamTagline:
       "انجینئرز، معالجین اور کمیونٹی منتظمین کی ایک چھوٹی، پرعزم ٹیم۔",
-    setsProductDirection: "پروڈکٹ کی سمت طے کرتے ہیں",
     headOfEngineering: "سربراہ انجینئرنگ",
     teamLeadershipTitle: "قیادتی ٹیم",
     teamSupportTitle: "سپورٹ ٹیم",
@@ -2783,46 +2471,19 @@ export const translations = {
     teamRoleDigitalMarketingLead: "ڈیجیٹل مارکیٹنگ لیڈ",
     teamRoleSupportManager: "کسٹمر سپورٹ مینیجر",
     teamRoleSupportSpecialist: "کسٹمر سپورٹ اسپیشلسٹ",
-    hiringNote:
-      "💼 ہم انجینئرنگ، آپریشنز اور کمیونٹی پارٹنرشپس میں بھرتی کر رہے ہیں۔",
 
     // Legal pages (chrome only — see note in the en block)
     termsTitle: "شرائط و ضوابط",
     privacyTitle: "پرائیویسی پالیسی",
-    legalPlaceholderNote:
-      "عارضی متن — اسے کسی وکیل سے جانچوائیں، پھر اصل متن ایڈمن ڈیش بورڈ کے کانٹینٹ (CMS) اسکرین میں شائع کریں تاکہ یہ تبدیل ہو جائے۔",
 
     // Help Center
-    helpCenterTitle: "مدد کا مرکز",
-    searchForHelp: "مدد کے لیے تلاش کریں…",
-    frequentlyAsked: "اکثر پوچھے گئے سوالات",
-    chatWithSupportTeam: "ہماری سپورٹ ٹیم سے چیٹ کریں",
-    realtimeSupportDesc:
-      "حقیقی وقت میں — آپ کا پیغام ہمارے ایڈمن ان باکس تک پہنچتا ہے",
     chatWithSupport: "سپورٹ سے چیٹ کریں",
     sendMsgSupportReply: "پیغام بھیجیں، ہماری ٹیم یہاں جواب دے گی۔",
     describeYourIssue: "اپنا مسئلہ بیان کریں…",
     messageNotSent: "پیغام نہیں بھیجا جا سکا",
-    faq1Q: "خون کون عطیہ کر سکتا ہے؟",
-    faq1A:
-      "18-65 سال کی عمر کے زیادہ تر صحت مند بالغ، جن کا وزن کم از کم 50 کلوگرام ہو، ہر 3 ماہ بعد عطیہ کر سکتے ہیں۔ عطیہ دہندہ رجسٹریشن کے دوران ایک فوری اہلیت چیک ہوتا ہے۔",
-    faq2Q: "عطیہ کرنے سے پہلے مجھے کیا کھانا چاہیے؟",
-    faq2A:
-      "عطیہ کرنے سے چند گھنٹے پہلے معمول کا کھانا کھائیں اور کافی پانی پیئیں۔ خالی پیٹ عطیہ کرنے سے گریز کریں۔",
-    faq3Q: "میں کتنی بار عطیہ کر سکتا ہوں؟",
-    faq3A: "پورا خون عطیہ کرنا عام طور پر ہر 12 ہفتوں (3 ماہ) بعد محفوظ ہے۔",
-    faq4Q: "کیا خون عطیہ کرنا تکلیف دہ ہے؟",
-    faq4A:
-      "سوئی لگنے پر آپ کو ایک مختصر چبھن محسوس ہوگی، جیسا کہ معمول کے خون کے ٹیسٹ میں ہوتا ہے۔ عطیہ خود عام طور پر 8-10 منٹ لیتا ہے۔",
 
     // Privacy & Data
     privacyAndData: "پرائیویسی اور ڈیٹا",
-    appearInPublicSearch: "عوامی عطیہ دہندہ تلاش میں ظاہر ہوں",
-    appearInPublicSearchDesc:
-      "طالبین کی تلاش سے اپنی پروفائل چھپانے کے لیے اسے بند کریں۔ آپ ابھی بھی پہلے سے قبول شدہ درخواستوں کے ذریعے رابطہ کیا جا سکتا ہے۔",
-    requestCopyOfData: "اپنے ڈیٹا کی ایک کاپی کی درخواست کریں",
-    emailExportDesc:
-      "ہم آپ کو 5 کاروباری دنوں کے اندر ایک ایکسپورٹ ای میل کریں گے۔",
     readPrivacyPolicy: "ہماری پرائیویسی پالیسی پڑھیں",
     deleteMyAccount: "میرا اکاؤنٹ حذف کریں",
     requestYourDataTitle: "اپنے ڈیٹا کی درخواست کریں",
@@ -2830,15 +2491,12 @@ export const translations = {
       "یہ ہمارے کانٹیکٹ اس کے ذریعے ہماری ٹیم کو درخواست بھیجتا ہے — ہم آپ کو 5 کاروباری دنوں کے اندر آپ کے ڈیٹا کی ایک کاپی ای میل کریں گے۔",
     goToContactUs: "کانٹیکٹ اس پر جائیں",
     deleteYourAccountTitle: "اپنا اکاؤنٹ حذف کریں",
-    deleteYourAccountBody:
-      "یہ آپ کا اکاؤنٹ اور عطیہ دہندہ پروفائل مستقل طور پر حذف کر دے گا۔ اسے واپس نہیں لایا جا سکتا۔",
     deleteAccountInfoIntro: "یہ فوری اور مستقل طور پر:",
     deleteAccountBulletAccount:
       "آپ کا اکاؤنٹ حذف کر دے گا اور آپ کو ہر جگہ سے سائن آؤٹ کر دے گا",
     deleteAccountBulletDonorProfile:
       "آپ کی عطیہ دہندہ پروفائل حذف کر دے گا اور آپ کو عوامی تلاش سے ہٹا دے گا",
-    deleteAccountBulletRequests:
-      "آپ کی زیر التواء اور ماضی کی خون کی درخواستیں ہٹا دے گا",
+    deleteAccountBulletRequests: "آپ کی کھلی خون کی درخواستیں \"اکاؤنٹ بند\" کے طور پر ختم کر دے گا اور دوسرے لوگوں کو بتا دیا جائے گا",
     deleteAccountBulletIrreversible: "اس عمل کو واپس نہیں لایا جا سکتا",
     deleteAccountTypeToConfirm: 'تصدیق کے لیے نیچے "{phrase}" لکھیں',
     couldntSave: "محفوظ نہیں ہو سکا",
@@ -2847,45 +2505,26 @@ export const translations = {
     // Notification Preferences
     notificationPreferencesTitle: "اطلاعات کی ترجیحات",
     pushNotifications: "پش اطلاعات",
-    pushNotificationsDesc:
-      "جب کوئی قریبی درخواست آپ کے بلڈ گروپ سے میل کھائے، یا کوئی آپ کی درخواست کا جواب دے تو مطلع ہوں۔",
+    pushNotificationsDesc: "جب آپ کو کوئی درخواست ملے، یا آپ کی کسی درخواست میں تبدیلی ہو تو مطلع ہوں۔",
 
     // Donor Card
     registerDonorFirst:
       "اپنا ڈیجیٹل عطیہ دہندہ کارڈ حاصل کرنے کے لیے پہلے بطور عطیہ دہندہ رجسٹر کریں۔",
     digitalDonorCard: "ڈیجیٹل عطیہ دہندہ کارڈ",
-    showQrAtBank:
-      "فوری، کاغذ کے بغیر چیک ان کے لیے یہ کارڈ کا QR کسی بھی شراکت دار بلڈ بینک پر دکھائیں۔",
     donorPillLabel: "عطیہ دہندہ",
-    donationsMetaTemplate: "{n} عطیات · {district}",
-    appDonorSuffixTemplate: "{app} عطیہ دہندہ",
     preparingLabel: "تیار کیا جا رہا ہے…",
     shareCard: "کارڈ شیئر کریں",
     sharingUnavailableTitle: "شیئرنگ دستیاب نہیں",
     sharingUnavailableBody:
       "یہ ڈیوائس براہ راست فائلیں شیئر نہیں کر سکتی — اسکرین شاٹ لینے کی کوشش کریں۔",
     couldntShareCard: "کارڈ شیئر نہیں ہو سکا",
-    partnerScanQrDesc:
-      "شراکت دار سہولیات اس QR کو اسکین کر کے فوری طور پر آپ کی تصدیق شدہ عطیہ دہندہ پروفائل حاصل کر لیتی ہیں — کسی کاغذی کارڈ یا دستی شناخت کی ضرورت نہیں۔",
 
     // Heroes
-    livesSupportedTemplate: "ہماری کمیونٹی کی طرف سے {n} زندگیوں کی مدد کی گئی",
-    livesLabel: "زندگیاں",
 
     // My Directories (org listings management)
-    noOrgsRegisteredYet: "آپ نے ابھی تک کوئی تنظیم رجسٹر نہیں کی۔",
-    registerAnOrg: "+ ایک تنظیم رجسٹر کریں",
-    verifiedLabel: "✓ تصدیق شدہ",
-    pendingVerification: "تصدیق زیر التوا",
 
     // Reviews
-    whatPeopleAreSaying: "لوگ کیا کہہ رہے ہیں",
-    ratingFromCountTemplate:
-      "{avg} ★ {count} عطیہ دہندگان اور طالبین کی طرف سے",
-    beFirstToReview: "سب سے پہلے جائزہ لکھیں",
     writeAReview: "جائزہ لکھیں",
-    yourRating: "آپ کی درجہ بندی",
-    yourReview: "آپ کا جائزہ",
     submitReview: "جائزہ جمع کروائیں",
     addCommentFirst: "پہلے ایک تبصرہ شامل کریں",
     popupDontShowAgain: "یہ دوبارہ نہ دکھائیں",
@@ -2913,7 +2552,6 @@ export const translations = {
 
     // Post Request
     unitsNeeded: "درکار یونٹس",
-    within24hLabel: "24 گھنٹوں میں",
     fullNameLabel: "پورا نام",
     provinceLabel: "صوبہ",
     cityLabel: "شہر",
@@ -2931,10 +2569,8 @@ export const translations = {
     // Chat screen
     chatWithYourMatch: "اپنے میچ سے چیٹ کریں",
     chatUnavailable: "چیٹ دستیاب نہیں",
-    liveLocationShared: "📍 لائیو مقام شیئر کیا گیا",
     typeAMessage: "پیغام لکھیں…",
     chatReadOnlyNotice: "یہ گفتگو ختم ہو چکی ہے۔ آپ اسے پڑھ سکتے ہیں، لیکن نئے پیغامات اور کالز بند ہیں۔",
-    realtimeReconnecting: "لائیو چیٹ اور کالز سے دوبارہ جڑ رہے ہیں…",
     chatTypingLabel: "لکھ رہے ہیں…",
     chatLoadingChats: "آپ کی چیٹس لوڈ ہو رہی ہیں…",
     chatLoadingMessages: "پیغامات لوڈ ہو رہے ہیں…",
@@ -2944,7 +2580,6 @@ export const translations = {
     listLoadMoreFailed: "مزید لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے ٹیپ کریں",
     callsEndOfList: "آپ کی تمام کالز یہیں تک ہیں",
     notificationsEndOfList: "آپ کی تمام اطلاعات یہیں تک ہیں",
-    chatSendingLabel: "بھیجا جا رہا ہے…",
     chatFailedToSend: "نہیں بھیجا گیا · دوبارہ کوشش کے لیے ٹیپ کریں",
     chatRetryLabel: "دوبارہ کوشش",
     chatBackLabel: "واپس",
@@ -2975,12 +2610,9 @@ export const translations = {
     onlineNowLabel: "● ابھی آن لائن",
     offlineLabel: "آف لائن",
     bloodGroupLabel2: "بلڈ گروپ",
-    livesSavedLabel: "بچائی گئی جانیں",
     availableLabelWord: "دستیاب",
     yesLabel: "ہاں",
     contactLabel: "رابطہ",
-    yourPhoneLabel: "آپ کا فون",
-    sendRequestBtn: "درخواست بھیجیں",
     restingProfileTitle: "اچھے کام کے بعد آرام",
     restingProfileIntro:
       "{name} نے حال ہی میں عطیہ دیا ہے اور صحت یاب ہو رہے ہیں۔ عطیات کے درمیان آرام صحت کے لیے ضروری ہے، اس لیے وہ جلد دوبارہ مدد کے لیے تیار ہوں گے۔",
@@ -3030,8 +2662,6 @@ export const translations = {
     donatedToTemplate: "{city} میں ایک ضرورت مند کو عطیہ دیا",
     donatedToAnon: "ایک ضرورت مند کو عطیہ دیا",
     sendBloodRequestBtn: "خون کی درخواست بھیجیں",
-    fillLocationPhoneDesc:
-      "براہ کرم اپنا مقام اور فون نمبر پُر کریں تاکہ یہ عطیہ دہندہ آپ سے رابطہ کر سکے۔",
     donorNotFoundLabel: "عطیہ دہندہ نہیں ملا۔",
 
     // Profile screen
@@ -3050,16 +2680,12 @@ export const translations = {
       "📍 مقام حاصل ہو گیا — تازہ کرنے کے لیے ٹیپ کریں",
     useMyCurrentLocationRecommended:
       "📍 میرا موجودہ مقام استعمال کریں (تجویز کردہ)",
-    liveLocationRecommendedDesc:
-      "ہم تجویز کرتے ہیں کہ جب بھی آپ رجسٹر کریں اپنا لائیو مقام استعمال کریں — یہ رجسٹر ہونے کا تیز ترین طریقہ ہے اور قریبی طالبین کو آپ کو درست طور پر تلاش کرنے میں مدد دیتا ہے۔ ہم آپ کا صوبہ اور شہر خود بھر دیں گے۔",
     areaAutoFilledFromLocation:
       "📍 مقام حاصل ہو گیا — نیچے صوبہ اور شہر خودکار طور پر بھر دیے گئے ہیں۔ ضرورت ہو تو تبدیل کر سکتے ہیں۔",
     couldntDetectAreaTitle: "آپ کا علاقہ معلوم نہیں ہو سکا",
     couldntDetectAreaBody:
       "ہم نے آپ کا مقام حاصل کر لیا، لیکن اسے کسی درج شدہ صوبے اور شہر سے ملایا نہیں جا سکا۔ براہ کرم نیچے دستی طور پر منتخب کریں۔",
     orDividerLabel: "یا دستی طور پر منتخب کریں",
-    contactHiddenUntilAccepted:
-      "آپ کی رابطہ تفصیلات اس وقت تک نجی رہیں گی جب تک آپ کسی مخصوص درخواست کو قبول نہ کریں۔ اپنا مقام شیئر کرنے سے قریبی طالبین آپ کو حقیقی فاصلے کی بنیاد پر تلاش کر سکیں گے، نہ کہ صرف شہر کے نام سے۔",
     saveAndContinue: "محفوظ کریں اور جاری رکھیں",
     missingNameTitle: "نام نامکمل",
     fillFullName: "براہ کرم اپنا پورا نام درج کریں۔",
@@ -3097,7 +2723,6 @@ export const translations = {
     heroShare: "شیئر کریں",
     reviewsRatings: "جائزے اور درجہ بندیاں",
     accountSettingsMenu: "اکاؤنٹ کی ترتیبات",
-    editProfileMenu: "پروفائل میں ترمیم کریں",
     notificationPrefsMenu: "اطلاعات کی ترجیحات",
     languageMenuPrefix: "زبان",
     privacyDataMenu: "پرائیویسی اور ڈیٹا",
@@ -3109,11 +2734,8 @@ export const translations = {
 
     // Account Settings
     accountSettingsTitle: "اکاؤنٹ کی ترتیبات",
-    personalInfoSection: "ذاتی معلومات",
     couldntLoadProfile: "پروفائل لوڈ نہیں ہو سکی",
     emailSection: "ای میل ایڈریس",
-    currentEmailLabel: "موجودہ ای میل",
-    newEmailLabel: "نیا ای میل ایڈریس",
     sendVerificationCode: "تصدیقی کوڈ بھیجیں",
     verificationCodeLabel: "تصدیقی کوڈ",
     verifyAndUpdateEmail: "تصدیق کریں اور ای میل اپڈیٹ کریں",
@@ -3160,7 +2782,6 @@ export const translations = {
     dangerZoneSection: "خطرناک زون",
 
     // Edit Profile
-    editProfileTitle: "پروفائل میں ترمیم کریں",
     savedTitle: "محفوظ ہو گیا",
     profileUpdatedBody: "آپ کی پروفائل اپڈیٹ ہو گئی ہے۔",
     saveChanges: "تبدیلیاں محفوظ کریں",
@@ -3181,7 +2802,6 @@ export const translations = {
     verifiedBadge: "تصدیق شدہ",
     callAction: "کال کریں",
     directionsAction: "راستہ",
-    manageStockAction: "اسٹاک منظم کریں",
     searchPlaceholderTemplate: "{type} تلاش کریں…",
     noEntriesYet: "ابھی تک کوئی اندراج نہیں۔ سب سے پہلے رجسٹر کریں۔",
     couldntLoadDirectory: "یہ ڈائریکٹری لوڈ نہیں ہو سکی",
@@ -3203,36 +2823,16 @@ export const translations = {
       "ابھی وہ درخواست نہیں کھل سکی۔ اس کے بجائے آپ کی درخواستیں دکھائی جا رہی ہیں۔",
 
     // Track ambulance
-    trackAmbulanceTemplate: "{name} کو ٹریک کریں",
-    ambulanceFallbackName: "ایمبولینس",
 
     // Manage ambulance
-    broadcastPositionDesc:
-      "ڈسپیچ کے دوران اس ایمبولینس کا حقیقی مقام نشر کریں — ٹریکنگ لنک رکھنے والا کوئی بھی شخص اسے لائیو اپڈیٹ ہوتا دیکھ سکتا ہے۔",
-    broadcastPermissionDesc:
-      "آپ کا مقام نشر کرنے کے لیے مقام تک رسائی درکار ہے۔",
-    couldntStartSharing: "شیئرنگ شروع نہیں ہو سکی",
-    couldntUpdateStatus: "حالت اپڈیٹ نہیں ہو سکی",
 
     // Manage stock
-    liveBloodStockTitle: "لائیو بلڈ اسٹاک",
-    stockLevelDesc:
-      "ہر بلڈ گروپ کے لیے آج کی اسٹاک سطح مقرر کریں — طالبین کو یہ فوری اپڈیٹ نظر آئے گا۔",
-    lowGroupsLabel: "کم گروپس",
-    groupsStockedLabel: "ذخیرہ شدہ گروپس",
-    totalGroupsLabel: "کل گروپس",
-    discardLabel: "منسوخ کریں",
     levelHigh: "زیادہ",
     levelMedium: "درمیانہ",
     levelLow: "کم",
-    levelNone: "ختم",
-    stockUpdatedBody:
-      "لائیو اسٹاک کی سطحیں اپڈیٹ ہو گئیں — طالبین کو یہ فوری نظر آئے گا۔",
-    saveStockLevels: "اسٹاک کی سطحیں محفوظ کریں",
 
     // Request actions (rating / confirmation dialogs)
     cancelLabel: "منسوخ کریں",
-    markedCompleteStaySafe: "مکمل کے طور پر نشان زد کر دیا گیا۔ محفوظ رہیں!",
 
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "ٹھیک ہے",
@@ -3480,6 +3080,10 @@ export const translations = {
     lc2WaitDonorChooses: "انتظار: عطیہ دہندہ انتظام شروع کرنے کے لیے آپ کو منتخب کرے گا۔",
     lc2MoveAcceptedDecision: "آپ کی باری: اس عطیہ دہندہ کو رکھیں یا اس کے ساتھ درخواست ختم کریں۔",
     lc2NextFindAnother: "اگلا قدم: آپ دوسرا عطیہ دہندہ تلاش کر سکتے ہیں۔",
+    lc2FiltersNote: "فلٹر صرف فہرست کو محدود کرتے ہیں۔ جو عطیہ دہندگان پابند ہیں، جن کی دستیابی بند ہے یا جن پر پابندی ہے، وہ کبھی فہرست میں نہیں آتے، چاہے آپ کچھ بھی چنیں۔",
+    lc2PhoneHiddenTitle: "فون نمبر پوشیدہ ہے",
+    lc2PhoneHiddenBody: "جب آپ اس عطیہ دہندہ کے ساتھ انتظام کی تصدیق کریں گے تو یہ آپ کو دکھایا جائے گا۔",
+    availAlertAppOnly: "یہ صرف ایپ کے بارے میں ہے۔ یہ طبی اجازت نہیں؛ کون عطیہ دے سکتا ہے اس کا فیصلہ بلڈ بینک کرتا ہے۔",
     lc2EndDeclined: "{name} اس بار مدد نہیں کر سکے۔",
     lc2EndYouDeclined: "آپ نے {name} کو بتا دیا کہ آپ اس بار مدد نہیں کر سکتے۔ مزید کچھ کرنے کی ضرورت نہیں۔",
     lc2EndWithdrawn: "{name} اب اس درخواست میں مدد نہیں کر سکتے۔",
@@ -3556,9 +3160,7 @@ export const translations = {
     lc2WhatNext3: "انتظام کی تصدیق کرتے ہی فون نمبر دکھائے جاتے ہیں۔",
     lc2Send: "درخواست بھیجیں",
     lc2Sending: "بھیجی جا رہی ہے…",
-    lc2Sent: "درخواست بھیج دی گئی",
     lc2RequestCard: "درخواست",
-    lc2Refresh: "تازہ کریں",
     lc2Paused: "رکا ہوا · {time} محفوظ",
     lc2HeldDonorBusySeeker: "عطیہ دہندہ کسی اور درخواست کے لیے مصروف ہے۔ آپ یہ درخواست ختم کر کے دوسرا عطیہ دہندہ تلاش کر سکتے ہیں۔",
     lc2HeldDonorBusyDonor: "آپ کسی اور درخواست کے لیے پابند ہیں۔ اسے آزاد کریں، یا وہ پابندی ختم ہونے پر یہ دوبارہ شروع ہو جائے گی۔",
@@ -3704,7 +3306,6 @@ export const translations = {
     lc2ErrDonorRequired: "کم از کم ایک عطیہ دہندہ منتخب کریں۔",
     lc2ErrMaxUnits: "مہم میں زیادہ سے زیادہ 20 یونٹس ہو سکتے ہیں۔",
     lc2UnitOfN: "یونٹ {n} از {total}",
-    lc2UnitOfNCampaign: "یونٹ {n} از {total} · مہم",
     lc2LabelFrozenCampaign: "رکی ہوئی: مہم کا فیصلہ باقی",
     lc2WhyAcceptFrozen: "اگر درخواست گزار مہم بڑھائے تو 'قبول کریں' دوبارہ دستیاب ہوگا۔",
     lc2WhyKeepFrozen: "مہم بڑھنے پر 'اس عطیہ دہندہ کو رکھیں' دوبارہ دستیاب ہوگا۔",
@@ -3880,11 +3481,6 @@ export const translations = {
     lc2WhyStatementGiven: "آپ کا بیان بھیج دیا گیا ہے اور اس میں تبدیلی نہیں ہو سکتی۔",
 
     // Audit fixes: engine state (About, Requests), campaign rows, calendar, alerts
-    chatHistoryDeletedTitle: "چیٹ کی ہسٹری حذف کر دی گئی",
-    chatHistoryDeletedCompletedDesc:
-      "یہ عطیہ کامیابی سے مکمل ہو گیا، اس لیے چیزوں کو صاف ستھرا رکھنے کے لیے اس کی چیٹ ہسٹری حذف کر دی گئی ہے۔",
-    chatHistoryDeletedTimeoutDesc:
-      "اس چیٹ کی 3 دن کے اندر تصدیق نہیں ہوئی، اس لیے اس کی ہسٹری خودکار طور پر حذف کر دی گئی ہے۔",
     lc2HideFromList: "میری فہرست سے چھپائیں",
     lc2HideFromListBody: "یہ صرف آپ کی فہرست سے ہٹے گی۔ درخواست اور اس کی ہسٹری محفوظ رہے گی اور دوسرا فرد اسے دیکھ سکے گا۔",
     lc2ServerStatusLabel: "رابطہ",
@@ -3938,7 +3534,6 @@ export const translations = {
     donorsLoadErrorTitle: "عطیہ دہندگان لوڈ نہیں ہو سکے",
     donorsLoadErrorBody: "اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
     loadMoreDonorsFailed: "مزید عطیہ دہندگان لوڈ نہیں ہو سکے",
-    reqShowMore: "مزید دکھائیں",
     allDonorsLoaded: "تمام مطابقت رکھنے والے عطیہ دہندگان دکھا دیے گئے",
     locationUnavailableTitle: "آپ کا مقام حاصل نہیں ہو سکا",
     locationUnavailableBody:
@@ -3965,16 +3560,8 @@ export const translations = {
     yourMatch: "آپ کا میچ",
 
     // Register Organization
-    registerOrgPageTitle: "اپنی تنظیم رجسٹر کریں",
-    orgStepTemplate: "مرحلہ {n} از {total}",
-    orgStepTypeDesc:
-      "وہ زمرہ منتخب کریں جو آپ کی تنظیم کو بہترین طور پر بیان کرے۔",
-    orgMissingInfoDesc: "براہ کرم نام، قسم، واٹس ایپ، زمرہ اور پتہ درج کریں۔",
-    fixServiceHoursTitle: "سروس کے اوقات درست کریں",
     submittedTitle: "جمع کرا دیا گیا",
-    organizationTypeLabel: "تنظیم کی قسم",
     liveLocationLabel: "لائیو مقام",
-    captureLiveLocation: "📍 میرا لائیو مقام حاصل کریں",
     recaptureLocation: "دوبارہ حاصل کریں",
     // Directories inner screens (My Listings / Register an Organization)
     useMyLocation: "میرا مقام استعمال کریں",
@@ -3997,7 +3584,6 @@ export const translations = {
 
     // Incoming call (SocketContext)
     incomingCallTitle: "آنے والی کال",
-    isCallingYouTemplate: "{name} آپ کو کال کر رہا ہے۔",
     pushChannelNameTemplate: "{app} اطلاعات",
     themeLabel: "تھیم",
 
@@ -4092,7 +3678,6 @@ export const translations = {
     clearCallHistoryBody:
       "تمام کالز آپ کی ہسٹری سے ہٹا دی جائیں گی۔ دوسرے شخص کی ہسٹری متاثر نہیں ہوگی۔",
     clearCallHistoryFailed: "آپ کی کال ہسٹری صاف نہیں ہو سکی",
-    callRowActionsHint: "تفصیل کے لیے ٹیپ کریں، آپشنز کے لیے دبائے رکھیں",
 
     // Login screen
     createYourAccount: "اپنا اکاؤنٹ بنائیں",
@@ -4107,7 +3692,6 @@ export const translations = {
     somethingWentWrongTryAgain: "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
 
     // Guest home
-    searchByGroupLabel: "بلڈ گروپ سے تلاش کریں",
     iAmA: "میں ہوں ایک…",
     donorTileDesc: "خون عطیہ کریں",
     seekerTileDesc: "خون تلاش کریں",
@@ -4122,7 +3706,6 @@ export const translations = {
     partnerWithUs: "ہمارے ساتھ شراکت کریں",
     providersWelcome: "ہسپتال، بلڈ بینکس اور ایمبولینس سروسز خوش آمدید",
     aboutTheApp: "ایپ کے بارے میں",
-    anonymousSeekerFallback: "ایک طالب",
 
     // Guest home — trust stats row + "Become a donor" feature card
     activeDonorsStat: "فعال عطیہ دہندگان",
@@ -4137,11 +3720,9 @@ export const translations = {
 
     // Address management (Seeker Home "Add address" + /manage-addresses)
     addAddressAction: "پتہ شامل کریں",
-    addAddressPromptTitle:
-      "عطیہ دہندگان کو مطلع کرنے کے لیے اپنا پتہ شامل کریں",
+    addAddressPromptTitle: "درخواست بھیجنے کے لیے اپنا پتہ شامل کریں",
     addAddressPromptBody:
       "کسی عطیہ دہندہ کو براہ راست درخواست بھیجنے سے پہلے آپ کو ایک محفوظ شدہ پتہ درکار ہوگا۔",
-    manageLabel: "منظم کریں",
     manageAddressesLabel: "پتے منظم کریں",
     myAddressesTitle: "میرے پتے",
     addAddressTitle: "پتہ شامل کریں",
@@ -4163,7 +3744,6 @@ export const translations = {
       "ایک شامل کریں تاکہ عطیہ دہندگان کو معلوم ہو آپ سے کہاں ملنا ہے۔",
     addressNamePlaceholder: "مثال: احمد خان",
     addressLinePlaceholder: "مکان نمبر / گلی / علاقہ",
-    changeAddressAction: "پتہ تبدیل کریں",
     savedAddressesLabel: "محفوظ شدہ پتے",
     changePhotoLabel: "تصویر تبدیل کریں",
     dhClearedSince: "آخری عطیہ {last} · {since} سے اہل",
@@ -4187,9 +3767,7 @@ export const translations = {
     dhFaqEligibleA:
       "18 سے 65 سال کے زیادہ تر صحت مند بالغ، جن کا وزن 50 کلو سے زیادہ ہو، ہر 90 دن بعد عطیہ دے سکتے ہیں۔ رجسٹریشن کے وقت ہم یہ آپ کے ساتھ جانچتے ہیں۔",
     dhFaqNumberQ: "میرا نمبر کون دیکھ سکتا ہے؟",
-    dhFaqNumberA:
-      "صرف وہی شخص جس کی درخواست آپ قبول کریں۔ آپ کی منظوری سے پہلے کوئی اور نہیں۔",
-    dhPhoneHidden: "درخواست قبول کرنے تک آپ کا فون نمبر پوشیدہ رہتا ہے۔",
+    dhFaqNumberA: "صرف وہ درخواست گزار جسے آپ منتخب کریں، اور وہ بھی آپ کے ساتھ انتظام کی تصدیق کرنے کے بعد۔",
     coachStep: "مرحلہ {current} از {total}",
     coachBack: "واپس",
     coachHomeStartTitle: "خون کی درخواست شروع کریں",
@@ -4279,13 +3857,11 @@ export const translations = {
     shUseLiveLocation: "میرا موجودہ مقام استعمال کریں",
     shSelectManually: "خود منتخب کریں",
     shLiveNearbyTitle: "{city} میں قریبی {group} عطیہ دہندگان",
-    shManualNearbyTitle: "{province}، {city} میں {group} عطیہ دہندگان",
     yourCurrentArea: "آپ کا علاقہ",
     shSearchDonors: "عطیہ دہندگان تلاش کریں",
     shDonorsNearby: "قریبی عطیہ دہندگان",
     shFound: "ملے",
     shSelected: "منتخب",
-    viewProfileLabel: "پروفائل دیکھیں",
     modeSeekerSwitch: "طالب موڈ",
     modeDonorSwitch: "عطیہ دہندہ موڈ",
     donorPillLabel: "عطیہ دہندہ",
@@ -4296,7 +3872,6 @@ export const translations = {
     shRequestSent: "درخواست بھیجی گئی",
     notifiedLabel: "مطلع کر دیا",
     donorProfileTitle: "عطیہ دہندہ کی پروفائل",
-    useLiveLocationAction: "میرا موجودہ مقام استعمال کریں (12 کلومیٹر)",
     shFilterCount: "فلٹر",
     fsTitle: "عطیہ دہندگان فلٹر کریں",
     fsResetAll: "سب ری سیٹ کریں",
@@ -4349,9 +3924,7 @@ export const translations = {
     dtListedOpen: "{n} درج · {m} کھلے ہیں",
     dtOpenNow: "ابھی کھلا",
     dtVerified: "تصدیق شدہ",
-    dtHasOPlus: "O+ دستیاب",
     dtAnyGroup: "کوئی بھی بلڈ گروپ",
-    dtGroupAvailable: "{group} دستیاب",
     dtOtherBranches: "دوسری شاخیں",
     dtManageInventory: "انوینٹری سنبھالیں",
     dtNoGroupMatch: "اس وقت کسی تصدیق شدہ بلڈ بینک کے اسٹاک میں {group} نہیں دکھایا گیا۔ کوئی اور گروپ آزمائیں، یا بلڈ بینک کو فون کر کے پوچھیں۔",
@@ -4382,7 +3955,7 @@ export const translations = {
     abIdVerifiedSub:
       "ادارے فہرست میں آنے سے پہلے اپنے لائسنس سے جانچے جاتے ہیں۔",
     abPrivate: "رابطے کی تفصیلات نجی رہتی ہیں",
-    abPrivateSub: "نمبر صرف دونوں فریقوں کے قبول کرنے کے بعد شیئر ہوتے ہیں۔",
+    abPrivateSub: "نمبر صرف انتظام کی تصدیق کے بعد شیئر ہوتے ہیں۔",
     abNeverSold: "یہاں خون کبھی فروخت نہیں ہوتا",
     abNeverSoldSub: "ہم عطیہ دہندگان یا مریضوں سے کبھی کوئی فیس نہیں لیتے۔",
     abLinkContact: "ہم سے رابطہ کریں",
@@ -4399,11 +3972,11 @@ export const translations = {
     hcQ2: "میں کتنی بار عطیہ دے سکتا ہوں؟",
     hcA2: "مکمل خون کا عطیہ عموماً ہر 12 ہفتے (3 ماہ) بعد محفوظ ہے۔ ایپ آپ کی ہوم اسکرین پر بتاتی ہے کہ آپ دوبارہ کب اہل ہوں گے۔",
     hcQ3: "مجھے عطیہ دہندہ کا فون نمبر کیوں نظر نہیں آتا؟",
-    hcA3: "جب تک عطیہ دہندہ آپ کی درخواست قبول نہ کرے فون نمبر پوشیدہ رہتے ہیں تاکہ اجنبی ان سے رابطہ نہ کر سکیں۔ قبول کرتے ہی چیٹ کھل جاتی ہے اور رابطے کی تفصیلات شیئر ہو جاتی ہیں۔",
+    hcA3: "انتظام کی تصدیق تک فون نمبر پوشیدہ رہتے ہیں تاکہ اجنبی عطیہ دہندگان سے رابطہ نہ کر سکیں۔ عطیہ دہندہ کے درخواست قبول کرتے ہی چیٹ کھل جاتی ہے۔",
     hcQ4: "خون کی درخواستیں کیسے کام کرتی ہیں؟",
-    hcA4: "اپنے قریب (12 کلومیٹر کے اندر) ڈونرز تلاش کریں اور ایک ایک کر کے انہیں اطلاع دیں۔ ڈونر کے پاس جواب دینے کے لیے 12 گھنٹے ہوتے ہیں، اس کے بعد درخواست ختم ہو جاتی ہے اور آپ انہیں دوبارہ اطلاع دے سکتے ہیں۔ ڈونر کے قبول کرنے پر آپ انہیں پیغام بھیج سکتے ہیں، عطیے کے لیے لاک کر سکتے ہیں یا فارغ کر سکتے ہیں۔",
+    hcA4: "ایک یونٹ کے لیے سادہ درخواست، 2 سے 20 یونٹ کے لیے سلسلہ درخواست، یا مقررہ تاریخ کے لیے اپائنٹمنٹ درخواست بھیجیں۔ عطیہ دہندہ قبول کرتا ہے، پھر آپ کو منتخب کرتا ہے، اور آپ انتظام کی تصدیق کرتے ہیں۔ ہر درخواست اپنی آخری مہلت اور اگلا قدم دکھاتی ہے۔ مکمل مراحل کے لیے \"درخواستیں کیسے کام کرتی ہیں\" کھولیں۔",
     hcQ5: "کسی نے جواب نہیں دیا — اب کیا کریں؟",
-    hcA5: "نئی تلاش میں فاصلہ بڑھائیں، عطیہ دہندگان کو براہ راست اطلاع دیں، یا ہسپتال کے ایمرجنسی ڈیسک کو کال کریں۔ آپ ڈائریکٹریز سے بلڈ بینکوں سے بھی رابطہ کر سکتے ہیں۔",
+    hcA5: "اسی درخواست میں ایک اور عطیہ دہندہ شامل کریں، یا نئی تلاش میں فاصلہ بڑھائیں۔ آپ ڈائریکٹریز سے بلڈ بینکوں اور ہسپتالوں سے بھی رابطہ کر سکتے ہیں۔",
     hcQ6: "میں اپنا اکاؤنٹ کیسے حذف کروں؟",
     hcA6: "پروفائل میں اکاؤنٹ سیٹنگز پر جائیں، پھر میرا اکاؤنٹ حذف کریں چنیں۔ اس سے آپ کا پروفائل، درخواستیں اور چیٹس ہمیشہ کے لیے ہٹ جاتے ہیں۔",
     hcQ7: "عطیہ دہندہ اور ضرورت مند کے درمیان تبدیلی",

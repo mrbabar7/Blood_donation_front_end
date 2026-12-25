@@ -499,6 +499,7 @@ export default function FilterSheet({
               <Text style={[styles.distHint, { color: d.muted, textAlign: align }]}>{t("lc2SortSeekabilityHint")}</Text>
             ) : null}
           </View>
+          <Text testID="fs-note" style={[styles.distHint, { color: d.muted, textAlign: align, marginTop: 14 }]}>{t("lc2FiltersNote")}</Text>
         </ScrollView>
 
         <View style={[styles.footer, { flexDirection: rowDir }]}>

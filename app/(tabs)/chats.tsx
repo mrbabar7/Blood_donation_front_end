@@ -307,8 +307,7 @@ export default function Chats() {
   // "chat_message" (see also app/chat/[requestId].tsx, which listens for the
   // same event) — this was previously listening for "new_message", an event
   // the backend never emits, so a new chat message never refreshed this tab
-  // in real time. "chat_deleted" (the other side deleting "for everyone")
-  // needs the same refresh so a wiped conversation disappears here too.
+  // in real time.
   useEffect(() => {
     if (!socket) return;
     // Coalesce bursts of events (several messages / notifications in a row)
@@ -366,13 +365,11 @@ export default function Chats() {
     };
     socket.on("chat_message", onChatMessage);
     socket.on("new_notification_received", onMessage);
-    socket.on("chat_deleted", onMessage);
     socket.on("chat_message_deleted", onMessage);
     return () => {
       if (timer) clearTimeout(timer);
       socket.off("chat_message", onChatMessage);
       socket.off("new_notification_received", onMessage);
-      socket.off("chat_deleted", onMessage);
       socket.off("chat_message_deleted", onMessage);
     };
   }, [socket]);

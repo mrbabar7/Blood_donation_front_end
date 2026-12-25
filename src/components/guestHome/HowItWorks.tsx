@@ -152,7 +152,7 @@ function Preview({ mode, index, active }: { mode: Mode; index: number; active: b
               {"● " + t("availableLabel")}
             </Text>
           </View>
-          <SmallBtn label={t("notify")} kind="primary" />
+          <SmallBtn label={t("lc2Send")} kind="primary" />
         </MiniBox>
       );
     if (index === 1)
@@ -162,7 +162,7 @@ function Preview({ mode, index, active }: { mode: Mode; index: number; active: b
             <Avatar initials="FN" bg="#FBD5D9" />
           </View>
           <PersonLine name="Farah Noor" meta={" · 1.6 km · " + t("shRequestSent")} align={align} />
-          <SmallBtn label={t("notifiedLabel")} kind="ok" />
+          <SmallBtn label={t("lc2StagePending")} kind="ok" />
         </MiniBox>
       );
     return (

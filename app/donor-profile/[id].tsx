@@ -291,6 +291,9 @@ export default function DonorProfile() {
             {t("availAlertOn")}
           </Text>
         </View>
+      ) : null}
+      {subscribed ? (
+        <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginBottom: 10 }}>{t("availAlertAppOnly")}</Text>
       ) : cancelledOn ? (
         <Text
           testID="avail-alert-cancelled"
@@ -793,6 +796,17 @@ export default function DonorProfile() {
               </Text>
             ) : null}
           </>
+        )}
+
+        {/* Never shown before an arrangement is confirmed (Q-DISC-2, board 09) */}
+        {donor.mobileNumber ? null : (
+          <DCard style={{ padding: 14, marginTop: 14, flexDirection: rowDir, alignItems: "center", gap: 10 }}>
+            <Icon name="lock-closed-outline" size="medium" tone="secondary" />
+            <View testID="donor-phone-hidden" style={{ flex: 1 }}>
+              <Text style={{ ...textStyle("body", "semibold"), color: d.ink, textAlign: align }}>{t("lc2PhoneHiddenTitle")}</Text>
+              <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align }}>{t("lc2PhoneHiddenBody")}</Text>
+            </View>
+          </DCard>
         )}
 
         {/* Ratings & reviews - real ratings only; reviewers shown as a city. */}
