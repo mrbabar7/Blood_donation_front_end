@@ -39,29 +39,48 @@ export const lastAppointmentMonth = (nowMs: number) => {
   return `${d.getUTCFullYear() + 1}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 };
 
+/** The bar of the timeline (I.2): the three zones as drawn on the board, not to scale. */
+export const ZONES = [0.42, 0.29, 0.29];
+
 /**
- * Timeline (I.2): three zones on one bar from `from` (sending) to the date end:
- * Pending and Accepted (Choose not open yet) · Choose window · the date. Returns each
- * zone's share of the bar and where "now" sits, all between 0 and 1.
+ * Where "now" is on the timeline: before Choose opens (zone 0), in the Choose window
+ * (1), on the date (2) or after it (null), and its place on the bar, from 0 to 1.
  */
-export function timeline(a: { chooseOpensAt: number; cutoff: number; dateEnd: number }, fromMs: number, nowMs: number) {
-  const start = Math.min(fromMs, a.chooseOpensAt);
-  const span = Math.max(1, a.dateEnd - start);
-  const share = (x: number) => Math.max(0, Math.min(1, x / span));
-  return {
-    waiting: share(a.chooseOpensAt - start),
-    choose: share(a.cutoff - a.chooseOpensAt),
-    date: share(a.dateEnd - a.cutoff),
-    now: share(nowMs - start),
-  };
+export function timelineNow(a: { chooseOpensAt: number; cutoff: number; dateEnd: number }, fromMs: number, nowMs: number): { zone: 0 | 1 | 2 | null; at: number } {
+  const ends = [a.chooseOpensAt, a.cutoff, a.dateEnd];
+  const zone = ends.findIndex((end) => nowMs < end);
+  if (zone < 0) return { zone: null, at: 1 };
+  const start = zone === 0 ? Math.min(fromMs, a.chooseOpensAt) : ends[zone - 1];
+  const part = Math.max(0, Math.min(1, (nowMs - start) / Math.max(1, ends[zone] - start)));
+  const before = ZONES.slice(0, zone).reduce((x, y) => x + y, 0);
+  return { zone: zone as 0 | 1 | 2, at: before + ZONES[zone] * part };
 }
 
-/** "Choose opens", "Cutoff" and "Date ends" in the order the timeline shows them. */
-export const keyTimes = (dateKey: string) => {
+/** "From sending", "Choose opens", "Cutoff" and "Date ends" (I.1), in order. Each has its text under `<key>Body`. */
+export const keyTimes = (dateKey: string): { key: string; at: number | null; start: boolean }[] => {
   const t = appointmentTimes(dateKey);
   return [
+    { key: "lc2ApptFromSending", at: null, start: true },
     { key: "lc2ApptChooseOpens", at: t.chooseOpensAt, start: true },
     { key: "lc2ApptCutoff", at: t.cutoff, start: true },
     { key: "lc2ApptDateEnds", at: t.dateEnd, start: false },
   ];
 };
+
+/**
+ * What a Unit of a sent appointment offers (Q-APT-3, Q-APT-6): "find" a donor when no
+ * card is open, "add" another candidate on a single Unit while nobody is arranged,
+ * "too_late" within 6 hours of the cutoff, "over" after it, or nothing.
+ */
+export function apptUnitOffer(
+  a: { multiUnit: boolean; cutoff: string; allowed: { findAnother: boolean } },
+  u: { state: string; cards: { stage: string | null; holdReasons: string[] }[] },
+  nowMs: number,
+): "find" | "add" | "too_late" | "over" | null {
+  if (u.state === "filled") return null;
+  if (nowMs >= Date.parse(a.cutoff)) return "over";
+  const live = u.cards.length > 0;
+  if (live && (a.multiUnit || u.cards.some((c) => !["pending", "accepted"].includes(c.stage ?? "")))) return null;
+  if (!a.allowed.findAnother || !apptOpen(Date.parse(a.cutoff), nowMs)) return "too_late";
+  return live ? "add" : "find";
+}

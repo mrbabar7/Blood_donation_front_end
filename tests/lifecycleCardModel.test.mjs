@@ -305,15 +305,15 @@ test("RL-77 edit: only the seeker of a live card; the body carries what changed 
   assert.match(read("app/lifecycle/edit/[cardId].tsx"), /requestsV2Api\.editRequest\(card\.requestId!, body\)/);
 });
 
-test("Appointment, Arrangement Confirmed: the cutoff note for both; the donor's Donation Started by the date end", () => {
+test("Appointment, Arrangement Confirmed: the cutoff note for both", () => {
   const c = { ...base, stage: "arrangement_confirmed", appointment: appt };
-  assert.deepEqual(m.apptConfirmedNotes(c), [{ key: "lc2ApptCutoffNoEffect" }]);
-  assert.deepEqual(m.apptConfirmedNotes({ ...c, role: "donor" }), [{ key: "lc2ApptCutoffNoEffect" }, { key: "lc2ApptStartBy", time: appt.dateEnd }]);
-  assert.deepEqual(m.apptConfirmedNotes({ ...c, stage: "accepted" }), []);
-  assert.deepEqual(m.apptConfirmedNotes({ ...c, appointment: null }), []);
-  assert.deepEqual(m.apptConfirmedNotes({ ...c, final: { status: "completed_seeker_confirmed", at: null, by: null } }), []);
-  assert.ok(hasBoth("lc2ApptCutoffNoEffect") && hasBoth("lc2ApptStartBy"));
-  assert.match(translations, /lc2ApptCutoffNoEffect: "The cutoff does not affect a confirmed arrangement\."/);
+  assert.deepEqual(m.apptNotes(c, NOW), ["lc2ApptCutoffNoEffect"]);
+  assert.deepEqual(m.apptNotes({ ...c, role: "donor" }, NOW), ["lc2ApptCutoffNoEffect"]);
+  assert.deepEqual(m.apptNotes({ ...c, stage: "accepted" }, NOW), []);
+  assert.deepEqual(m.apptNotes({ ...c, appointment: null }, NOW), []);
+  assert.deepEqual(m.apptNotes({ ...c, final: { status: "completed_seeker_confirmed", at: null, by: null } }, NOW), []);
+  assert.ok(hasBoth("lc2ApptCutoffNoEffect"));
+  assert.match(translations, /lc2ApptCutoffNoEffect: "The cutoff does not affect a confirmed arrangement\. Agree the exact time in Chat\."/);
 });
 
 test("Start a request and Sort by Seekability are wired", () => {

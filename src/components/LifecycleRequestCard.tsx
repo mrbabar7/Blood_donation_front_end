@@ -14,7 +14,7 @@ import type { TranslationKey } from "../i18n/translations";
 import { getInitials } from "../utils/initials";
 import { presentCard, stageNameKey, type LcCardState } from "../utils/lifecyclePresentation";
 import {
-  apptConfirmedNotes,
+  apptNotes,
   buttonLabelKey,
   cardButtons,
   chatLineKey,
@@ -26,11 +26,14 @@ import {
   formatLeft,
   isYourMove,
   methodTag,
-  nextLineKey,
+  heldAfterCutoff,
+  leftText,
+  nextLineText,
+  chooseNotOpen,
   splitLead,
   type LcCardView,
 } from "../utils/lifecycleCardModel";
-import { lang, pktDate, pktLabel } from "../utils/lifecycleTime";
+import { dayMonth, lang, pktDate, pktKey, pktLabel, pktStart } from "../utils/lifecycleTime";
 
 const LABEL_KEYS: Record<string, string> = {
   waiting_for_seeker_decision: "lc2LabelWaitingForSeekerDecision",
@@ -66,7 +69,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const now = useNow();
   const look = presentCard(card as LcCardState);
   const cd = countdown(card, now, l);
-  const next = nextLineKey(card);
+  const next = nextLineText(card, tr, l);
   const row = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
   const seekerSees = card.role === "seeker";
@@ -77,9 +80,12 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const attention = look.family === "needs_attention";
   const yourMove = isYourMove(card);
   const status = `${look.held ? `${tr("lc2TileOnHold")} · ` : ""}${tr(look.nameKey)}`;
-  const label = card.label === "failure_reported" ? tr(failureLabelKey(card)) : card.label && LABEL_KEYS[card.label] ? tr(LABEL_KEYS[card.label]) : null;
+  // Held when choosing closed: its end is the appointment's date, not a paused countdown (I.3)
+  const closed = heldAfterCutoff(card, now) ? card.appointment : null;
+  const label = closed && !card.label && !card.holdReasons.includes("donor_busy") ? tr("lc2HeldUnitArranged") : card.label === "failure_reported" ? tr(failureLabelKey(card)) : card.label && LABEL_KEYS[card.label] ? tr(LABEL_KEYS[card.label]) : null;
   const note = finalNote(card, now);
   const reasons = [...new Set(card.allowedActions.map(disabledReasonKey).filter((x): x is string => !!x))];
+  const notes = apptNotes(card, now);
   const buttons = cardButtons(card, !!onChat);
   const tag = methodTag(card, tr, l);
 
@@ -105,7 +111,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
             <LifecycleButton
               key={b.action}
               testID={`lc-action-${b.action}`}
-              label={chat ? t("lc2Chat") : tr(buttonLabelKey(card, b.action))}
+              label={chat ? t("lc2Chat") : b.action === "choose" && card.appointment && chooseNotOpen(card) ? tr("lc2ChooseOpensOn").replace("{date}", dayMonth(pktKey(Date.parse(card.appointment.chooseOpensAt)), l)) : tr(buttonLabelKey(card, b.action))}
               kind={b.kind}
               disabled={!b.enabled || (!!busyAction && busyAction !== b.action)}
               busy={busyAction === b.action}
@@ -123,6 +129,9 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
       ) : null}
       {reasons.map((why) => (
         <AppText key={why} variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(why)}</AppText>
+      ))}
+      {notes.map((k) => (
+        <AppText key={k} testID={`lc-appt-note-${k}`} variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(k)}</AppText>
       ))}
     </View>
   ) : null;
@@ -147,12 +156,12 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
               </View>
             )}
             <AppText variant="caption" weight="bold" style={{ color: cd?.urgent ? d.red : d.text2, flexGrow: 1, textAlign: isRTL ? "left" : "right" }}>
-              {bare && card.stage === "pending" ? "" : cd ? t("lc2CdLeft").replace("{time}", cd.left) : card.paused ? t("lc2TimerPaused") : ""}
+              {bare && card.stage === "pending" ? "" : cd ? `${cd.opens ? `${tr(cd.whatKey)} ` : ""}${leftText(cd, tr)}` : card.paused && !closed ? t("lc2TimerPaused") : ""}
             </AppText>
           </View>
           {labelChip}
           <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{compactTitle(card, name, tr)}</AppText>
-          {next ? <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{tr(next)}</AppText> : null}
+          {next ? <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{next}</AppText> : null}
         </Pressable>
         {actions}
       </View>
@@ -162,7 +171,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const sentence = note
     ? { lead: "", text: tr(note.key).replace("{name}", name).replace("{date}", pktDate(note.at, l)).replace("{time}", pktLabel(note.at, l)) }
     : next
-      ? splitLead(tr(next))
+      ? splitLead(next)
       : null;
 
   return (
@@ -234,9 +243,13 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
           <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
             <Icon symbol="schedule" size={16} color={cd.urgent ? d.red : d.ink} />
             <AppText variant="label" weight="bold" style={{ color: cd.urgent ? d.red : d.ink, flex: 1, textAlign: align }}>
-              {`${tr(cd.whatKey)} ${cd.when} · ${t("lc2CdLeft").replace("{time}", cd.left)}`}
+              {`${tr(cd.whatKey)} ${cd.when} · ${leftText(cd, tr)}`}
             </AppText>
           </View>
+        ) : closed ? (
+          <AppText testID="lc-appt-closed" variant="label" weight="bold" style={{ color: d.text2, textAlign: align }}>
+            {t("lc2ApptClosedAt").replace("{cutoff}", pktStart(closed.cutoff, l)).replace("{end}", pktLabel(closed.dateEnd, l))}
+          </AppText>
         ) : card.paused ? (
           <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
             <Icon name="pause-outline" size={16} color={d.text2} />
@@ -255,12 +268,6 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
             </AppText>
           </View>
         ) : null}
-
-        {apptConfirmedNotes(card).map((n) => (
-          <AppText key={n.key} testID={`lc-appt-note-${n.key}`} variant="caption" style={{ color: d.text2, textAlign: align }}>
-            {n.time ? tr(n.key).replace("{time}", pktLabel(n.time, l)) : tr(n.key)}
-          </AppText>
-        ))}
 
         {card.notes ? (
           <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: d.dot, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 }}>

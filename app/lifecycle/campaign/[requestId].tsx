@@ -182,7 +182,7 @@ export default function CampaignScreen() {
         <LifecycleMessage
           testID="lc-campaign-failed"
           symbol="error"
-          title={t(missing ? "requestUnavailableBody" : "lc2CampaignFailed")}
+          title={t(missing ? "lc2RequestGone" : "lc2CampaignFailed")}
           action={missing ? undefined : { label: t("retryLabel"), onPress: () => { setLoading(true); load(); } }}
         />
       </View>

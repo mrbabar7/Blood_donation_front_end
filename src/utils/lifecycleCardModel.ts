@@ -1,7 +1,7 @@
 // Display rules of the new Request Lifecycle card (boards 02, 07, 16; UI/UX G.5, K).
 // Pure: it turns the server's card view into what the card shows. The server decides
 // every state and every action (D-22); nothing here allows or refuses anything.
-import { dayMonth, formatLeft, pktClock, pktKey, pktLabel, shortDay, type Lang } from "./lifecycleTime";
+import { dayMonth, formatLeft, pktClock, pktKey, pktLabel, pktStart, shortDay, type Lang } from "./lifecycleTime";
 
 export { formatLeft };
 
@@ -143,20 +143,35 @@ const WHAT: Record<string, { seeker: string; donor: string }> = {
   cutoff: { seeker: "lc2CdChoosingCloses", donor: "lc2CdChoosingCloses" },
 };
 
-export type Countdown = { whatKey: string; when: string; left: string; urgent: boolean; overdue: boolean };
+export type Countdown = { whatKey: string; when: string; left: string; urgent: boolean; overdue: boolean; opens?: boolean; atCutoff?: boolean };
 
 /**
  * The card's one countdown, "[What] by [PKT time] · [time left]" (RL-22). The time
  * left is counted from the server's deadline and the device clock; under 3 hours it
  * turns red. Null when the card has no running countdown (held, final, Unlimited).
  */
-export function countdown(card: Pick<LcCardView, "deadline" | "role" | "failure">, nowMs: number, lang: Lang = "en"): Countdown | null {
+export function countdown(card: Pick<LcCardView, "deadline" | "role" | "failure" | "appointment">, nowMs: number, lang: Lang = "en"): Countdown | null {
   const d = card.deadline;
   if (!d) return null;
   const what = WHAT[d.kind];
   if (!what) return null;
   const whatKey = d.kind === "fail" && card.failure?.byMe ? "lc2CdOtherRepliesBy" : what[card.role];
-  return deadlineCountdown(d, whatKey, nowMs, lang);
+  const cd = deadlineCountdown(d, whatKey, nowMs, lang);
+  const a = card.appointment;
+  if (!a) return cd;
+  // Appointment (I.3): its fixed times read "20 Dec, 00:00" where the date starts and
+  // "20 Dec, 24:00" where it ends; "Choose opens" is a start, so it is never urgent
+  const at = Date.parse(d.at);
+  if (at === Date.parse(a.dateEnd)) return { ...cd, when: pktLabel(d.at, lang) };
+  const atCutoff = at === Date.parse(a.cutoff);
+  if (d.kind === "choose_opens") return { ...cd, when: pktStart(d.at, lang), opens: true, urgent: false };
+  return atCutoff ? { ...cd, when: pktStart(d.at, lang), atCutoff: d.kind !== "cutoff" } : cd;
+}
+
+/** "3h 10m left", "in 1d 4h" before something opens, "3h 10m left (cutoff)" when the cutoff ends it (I.3). */
+export function leftText(cd: Countdown, t: (k: string) => string): string {
+  const left = t(cd.opens ? "lc2CdIn" : "lc2CdLeft").replace("{time}", cd.left);
+  return cd.atCutoff ? `${left} ${t("lc2CdAtCutoff")}` : left;
 }
 
 /** The countdown of any server deadline, in the app language. */
@@ -196,7 +211,7 @@ export function nextLineKey(card: LcCardView): string | null {
   }
   if (card.holdReasons.length) {
     // Appointment held at the cutoff (N-9): stays held until it clears or the date ends
-    if (card.appointment && apptPhase(card.appointment, Date.now()) !== "before") return "lc2ApptHeldAfterCutoff";
+    if (heldAfterCutoff(card, Date.now())) return card.holdReasons.includes("donor_busy") ? "lc2ApptHeldAfterCutoff" : "lc2ApptHeldUnitAfterCutoff";
     if (card.holdReasons.includes("donor_busy")) return card.role === "seeker" ? "lc2HeldDonorBusySeeker" : "lc2HeldDonorBusyDonor";
     return "lc2HeldUnitArranged";
   }
@@ -207,12 +222,18 @@ export function nextLineKey(card: LcCardView): string | null {
   }
   if (card.label === "frozen_campaign") return card.role === "seeker" ? "lc2MoveCampaignDecision" : "lc2WaitCampaignDecision";
   if (card.stage === "pending") {
+    if (decision && card.appointment && card.role === "seeker") return "lc2MoveApptDecision"; // no Unlimited
     if (decision) return card.role === "seeker" ? "lc2MovePendingDecision" : "lc2WaitSeekerDecides";
     return card.role === "seeker" ? "lc2WaitDonorResponds" : "lc2MovePendingDonor";
   }
   if (card.stage === "accepted") {
     if (decision) return card.role === "seeker" ? "lc2MoveAcceptedDecision" : "lc2WaitSeekerDecides";
+    if (card.role === "donor" && chooseNotOpen(card)) return "lc2WaitChooseOpens";
     return card.role === "seeker" ? "lc2WaitDonorChooses" : "lc2MoveAcceptedDonor";
+  }
+  // The 12 hours to confirm end earlier when the cutoff comes first (I.3)
+  if (card.stage === "seeker_selected" && card.appointment && card.deadline && Date.parse(card.deadline.at) === Date.parse(card.appointment.cutoff)) {
+    return card.role === "seeker" ? "lc2MoveConfirmCutoff" : "lc2WaitConfirmCutoff";
   }
   if (card.stage === "donation_started" && card.failure) return card.failure.byMe ? "lc2WaitFailureReply" : "lc2MoveFailureReply";
   if (card.stage === "needs_attention" && card.case?.myStatement) return "lc2NeedsAttentionSent";
@@ -231,6 +252,19 @@ export const isYourMove = (card: LcCardView): boolean => {
   const key = nextLineKey(card);
   return !card.final && !!key && (key.startsWith("lc2Move") || key.startsWith("lc2Checkin"));
 };
+
+/** That sentence in the app language, with the appointment's date where it names it. */
+export function nextLineText(card: LcCardView, t: (k: string) => string, l: Lang = "en"): string | null {
+  const key = nextLineKey(card);
+  return key ? t(key).replace("{date}", card.appointment ? dayMonth(card.appointment.date, l) : "") : null;
+}
+
+/** Appointment: accepted, but Choose opens only 48 hours before the date. */
+export const chooseNotOpen = (card: Pick<LcCardView, "allowedActions">) => card.allowedActions.some((a) => a.action === "choose" && a.reason === "CHOOSE_NOT_OPEN");
+
+/** Appointment held when choosing closed (N-9): it ends when the hold clears or the date ends. */
+export const heldAfterCutoff = (card: Pick<LcCardView, "appointment" | "holdReasons" | "final">, nowMs: number) =>
+  !!card.appointment && !card.final && card.holdReasons.length > 0 && apptPhase(card.appointment, nowMs) !== "before";
 
 /** "Your move: confirm it." -> the bold lead and the rest. No lead: the whole text. */
 export function splitLead(text: string): { lead: string; text: string } {
@@ -352,16 +386,13 @@ export function apptPhase(a: { cutoff: string; dateEnd: string }, nowMs: number)
   return nowMs < Date.parse(a.dateEnd) ? "on_date" : "after";
 }
 
-/**
- * Appointment, Arrangement Confirmed (I.3): both parties read that the cutoff does
- * not affect a confirmed arrangement; the donor also reads when Donation Started
- * must be tapped by (the date end, 24:00 PKT). `time` is the date end to format.
- */
-export function apptConfirmedNotes(card: Pick<LcCardView, "role" | "stage" | "final" | "appointment">): { key: string; time?: string }[] {
-  if (!card.appointment || card.final || card.stage !== "arrangement_confirmed") return [];
-  const notes: { key: string; time?: string }[] = [{ key: "lc2ApptCutoffNoEffect" }];
-  if (card.role === "donor") notes.push({ key: "lc2ApptStartBy", time: card.appointment.dateEnd });
-  return notes;
+/** What an appointment card adds under its buttons (I.3). */
+export function apptNotes(card: Pick<LcCardView, "role" | "stage" | "label" | "final" | "holdReasons" | "appointment">, nowMs: number): string[] {
+  if (!card.appointment || card.final) return [];
+  if (card.stage === "arrangement_confirmed") return ["lc2ApptCutoffNoEffect"];
+  if (card.stage === "pending" && card.role === "seeker" && card.label === "waiting_for_seeker_decision" && !card.holdReasons.length) return ["lc2ApptNoUnlimited"];
+  if (card.role === "donor" && heldAfterCutoff(card, nowMs) && !card.holdReasons.includes("donor_busy")) return ["lc2ApptNoRelease"];
+  return [];
 }
 
 /** Appointment card line: "Unit 2 of 3" on a multi-unit request. */
@@ -413,6 +444,8 @@ export function addDonorOffer(card: LcCardView): "find" | "add" | null {
   } else if (card.method !== "simple") return null;
   if (card.final) return nextLineKey(card) === "lc2NextFindAnother" ? "find" : null;
   if (card.holdReasons.includes("donor_busy")) return "find";
+  // The decision window already offers Find More Donors: one way in is enough
+  if (card.allowedActions.some((a) => a.action === "find_more_donors")) return null;
   return card.stage === "pending" || card.stage === "accepted" ? "add" : null;
 }
 

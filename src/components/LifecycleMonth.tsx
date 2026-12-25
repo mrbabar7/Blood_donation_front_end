@@ -33,6 +33,7 @@ export default function LifecycleMonth({
   maxMonth,
   dayLook,
   onDay,
+  caption,
   testID,
   dayTestID,
 }: {
@@ -43,6 +44,8 @@ export default function LifecycleMonth({
   maxMonth?: string;
   dayLook: (key: string) => DayLook;
   onDay: (key: string) => void;
+  /** A short line under the month's name. */
+  caption?: string;
   testID?: string;
   dayTestID: string;
 }) {
@@ -75,7 +78,10 @@ export default function LifecycleMonth({
     <View style={{ gap: 4 }} testID={testID}>
       <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between" }}>
         {arrow(-1)}
-        <AppText testID="lc-month-title" variant="body" weight="semibold" style={{ color: d.ink }}>{monthTitle(y, m, l)}</AppText>
+        <View style={{ alignItems: "center" }}>
+          <AppText testID="lc-month-title" variant="body" weight="semibold" style={{ color: d.ink }}>{monthTitle(y, m, l)}</AppText>
+          {caption ? <AppText variant="caption" style={{ color: d.muted }}>{caption}</AppText> : null}
+        </View>
         {arrow(1)}
       </View>
       <View style={{ flexDirection: row, flexWrap: "wrap" }}>
