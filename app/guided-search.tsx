@@ -9,7 +9,8 @@ import Dropdown from "../src/components/Dropdown";
 import DonorRow from "../src/components/DonorRow";
 import { useLifecycleDiscovery } from "../src/hooks/useLifecycleDiscovery";
 import { getStartMethod, isStartMethod, setStartMethod, START_METHODS, type StartMethod } from "../src/utils/lifecycleStartMethod";
-import SeekerCoachMarks from "../src/components/SeekerCoachMarks";
+import CoachMarks from "../src/components/CoachMarks";
+import { useCoachScroll } from "../src/hooks/useCoachScroll";
 import { useAvailabilityNotify, AvailabilityPatch } from "../src/hooks/useAvailabilityNotify";
 import AppModal from "../src/components/AppModal";
 import { seekerApi } from "../src/api/seeker";
@@ -74,6 +75,7 @@ export default function GuidedSearch() {
   const bloodGroupCoachRef = useRef<View>(null);
   const liveLocationCoachRef = useRef<View>(null);
   const manualAreaCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   // Optional presets (from a resting donor's profile -> "Find similar donors"):
   // same blood group in the same area, searched immediately.
   const { preBlood, preProvince, preCity, method: methodParam } = useLocalSearchParams<{ preBlood?: string; preProvince?: string; preCity?: string; method?: string }>();
@@ -365,6 +367,7 @@ export default function GuidedSearch() {
       <DetailHeader title={t("findNearbyDonors")} onBack={goHome} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
+          {...coachScroll.props}
           contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 40 + insets.bottom }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -479,13 +482,14 @@ export default function GuidedSearch() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      <SeekerCoachMarks
+      <CoachMarks
         active
-        storageKey={`@blood-donation/coach/guided-search/${user?.userId ?? "guest"}`}
+        screen="guided-search"
+        scroller={coachScroll.scroller}
         steps={[
-          { title: t("coachGuidedBloodTitle"), description: t("coachGuidedBloodBody"), targetRef: bloodGroupCoachRef },
-          { title: t("coachGuidedLiveTitle"), description: t("coachGuidedLiveBody"), targetRef: liveLocationCoachRef },
-          { title: t("coachGuidedManualTitle"), description: t("coachGuidedManualBody"), targetRef: manualAreaCoachRef },
+          { title: t("coachGuidedBloodTitle"), description: t("coachGuidedBloodBody"), target: bloodGroupCoachRef },
+          { title: t("coachGuidedLiveTitle"), description: t("coachGuidedLiveBody"), target: liveLocationCoachRef },
+          { title: t("coachGuidedManualTitle"), description: t("coachGuidedManualBody"), target: manualAreaCoachRef },
         ]}
       />
     </View>

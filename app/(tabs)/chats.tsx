@@ -25,6 +25,8 @@ import { useAlert } from "../../src/context/AlertContext";
 import { startVoiceCall } from "../../src/utils/callActions";
 import { textStyle, textScale, sansWeight } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
+import CoachMarks from "../../src/components/CoachMarks";
+import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import UserAvatar from "../../src/components/UserAvatar";
 import { isActiveChat } from "../../src/utils/chatPresence";
 import { serverStylePreview } from "../../src/utils/chatPreview";
@@ -180,6 +182,9 @@ const ChatRowSkeleton = () => (
 // GET /chat/conversations already existed and did the hard part (merging
 // both roles, last message, unread count) — this screen just renders it.
 export default function Chats() {
+  const firstChatCoachRef = useRef<View>(null);
+  const callCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const { theme } = useAppTheme();
   const { t, isRTL } = useLanguage();
   const rowDir = isRTL ? "row-reverse" : "row";
@@ -494,6 +499,7 @@ export default function Chats() {
         {t("tabChats")}
       </Text> */}
       <FlatList
+        {...coachScroll.props}
         data={loading ? [] : items}
         keyExtractor={(c) => c.requestId}
         initialNumToRender={12}
@@ -569,7 +575,7 @@ export default function Chats() {
             </View>
           )
         }
-        renderItem={({ item: c }) => {
+        renderItem={({ item: c, index }) => {
           const unread = c.unreadCount > 0;
           const isTyping = !!typingUsers[String(c.otherUserId)];
           const mineLast =
@@ -581,6 +587,7 @@ export default function Chats() {
               : "sent";
           return (
             <Pressable
+              ref={index ? undefined : firstChatCoachRef}
               onPress={() =>
                 router.push({
                   pathname: "/chat/[requestId]",
@@ -727,6 +734,8 @@ export default function Chats() {
                   </View>
                 </View>
                 <View
+                  ref={index ? undefined : callCoachRef}
+                  collapsable={false}
                   style={{
                     width: 40,
                     alignItems: "center",
@@ -764,6 +773,15 @@ export default function Chats() {
             </Pressable>
           );
         }}
+      />
+      <CoachMarks
+        active={!loading}
+        screen="chats"
+        scroller={coachScroll.scroller}
+        steps={[
+          { title: t("coachChatsTitle"), description: t("coachChatsBody"), ...(items.length ? { target: firstChatCoachRef } : {}) },
+          ...(callingEnabled ? [{ title: t("coachChatCallTitle"), description: t("coachChatCallBody"), target: callCoachRef }] : []),
+        ]}
       />
     </View>
   );

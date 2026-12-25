@@ -17,7 +17,9 @@ import {
 import { useRouter, useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
 import FilterSheet, { Filters } from "../components/FilterSheet";
-import SeekerCoachMarks from "../components/SeekerCoachMarks";
+import CoachMarks from "../components/CoachMarks";
+import { dockCoachTarget } from "../components/coachTargets";
+import { useCoachScroll } from "../hooks/useCoachScroll";
 import Skeleton from "../components/Skeleton";
 import AppModal from "../components/AppModal";
 
@@ -475,6 +477,10 @@ export default function SeekerDashboard() {
   const locationCoachRef = useRef<View>(null);
   const filtersCoachRef = useRef<View>(null);
   const guidedSearchCoachRef = useRef<View>(null);
+  const startCoachRef = useRef<View>(null);
+  const directoriesCoachRef = useRef<View>(null);
+  const resultsCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
 
   const [locationChoiceVisible, setLocationChoiceVisible] = useState(false);
   const dispatch = useAppDispatch();
@@ -1145,8 +1151,12 @@ export default function SeekerDashboard() {
             Directories (with the Rescue shortcut that always travelled with them) live up here,
             OUTSIDE the donor list, so the donors below are one continuous, uninterrupted list. */}
         {/* Start a request: Simple, Streak, Appointment (board 03) */}
-        <LifecycleStartRequest />
-        <DirectoryGrid />
+        <View ref={startCoachRef} collapsable={false}>
+          <LifecycleStartRequest />
+        </View>
+        <View ref={directoriesCoachRef} collapsable={false}>
+          <DirectoryGrid />
+        </View>
         <RescueEmergency />
 
         {/* Search donors */}
@@ -1191,7 +1201,7 @@ export default function SeekerDashboard() {
         </View>
         {/* Results heading: title + "sorted by distance" on the left, "N+ FOUND" pill on the right. */}
         {canShowNearby && (
-          <View style={[styles.resultsHead, { flexDirection: rowDir }]}>
+          <View ref={resultsCoachRef} collapsable={false} style={[styles.resultsHead, { flexDirection: rowDir }]}>
             <View style={{ flex: 1 }}>
               <Text
                 numberOfLines={1}
@@ -1366,6 +1376,7 @@ export default function SeekerDashboard() {
       <HomeHeader compact />
       <ModeSwitch />
       <FlatList
+        {...coachScroll.props}
         data={canShowNearby ? donors : []}
         extraData={availability.busy}
         keyExtractor={(x) => x._id}
@@ -1462,14 +1473,19 @@ export default function SeekerDashboard() {
       />
 
       {availability.ui}
-      <SeekerCoachMarks
-        active={locationStatus !== "checking"}
-        storageKey={`@blood-donation/coach/seeker-home/${user?.userId ?? "guest"}`}
+      <CoachMarks
+        active={locationStatus !== "checking" && !locationChoiceVisible && !sheetOpen}
+        screen="seeker-home"
+        scroller={coachScroll.scroller}
         steps={[
-          { title: t("coachHomeBloodTitle"), description: t("coachHomeBloodBody"), targetRef: bloodGroupCoachRef },
-          { title: t("coachHomeLocationTitle"), description: t("coachHomeLocationBody"), targetRef: locationCoachRef },
-          { title: t("coachHomeFiltersTitle"), description: t("coachHomeFiltersBody"), targetRef: filtersCoachRef },
-          { title: t("coachHomeGuidedTitle"), description: t("coachHomeGuidedBody"), targetRef: guidedSearchCoachRef },
+          { title: t("coachHomeGuidedTitle"), description: t("coachHomeGuidedBody"), target: guidedSearchCoachRef },
+          { title: t("coachHomeFiltersTitle"), description: t("coachHomeFiltersBody"), target: filtersCoachRef },
+          { title: t("coachHomeStartTitle"), description: t("coachHomeStartBody"), target: startCoachRef },
+          { title: t("coachHomeDirectoriesTitle"), description: t("coachHomeDirectoriesBody"), target: directoriesCoachRef },
+          { title: t("coachHomeBloodTitle"), description: t("coachHomeBloodBody"), target: bloodGroupCoachRef },
+          { title: t("coachHomeLocationTitle"), description: t("coachHomeLocationBody"), target: locationCoachRef },
+          { title: t("coachHomeResultsTitle"), description: t("coachHomeResultsBody"), target: resultsCoachRef },
+          { title: t("lc2CoachDockTitle"), description: t("lc2CoachDockBody"), target: dockCoachTarget, fixed: true, covers: "lc-dock" },
         ]}
       />
     </View>

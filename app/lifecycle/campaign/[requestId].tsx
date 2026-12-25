@@ -9,6 +9,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import AppText from "../../../src/components/AppText";
+import CoachMarks from "../../../src/components/CoachMarks";
+import { useCoachScroll } from "../../../src/hooks/useCoachScroll";
 import LifecycleButton from "../../../src/components/LifecycleButton";
 import LifecycleCampaignSheets, { type CampaignSheet } from "../../../src/components/LifecycleCampaignSheets";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
@@ -51,6 +53,9 @@ export default function CampaignScreen() {
   const [history, setHistory] = useState<{ title: string; attempts: LcUnitAttempt[] } | null>(null);
   // How many donors can be suggested now, for the open Units' line (H.3)
   const [suggested, setSuggested] = useState<number | null>(null);
+  const unitCoachRef = useRef<View>(null);
+  const deadlineCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const pending = useRef<{ intent: string; key: string } | null>(null);
   const hideKey = useRef<string | null>(null);
 
@@ -189,6 +194,8 @@ export default function CampaignScreen() {
     );
 
   const final = isFinalCampaign(c.status);
+  // The guidance points at an open Unit when there is one (board 22)
+  const coachUnit = c.units.find((u) => u.state === "open") ?? c.units[0];
   const look = campaignLook(c.status);
   const bar = segments(c.units);
   const group = `\u200E${c.bloodGroup}\u200E`;
@@ -212,6 +219,7 @@ export default function CampaignScreen() {
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <AuthHeader title={title} onBack={() => router.back()} />
       <ScrollView
+        {...coachScroll.props}
         contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
       >
@@ -243,7 +251,7 @@ export default function CampaignScreen() {
             {box(c.counts.open, final ? "lc2ChipNotCompleted" : "lc2CountOpen")}
           </View>
           {deadline ? (
-            <View testID="lc-campaign-deadline" style={{ flexDirection: row, alignItems: "center", gap: 10, backgroundColor: DARK.deadline, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}>
+            <View ref={deadlineCoachRef} collapsable={false} testID="lc-campaign-deadline" style={{ flexDirection: row, alignItems: "center", gap: 10, backgroundColor: DARK.deadline, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}>
               <View style={{ flex: 1 }}>
                 <AppText variant="caption" style={{ color: DARK.soft, textAlign: align }}>{deadline.label}</AppText>
                 <AppText variant="body" weight="bold" style={{ color: "#FFFFFF", textAlign: align }}>{`${deadline.value} PKT`}</AppText>
@@ -300,7 +308,7 @@ export default function CampaignScreen() {
             const color = segmentColor(bar[i].tone);
             const left = u.offerUntil ? Date.parse(u.offerUntil) - now : 0;
             return (
-              <View key={u.id} testID={`lc-unit-${u.number}`} style={isRTL ? { paddingRight: 30 } : { paddingLeft: 30 }}>
+              <View key={u.id} ref={u.id === coachUnit?.id ? unitCoachRef : undefined} collapsable={false} testID={`lc-unit-${u.number}`} style={isRTL ? { paddingRight: 30 } : { paddingLeft: 30 }}>
                 <View
                   pointerEvents="none"
                   style={{
@@ -377,6 +385,15 @@ export default function CampaignScreen() {
         </View>
       </ScrollView>
 
+      <CoachMarks
+        active={!final && !sheet && !history}
+        screen="lc-campaign"
+        scroller={coachScroll.scroller}
+        steps={[
+          { title: t("lc2CoachUnitTitle"), description: t("lc2CoachUnitBody"), target: unitCoachRef },
+          { title: t("lc2CoachCdTitle"), description: t("lc2CoachCdBody"), target: deadlineCoachRef },
+        ]}
+      />
       <LifecycleCampaignSheets sheet={sheet} c={c} now={now} busy={busy} error={error} onSheet={setSheet} onAct={act} onFind={sendFind} />
       <LifecycleUnitHistory title={history?.title ?? ""} attempts={history?.attempts ?? null} onClose={() => setHistory(null)} onOpenCard={openCard} />
     </View>

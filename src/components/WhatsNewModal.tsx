@@ -9,6 +9,7 @@ import { APP_NAME } from "../constants/brand";
 import { useLanguage } from "../context/LanguageContext";
 import { textStyle, textScale } from "../theme/typography";
 import Icon from "./Icon";
+import { usePopupTurn } from "../hooks/usePopupTurn";
 
 // Bump this whenever there's a new batch of features worth announcing —
 // the popup re-shows once per version, dismisses in one tap, never mid-task.
@@ -18,14 +19,15 @@ const SEEN_KEY = "blood_donation_whats_new_seen_version";
 export default function WhatsNewModal() {
   const { theme } = useAppTheme();
   const { t, isRTL } = useLanguage();
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState<boolean | null>(null); // null: not read yet
+  const turn = usePopupTurn("whatsNew", visible ? "wants" : visible === null ? "checking" : "none");
 
   const features = [t("feature1"), t("feature2"), t("feature3")];
 
   useEffect(() => {
-    AsyncStorage.getItem(SEEN_KEY).then((seen) => {
-      if (seen !== CURRENT_VERSION) setVisible(true);
-    });
+    AsyncStorage.getItem(SEEN_KEY)
+      .then((seen) => setVisible(seen !== CURRENT_VERSION))
+      .catch(() => setVisible(false));
   }, []);
 
   const dismiss = async () => {
@@ -34,7 +36,7 @@ export default function WhatsNewModal() {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={!!visible && turn} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={[styles.card, { backgroundColor: theme.surface }]}>
           <LinearGradient colors={[palette.indigo, palette.teal]} style={styles.banner}>

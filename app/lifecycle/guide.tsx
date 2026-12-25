@@ -6,12 +6,12 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../src/components/AuthKit";
 import AppText from "../../src/components/AppText";
-import AppButton from "../../src/components/AppButton";
+import LifecycleButton from "../../src/components/LifecycleButton";
 import Icon from "../../src/components/Icon";
 import { useDesign } from "../../src/theme/redesign";
 import { useLanguage } from "../../src/context/LanguageContext";
 import type { TranslationKey } from "../../src/i18n/translations";
-import { GUIDE_SCREENS, guideStart } from "../../src/utils/lifecycleGuide";
+import { boldParts, GUIDE_SCREENS, guideStart } from "../../src/utils/lifecycleGuide";
 
 export default function HowRequestsWork() {
   const params = useLocalSearchParams<{ side?: string; screen?: string }>();
@@ -29,7 +29,7 @@ export default function HowRequestsWork() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <AuthHeader title={tr("lc2GuideTitle")} onBack={close} />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 18 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 20, paddingBottom: 32, gap: 18 }}>
         {/* Seeker / donor parts: each side can skip to its own. */}
         <View style={{ flexDirection: row, backgroundColor: d.segment, borderRadius: 12, padding: 4 }}>
           {(["seeker", "donor"] as const).map((side) => {
@@ -51,18 +51,18 @@ export default function HowRequestsWork() {
           })}
         </View>
 
-        <View style={{ backgroundColor: d.surface, borderRadius: 18, borderWidth: 1, borderColor: d.border, padding: 20, gap: 12 }}>
-          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: d.canvas, alignItems: "center", justifyContent: "center", alignSelf: isRTL ? "flex-end" : "flex-start" }}>
-            <Icon name={screen.icon as any} size={24} color={d.teal} />
+        <View style={{ backgroundColor: d.surface, borderRadius: 24, borderWidth: 1, borderColor: d.border, padding: 20, gap: 12, flexGrow: 1 }}>
+          <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: screen.tint, alignItems: "center", justifyContent: "center", alignSelf: isRTL ? "flex-end" : "flex-start" }}>
+            <Icon name={screen.icon as any} size={26} color={screen.color} />
           </View>
           <AppText variant="caption" weight="semibold" style={{ color: d.teal, textAlign: align }}>
-            {at + 1} / {GUIDE_SCREENS.length}
+            {tr("lc2GuideCount").replace("{n}", String(at + 1)).replace("{total}", String(GUIDE_SCREENS.length)).replace("{who}", tr(screen.who === "both" ? "lc2GuideForBoth" : screen.who === "seeker" ? "lc2GuideForSeekers" : "lc2GuideForDonors"))}
           </AppText>
           <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }} testID="lc-guide-title">
             {tr(screen.titleKey)}
           </AppText>
           <AppText variant="body" style={{ color: d.text2, textAlign: align, lineHeight: 22 }}>
-            {tr(screen.bodyKey)}
+            {boldParts(tr(screen.bodyKey)).map((p, i) => (p.bold ? <AppText key={i} variant="body" weight="bold" style={{ color: d.ink }}>{p.text}</AppText> : p.text))}
           </AppText>
         </View>
 
@@ -74,14 +74,9 @@ export default function HowRequestsWork() {
         </View>
 
         <View style={{ flexDirection: row, gap: 10 }}>
-          {at > 0 ? (
-            <View style={{ flex: 1 }}>
-              <AppButton label={tr("lc2GuideBack")} variant="outline" onPress={() => setAt(at - 1)} testID="lc-guide-back" />
-            </View>
-          ) : null}
-          <View style={{ flex: 1 }}>
-            <AppButton label={tr(last ? "lc2GuideDone" : "lc2GuideNext")} onPress={() => (last ? close() : setAt(at + 1))} testID="lc-guide-next" />
-          </View>
+          {at > 0 ? <LifecycleButton label={tr("lc2GuideBack")} onPress={() => setAt(at - 1)} testID="lc-guide-back" style={{ flex: 1 }} /> : null}
+          {last ? null : <LifecycleButton label={tr("lc2GuideSkip")} onPress={close} testID="lc-guide-skip" style={{ flex: 1 }} />}
+          <LifecycleButton kind="primary" label={tr(last ? "lc2GuideDone" : "lc2GuideNext")} onPress={() => (last ? close() : setAt(at + 1))} testID="lc-guide-next" style={{ flex: 1 }} />
         </View>
       </ScrollView>
     </View>

@@ -1099,6 +1099,8 @@ import {
 import { resolveAreaFromCoords } from "../../src/utils/geo";
 import { textStyle } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
+import CoachMarks from "../../src/components/CoachMarks";
+import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import UserAvatar from "../../src/components/UserAvatar";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
 import { enterServicesMode } from "../../src/organizations/appMode";
@@ -1344,6 +1346,11 @@ function MenuGroup({
 }
 
 export default function Profile() {
+  const modeCoachRef = useRef<View>(null);
+  const addressCoachRef = useRef<View>(null);
+  const accountCoachRef = useRef<View>(null);
+  const helpCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const { theme } = useAppTheme();
   const d = useDesign();
   const { user, signOut } = useAuth();
@@ -1604,6 +1611,9 @@ export default function Profile() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <DetailHeader title={t("tabProfile")} menu={true} />
       <KeyboardFormView
+        scrollRef={coachScroll.props.ref}
+        onScroll={coachScroll.props.onScroll}
+        scrollEventThrottle={coachScroll.props.scrollEventThrottle}
         style={{ flex: 1, backgroundColor: d.canvasAlt }}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
@@ -1760,6 +1770,8 @@ export default function Profile() {
                 </View>
               </LinearGradient>
               <View
+                ref={modeCoachRef}
+                collapsable={false}
                 style={{
                   paddingHorizontal: 17,
                   paddingTop: 15,
@@ -2230,6 +2242,7 @@ export default function Profile() {
             </AnimatedEntrance>
           )}
 
+          <View ref={addressCoachRef} collapsable={false}>
           <MenuGroup
             isRTL={isRTL}
             label={t("identitySectionLabel")}
@@ -2265,6 +2278,7 @@ export default function Profile() {
               },
             ]}
           />
+          </View>
           <MenuGroup
             isRTL={isRTL}
             style={{ marginTop: 15 }}
@@ -2302,6 +2316,7 @@ export default function Profile() {
               },
             ]}
           />
+          <View ref={accountCoachRef} collapsable={false}>
           <MenuGroup
             isRTL={isRTL}
             style={{ marginTop: 15 }}
@@ -2342,6 +2357,8 @@ export default function Profile() {
               },
             ]}
           />
+          </View>
+          <View ref={helpCoachRef} collapsable={false}>
           <MenuGroup
             isRTL={isRTL}
             style={{ marginTop: 15 }}
@@ -2362,6 +2379,7 @@ export default function Profile() {
               },
             ]}
           />
+          </View>
 
           {/* Destructive action lives in its own block, well clear of the
             menu rows above — never adjacent to a Save/confirm action. */}
@@ -2403,6 +2421,17 @@ export default function Profile() {
         </View>
         <LogoutOverlay visible={loggingOut} />
       </KeyboardFormView>
+      <CoachMarks
+        active={registered !== null}
+        screen="profile"
+        scroller={coachScroll.scroller}
+        steps={[
+          { title: t("coachProfileModeTitle"), description: t("coachProfileModeBody"), target: modeCoachRef },
+          { title: t("coachProfileAddressTitle"), description: t("coachProfileAddressBody"), target: addressCoachRef },
+          { title: t("coachProfileAccountTitle"), description: t("coachProfileAccountBody"), target: accountCoachRef },
+          { title: t("coachProfileHelpTitle"), description: t("coachProfileHelpBody"), target: helpCoachRef },
+        ]}
+      />
     </View>
   );
 }
