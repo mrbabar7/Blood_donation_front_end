@@ -425,6 +425,8 @@ import { useDesign } from "../../src/theme/redesign";
 import { BUTTON_RADIUS } from "../../src/theme/tokens";
 import { F } from "../../src/theme/fonts";
 import { textStyle, textScale } from "../../src/theme/typography";
+import CoachMarks from "../../src/components/CoachMarks";
+import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import Icon from "../../src/components/Icon";
 import UserAvatar from "../../src/components/UserAvatar";
 
@@ -662,6 +664,8 @@ const CallRow = React.memo(function CallRow(p: RowProps) {
 // Screen
 // ---------------------------------------------------------------------------
 export default function CallHistoryScreen() {
+  const firstCallCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const d = useDesign();
   const { t, language, isRTL } = useLanguage();
   const alert = useAlert();
@@ -1165,6 +1169,7 @@ export default function CallHistoryScreen() {
       )}
 
       <SectionList
+        {...coachScroll.props}
         sections={loading ? [] : sections}
         keyExtractor={(c) => c._id}
         stickySectionHeadersEnabled={false}
@@ -1228,6 +1233,7 @@ export default function CallHistoryScreen() {
         renderItem={({ item: c }) => {
           const info = describe(c);
           return (
+            <View ref={c._id === items[0]?._id ? firstCallCoachRef : undefined} collapsable={false}>
             <CallRow
               item={c}
               label={info.label}
@@ -1245,8 +1251,19 @@ export default function CallHistoryScreen() {
               deleteLabel={t("delete")}
               redialLabel={t("redialAccessibilityLabel")}
             />
+            </View>
           );
         }}
+      />
+
+      <CoachMarks
+        active={!loading && !sheet}
+        screen="calls"
+        scroller={coachScroll.scroller}
+        steps={[
+          { title: t("coachCallsTitle"), description: t("coachCallsBody"), ...(items.length ? { target: firstCallCoachRef } : {}) },
+          ...(items.length ? [{ title: t("coachCallActionsTitle"), description: t("coachCallActionsBody"), target: firstCallCoachRef }] : []),
+        ]}
       />
 
       {/* Details / long-press action sheet */}

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,8 @@ import { useRouter } from "expo-router";
 import { useFocusRefresh } from "../hooks/useFocusRefresh";
 import Skeleton from "../components/Skeleton";
 import RescueEmergency from "../components/RescueEmergency";
+import CoachMarks from "../components/CoachMarks";
+import { useCoachScroll } from "../hooks/useCoachScroll";
 import DirectoryGrid from "../components/DirectoryGrid";
 import { MaterialSymbolName } from "../theme/materialSymbolPaths";
 import {
@@ -266,6 +268,11 @@ function Accordion({
 }
 
 export default function DonorDashboard() {
+  const statusCoachRef = useRef<View>(null);
+  const switchCoachRef = useRef<View>(null);
+  const tilesCoachRef = useRef<View>(null);
+  const servicesCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const { t, isRTL, language } = useLanguage();
   const { user } = useAuth();
   const router = useRouter();
@@ -449,6 +456,7 @@ export default function DonorDashboard() {
       <HomeHeader compact />
       <ModeSwitch />
       <ScrollView
+        {...coachScroll.props}
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
@@ -458,6 +466,7 @@ export default function DonorDashboard() {
       >
         {/* Status band — blood group, name and eligibility sit where a
             returning user looks first. */}
+        <View ref={statusCoachRef} collapsable={false}>
         {statusState === "loading" ? (
           <ProfileCardSkeleton rowDir={rowDir} />
         ) : statusState === "error" ? (
@@ -617,12 +626,19 @@ export default function DonorDashboard() {
             </View>
           </DCard>
         )}
+        </View>
 
         {/* Available for new requests (board 10). */}
-        {statusState === "ready" ? <LifecycleAvailabilitySwitch donor={donor} onChanged={retryStatus} /> : null}
+        {statusState === "ready" ? (
+          <View ref={switchCoachRef} collapsable={false}>
+            <LifecycleAvailabilitySwitch donor={donor} onChanged={retryStatus} />
+          </View>
+        ) : null}
 
         {/* Four tiles, Needs your reply, Waiting on the seeker, completed summary (E). */}
-        <LifecycleDonorHome />
+        <View ref={tilesCoachRef} collapsable={false}>
+          <LifecycleDonorHome />
+        </View>
 
         <View style={{ height: 5 }} />
         <SectionLabel style={{ marginBottom: 10 }}>
@@ -645,11 +661,24 @@ export default function DonorDashboard() {
             onPress={() => router.push("/heroes")}
           />
         </View>
-        <DirectoryGrid />
+        <View ref={servicesCoachRef} collapsable={false}>
+          <DirectoryGrid />
+        </View>
 
         <RescueEmergency />
 
       </ScrollView>
+      <CoachMarks
+        active={statusState === "ready"}
+        screen="donor-home"
+        scroller={coachScroll.scroller}
+        steps={[
+          { title: t("coachDonorStatusTitle"), description: t("coachDonorStatusBody"), target: statusCoachRef },
+          { title: t("coachDonorSwitchTitle"), description: t("coachDonorSwitchBody"), target: switchCoachRef },
+          { title: t("coachDonorTilesTitle"), description: t("coachDonorTilesBody"), target: tilesCoachRef },
+          { title: t("coachHomeDirectoriesTitle"), description: t("coachHomeDirectoriesBody"), target: servicesCoachRef },
+        ]}
+      />
     </View>
   );
 }

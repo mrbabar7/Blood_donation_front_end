@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
@@ -11,6 +11,9 @@ import {
   StatusPill,
   Toggle,
 } from "../../../src/components/DesignKit";
+import CoachMarks from "../../../src/components/CoachMarks";
+import { useCoachScroll } from "../../../src/hooks/useCoachScroll";
+import { useLanguage } from "../../../src/context/LanguageContext";
 import Icon from "../../../src/components/Icon";
 import Skeleton from "../../../src/components/Skeleton";
 import { useDesign } from "../../../src/theme/redesign";
@@ -57,6 +60,11 @@ function DashboardScreen() {
   const rowDir = isRTL ? "row-reverse" : "row";
   const start = isRTL ? "flex-end" : "flex-start";
 
+  const { t: appText } = useLanguage();
+  const actionsCoachRef = useRef<View>(null);
+  const tilesCoachRef = useRef<View>(null);
+  const alertsCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const goHome = () =>
     typeof (router as any).dismissTo === "function" ? (router as any).dismissTo("/organization") : router.replace("/organization");
 
@@ -250,6 +258,7 @@ function DashboardScreen() {
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={org.name} subtitle={t(roleLabelKey(dash.you.role))} onBack={goHome} />
       <ScrollView
+        {...coachScroll.props}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
         keyboardShouldPersistTaps="handled"
@@ -294,7 +303,7 @@ function DashboardScreen() {
         </Card>
 
         {dash.alerts.length > 0 && (
-          <>
+          <View ref={alertsCoachRef} collapsable={false}>
             <SectionLabel style={styles.section}>{t("needsAttention")}</SectionLabel>
             <Card style={[styles.card, { paddingVertical: 6 }]}>
               {dash.alerts.map((a, i) => {
@@ -314,10 +323,10 @@ function DashboardScreen() {
                 );
               })}
             </Card>
-          </>
+          </View>
         )}
 
-        <View style={[styles.links, { flexDirection: rowDir }]}>
+        <View ref={actionsCoachRef} collapsable={false} style={[styles.links, { flexDirection: rowDir }]}>
           <SmallButton label={t("teamTitle")} icon="groups" onPress={openTeam} height={36} />
           <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
           {can(you, "reservations.view") && <SmallButton label={t("reservationsTitle")} icon="taskAlt" onPress={() => openReservations()} height={36} />}
@@ -332,7 +341,7 @@ function DashboardScreen() {
           )}
         </View>
 
-        <View style={[styles.tiles, { flexDirection: rowDir }]}>
+        <View ref={tilesCoachRef} collapsable={false} style={[styles.tiles, { flexDirection: rowDir }]}>
           {dash.reservations && <Tile label={t("tilePending")} value={dash.reservations.pending} tone={dash.reservations.pending ? d.red : undefined} sub={dash.reservations.oldestPendingAt ? t("oldestTemplate", { ago: ago(dash.reservations.oldestPendingAt) }) : undefined} onPress={() => openReservations()} />}
           {dash.reservations && <Tile label={t("tileConfirmedToday")} value={dash.reservations.confirmedToday} sub={dash.reservations.declinedToday ? t("declinedTemplate", { n: dash.reservations.declinedToday }) : undefined} />}
           {shownBranches.some((b) => b.stock) && <Tile label={t("tileLowGroups")} value={lowGroups} tone={lowGroups ? "#B26A00" : undefined} />}
@@ -511,6 +520,20 @@ function DashboardScreen() {
           )}
         </Card>
       </ScrollView>
+      <CoachMarks
+        active
+        screen={`org-${org.type}`}
+        scroller={coachScroll.scroller}
+        steps={[
+          { title: appText("coachOrgAlertsTitle"), description: appText("coachOrgAlertsBody"), target: alertsCoachRef },
+          {
+            title: appText("coachOrgToolsTitle"),
+            description: appText(org.type === "ambulance" ? "coachOrgToolsAmbulance" : org.type === "hospital" ? "coachOrgToolsHospital" : "coachOrgToolsBloodBank"),
+            target: actionsCoachRef,
+          },
+          { title: appText("coachOrgTilesTitle"), description: appText("coachOrgTilesBody"), target: tilesCoachRef },
+        ]}
+      />
     </View>
   );
 }

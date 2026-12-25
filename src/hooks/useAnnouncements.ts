@@ -6,6 +6,7 @@ import { useRole } from "../context/RoleContext";
 import { useAuth } from "../context/AuthContext";
 import { announcementsApi, Announcement } from "../api/announcements";
 import { getPopupSessionId } from "../services/popupSession";
+import { usePopupTurn } from "./usePopupTurn";
 
 // What we remember about a popup the user closed. Everything is saved on the device, so it survives
 // the app being killed and reopened.
@@ -25,6 +26,8 @@ type DismissedMap = Record<string, DismissedRecord>;
 
 const DISMISSED_KEY = "blood_donation_dismissed_announcements_v2";
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+/** Guidance waits this long for the answer; a slower popup is shown after it. */
+const CHECK_LIMIT_MS = 4000;
 const PRUNE_AFTER_MS = 30 * ONE_DAY_MS;
 
 async function readDismissedMap(): Promise<DismissedMap> {
@@ -79,6 +82,8 @@ export function useAnnouncements() {
   const [queue, setQueue] = useState<Announcement[]>([]);
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(false);
+  // On open and at each sign-in or mode change: is there a popup to show first?
+  const [checking, setChecking] = useState(true);
   const fetchingRef = useRef(false);
   const visibleRef = useRef(false);
   visibleRef.current = visible;
@@ -127,8 +132,19 @@ export function useAnnouncements() {
 
   // Check on open, and again when the role or login state changes (a new sign-in is a new session).
   useEffect(() => {
-    fetchAndFilter();
+    let live = true;
+    const done = () => live && setChecking(false);
+    setChecking(true);
+    const limit = setTimeout(done, CHECK_LIMIT_MS);
+    fetchAndFilter().finally(done);
+    return () => {
+      live = false;
+      clearTimeout(limit);
+    };
   }, [fetchAndFilter]);
+
+  // One overlay at a time: the Admin popup goes first, guidance waits until it is closed
+  const turn = usePopupTurn("announcement", visible ? "wants" : checking ? "checking" : "none");
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state: AppStateStatus) => {
@@ -190,5 +206,5 @@ export function useAnnouncements() {
     [current, dismissCurrent, router],
   );
 
-  return { visible, queue, index, current, dismissCurrent, runAction };
+  return { visible: visible && turn, queue, index, current, dismissCurrent, runAction };
 }

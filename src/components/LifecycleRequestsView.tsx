@@ -34,7 +34,8 @@ import { dayMonth, lang, pktDate, pktKey } from "../utils/lifecycleTime";
 import LifecycleDateRange from "./LifecycleDateRange";
 import BloodBankReservations from "./BloodBankReservations";
 import { useRequestUpdates } from "../hooks/useRequestUpdates";
-import SeekerCoachMarks from "./SeekerCoachMarks";
+import CoachMarks from "./CoachMarks";
+import { useCoachScroll } from "../hooks/useCoachScroll";
 import { useAuth } from "../context/AuthContext";
 
 type Tab = "active" | "history";
@@ -59,6 +60,10 @@ export default function LifecycleRequestsView({
   const tr = (k: string) => t(k as TranslationKey);
   const { user } = useAuth();
   const tabsCoachRef = useRef<View>(null);
+  const needsYouCoachRef = useRef<View>(null);
+  const cardCoachRef = useRef<View>(null);
+  const historyCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [chip, setChip] = useState<string | null>(initialChip);
   const [sort, setSort] = useState<string | null>(null);
@@ -249,6 +254,7 @@ export default function LifecycleRequestsView({
           return (
             <Pressable
               key={k}
+              ref={k === "history" ? historyCoachRef : undefined}
               testID={`lc-tab-${k}`}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
@@ -268,7 +274,9 @@ export default function LifecycleRequestsView({
       {page && page.chips.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
           {page.chips.map((c) => (
-            <CountChip key={c.chip} label={tr(chipLabelKey(c.chip))} count={c.count} dot={c.chip === "needs_you"} selected={page.chip === c.chip} onPress={() => pickChip(c.chip)} />
+            <View key={c.chip} ref={c.chip === "needs_you" ? needsYouCoachRef : undefined} collapsable={false}>
+            <CountChip label={tr(chipLabelKey(c.chip))} count={c.count} dot={c.chip === "needs_you"} selected={page.chip === c.chip} onPress={() => pickChip(c.chip)} />
+            </View>
           ))}
         </ScrollView>
       ) : null}
@@ -331,12 +339,15 @@ export default function LifecycleRequestsView({
         <ScreenLoader />
       ) : (
         <FlatList
+          {...coachScroll.props}
           data={items}
           keyExtractor={(x) => x.id}
           contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
           ListHeaderComponent={header}
-          renderItem={({ item }) => (
-            <LifecycleItemRow item={item} live="full" onCard={replaceCard} onReload={reload} />
+          renderItem={({ item, index }) => (
+            <View ref={index ? undefined : cardCoachRef} collapsable={false}>
+              <LifecycleItemRow item={item} live="full" onCard={replaceCard} onReload={reload} />
+            </View>
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -403,12 +414,16 @@ export default function LifecycleRequestsView({
         </View>
       </Modal>
       {/* First-visit guidance for the Requests screen (J.1, board 22). */}
-      <SeekerCoachMarks
-        active={!loading && !!page}
-        storageKey={`@blood-donation/coach/lc-requests-${role}/${user?.userId ?? "guest"}`}
+      <CoachMarks
+        active={!loading && !!page && !sheet}
+        screen={`lc-requests-${role}`}
+        scroller={coachScroll.scroller}
         steps={[
-          { title: tr("lc2CoachRequestsTitle"), description: tr("lc2CoachRequestsBody"), targetRef: tabsCoachRef },
-          ...(role === "donor" ? [{ title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody") }] : []),
+          { title: tr("lc2CoachRequestsTitle"), description: tr("lc2CoachRequestsBody"), target: page?.chips.some((c) => c.chip === "needs_you") ? needsYouCoachRef : tabsCoachRef },
+          ...(role === "donor"
+            ? [{ title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody"), ...(items.length ? { target: cardCoachRef } : {}) }]
+            : [{ title: tr("lc2CoachDeadlineTitle"), description: tr("lc2CoachDeadlineBody"), target: cardCoachRef }]),
+          { title: tr("lc2CoachHistoryTitle"), description: tr("lc2CoachHistoryBody"), target: historyCoachRef },
         ]}
       />
     </View>

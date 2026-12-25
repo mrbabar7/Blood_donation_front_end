@@ -12,6 +12,7 @@ type Props = ScrollViewProps & {
   // Only needed if a native header sits above this view; the app's screens
   // draw their own headers inside the scroll content, so 0 is right for them.
   keyboardVerticalOffset?: number;
+  scrollRef?: React.Ref<ScrollView>;
 };
 
 // Standard wrapper for every screen that hosts text inputs.
@@ -30,6 +31,7 @@ export default function KeyboardFormView({
   children,
   style,
   keyboardVerticalOffset = 0,
+  scrollRef,
   keyboardShouldPersistTaps = "handled",
   ...rest
 }: Props) {
@@ -41,6 +43,7 @@ export default function KeyboardFormView({
       keyboardVerticalOffset={keyboardVerticalOffset}
     >
       <ScrollView
+        ref={scrollRef}
         style={[styles.flex, style]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         {...rest}

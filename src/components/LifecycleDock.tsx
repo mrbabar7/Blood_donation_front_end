@@ -3,7 +3,6 @@
 // It sits in its own band above the tab bar (never over Home content), never opens
 // by itself, and shows only what the server returns. Tapping a row opens the card.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Modal, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import AppText from "./AppText";
@@ -20,8 +19,9 @@ import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
 import { dockContent, isCampaignItem, dockItems, swipeIndex } from "../utils/lifecycleListModel";
 import { offerHomeLoader, publishHome, publishHomeFailed } from "../utils/lifecycleHomeStore";
 import { lang } from "../utils/lifecycleTime";
-import SeekerCoachMarks from "./SeekerCoachMarks";
-import { useAuth } from "../context/AuthContext";
+import CoachMarks from "./CoachMarks";
+import { dockCoachTarget } from "./coachTargets";
+import { isGuided, onGuided } from "../utils/coachProgress";
 import { useRequestUpdates } from "../hooks/useRequestUpdates";
 
 const REFRESH_MS = 60 * 1000;
@@ -34,17 +34,15 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const { width } = useWindowDimensions();
   const [summary, setSummary] = useState<LcHomeSummary | null>(null);
   const [open, setOpen] = useState(false);
-  const { user } = useAuth();
-  const dockCoachRef = useRef<View>(null);
-  // The dock step waits until the existing Seeker Home sequence has run, so two
-  // guidance overlays never show at once.
-  const [homeCoachDone, setHomeCoachDone] = useState(false);
+  // Its step belongs to the Seeker Home guidance (J.1). When that ran before the first
+  // request existed, the step is shown on its own once the bar appears.
+  const [homeGuided, setHomeGuided] = useState(false);
   useEffect(() => {
-    if (role !== "seeker" || !summary || homeCoachDone) return;
-    AsyncStorage.getItem(`@blood-donation/coach/seeker-home/${user?.userId ?? "guest"}`)
-      .then((v) => setHomeCoachDone(v === "1"))
-      .catch(() => {});
-  }, [role, summary, homeCoachDone, user?.userId]);
+    if (role !== "seeker") return;
+    const check = () => void isGuided("seeker-home").then(setHomeGuided);
+    check();
+    return onGuided(check);
+  }, [role]);
 
   const load = useCallback(async () => {
     try {
@@ -123,7 +121,7 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
 
   return (
     <>
-      <View ref={dockCoachRef} collapsable={false}>
+      <View ref={role === "seeker" ? dockCoachTarget : undefined} collapsable={false}>
       <Pressable
         testID="lc-dock"
         accessibilityRole="button"
@@ -171,10 +169,10 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       {/* Seeker Home step on the dock (J.1), only once a first request exists:
           the dock itself renders only while the seeker has an active card. */}
       {role === "seeker" ? (
-        <SeekerCoachMarks
-          active={homeCoachDone && dock.activeCount > 0}
-          storageKey={`@blood-donation/coach/lc-dock/${user?.userId ?? "guest"}`}
-          steps={[{ title: tr("lc2CoachDockTitle"), description: tr("lc2CoachDockBody"), targetRef: dockCoachRef }]}
+        <CoachMarks
+          active={homeGuided && dock.activeCount > 0 && !open}
+          screen="lc-dock"
+          steps={[{ title: tr("lc2CoachDockTitle"), description: tr("lc2CoachDockBody"), target: dockCoachTarget, fixed: true }]}
         />
       ) : null}
 

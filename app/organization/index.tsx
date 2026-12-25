@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -18,6 +18,9 @@ import {
   StatusPill,
 } from "../../src/components/DesignKit";
 import Skeleton from "../../src/components/Skeleton";
+import { useLanguage } from "../../src/context/LanguageContext";
+import CoachMarks from "../../src/components/CoachMarks";
+import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import Icon from "../../src/components/Icon";
 import { useDesign } from "../../src/theme/redesign";
 import { textStyle } from "../../src/theme/typography";
@@ -63,6 +66,11 @@ function OtherServicesHome() {
   const [answering, setAnswering] = useState("");
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const { t: appText } = useLanguage();
+  const switchCoachRef = useRef<View>(null);
+  const listCoachRef = useRef<View>(null);
+  const findCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
   const [starting, setStarting] = useState<"" | OrganizationType>("");
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
@@ -194,19 +202,23 @@ function OtherServicesHome() {
             {t("servicesModeSubtitle")}
           </Text>
         </View>
-        <SmallButton
-          label={t("switchToDonorSeeker")}
-          icon="swapHoriz"
-          onPress={switchToDonorSeeker}
-          height={36}
-        />
+        <View ref={switchCoachRef} collapsable={false}>
+          <SmallButton
+            label={t("switchToDonorSeeker")}
+            icon="swapHoriz"
+            onPress={switchToDonorSeeker}
+            height={36}
+          />
+        </View>
       </View>
 
       <ScrollView
+        {...coachScroll.props}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
       >
+        <View ref={listCoachRef} collapsable={false}>
         {apps === null && !failed ? (
           [0, 1].map((i) => (
             <Card key={i} style={styles.card}>
@@ -465,12 +477,14 @@ function OtherServicesHome() {
               ))}
           </>
         )}
+        </View>
 
         <Text style={[styles.note, { color: d.muted, textAlign: align, marginTop: 20 }]}>
           {t("otherTypesNote")}
         </Text>
 
         <Pressable
+          ref={findCoachRef}
           onPress={() => router.push("/directories")}
           accessibilityRole="button"
           style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1, marginTop: 16 })}
@@ -491,6 +505,16 @@ function OtherServicesHome() {
           </Card>
         </Pressable>
       </ScrollView>
+      <CoachMarks
+        active={apps !== null}
+        screen="org-home"
+        scroller={coachScroll.scroller}
+        steps={[
+          { title: appText("coachOrgHomeTitle"), description: appText("coachOrgHomeBody"), target: listCoachRef },
+          { title: appText("coachOrgFindTitle"), description: appText("coachOrgFindBody"), target: findCoachRef },
+          { title: appText("coachOrgSwitchTitle"), description: appText("coachOrgSwitchBody"), target: switchCoachRef, fixed: true },
+        ]}
+      />
     </View>
   );
 }

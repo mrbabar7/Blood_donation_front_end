@@ -12,8 +12,7 @@ import { useLanguage } from "../../../src/context/LanguageContext";
 import { requestsV2Api } from "../../../src/api/requests";
 import type { LcCardView } from "../../../src/utils/lifecycleCardModel";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
-import { guideSeenKey } from "../../../src/utils/lifecycleGuide";
-import { useAuth } from "../../../src/context/AuthContext";
+import { guideSeenKey, guideWasSeen } from "../../../src/utils/lifecycleGuide";
 import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
 
 export default function LifecycleCardScreen() {
@@ -51,21 +50,19 @@ export default function LifecycleCardScreen() {
 
   // The "How requests work" guide opens once, from the first request sent or
   // received (J.2), on the side the user is on.
-  const { user } = useAuth();
   const guideChecked = useRef(false);
   const cardRole = card && !card.earlier ? card.role : undefined;
   useEffect(() => {
     if (!cardRole || guideChecked.current) return;
     guideChecked.current = true;
-    const key = guideSeenKey(user?.userId);
-    AsyncStorage.getItem(key)
-      .then((seen) => {
-        if (seen === "1") return;
-        void AsyncStorage.setItem(key, "1");
+    AsyncStorage.getAllKeys()
+      .then((keys) => {
+        if (guideWasSeen(keys)) return;
+        void AsyncStorage.setItem(guideSeenKey, "1");
         router.push({ pathname: "/lifecycle/guide", params: { side: cardRole } } as any);
       })
       .catch(() => {});
-  }, [cardRole, user?.userId, router]);
+  }, [cardRole, router]);
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>

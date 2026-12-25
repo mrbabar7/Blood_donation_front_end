@@ -15,7 +15,8 @@ import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
 import { textStyle } from "../theme/typography";
 import Icon from "./Icon";
-import SeekerCoachMarks from "./SeekerCoachMarks";
+import CoachMarks from "./CoachMarks";
+import { useCoachScroll } from "../hooks/useCoachScroll";
 
 const MIN_KM = 1;
 const MAX_KM = 30;
@@ -154,6 +155,7 @@ export default function FilterSheet({
   const bloodGroupsCoachRef = useRef<View>(null);
   const locationCoachRef = useRef<View>(null);
   const radiusCoachRef = useRef<View>(null);
+  const coachScroll = useCoachScroll();
 
   // Real backend-driven region list, same source as guided-search.tsx — falls
   // back to the bundled static list if the network call fails so the dropdowns
@@ -324,7 +326,7 @@ export default function FilterSheet({
           </Pressable>
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" scrollEnabled>
+        <ScrollView {...coachScroll.props} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" scrollEnabled>
           <SectionLabel style={{ marginBottom: 10 }}>{groupHeading}</SectionLabel>
           <View ref={bloodGroupsCoachRef} collapsable={false}>
           {chipRows.map((row, ri) => (
@@ -539,13 +541,14 @@ export default function FilterSheet({
         </View>
       </View>
     </Modal>
-    <SeekerCoachMarks
+    <CoachMarks
       active={visible}
-      storageKey={`@blood-donation/coach/seeker-filters/${userId ?? "guest"}`}
+      screen="seeker-filters"
+      scroller={coachScroll.scroller}
       steps={[
-        { title: t("coachFilterBloodTitle"), description: t("coachFilterBloodBody"), targetRef: bloodGroupsCoachRef },
-        { title: t("coachFilterLocationTitle"), description: t("coachFilterLocationBody"), targetRef: locationCoachRef },
-        { title: t("coachFilterRadiusTitle"), description: t("coachFilterRadiusBody"), targetRef: radiusCoachRef },
+        { title: t("coachFilterBloodTitle"), description: t("coachFilterBloodBody"), target: bloodGroupsCoachRef },
+        { title: t("coachFilterLocationTitle"), description: t("coachFilterLocationBody"), target: locationCoachRef },
+        { title: t("coachFilterRadiusTitle"), description: t("coachFilterRadiusBody"), target: radiusCoachRef },
       ]}
     />
     </>
