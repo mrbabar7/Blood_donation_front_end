@@ -13,7 +13,7 @@ const requireMode = read("src/components/RequireMode.tsx");
 test("AppButton: inline spinner, loadingLabel, stable height, busy a11y, RTL, press lock", () => {
   assert.match(appButton, /ActivityIndicator/);
   assert.match(appButton, /loadingLabel/);
-  assert.match(appButton, /height = 52/);
+  assert.match(appButton, /height = 56/);
   assert.match(appButton, /busy: isLoading/);
   assert.match(appButton, /row-reverse/);
   assert.match(appButton, /createPressLock/);
