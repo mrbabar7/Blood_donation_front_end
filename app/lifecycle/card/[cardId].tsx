@@ -54,7 +54,7 @@ export default function LifecycleCardScreen() {
   // The "How requests work" guide opens once, from the first request sent or
   // received (J.2), on the side the user is on.
   const guideChecked = useRef(false);
-  const cardRole = card && !card.earlier ? card.role : undefined;
+  const cardRole = card?.role;
   useEffect(() => {
     if (!cardRole || guideChecked.current) return;
     guideChecked.current = true;

@@ -13,12 +13,11 @@ const en = {
   servicesRoleDesc: "Register and manage a blood bank. Ambulance and hospital services will follow.",
   continueToServices: "Continue to Other Services",
   switchToDonorSeeker: "Switch to Donor / Seeker",
-  switchToServices: "Other Services: register your blood bank",
+  switchToServices: "Other Services: register your organization",
   findServices: "Find services",
   findServicesDesc: "Search verified blood banks, hospitals and ambulances",
 
   // home
-  registerBloodBankTitle: "Register your blood bank",
   registerBloodBankBody:
     "Apply to list your blood bank on the platform. Our team checks every organization, including a video call, before it goes live.",
   whatYouNeed: "What you'll need",
@@ -29,6 +28,7 @@ const en = {
   needBranch: "The main branch address, map pin and opening hours",
   punjabOnlyNote: "Registration is open in Punjab for now. Other provinces will follow.",
   saveAnytimeNote: "You can save your application and finish it later.",
+  registrationPaused: "New registrations are paused for now. Please check again later.",
   startApplication: "Start application",
   newApplication: "New blood bank application",
   yourApplications: "Your applications",
@@ -231,12 +231,6 @@ const en = {
   suspendedBody: "It is hidden from search and can't take reservations until this is resolved.",
   decidedOnTemplate: "Decided on {date}",
 
-  // legacy blood bank listings (F2 policy)
-  legacyHidden: "Hidden: register again",
-  legacyBody: "This blood bank was listed with the old form. To show it again and take reservations, register it under Other Services. Our team verifies each blood bank before it goes live.",
-  registerAgain: "Register again",
-  manageInServices: "Manage in Other Services",
-
   // workspace, licence renewal and ownership transfer (F2)
   yourOrganizations: "Your organizations",
   organizationTitle: "Organization",
@@ -318,9 +312,6 @@ const en = {
   cancelRequestBody: "You can start a new one later.",
   keepIt: "Keep it",
   couldntCancel: "Couldn't cancel",
-  legacyPickTitle: "Already listed with the old form?",
-  legacyPickBody: "Choose the listing this application replaces. Once approved, it becomes your verified listing and keeps its history.",
-  legacyPickNone: "None of these",
 
   // provider dashboard (F3)
   openReservations: "Open reservations",
@@ -628,10 +619,6 @@ const en = {
   actReservationExpired: "A {group} reservation expired",
 
   // retired screens (F10)
-  movedTitle: "Blood banks are run from Other Services now",
-  movedInventoryBody: "Stock is kept by each verified blood bank's team in Other Services, with batches and expiry dates. If you run a blood bank, register it to be verified, or ask its owner to invite you.",
-  movedReservationsBody: "Reservations are answered by each verified blood bank's team in Other Services. If you run a blood bank, register it to be verified, or ask its owner to invite you.",
-  registerBloodBank: "Register a blood bank",
   openOtherServices: "Open Other Services",
   // Ambulance Services
   registerServiceTitle: "Register your health service",
@@ -1306,8 +1293,6 @@ const en = {
   blockedOrgsEmpty: "You haven't blocked any organization.",
   reportChatMessage: "Report",
   // Donor and seeker chat card
-  dsRequestFor: "Request for {group}",
-  dsChatClosed: "This request has ended. You can read the chat but not send new messages.",
 };
 
 export type OrgTextKey = keyof typeof en;
@@ -1319,10 +1304,9 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   servicesRoleDesc: "بلڈ بینک رجسٹر اور منظم کریں۔ ایمبولینس اور ہسپتال کی سروسز بعد میں آئیں گی۔",
   continueToServices: "دیگر خدمات پر جائیں",
   switchToDonorSeeker: "ڈونر / ضرورت مند پر جائیں",
-  switchToServices: "دیگر خدمات: اپنا بلڈ بینک رجسٹر کریں",
+  switchToServices: "دیگر خدمات: اپنا ادارہ رجسٹر کریں",
   findServices: "خدمات تلاش کریں",
   findServicesDesc: "تصدیق شدہ بلڈ بینک، ہسپتال اور ایمبولینس تلاش کریں",
-  registerBloodBankTitle: "اپنا بلڈ بینک رجسٹر کریں",
   registerBloodBankBody:
     "پلیٹ فارم پر اپنا بلڈ بینک درج کرنے کے لیے درخواست دیں۔ ہماری ٹیم ہر ادارے کی جانچ کرتی ہے، جس میں ویڈیو کال بھی شامل ہے۔",
   whatYouNeed: "آپ کو کیا درکار ہوگا",
@@ -1333,6 +1317,7 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   needBranch: "مرکزی برانچ کا پتہ، نقشے پر مقام اور اوقات",
   punjabOnlyNote: "فی الحال رجسٹریشن صرف پنجاب میں کھلی ہے۔ دوسرے صوبے بعد میں شامل ہوں گے۔",
   saveAnytimeNote: "آپ درخواست محفوظ کر کے بعد میں مکمل کر سکتے ہیں۔",
+  registrationPaused: "نئی رجسٹریشن فی الحال بند ہے۔ براہ کرم بعد میں دوبارہ دیکھیں۔",
   startApplication: "درخواست شروع کریں",
   newApplication: "نئی بلڈ بینک درخواست",
   yourApplications: "آپ کی درخواستیں",
@@ -1434,9 +1419,6 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   approvedTitle: "آپ کے بلڈ بینک کی تصدیق ہو گئی",
   rejectedTitle: "آپ کی درخواست منظور نہیں ہوئی",
   suspendedTitle: "آپ کا بلڈ بینک معطل ہے",
-  legacyHidden: "چھپا ہوا: دوبارہ رجسٹر کریں",
-  registerAgain: "دوبارہ رجسٹر کریں",
-  manageInServices: "دیگر خدمات میں منظم کریں",
   yourOrganizations: "آپ کے ادارے",
   organizationTitle: "ادارہ",
   incomingTitle: "کیا آپ {org} کی ملکیت سنبھالیں گے؟",
@@ -1517,9 +1499,6 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   cancelRequestBody: "آپ بعد میں نئی شروع کر سکتے ہیں۔",
   keepIt: "رہنے دیں",
   couldntCancel: "منسوخ نہیں ہو سکی",
-  legacyPickTitle: "کیا پرانے فارم سے پہلے ہی درج ہے؟",
-  legacyPickBody: "وہ فہرست منتخب کریں جس کی جگہ یہ درخواست لے گی۔ منظوری کے بعد یہ آپ کی تصدیق شدہ فہرست بن جائے گی اور اس کی تاریخ برقرار رہے گی۔",
-  legacyPickNone: "ان میں سے کوئی نہیں",
   couldntStartApplication: "درخواست شروع نہیں ہو سکی",
   maxOpenReached: "آپ کی کھلی درخواستیں زیادہ سے زیادہ حد تک پہنچ گئی ہیں۔ پہلے کوئی ایک مکمل یا حذف کریں۔",
   saved: "محفوظ ہو گیا",
@@ -1605,7 +1584,6 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   rejectedApplyAgain: "مسئلہ حل ہونے کے بعد آپ دوبارہ درخواست دے سکتے ہیں۔",
   suspendedBody: "مسئلہ حل ہونے تک یہ تلاش میں نظر نہیں آئے گا اور ریزرویشن نہیں لے سکے گا۔",
   decidedOnTemplate: "{date} کو فیصلہ ہوا",
-  legacyBody: "یہ بلڈ بینک پرانے فارم سے درج کیا گیا تھا۔ اسے دوبارہ دکھانے اور ریزرویشن لینے کے لیے دیگر خدمات میں رجسٹر کریں۔ ہماری ٹیم ہر بلڈ بینک کی تصدیق کے بعد اسے فعال کرتی ہے۔",
   openReservations: "ریزرویشنز کھولیں",
   updateStock: "اسٹاک اپ ڈیٹ کریں",
   allBranches: "تمام شاخیں",
@@ -1901,10 +1879,6 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   actReservationNoShow: "{name} نے {group} کی ریزرویشن پر وصول نہ ہونے کا نشان لگایا",
   actReservationCancelled: "درخواست دہندہ نے {group} کی ریزرویشن منسوخ کی",
   actReservationExpired: "{group} کی ایک ریزرویشن کی میعاد ختم ہو گئی",
-  movedTitle: "بلڈ بینک اب دیگر خدمات سے چلائے جاتے ہیں",
-  movedInventoryBody: "ہر تصدیق شدہ بلڈ بینک کی ٹیم دیگر خدمات میں بیچ اور میعاد کی تاریخوں کے ساتھ اسٹاک رکھتی ہے۔ اگر آپ بلڈ بینک چلاتے ہیں تو تصدیق کے لیے اسے رجسٹر کریں، یا اس کے مالک سے دعوت مانگیں۔",
-  movedReservationsBody: "ہر تصدیق شدہ بلڈ بینک کی ٹیم دیگر خدمات میں ریزرویشنز کا جواب دیتی ہے۔ اگر آپ بلڈ بینک چلاتے ہیں تو تصدیق کے لیے اسے رجسٹر کریں، یا اس کے مالک سے دعوت مانگیں۔",
-  registerBloodBank: "بلڈ بینک رجسٹر کریں",
   openOtherServices: "دیگر خدمات کھولیں",
   // Ambulance Services
   registerServiceTitle: "اپنی صحت کی سروس رجسٹر کریں",
@@ -2579,8 +2553,6 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   blockedOrgsEmpty: "آپ نے کسی ادارے کو بلاک نہیں کیا۔",
   reportChatMessage: "رپورٹ کریں",
   // Donor and seeker chat card
-  dsRequestFor: "{group} کی درخواست",
-  dsChatClosed: "یہ درخواست ختم ہو چکی ہے۔ آپ چیٹ پڑھ سکتے ہیں مگر نئے پیغام نہیں بھیج سکتے۔",
 };
 
 export const organizationText = { en, ur };

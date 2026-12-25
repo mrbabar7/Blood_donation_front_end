@@ -14,8 +14,6 @@ export type LcDeadline = { kind: string; at: string; pktTime: string; pktDate: s
 export type LcCardView = {
   id: string;
   engine: "v2";
-  /** Made before the Request Lifecycle: history only, with no method and no actions. */
-  earlier?: boolean;
   role: LcRole;
   method: string | null;
   requestId: string | null;
@@ -197,7 +195,6 @@ export function chatLineKey(card: LcCardView): string {
 
 /** "Your move:" / "Waiting:" / "Next:" sentence (G.5) for the states served so far. */
 export function nextLineKey(card: LcCardView): string | null {
-  if (card.earlier) return null;
   if (card.final) {
     if (card.final.status === "completed_seeker_confirmed" || card.final.status === "completed_admin_verified") {
       return card.role === "seeker" ? "lc2NextThanks" : "lc2NextRestDonor";
@@ -282,7 +279,6 @@ export function finalNote(card: LcCardView, nowMs: number): { key: string; at: s
 
 /** "Simple", "Streak · Unit 2 of 5", "Appointment · Wed 7 Jan · Unit 1 of 3" (G.5). */
 export function methodTag(card: LcCardView, t: (k: string) => string, l: Lang = "en"): string {
-  if (card.earlier) return t("lc2EarlierRequest");
   const unit = campaignLine(card) ?? appointmentUnitLine(card);
   return [
     t(`lc2Method${camel(card.method || "simple")}`),

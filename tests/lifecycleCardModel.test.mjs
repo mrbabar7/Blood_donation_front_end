@@ -141,15 +141,6 @@ test("wiring: donor cards and profile open the request flow; calls carry a key a
   assert.doesNotMatch(flow, /bloodGroup: .*setBloodGroup/); // the blood group comes from the donor and is not edited
 });
 
-test("a request from before the Request Lifecycle offers nothing to do", () => {
-  const earlier = { ...base, earlier: true, method: null, requestId: null, unitId: null, stage: null, holdReasons: [], allowedActions: [], requestEdit: null, final: { status: "expired", at: null, by: null } };
-  assert.equal(m.nextLineKey(earlier), null);
-  assert.equal(m.primaryAction(earlier), null);
-  assert.equal(m.addDonorOffer(earlier), null);
-  assert.equal(m.canEditRequest(earlier), false);
-  for (const k of ["lc2EarlierRequest", "lc2HideFromList", "lc2HideFromListBody"]) assert.ok(hasBoth(k), k);
-});
-
 // ---------------------------------------------------------------- Step 4
 test("held cards: next line per hold and role; confirmations; Find / Add Another Donor offer", () => {
   assert.equal(m.nextLineKey(card({ role: "seeker", stage: "accepted", holdReasons: ["donor_busy"] })), "lc2HeldDonorBusySeeker");

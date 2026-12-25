@@ -52,8 +52,7 @@ import {
 } from "../../src/utils/chatPagination";
 import { readChatCache, removeChatCache, writeChatCache } from "../../src/store/chatCache";
 import ReportSheet from "../../src/components/chat/ReportSheet";
-import DonationRequestCard from "../../src/components/chat/DonationRequestCard";
-import { chatPhotoSource } from "../../src/chat/donationContext";
+import { chatPhotoSource } from "../../src/chat/chatPhoto";
 import { API_URL } from "../../src/config";
 import { getAccessToken } from "../../src/services/sessionStorage";
 import { donorSeekerReportApi } from "../../src/api/conversations";
@@ -378,14 +377,13 @@ export default function Chat() {
       !hasOlderRef.current
     )
       return;
-    const peer = otherUserIdRef.current;
     const anchor = oldestPersisted(messagesRef.current);
-    if (!peer || !anchor) return;
+    if (!anchor) return;
     const token = openTokenRef.current;
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     try {
-      const res = await chatApi.getOlderMessages(peer, {
+      const res = await chatApi.getOlderMessages(requestId, {
         limit: MESSAGE_PAGE_SIZE,
         before: messageCursor(anchor),
       });
@@ -401,7 +399,7 @@ export default function Chat() {
         setLoadingOlder(false);
       }
     }
-  }, []);
+  }, [requestId]);
 
   // Open: paint the cached thread at once (if any), then fetch ONLY the newest page and merge
   // it in. The header comes from the same single response.
@@ -1407,21 +1405,16 @@ export default function Chat() {
   const confirmDeleteChat = () => {
     if (!otherUserId) return;
     alert(t("deleteChatTitle"), t("deleteChatMessage"), [
-      { text: t("deleteForMeLabel"), onPress: () => performDeleteChat(false) },
-      {
-        text: t("deleteForEveryoneLabel"),
-        style: "destructive",
-        onPress: () => performDeleteChat(true),
-      },
+      { text: t("delete"), style: "destructive", onPress: performDeleteChat },
       { text: t("cancelLabel"), style: "cancel" },
     ]);
   };
 
-  const performDeleteChat = async (forEveryone: boolean) => {
+  const performDeleteChat = async () => {
     if (!otherUserId) return;
     setDeleting(true);
     try {
-      await chatApi.deleteConversation(otherUserId, forEveryone);
+      await chatApi.deleteConversation(otherUserId);
       // The deleted history must not flash from the cache if this conversation is reopened.
       if (ownerId)
         void removeChatCache(ownerId, [
@@ -1562,7 +1555,6 @@ export default function Chat() {
         </Pressable>
       </View>
 
-      {!!activeRequestId && <DonationRequestCard requestId={String(activeRequestId)} />}
 
       <FlatList
         ref={listRef}

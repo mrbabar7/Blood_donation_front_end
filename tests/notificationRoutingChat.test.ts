@@ -56,7 +56,7 @@ test("chat taps are queued (never navigated directly) and de-duplicated across s
 
 test("request taps share the same queue", () => {
   clearPendingNotificationTaps();
-  enqueueNotificationTap({ type: "request_received", role: "donor", requestType: "direct", requestId: "d".repeat(24) }, "push");
+  enqueueNotificationTap({ type: "request_received", role: "donor", engine: "v2", cardId: "d".repeat(24) }, "push");
   const tap: any = takeNextNotificationTap();
   assert.equal(tap.kind, "card");
   assert.equal(tap.card.cardId, "d".repeat(24));

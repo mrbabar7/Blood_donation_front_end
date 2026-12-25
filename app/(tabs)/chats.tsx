@@ -443,30 +443,21 @@ export default function Chats() {
   };
 
   // Professional pop-up confirmation (themed AppModal via useAlert — never
-  // the OS Alert) instead of a bare swipe-to-delete, since "for me" vs "for
-  // everyone" both need an explicit, unambiguous choice.
+  // the OS Alert) instead of a bare swipe-to-delete.
   const confirmDelete = (item: Conversation) => {
     alert(t("deleteChatTitle"), t("deleteChatMessage"), [
-      {
-        text: t("deleteForMeLabel"),
-        onPress: () => performDelete(item, false),
-      },
-      {
-        text: t("deleteForEveryoneLabel"),
-        style: "destructive",
-        onPress: () => performDelete(item, true),
-      },
+      { text: t("delete"), style: "destructive", onPress: () => performDelete(item) },
       { text: t("cancelLabel"), style: "cancel" },
     ]);
   };
 
-  const performDelete = async (item: Conversation, forEveryone: boolean) => {
+  const performDelete = async (item: Conversation) => {
     setDeletingId(item.otherUserId);
     // Optimistic — the row disappears immediately; a failed request re-adds
     // it on the next load() rather than leaving a stale row visible.
     setItems((prev) => prev.filter((c) => c.otherUserId !== item.otherUserId));
     try {
-      await chatApi.deleteConversation(item.otherUserId, forEveryone);
+      await chatApi.deleteConversation(item.otherUserId);
     } catch (err: any) {
       alert(t("couldntDeleteChat"), apiError(err).message);
       refresh(true);

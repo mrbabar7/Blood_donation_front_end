@@ -50,7 +50,7 @@ export const translations = {
     deleteAccountShortBody:
       "Permanently removes your profile, requests and chats. This can't be undone.",
     notifEmergencyBanner:
-      "Emergency alerts for your blood group can't be switched off while you're an active donor. Pause donor availability instead.",
+      "Blood requests can reach you at any time of day. To stop getting requests for a while, pause your donor availability.",
     notifSecRequests: "Requests",
     notifNewRequests: "New blood requests",
     notifNewRequestsDesc: "Direct requests sent to you",
@@ -64,11 +64,6 @@ export const translations = {
     notifSecCommunity: "Community",
     notifEligibility: "Eligibility reminders",
     notifEligibilityDesc: "When you can donate again",
-    notifSecQuiet: "Quiet hours",
-    notifQuietRange: "11 PM – 6 AM",
-    notifQuietDesc: "Non-critical alerts wait until morning",
-    editWord: "Edit",
-    quietHoursSoon: "Editing quiet hours is coming soon.",
     privSecWho: "Who can see me",
     privVisibility: "Profile visibility",
     privNearby: "Nearby seekers only",
@@ -118,13 +113,6 @@ export const translations = {
     reqDeclined: "Declined",
     reqWaitingPill: "Waiting",
     reqRequiredWord: "Required",
-    quietFrom: "From",
-    quietTo: "To",
-    quietEnable: "Hold non-critical alerts",
-    quietEnableDesc: "Emergency alerts always come through",
-    quietTitle: "Quiet hours",
-    saveWord: "Save",
-    quietOff: "Off",
     registerAsDonorFirst: "Register as a donor first to change this.",
     blockedUsersTitle: "Blocked users",
     unblockWord: "Unblock",
@@ -194,8 +182,6 @@ export const translations = {
     regScrollGroups: "Scroll for B and AB groups",
     regWhereDonate: "Where you can donate",
     regUseLocation: "Use my current location",
-    regNumberHidden:
-      "Your number stays hidden until you accept a request. You choose who sees it.",
     regSaveJoin: "Save and join the donor list",
     splashTagline:
       "Verified donors, hospitals and blood banks in one coordinated network",
@@ -415,7 +401,7 @@ export const translations = {
     noMessagesYetTitle: "No messages yet",
     noMessagesYetDesc: "Send a message to start the conversation.",
     deleteChatTitle: "Delete chat?",
-    deleteChatMessage: "Choose how you'd like to delete this conversation.",
+    deleteChatMessage: "It leaves your list. The other person keeps their copy.",
     deleteForMeLabel: "Delete for me",
     deleteForEveryoneLabel: "Delete for everyone",
     couldntDeleteChat: "Couldn't delete this chat.",
@@ -461,7 +447,6 @@ export const translations = {
     orgDescHospitals:
       "Emergency contacts and locations for verified hospitals nearby.",
     orgDescAmbulances: "Book or live-track a verified ambulance in your area.",
-    registerYourOrg: "Register your organization",
     registerYourOrgDesc:
       "Hospitals, ambulance services and blood banks can list themselves here.",
     manageMyListings: "Manage my listings",
@@ -664,16 +649,10 @@ export const translations = {
     livesLabel: "lives",
 
     // My Directories (org listings management)
-    myListingsTitle: "My Listings",
-    myListingsDesc: "Organizations you've registered — edit or remove anytime.",
     noOrgsRegisteredYet: "You haven't registered any organizations yet.",
     registerAnOrg: "+ Register an organization",
     verifiedLabel: "✓ Verified",
     pendingVerification: "Pending verification",
-    editLabel: "Edit",
-    deleteListingTitle: "Delete listing?",
-    deleteListingBodyTemplate: 'This removes "{name}" permanently.',
-    couldntDelete: "Couldn't delete",
 
     // Reviews
     whatPeopleAreSaying: "What People Are Saying",
@@ -1064,7 +1043,6 @@ export const translations = {
     lc2FinalAppointmentWindowClosed: "Appointment Window Closed",
     lc2FinalAppointmentDatePassed: "Appointment Date Passed",
     lc2FinalCampaignEnded: "Campaign Ended",
-    lc2FinalEarlierClosed: "Closed",
     lc2FinalAccountClosed: "Account Closed",
     lc2Seeker: "Seeker",
     lc2Chat: "Chat",
@@ -1644,7 +1622,6 @@ export const translations = {
       "This donation was completed successfully, so its chat history has been deleted to keep things tidy.",
     chatHistoryDeletedTimeoutDesc:
       "This chat wasn't confirmed as completed within 3 days, so its history has been automatically deleted.",
-    lc2EarlierRequest: "Earlier request",
     lc2HideFromList: "Hide from My List",
     lc2HideFromListBody: "It leaves your list only. The request and its history are kept, and the other person still sees it.",
     lc2ServerStatusLabel: "Connection",
@@ -1725,74 +1702,19 @@ export const translations = {
     yourMatch: "Your match",
 
     // Register Organization
-    editYourListingTitle: "Edit Your Listing",
     registerOrgPageTitle: "Register Your Organization",
-    updateOrgDetailsDesc: "Update your organization's details.",
-    joinAsPartnerDesc:
-      "Join as a verified organization so seekers and donors can find you.",
     orgStepTemplate: "Step {n} of {total}",
-    orgStepTypeTitle: "Choose organization type",
     orgStepTypeDesc: "Pick the category that best describes your organization.",
-    orgStepBasicsTitle: "Basic details",
-    orgStepBasicsDesc: "The name, photo and specialty shown on your listing.",
-    orgStepContactTitle: "Contact & location",
-    orgStepContactDesc: "How seekers and donors can reach you.",
-    orgStepHoursTitle: "Hours & availability",
-    orgStepHoursDesc: "When you're open and on which days.",
-    registrationsPausedBanner:
-      "New registrations are temporarily paused — check back soon.",
-    registrationsPausedTitle: "Registrations paused",
-    registrationsPausedBody:
-      "New organization registrations are temporarily closed. Please check back later.",
     orgMissingInfoDesc:
       "Please fill in name, type, WhatsApp, category and address.",
     fixServiceHoursTitle: "Fix service hours",
-    fixServiceHoursBody: 'Enter start/end time like "08:00 AM" and "08:00 PM".',
-    updatedTitle: "Updated",
-    listingUpdatedBody: "Your listing has been updated.",
-    doneLabel: "Done",
     submittedTitle: "Submitted",
-    verifiedWithin2448Body:
-      "Our team verifies every organization within 24-48 hours before it goes live.",
     organizationTypeLabel: "ORGANIZATION TYPE",
-    photoLogoLabel: "PHOTO / LOGO",
-    tapToAddPhoto: "📷 Tap to add a photo or logo",
-    organizationNameLabel: "Organization name",
-    orgTypeLabel2: "ORG TYPE",
-    categorySpecialtyLabel: "Category / specialty (comma-separated)",
-    categoryPlaceholder: "Cardiology, Emergency, Trauma",
-    websiteOptionalLabel: "Website (optional)",
-    timingLabel: "Timing",
-    serviceStartLabel: "Service start (e.g. 08:00 AM)",
-    serviceEndLabel: "Service end (e.g. 08:00 PM)",
     liveLocationLabel: "LIVE LOCATION",
     captureLiveLocation: "📍 Capture my live location",
-    capturingLocation: "Getting your location…",
     recaptureLocation: "Recapture",
-    operatingDaysLabel: "OPERATING DAYS",
-    verificationNoteBody:
-      "🛡️ Our team verifies every organization within 24–48 hours before it goes live.",
-    submitForVerification: "Submit for verification",
     // Directories inner screens (My Listings / Register an Organization)
-    registerAnOrgTitle: "Register an Organization",
-    noListingsYet: "No listings yet",
-    noListingsDesc:
-      "Register your hospital, blood bank or ambulance service so donors and seekers can find you.",
-    registerOrgCta: "Register an organization",
-    listingVerified: "Verified",
-    listingPending: "Pending verification",
     useMyLocation: "Use my location",
-    fieldRequiredError: "This field is required",
-    orgTypeRequiredError: "Select an organization type",
-    fixErrorsBelow: "Please fix the highlighted fields.",
-    orgNamePlaceholder: "e.g. City Care Hospital",
-    phonePlaceholder: "03XX XXXXXXX",
-    websitePlaceholder: "https://",
-    timingPlaceholder: "e.g. Mon–Sat, 8 AM – 8 PM",
-    clockPlaceholder: "08:00 AM",
-    orgChoiceHospital: "Hospital",
-    orgChoiceAmbulance: "Ambulance",
-    orgChoiceBloodBank: "Blood Bank",
 
     // WhatsNewModal
     whatsNewInTemplate: "What's new in {app}",
@@ -1802,36 +1724,12 @@ export const translations = {
     exploreNow: "Explore now",
 
     // Side drawer
-    navMyListings: "My Listings",
+    navOtherServices: "Other Services",
     navProfile: "Profile",
 
     // Dropdown component
     selectPlaceholder: "Select…",
     selectProvinceFirst: "Select a province first",
-    fullAddressLabel: "Full address",
-    fullAddressPlaceholder: "House / building, street, area",
-    provinceRequiredError: "Select a province",
-    cityRequiredError: "Select a city",
-    fullAddressRequiredError: "Enter the full address",
-    fullAddressTooShortError: "Enter a more complete address",
-    phoneRequiredError: "Phone number is required",
-    phoneInvalidError: "Enter a valid phone number",
-    websiteInvalidError: "Enter a valid website or leave it empty",
-    locationCoordsRequiredError:
-      "We couldn't read valid coordinates. Try again or enter the address manually.",
-    locPermissionDeniedManual:
-      "Location permission was denied. You can enter the address manually.",
-    locUnavailableManual:
-      "We couldn't get your location. Check that GPS is on, or enter the address manually.",
-    locGeocodeFailedManual:
-      "We found your position but couldn't look up the address. Please fill in the details below.",
-    locPartialManual:
-      "Some address details couldn't be detected. Please complete the missing fields.",
-    locAutofilled: "Address filled from your location. You can edit any field.",
-    locCoordsDiscarded:
-      "The saved location no longer matches the chosen province, so it was removed.",
-    addressLegacyHint:
-      "This listing has an older address. Please choose a province and city, then save.",
 
     // Incoming call (SocketContext)
     incomingCallTitle: "Incoming call",
@@ -1887,8 +1785,6 @@ export const translations = {
     tabCalls: "Calls",
     callHistoryTitle: "Calls",
     noCallsYetTitle: "No calls yet",
-    noCallsYetDesc:
-      "Voice calls with your donor/seeker matches will show up here.",
     missedCallLabel: "Missed",
     incomingCallLabel: "Incoming",
     outgoingCallLabel: "Outgoing",
@@ -2173,8 +2069,7 @@ export const translations = {
     dirListedHospital: "{n} listed · 24/7 filter",
     dirListedAmb: "{n} listed",
     dirForOrgs: "For organisations",
-    dirMyListings: "My listings",
-    dirRegisterOrg: "Register an organisation",
+    dirOtherServicesBody: "Register and manage a blood bank, hospital or ambulance service",
     guestLoginPromptTitle: "Please log in to continue",
     guestLoginPromptBody:
       "Create a free account or log in to contact organisations, reserve blood and manage listings.",
@@ -2198,11 +2093,6 @@ export const translations = {
     dtClosesAt: "Closes at {time}",
     dtClosedOpens: "Closed · opens at {time}",
     dtOpenMaps: "Open in maps",
-    orgOpen24: "Open 24 hours",
-    orgLocationLabel: "Facility location",
-    orgLocationHint:
-      "Lets seekers see how far you are. Optional — if you skip it we'll try to find it from your address.",
-    orgLocationSet: "Location saved",
     dirKm: "{km} km",
     dtNearest: "Nearest",
     legalTabTerms: "Terms",
@@ -2346,7 +2236,7 @@ export const translations = {
     deleteAccountShortBody:
       "آپ کی پروفائل، درخواستیں اور چیٹس مستقل طور پر ہٹا دیتا ہے۔ اسے واپس نہیں کیا جا سکتا۔",
     notifEmergencyBanner:
-      "جب تک آپ فعال عطیہ دہندہ ہیں، آپ کے بلڈ گروپ کے ہنگامی الرٹس بند نہیں کیے جا سکتے۔ اس کے بجائے عطیہ کی دستیابی روک دیں۔",
+      "خون کی درخواستیں دن کے کسی بھی وقت آپ تک پہنچ سکتی ہیں۔ کچھ وقت کے لیے درخواستیں روکنے کے لیے عطیہ کی دستیابی روک دیں۔",
     notifSecRequests: "درخواستیں",
     notifNewRequests: "خون کی نئی درخواستیں",
     notifNewRequestsDesc: "آپ کو براہ راست بھیجی گئی درخواستیں",
@@ -2360,11 +2250,6 @@ export const translations = {
     notifSecCommunity: "کمیونٹی",
     notifEligibility: "اہلیت کی یاد دہانی",
     notifEligibilityDesc: "جب آپ دوبارہ عطیہ دے سکیں",
-    notifSecQuiet: "خاموش اوقات",
-    notifQuietRange: "رات 11 – صبح 6",
-    notifQuietDesc: "غیر اہم الرٹس صبح تک رکے رہتے ہیں",
-    editWord: "ترمیم",
-    quietHoursSoon: "خاموش اوقات میں ترمیم جلد آ رہی ہے۔",
     privSecWho: "مجھے کون دیکھ سکتا ہے",
     privVisibility: "پروفائل کی مرئیت",
     privNearby: "صرف قریبی ضرورت مند",
@@ -2412,13 +2297,6 @@ export const translations = {
     reqDeclined: "مسترد",
     reqWaitingPill: "انتظار",
     reqRequiredWord: "ضروری",
-    quietFrom: "سے",
-    quietTo: "تک",
-    quietEnable: "غیر اہم الرٹس روکیں",
-    quietEnableDesc: "ہنگامی الرٹس ہمیشہ آتے ہیں",
-    quietTitle: "خاموش اوقات",
-    saveWord: "محفوظ کریں",
-    quietOff: "بند",
     registerAsDonorFirst:
       "اسے تبدیل کرنے کے لیے پہلے بطور عطیہ دہندہ رجسٹر ہوں۔",
     blockedUsersTitle: "بلاک کیے گئے صارفین",
@@ -2489,8 +2367,6 @@ export const translations = {
     regScrollGroups: "B اور AB گروپس کے لیے اسکرول کریں",
     regWhereDonate: "آپ کہاں عطیہ دے سکتے ہیں",
     regUseLocation: "میرا موجودہ مقام استعمال کریں",
-    regNumberHidden:
-      "آپ کا نمبر درخواست قبول کرنے تک پوشیدہ رہتا ہے۔ آپ طے کرتے ہیں کہ اسے کون دیکھے۔",
     regSaveJoin: "محفوظ کریں اور عطیہ دہندگان کی فہرست میں شامل ہوں",
     splashTagline:
       "تصدیق شدہ عطیہ دہندگان، ہسپتال اور بلڈ بینکس — ایک مربوط نیٹ ورک میں",
@@ -2713,7 +2589,7 @@ export const translations = {
     noMessagesYetTitle: "ابھی تک کوئی پیغام نہیں",
     noMessagesYetDesc: "گفتگو شروع کرنے کے لیے پیغام بھیجیں۔",
     deleteChatTitle: "چیٹ حذف کریں؟",
-    deleteChatMessage: "منتخب کریں کہ آپ یہ گفتگو کیسے حذف کرنا چاہتے ہیں۔",
+    deleteChatMessage: "یہ آپ کی فہرست سے ہٹ جائے گی۔ دوسرے شخص کے پاس اس کی نقل رہے گی۔",
     deleteForMeLabel: "میرے لیے حذف کریں",
     deleteForEveryoneLabel: "سب کے لیے حذف کریں",
     couldntDeleteChat: "یہ چیٹ حذف نہیں ہو سکی۔",
@@ -2759,7 +2635,6 @@ export const translations = {
     orgDescHospitals: "قریبی تصدیق شدہ ہسپتالوں کے ہنگامی رابطے اور مقامات۔",
     orgDescAmbulances:
       "اپنے علاقے میں تصدیق شدہ ایمبولینس بک یا لائیو ٹریک کریں۔",
-    registerYourOrg: "اپنی تنظیم رجسٹر کریں",
     registerYourOrgDesc:
       "ہسپتال، ایمبولینس سروسز اور بلڈ بینکس یہاں خود کو درج کر سکتے ہیں۔",
     manageMyListings: "میری فہرستیں منظم کریں",
@@ -2965,16 +2840,10 @@ export const translations = {
     livesLabel: "زندگیاں",
 
     // My Directories (org listings management)
-    myListingsTitle: "میری فہرستیں",
-    myListingsDesc: "آپ کی رجسٹرڈ تنظیمیں — کسی بھی وقت ترمیم یا حذف کریں۔",
     noOrgsRegisteredYet: "آپ نے ابھی تک کوئی تنظیم رجسٹر نہیں کی۔",
     registerAnOrg: "+ ایک تنظیم رجسٹر کریں",
     verifiedLabel: "✓ تصدیق شدہ",
     pendingVerification: "تصدیق زیر التوا",
-    editLabel: "ترمیم کریں",
-    deleteListingTitle: "فہرست حذف کریں؟",
-    deleteListingBodyTemplate: 'یہ "{name}" کو مستقل طور پر ہٹا دے گا۔',
-    couldntDelete: "حذف نہیں ہو سکا",
 
     // Reviews
     whatPeopleAreSaying: "لوگ کیا کہہ رہے ہیں",
@@ -3372,7 +3241,6 @@ export const translations = {
     lc2FinalAppointmentWindowClosed: "اپائنٹمنٹ کا وقت ختم",
     lc2FinalAppointmentDatePassed: "اپائنٹمنٹ کی تاریخ گزر گئی",
     lc2FinalCampaignEnded: "مہم ختم",
-    lc2FinalEarlierClosed: "بند",
     lc2FinalAccountClosed: "اکاؤنٹ بند",
     lc2Seeker: "درخواست گزار",
     lc2Chat: "چیٹ",
@@ -3951,7 +3819,6 @@ export const translations = {
       "یہ عطیہ کامیابی سے مکمل ہو گیا، اس لیے چیزوں کو صاف ستھرا رکھنے کے لیے اس کی چیٹ ہسٹری حذف کر دی گئی ہے۔",
     chatHistoryDeletedTimeoutDesc:
       "اس چیٹ کی 3 دن کے اندر تصدیق نہیں ہوئی، اس لیے اس کی ہسٹری خودکار طور پر حذف کر دی گئی ہے۔",
-    lc2EarlierRequest: "پچھلی درخواست",
     lc2HideFromList: "میری فہرست سے چھپائیں",
     lc2HideFromListBody: "یہ صرف آپ کی فہرست سے ہٹے گی۔ درخواست اور اس کی ہسٹری محفوظ رہے گی اور دوسرا فرد اسے دیکھ سکے گا۔",
     lc2ServerStatusLabel: "رابطہ",
@@ -4032,75 +3899,19 @@ export const translations = {
     yourMatch: "آپ کا میچ",
 
     // Register Organization
-    editYourListingTitle: "اپنی فہرست میں ترمیم کریں",
     registerOrgPageTitle: "اپنی تنظیم رجسٹر کریں",
-    updateOrgDetailsDesc: "اپنی تنظیم کی تفصیلات اپڈیٹ کریں۔",
-    joinAsPartnerDesc:
-      "ایک تصدیق شدہ ادارے کے طور پر شامل ہوں تاکہ طالبین اور عطیہ دہندگان آپ کو تلاش کر سکیں۔",
     orgStepTemplate: "مرحلہ {n} از {total}",
-    orgStepTypeTitle: "تنظیم کی قسم منتخب کریں",
     orgStepTypeDesc:
       "وہ زمرہ منتخب کریں جو آپ کی تنظیم کو بہترین طور پر بیان کرے۔",
-    orgStepBasicsTitle: "بنیادی تفصیلات",
-    orgStepBasicsDesc: "آپ کی لسٹنگ پر نظر آنے والا نام، تصویر اور خصوصیت۔",
-    orgStepContactTitle: "رابطہ اور مقام",
-    orgStepContactDesc: "طالبین اور عطیہ دہندگان آپ تک کیسے پہنچ سکتے ہیں۔",
-    orgStepHoursTitle: "اوقات اور دستیابی",
-    orgStepHoursDesc: "آپ کب اور کن دنوں میں دستیاب ہیں۔",
-    registrationsPausedBanner:
-      "نئی رجسٹریشنز عارضی طور پر روک دی گئی ہیں — جلد دوبارہ چیک کریں۔",
-    registrationsPausedTitle: "رجسٹریشنز روک دی گئیں",
-    registrationsPausedBody:
-      "نئی تنظیم کی رجسٹریشن عارضی طور پر بند ہے۔ براہ کرم بعد میں دوبارہ چیک کریں۔",
     orgMissingInfoDesc: "براہ کرم نام، قسم، واٹس ایپ، زمرہ اور پتہ درج کریں۔",
     fixServiceHoursTitle: "سروس کے اوقات درست کریں",
-    fixServiceHoursBody:
-      'شروع اور اختتامی وقت درج کریں جیسے "08:00 AM" اور "08:00 PM"۔',
-    updatedTitle: "اپڈیٹ ہو گیا",
-    listingUpdatedBody: "آپ کی فہرست اپڈیٹ ہو گئی ہے۔",
-    doneLabel: "ہو گیا",
     submittedTitle: "جمع کرا دیا گیا",
-    verifiedWithin2448Body:
-      "ہماری ٹیم لائیو ہونے سے پہلے 24-48 گھنٹوں کے اندر ہر تنظیم کی تصدیق کرتی ہے۔",
     organizationTypeLabel: "تنظیم کی قسم",
-    photoLogoLabel: "تصویر / لوگو",
-    tapToAddPhoto: "📷 تصویر یا لوگو شامل کرنے کے لیے ٹیپ کریں",
-    organizationNameLabel: "تنظیم کا نام",
-    orgTypeLabel2: "تنظیم کی نوعیت",
-    categorySpecialtyLabel: "زمرہ / خصوصیت (کوما سے علیحدہ)",
-    categoryPlaceholder: "کارڈیالوجی، ایمرجنسی، ٹراما",
-    websiteOptionalLabel: "ویب سائٹ (اختیاری)",
-    timingLabel: "اوقات",
-    serviceStartLabel: "سروس شروع (مثلاً 08:00 AM)",
-    serviceEndLabel: "سروس ختم (مثلاً 08:00 PM)",
     liveLocationLabel: "لائیو مقام",
     captureLiveLocation: "📍 میرا لائیو مقام حاصل کریں",
-    capturingLocation: "آپ کا مقام حاصل کیا جا رہا ہے…",
     recaptureLocation: "دوبارہ حاصل کریں",
-    operatingDaysLabel: "کام کے دن",
-    verificationNoteBody:
-      "🛡️ ہماری ٹیم لائیو ہونے سے پہلے 24–48 گھنٹوں کے اندر ہر تنظیم کی تصدیق کرتی ہے۔",
-    submitForVerification: "تصدیق کے لیے جمع کریں",
     // Directories inner screens (My Listings / Register an Organization)
-    registerAnOrgTitle: "تنظیم رجسٹر کریں",
-    noListingsYet: "ابھی کوئی فہرست نہیں",
-    noListingsDesc:
-      "اپنا ہسپتال، بلڈ بینک یا ایمبولینس سروس رجسٹر کریں تاکہ عطیہ دہندگان اور طالبین آپ کو تلاش کر سکیں۔",
-    registerOrgCta: "تنظیم رجسٹر کریں",
-    listingVerified: "تصدیق شدہ",
-    listingPending: "تصدیق زیر التوا",
     useMyLocation: "میرا مقام استعمال کریں",
-    fieldRequiredError: "یہ خانہ ضروری ہے",
-    orgTypeRequiredError: "تنظیم کی قسم منتخب کریں",
-    fixErrorsBelow: "براہ کرم نمایاں خانے درست کریں۔",
-    orgNamePlaceholder: "مثلاً سٹی کیئر ہسپتال",
-    phonePlaceholder: "03XX XXXXXXX",
-    websitePlaceholder: "https://",
-    timingPlaceholder: "مثلاً پیر–ہفتہ، صبح 8 – رات 8",
-    clockPlaceholder: "08:00 AM",
-    orgChoiceHospital: "ہسپتال",
-    orgChoiceAmbulance: "ایمبولینس",
-    orgChoiceBloodBank: "بلڈ بینک",
 
     // WhatsNewModal
     whatsNewInTemplate: "{app} میں کیا نیا ہے",
@@ -4111,37 +3922,12 @@ export const translations = {
     exploreNow: "ابھی دیکھیں",
 
     // Side drawer
-    navMyListings: "میری فہرستیں",
+    navOtherServices: "دیگر خدمات",
     navProfile: "پروفائل",
 
     // Dropdown component
     selectPlaceholder: "منتخب کریں…",
     selectProvinceFirst: "پہلے صوبہ منتخب کریں",
-    fullAddressLabel: "مکمل پتہ",
-    fullAddressPlaceholder: "مکان / عمارت، گلی، علاقہ",
-    provinceRequiredError: "صوبہ منتخب کریں",
-    cityRequiredError: "شہر منتخب کریں",
-    fullAddressRequiredError: "مکمل پتہ درج کریں",
-    fullAddressTooShortError: "زیادہ مکمل پتہ درج کریں",
-    phoneRequiredError: "فون نمبر ضروری ہے",
-    phoneInvalidError: "درست فون نمبر درج کریں",
-    websiteInvalidError: "درست ویب سائٹ درج کریں یا خالی چھوڑ دیں",
-    locationCoordsRequiredError:
-      "درست مقام حاصل نہیں ہو سکا۔ دوبارہ کوشش کریں یا پتہ خود درج کریں۔",
-    locPermissionDeniedManual:
-      "مقام کی اجازت مسترد کر دی گئی۔ آپ پتہ خود درج کر سکتے ہیں۔",
-    locUnavailableManual:
-      "آپ کا مقام حاصل نہیں ہو سکا۔ جی پی ایس آن ہونے کی تصدیق کریں یا پتہ خود درج کریں۔",
-    locGeocodeFailedManual:
-      "آپ کی جگہ مل گئی مگر پتہ معلوم نہیں ہو سکا۔ براہ کرم نیچے تفصیلات بھریں۔",
-    locPartialManual:
-      "پتے کی کچھ تفصیلات معلوم نہیں ہو سکیں۔ براہ کرم باقی خانے مکمل کریں۔",
-    locAutofilled:
-      "پتہ آپ کے مقام سے بھر دیا گیا۔ آپ کوئی بھی خانہ ایڈیٹ کر سکتے ہیں۔",
-    locCoordsDiscarded:
-      "محفوظ مقام منتخب صوبے سے مطابقت نہیں رکھتا تھا، اس لیے ہٹا دیا گیا۔",
-    addressLegacyHint:
-      "اس فہرست میں پرانا پتہ ہے۔ براہ کرم صوبہ اور شہر منتخب کر کے محفوظ کریں۔",
 
     // Incoming call (SocketContext)
     incomingCallTitle: "آنے والی کال",
@@ -4197,8 +3983,6 @@ export const translations = {
     tabCalls: "کالز",
     callHistoryTitle: "کالز",
     noCallsYetTitle: "ابھی کوئی کال نہیں",
-    noCallsYetDesc:
-      "آپ کے ڈونر/سیکر میچز کے ساتھ آواز کی کالیں یہاں دکھائی دیں گی۔",
     missedCallLabel: "چھوٹی ہوئی",
     incomingCallLabel: "آنے والی",
     outgoingCallLabel: "جانے والی",
@@ -4490,8 +4274,7 @@ export const translations = {
     dirListedHospital: "{n} درج · 24/7 فلٹر",
     dirListedAmb: "{n} درج",
     dirForOrgs: "اداروں کے لیے",
-    dirMyListings: "میری فہرستیں",
-    dirRegisterOrg: "ادارہ رجسٹر کریں",
+    dirOtherServicesBody: "بلڈ بینک، ہسپتال یا ایمبولینس سروس رجسٹر کریں اور چلائیں",
     guestLoginPromptTitle: "جاری رکھنے کے لیے براہ کرم لاگ ان کریں",
     guestLoginPromptBody:
       "اداروں سے رابطہ کرنے، خون ریزرو کرنے اور فہرستیں منظم کرنے کے لیے مفت اکاؤنٹ بنائیں یا لاگ ان کریں۔",
@@ -4515,11 +4298,6 @@ export const translations = {
     dtClosesAt: "{time} پر بند ہوگا",
     dtClosedOpens: "بند · {time} پر کھلے گا",
     dtOpenMaps: "نقشے میں کھولیں",
-    orgOpen24: "24 گھنٹے کھلا",
-    orgLocationLabel: "ادارے کا مقام",
-    orgLocationHint:
-      "اس سے ضرورت مند آپ کا فاصلہ دیکھ سکتے ہیں۔ اختیاری — چھوڑ دیں تو ہم آپ کے پتے سے ڈھونڈنے کی کوشش کریں گے۔",
-    orgLocationSet: "مقام محفوظ ہو گیا",
     dirKm: "{km} کلومیٹر",
     dtNearest: "سب سے قریب",
     legalTabTerms: "شرائط",

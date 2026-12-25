@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, Modal, Pressable } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import { donorApi } from "../src/api/donor";
-import { userApi, NotificationPrefs, QuietHours } from "../src/api/user";
+import { userApi, NotificationPrefs } from "../src/api/user";
 import { apiError } from "../src/api/client";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useRole } from "../src/context/RoleContext";
@@ -13,7 +13,6 @@ import {
   Card,
   Divider,
   SectionLabel,
-  SmallButton,
   Toggle,
 } from "../src/components/DesignKit";
 import { useDesign } from "../src/theme/redesign";
@@ -29,12 +28,6 @@ const DEFAULTS: NotificationPrefs = {
   incomingCalls: true,
   eligibilityReminders: true,
 };
-const DEFAULT_QUIET: QuietHours = { enabled: true, startHour: 23, endHour: 6 };
-
-// 24h hour -> "11 PM" / "6 AM"
-const hourLabel = (h: number) =>
-  `${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`;
-
 type Row = { key: PrefKey; title: TranslationKey; desc: TranslationKey };
 const SECTIONS: { title: TranslationKey; rows: Row[] }[] = [
   {
@@ -84,9 +77,6 @@ export default function NotificationPreferences() {
   const router = useRouter();
   const [pushEnabled, setPushEnabled] = useState(true);
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULTS);
-  const [quiet, setQuiet] = useState<QuietHours>(DEFAULT_QUIET);
-  const [quietOpen, setQuietOpen] = useState(false);
-  const [draft, setDraft] = useState<QuietHours>(DEFAULT_QUIET);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const align = isRTL ? "right" : "left";
@@ -105,7 +95,6 @@ export default function NotificationPreferences() {
         .getPreferences()
         .then((res) => {
           setPrefs({ ...DEFAULTS, ...res.data.notificationPrefs });
-          setQuiet({ ...DEFAULT_QUIET, ...res.data.quietHours });
         })
         .catch(() => {}),
     ]).finally(() => setLoading(false));
@@ -134,24 +123,6 @@ export default function NotificationPreferences() {
       alert(t("couldntSave"), apiError(err).message);
     }
   };
-
-  const openQuiet = () => {
-    setDraft(quiet);
-    setQuietOpen(true);
-  };
-
-  const saveQuiet = async () => {
-    try {
-      const res = await userApi.updatePreferences({ quietHours: draft });
-      setQuiet({ ...DEFAULT_QUIET, ...res.data.quietHours });
-      setQuietOpen(false);
-    } catch (err: any) {
-      alert(t("couldntSave"), apiError(err).message);
-    }
-  };
-
-  const stepHour = (key: "startHour" | "endHour", delta: number) =>
-    setDraft((q) => ({ ...q, [key]: (q[key] + delta + 24) % 24 }));
 
   const header = (
     <AuthHeader
@@ -260,198 +231,7 @@ export default function NotificationPreferences() {
           </View>
         ))}
 
-        <SectionLabel style={{ marginTop: 16 }}>
-          {t("notifSecQuiet")}
-        </SectionLabel>
-        <Card style={{ marginTop: 5 }}>
-          <View style={[styles.row, { flexDirection: rowDir }]}>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={[styles.rowTitle, { color: d.ink, textAlign: align }]}
-              >
-                {quiet.enabled
-                  ? `${hourLabel(quiet.startHour)} – ${hourLabel(quiet.endHour)}`
-                  : t("quietOff")}
-              </Text>
-              <Text
-                style={[styles.rowDesc, { color: d.muted, textAlign: align }]}
-              >
-                {t("notifQuietDesc")}
-              </Text>
-            </View>
-            <Text
-              onPress={openQuiet}
-              suppressHighlighting
-              style={{ ...textStyle("label", "semibold"), color: d.teal }}
-            >
-              {t("editWord")}
-            </Text>
-          </View>
-        </Card>
       </ScrollView>
-
-      {/* Quiet-hours editor */}
-      <Modal
-        visible={quietOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setQuietOpen(false)}
-      >
-        <Pressable
-          style={{
-            flex: 1,
-            backgroundColor: d.scrim,
-            justifyContent: "center",
-            padding: 24,
-          }}
-          onPress={() => setQuietOpen(false)}
-        >
-          <Pressable
-            onPress={() => {}}
-            style={{
-              backgroundColor: d.surface,
-              borderRadius: 16,
-              padding: 18,
-              borderWidth: 1,
-              borderColor: d.border,
-            }}
-          >
-            <Text
-              style={{
-                ...textStyle("bodyLarge", "semibold"),
-                color: d.ink,
-                textAlign: align,
-              }}
-            >
-              {t("quietTitle")}
-            </Text>
-            <View
-              style={{
-                flexDirection: rowDir,
-                alignItems: "center",
-                marginTop: 14,
-              }}
-            >
-              <View
-                style={{ flex: 1, [isRTL ? "marginLeft" : "marginRight"]: 12 }}
-              >
-                <Text
-                  style={{
-                    ...textStyle("body", "semibold"),
-                    color: d.ink,
-                    textAlign: align,
-                  }}
-                >
-                  {t("quietEnable")}
-                </Text>
-                <Text
-                  style={{
-                    ...textStyle("bodySmall"),
-                    color: d.muted,
-                    textAlign: align,
-                  }}
-                >
-                  {t("quietEnableDesc")}
-                </Text>
-              </View>
-              <Toggle
-                value={draft.enabled}
-                onChange={(v) => setDraft((q) => ({ ...q, enabled: v }))}
-              />
-            </View>
-            {draft.enabled && (
-              <View style={{ marginTop: 16 }}>
-                {(["startHour", "endHour"] as const).map((k) => (
-                  <View
-                    key={k}
-                    style={{
-                      flexDirection: rowDir,
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      marginBottom: 10,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        ...textStyle("body", "medium"),
-                        color: d.ink,
-                      }}
-                    >
-                      {k === "startHour" ? t("quietFrom") : t("quietTo")}
-                    </Text>
-                    <View
-                      style={{ flexDirection: "row", alignItems: "center" }}
-                    >
-                      <Pressable
-                        onPress={() => stepHour(k, -1)}
-                        accessibilityRole="button"
-                        style={{
-                          width: 40,
-                          height: 39,
-                          borderRadius: 8,
-                          backgroundColor: d.segment,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Icon
-                          symbol="remove"
-                          size="small"
-                          tone="secondary"
-                        />
-                      </Pressable>
-                      <Text
-                        style={{
-                          width: 72,
-                          textAlign: "center",
-                          ...textStyle("button", "semibold", "mono"),
-                          color: d.ink,
-                        }}
-                      >
-                        {hourLabel(draft[k])}
-                      </Text>
-                      <Pressable
-                        onPress={() => stepHour(k, 1)}
-                        accessibilityRole="button"
-                        style={{
-                          width: 40,
-                          height: 39,
-                          borderRadius: 8,
-                          backgroundColor: d.segment,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Icon symbol="add" size="small" tone="secondary" />
-                      </Pressable>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-            <View style={{ flexDirection: rowDir, marginTop: 10 }}>
-              <SmallButton
-                label={t("cancel")}
-                variant="outline"
-                ink
-                flex
-                height={45}
-                style={{ borderRadius: 14 }}
-                onPress={() => setQuietOpen(false)}
-              />
-              <View style={{ width: 8 }} />
-              <SmallButton
-                label={t("saveWord")}
-                variant="primary"
-                flex
-                height={45}
-                style={{ borderRadius: 14 }}
-                onPress={saveQuiet}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </View>
   );
 }

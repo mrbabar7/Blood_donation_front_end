@@ -65,8 +65,6 @@ type Entry = {
   stockUpdatedAt?: string | null;
   // Verified blood banks (F2 onwards): the organization and branch behind the listing.
   organizationId?: string | null;
-  // Ambulances: a verified service that takes requests in the app.
-  bookable?: boolean;
   branchId?: string | null;
   // Structured hours + coordinates saved by the registration form; `distanceKm`
   // is added by the server (or computed on-device) once the phone's position is known.
@@ -499,7 +497,7 @@ const EntryCard = React.memo(function EntryCard({
               </Text>
             </Pressable>
           )}
-          {type === "hospitals" && entry.bookable && (
+          {type === "hospitals" && (
             <Pressable
               onPress={() => (guest ? onLoginRequired() : router.push({ pathname: "/hospital/[listingId]", params: { listingId: entry._id, name: entry.name } }))}
               accessibilityRole="button"
@@ -510,7 +508,7 @@ const EntryCard = React.memo(function EntryCard({
               <Text style={[styles.actionText, { color: "#FFFFFF" }]}>{orgT("hospitalServicesAction")}</Text>
             </Pressable>
           )}
-          {type === "ambulances" && entry.bookable && (
+          {type === "ambulances" && (
             <Pressable
               onPress={() =>
                 guest ? onLoginRequired() : router.push({ pathname: "/ambulance-request/[listingId]", params: { listingId: entry._id, name: entry.name } })

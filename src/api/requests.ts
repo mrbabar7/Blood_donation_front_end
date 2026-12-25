@@ -242,7 +242,7 @@ export const requestsV2Api = {
     apiClient.post<{ success: boolean; ticketId: string }>(`/v2/cards/${cardId}/problem-report`, { text }, keyed(key)),
   home: (role: "seeker" | "donor") => apiClient.get<LcHomeSummary>("/v2/home", { params: { role } }),
   /** Answers only on a server that has the Request Lifecycle (About screen). */
-  serverCheck: () => apiClient.get<{ success: boolean }>("/v2/engine"),
+  serverCheck: () => apiClient.get<{ success: boolean }>("/v2/cards", { params: { limit: 1 } }),
   createRequest: (body: CreateSimpleRequestBody, key: string) =>
     apiClient.post<CardAnswer & { request: { id: string; unitId: string } }>("/v2/requests", body, keyed(key)),
   editRequest: (requestId: string, body: { notes?: string; addressId?: string; version?: number }) =>

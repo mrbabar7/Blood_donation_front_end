@@ -50,8 +50,7 @@ export type ChatNotificationTap = {
 // --- Request cards ---------------------------------------------------------------
 // Push and In-App rows carry `{ engine: "v2", cardId }` and open the card itself; an
 // ended card opens its history view on the same screen (Q-NOT-6, Q-NOT-7). The server
-// decides which side the user is on. Rows saved before the Request Lifecycle carry
-// `{ requestType: "direct", requestId }` and open the same screen.
+// decides which side the user is on.
 
 // A Streak campaign notification (screen "Campaign") opens the campaign instead.
 export type CardRoutingPayload = { cardId: string; notificationId?: string; campaignId?: string };
@@ -69,10 +68,7 @@ export function parseCardNotificationPayload(raw: any): CardRoutingPayload | nul
   const params = parseParams(raw.params);
   const notificationId = str(raw.notificationId);
   const note = OBJECT_ID.test(notificationId) ? { notificationId } : {};
-  if (str(raw.engine) !== "v2") {
-    const requestId = str(raw.requestId);
-    return str(raw.requestType) === "direct" && OBJECT_ID.test(requestId) ? { cardId: requestId, ...note } : null;
-  }
+  if (str(raw.engine) !== "v2") return null;
   if (str(raw.screen) === "Campaign") {
     const campaignId = str(raw.requestId || params.requestId);
     if (!OBJECT_ID.test(campaignId)) return null;
