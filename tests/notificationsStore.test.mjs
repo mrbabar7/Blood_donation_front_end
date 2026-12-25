@@ -139,3 +139,22 @@ test("sign-out clears everything, including paging state", () => {
   s = run(s, A.notificationsCleared());
   assert.deepEqual([s.items.length, s.status, s.hasMore, s.unreadTotal], [0, "idle", false, null]);
 });
+
+test("opening a request card marks its lifecycle notifications as read, and no others", () => {
+  const row = (i, cardId) => ({ ...n(i), title: "T", data: { engine: "v2", event: "accepted", cardId } });
+  const s = run(undefined, first([row(3, "c1"), row(2, "c2"), n(1, false, "c1")], { unreadCount: 3 }), A.notificationsReadForRequest("c1"));
+  assert.deepEqual(s.items.map((x) => x.isRead), [true, false, true]);
+  assert.equal(badge(s), 1);
+});
+
+test("inbox kinds: lifecycle rows go by what happened, not by words in the text", async () => {
+  const { notificationKind, isRequestKind } = await import("../src/utils/notificationKind.ts");
+  const kind = (event) => notificationKind({ message: "x", data: { engine: "v2", event } });
+  assert.equal(kind("arrangement_confirmed"), "accepted");
+  assert.equal(kind("rem_t3"), "attention");
+  assert.equal(kind("withdrawn"), "request");
+  assert.equal(kind("eligible_again"), "eligibility");
+  for (const e of ["accepted", "pending_decision", "campaign_ended"]) assert.ok(isRequestKind(kind(e)));
+  assert.equal(notificationKind({ message: "New hero", link: "/heroes" }), "community");
+  assert.equal(notificationKind({ message: "Urgent need" }), "emergency");
+});

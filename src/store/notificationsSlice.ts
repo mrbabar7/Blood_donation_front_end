@@ -9,6 +9,8 @@ import {
 
 export type AppNotification = {
   _id: string;
+  /** Request Lifecycle and availability notifications. */
+  title?: string;
   message: string;
   createdAt: string;
   isRead: boolean;
@@ -22,6 +24,11 @@ export type AppNotification = {
     role?: string;
     requestId?: string;
     requestType?: string;
+    // Request Lifecycle: the card, what happened, and the other party's name
+    engine?: string;
+    event?: string;
+    cardId?: string;
+    party?: string;
   };
 };
 
@@ -70,7 +77,7 @@ const adjustUnread = (state: NotificationsState, delta: number) => {
 };
 
 const matchesRequest = (n: AppNotification, requestId: string) =>
-  n.data?.requestId === requestId;
+  n.data?.requestId === requestId || n.data?.cardId === requestId;
 
 const slice = createSlice({
   name: "notifications",

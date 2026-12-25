@@ -23,6 +23,7 @@ import { useAlert } from "../../src/context/AlertContext";
 import { useNotifications, AppNotification } from "../../src/context/NotificationsContext";
 import { isKnownRoute } from "../../src/utils/notificationLinks";
 import { enqueueNotificationTap } from "../../src/utils/notificationRouting";
+import { isRequestKind, notificationKind, type NotificationKind } from "../../src/utils/notificationKind";
 import { timeAgo } from "../../src/utils/timeAgo";
 import { useDesign } from "../../src/theme/redesign";
 import { F } from "../../src/theme/fonts";
@@ -32,19 +33,7 @@ import { textStyle, textScale } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
 import Skeleton from "../../src/components/Skeleton";
 
-type Kind = "accepted" | "emergency" | "eligibility" | "community" | "info";
-
-// The API sends one message string plus an optional deep link; the design's
-// icon tile is chosen from where the notification points.
-function classify(n: AppNotification): Kind {
-  const link = `${n.link ?? n.data?.link ?? ""}`.toLowerCase();
-  const msg = n.message.toLowerCase();
-  if (/emergency|urgent/.test(link + " " + msg)) return "emergency";
-  if (/heroes/.test(link + " " + msg)) return "community";
-  if (/donor-card|eligible|eligib/.test(link + " " + msg)) return "eligibility";
-  if (/request|accept|chat|complete/.test(link + " " + msg)) return "accepted";
-  return "info";
-}
+type Kind = NotificationKind;
 
 type RowTone = { bg: string; fg: string; icon: MaterialSymbolName };
 
@@ -144,11 +133,22 @@ const NotificationRow = React.memo(function NotificationRow(p: RowProps) {
           <Icon symbol={p.tone.icon} size="medium" color={p.tone.fg} />
         </View>
         <View style={[{ flex: 1 }, isRTL ? { marginRight: 12 } : { marginLeft: 12 }]}>
-          <Text style={{ fontFamily: n.isRead ? F.sansMed : F.sansSemi, ...textScale("body"), color: d.ink, textAlign: align }}>
+          {n.title ? (
+            <Text style={{ fontFamily: n.isRead ? F.sansMed : F.sansSemi, ...textScale("body"), color: d.ink, textAlign: align }}>
+              {n.title}
+            </Text>
+          ) : null}
+          <Text
+            style={
+              n.title
+                ? { ...textStyle("body"), color: d.text2, marginTop: 2, textAlign: align }
+                : { fontFamily: n.isRead ? F.sansMed : F.sansSemi, ...textScale("body"), color: d.ink, textAlign: align }
+            }
+          >
             {n.message}
           </Text>
           <Text style={{ ...textStyle("bodySmall"), color: d.muted, marginTop: 4, textAlign: align }}>
-            {timeAgo(n.createdAt, t)}
+            {n.data?.party ? `${n.data.party} · ${timeAgo(n.createdAt, t)}` : timeAgo(n.createdAt, t)}
           </Text>
           {p.kind === "emergency" && !n.isRead && !p.selecting && (
             <View style={{ flexDirection: rowDir, marginTop: 10 }}>
@@ -259,8 +259,8 @@ export default function Alerts() {
     () =>
       notifications.filter((n) => {
         if (tab === "all") return true;
-        const k = classify(n);
-        return tab === "requests" ? k === "accepted" || k === "emergency" : k === "community" || k === "eligibility";
+        const k = notificationKind(n);
+        return tab === "requests" ? isRequestKind(k) : k === "community" || k === "eligibility";
       }),
     [notifications, tab]
   );
@@ -268,6 +268,8 @@ export default function Alerts() {
   const tone = useMemo<Record<Kind, RowTone>>(
     () => ({
       accepted: { bg: d.okBg, fg: d.okIcon, icon: "checkCircle" },
+      attention: { bg: d.warnBg, fg: d.warnIcon, icon: "hourglass" },
+      request: { bg: d.infoBg, fg: d.infoIcon, icon: "bloodtype" },
       emergency: { bg: d.redTint, fg: d.red, icon: "emergency" },
       eligibility: { bg: d.infoBg, fg: d.infoIcon, icon: "eventAvailable" },
       community: { bg: d.warnBg, fg: d.warnIcon, icon: "groups" },
@@ -403,7 +405,7 @@ export default function Alerts() {
 
   const renderItem = useCallback(
     ({ item }: { item: AppNotification }) => {
-      const kind = classify(item);
+      const kind = notificationKind(item);
       return (
         <NotificationRow
           item={item}
