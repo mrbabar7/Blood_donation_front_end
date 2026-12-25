@@ -21,7 +21,7 @@ const subscribe = (f: () => void) => {
   };
 };
 
-/** The summary for this role, or null while the switch is off or nothing loaded yet. */
+/** The summary for this role, or null while nothing is loaded yet. */
 export function useLifecycleHome(role: "seeker" | "donor"): LcHomeSummary | null {
   const s = useSyncExternalStore(subscribe, () => state, () => state);
   return s && s.role === role ? s.summary : null;

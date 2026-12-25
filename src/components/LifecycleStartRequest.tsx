@@ -1,6 +1,6 @@
 // Seeker Home "Start a request" (UI/UX A, board 03): three rows, each opening the
 // donor search with that method preselected; the New request flow (07) then opens
-// with it. Shown only while the server says the new engine is on.
+// with it.
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";

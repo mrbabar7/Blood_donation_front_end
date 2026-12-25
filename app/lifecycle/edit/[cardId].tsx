@@ -62,7 +62,7 @@ export default function EditLifecycleRequest() {
     if (!card || !body || saving) return;
     setSaving(true);
     try {
-      await requestsV2Api.editRequest(card.requestId, body);
+      await requestsV2Api.editRequest(card.requestId!, body);
       alert(t("lc2EditSavedTitle"), t("lc2EditSavedBody"));
       router.back();
     } catch (err: any) {

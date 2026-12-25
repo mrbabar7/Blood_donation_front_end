@@ -54,12 +54,12 @@ test("chat taps are queued (never navigated directly) and de-duplicated across s
   assert.equal(enqueueChatTap({ type: "request_received" }, "push"), false);
 });
 
-test("request taps share the same queue and keep their shape", () => {
+test("request taps share the same queue", () => {
   clearPendingNotificationTaps();
   enqueueNotificationTap({ type: "request_received", role: "donor", requestType: "direct", requestId: "d".repeat(24) }, "push");
   const tap: any = takeNextNotificationTap();
-  assert.equal(tap.kind, "request");
-  assert.equal(tap.payload.type, "request_received");
+  assert.equal(tap.kind, "card");
+  assert.equal(tap.card.cardId, "d".repeat(24));
 });
 
 test("live access check decides whether to open", () => {

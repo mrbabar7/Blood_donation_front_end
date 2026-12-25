@@ -22,24 +22,13 @@ test("both dashboards render the same shared directory cards", () => {
   assert.match(seeker, /<DirectoryGrid \/>/);
   for (const ty of ["bloodbanks", "hospitals", "ambulances"]) assert.ok(grid.includes(`"${ty}"`));
   assert.match(grid, /pathname: "\/directory\/\[type\]"/);
-  // Donor order is unchanged: Directories -> Rescue Emergency -> Incoming Requests.
+  // Donor order: requests -> Directories -> Rescue Emergency.
+  assert.ok(donor.indexOf("<LifecycleDonorHome />") < donor.indexOf("<DirectoryGrid />"));
   assert.ok(donor.indexOf("<DirectoryGrid />") < donor.indexOf("<RescueEmergency />"));
-  assert.ok(donor.indexOf("<RescueEmergency />") < donor.indexOf('t("incomingRequestsTitle")'));
 });
 
 test("directory strings exist in English and Urdu", () => {
   for (const k of ["directoriesLabel", "orgTypeBloodbanks", "orgTypeHospitals", "orgTypeAmbulances", "orgDescBloodbanks"]) {
     assert.equal((tr.match(new RegExp(`\\n    ${k}:`, "g")) || []).length, 2, k);
   }
-});
-
-test("donor incoming requests are server-paged (10) and load on scroll", () => {
-  assert.match(donor, /useRequestList\(/);
-  assert.match(donor, /myIncomingRequestsPage\(\{ tab: "waiting", limit: REQUEST_PAGE_SIZE/);
-  assert.doesNotMatch(donor, /myIncomingRequests\("pending"/);
-  assert.match(donor, /onScroll=/);
-  assert.match(donor, /waitingTab\?\.loadingMore/);
-  // Accept / decline still present and still remove only the acted-on card.
-  assert.match(donor, /donorApi\.acceptRequest\(id\)/);
-  assert.match(donor, /setRequests\(\(prev\) => prev\.filter\(\(r\) => r\._id !== id\)\)/);
 });

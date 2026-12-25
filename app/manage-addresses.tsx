@@ -34,7 +34,6 @@ import { useAuth } from "../src/context/AuthContext";
 import { useFeatureFlag } from "../src/context/FeatureFlagContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
-import { useDonorRequests } from "../src/context/DonorRequestsContext";
 import {
   pakistanLocations as fallbackLocations,
   provinces as fallbackProvinces,
@@ -231,7 +230,6 @@ export default function ManageAddresses() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
-  const { pendingNotify, resumePendingNotify } = useDonorRequests();
   const router = useRouter();
   const { user } = useAuth();
   const params = useLocalSearchParams<{ openForm?: string }>();
@@ -588,28 +586,6 @@ export default function ManageAddresses() {
         }
       }
 
-      // A donor notification can be paused while the seeker adds a required
-      // address. Resume that exact donor/blood-group action only after the new
-      // address has been saved successfully (the backend makes it primary).
-      if (!editingId && pendingNotify) {
-        const resumed = await resumePendingNotify();
-        if (resumed?.ok) {
-          alert(t("requestSentTitle"), t("requestSentBody"), [
-            { text: t("okLabel"), onPress: () => router.back() },
-          ]);
-          return;
-        }
-        if (resumed && !resumed.requiresAddress) {
-          alert(t("couldNotSendRequest"), resumed.message || t("couldNotSendRequest"), [
-            { text: t("okLabel"), onPress: () => router.back() },
-          ]);
-          return;
-        }
-        if (resumed?.requiresAddress) {
-          alert(t("addressRequiredTitle"), t("addressRequiredBody"));
-          return;
-        }
-      }
       backToList();
     } catch (err: any) {
       alert(t("couldntSaveAddress"), apiError(err).message);

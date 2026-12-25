@@ -1,9 +1,7 @@
-// Requests screen of the new Request Lifecycle (boards 12–15, UI/UX G): Active /
-// History tabs with counts, a chip row with counts (empty chips hidden), a filter
-// and sort sheet, then the cards. Chips, counts, the default chip (N-4) and the
-// order all come from the server. Shown while the server answers engine "v2", and for
-// existing new-engine requests after the switch goes off; requests of the classic
-// engine stay reachable through "Earlier requests".
+// Requests screen (boards 12-15, UI/UX G): Active / History tabs with counts, a chip
+// row with counts (empty chips hidden), a filter and sort sheet, then the cards. Chips,
+// counts, the default chip (N-4) and the order all come from the server. Requests made
+// before the Request Lifecycle are in History like any other finished request.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
@@ -30,6 +28,8 @@ import {
 } from "../utils/lifecycleListModel";
 import { dayMonth, lang, pktDate, pktKey } from "../utils/lifecycleTime";
 import LifecycleDateRange from "./LifecycleDateRange";
+import BloodBankReservations from "./BloodBankReservations";
+import { useRequestUpdates } from "../hooks/useRequestUpdates";
 import SeekerCoachMarks from "./SeekerCoachMarks";
 import { useAuth } from "../context/AuthContext";
 
@@ -38,18 +38,12 @@ type Query = { tab: Tab; chip: string | null; sort: string | null; days: number 
 
 export default function LifecycleRequestsView({
   role,
-  onShowEarlier,
   initialChip = null,
   initialTab = "active",
-  notice,
 }: {
   role: "seeker" | "donor";
-  /** Opens the requests made before the new engine (legacy list). */
-  onShowEarlier?: () => void;
   initialChip?: string | null;
   initialTab?: Tab;
-  /** Shown above the list, e.g. the way back to the classic list while the switch is off. */
-  notice?: React.ReactNode;
 }) {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
@@ -69,6 +63,7 @@ export default function LifecycleRequestsView({
   const [items, setItems] = useState<LcListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshes, setRefreshes] = useState(0);
   const [failed, setFailed] = useState(false);
   const [sheet, setSheet] = useState(false);
   const loadingMore = useRef(false);
@@ -116,6 +111,8 @@ export default function LifecycleRequestsView({
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load]),
   );
+
+  useRequestUpdates(() => reload());
 
   // Search box (G.1): name, city or blood group; sent after a short pause in typing.
   const firstSearch = useRef(true);
@@ -249,7 +246,6 @@ export default function LifecycleRequestsView({
 
   return (
     <View style={{ flex: 1 }}>
-      {notice}
       {loading ? (
         <ScreenLoader />
       ) : (
@@ -263,18 +259,14 @@ export default function LifecycleRequestsView({
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); reload(); }} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setRefreshes((n) => n + 1); reload(); }} />}
           ListEmptyComponent={
             <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 32 }}>
               {tr(failed ? "lc2ListFailed" : search.trim() || filters ? "lc2ListEmptyFiltered" : tab === "active" ? "lc2ListEmptyActive" : "lc2ListEmptyHistory")}
             </AppText>
           }
           ListFooterComponent={
-            onShowEarlier ? (
-              <Pressable testID="lc-show-earlier" accessibilityRole="button" onPress={onShowEarlier} style={{ paddingVertical: 16, alignItems: "center" }}>
-                <AppText variant="label" weight="semibold" style={{ color: d.teal }}>{tr("lc2EarlierRequests")}</AppText>
-              </Pressable>
-            ) : null
+            role === "seeker" ? <BloodBankReservations tab={tab} refreshKey={refreshes} /> : null
           }
         />
       )}
@@ -337,7 +329,7 @@ export default function LifecycleRequestsView({
           </ScrollView>
         </View>
       </Modal>
-      {/* First-visit guidance for the new Requests screen (J.1, board 22). */}
+      {/* First-visit guidance for the Requests screen (J.1, board 22). */}
       <SeekerCoachMarks
         active={!loading && !!page}
         storageKey={`@blood-donation/coach/lc-requests-${role}/${user?.userId ?? "guest"}`}

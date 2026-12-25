@@ -22,8 +22,8 @@ function resetWorld() {
     auth: { token: null, user: null }, role: { role: "donor" }, socket: null,
     apiGet: async (url) => { globalThis.__v.calls.push(`GET ${url}`); return { data: { user: {} } }; },
     refreshSessionNow: async () => "ok", verifySession: async () => { throw new Error("unset"); },
-    notifications: async () => ({ data: { notifications: [] } }), incoming: async () => ({ data: { requests: [] } }),
-    myRequests: async () => ({ data: { requests: [] } }), conversations: async () => ({ data: { conversations: [] } }),
+    notifications: async () => ({ data: { notifications: [] } }), requestBadge: async () => 0,
+    conversations: async () => ({ data: { conversations: [] } }),
     axiosGet: async () => ({ data: { flags: [] } }),
   };
 }
@@ -250,13 +250,13 @@ if (REAL_AUTH) {
 
   test("TabCounts: overlapping asks collapse to ONE running load + ONE follow-up", async () => {
     resetWorld(); const v = globalThis.__v; let reqCalls = 0; const gates = [];
-    v.incoming = () => { reqCalls++; const d = deferred(); gates.push(d); return d.promise; };
+    v.requestBadge = () => { reqCalls++; const d = deferred(); gates.push(d); return d.promise; };
     const m = await mount(h(TC, { k: 0 })); await settle();
     for (const k of [1, 2, 3, 4]) await m.rerender(h(TC, { k })); // 4 quick tab switches while the first load is in flight
     assert.equal(reqCalls, 1, "no overlapping request pairs");
-    gates[0].resolve({ data: { requests: [1, 2] } }); await settle();
+    gates[0].resolve(2); await settle();
     assert.equal(reqCalls, 2, "exactly one trailing load for the 4 asks");
-    gates[1].resolve({ data: { requests: [1, 2, 3] } }); await settle();
+    gates[1].resolve(3); await settle();
     assert.equal(counts.requests, 3);
     assert.equal(reqCalls, 2);
     await m.unmount();
@@ -264,20 +264,19 @@ if (REAL_AUTH) {
 
   test("TabCounts: a failed refresh keeps the last known counts", async () => {
     resetWorld(); const v = globalThis.__v;
-    v.incoming = async () => ({ data: { requests: [1, 2, 3] } });
+    v.requestBadge = async () => 3;
     v.conversations = async () => ({ data: { conversations: [{ unreadCount: 2 }, { unreadCount: 1 }] } });
     const m = await mount(h(TC, { k: 0 })); await settle();
     assert.deepEqual(counts, { requests: 3, chats: 3 });
-    v.incoming = async () => { throw new Error("offline"); }; v.conversations = async () => { throw new Error("offline"); };
+    v.requestBadge = async () => { throw new Error("offline"); }; v.conversations = async () => { throw new Error("offline"); };
     await m.rerender(h(TC, { k: 1 })); await settle();
     assert.deepEqual(counts, { requests: 3, chats: 3 });
     await m.unmount();
   });
 
-  test("TabCounts: role switch loads with the NEW role's endpoint", async () => {
+  test("TabCounts: role switch loads the NEW role's count", async () => {
     resetWorld(); const v = globalThis.__v; const seen = [];
-    v.incoming = async () => { seen.push("donor"); return { data: { requests: [] } }; };
-    v.myRequests = async () => { seen.push("seeker"); return { data: { requests: [{ status: "pending" }, { status: "completed" }] } }; };
+    v.requestBadge = async (role) => { seen.push(role); return 0; };
     const m = await mount(h(TC, { k: 0 })); await settle();
     v.role = { role: "seeker" }; await m.rerender(h(TC, { k: 0 })); await settle();
     assert.deepEqual(seen, ["donor", "seeker"]);
@@ -285,7 +284,7 @@ if (REAL_AUTH) {
   });
 
   test("TabCounts: socket burst is debounced into one refresh and listeners are cleaned up", async () => {
-    resetWorld(); const v = globalThis.__v; let calls = 0; v.incoming = async () => { calls++; return { data: { requests: [] } }; };
+    resetWorld(); const v = globalThis.__v; let calls = 0; v.requestBadge = async () => { calls++; return 0; };
     v.socket = fakeSocket();
     const m = await mount(h(TC, { k: 0 })); await settle();
     assert.equal(calls, 1);

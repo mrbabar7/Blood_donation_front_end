@@ -13,6 +13,7 @@ import SeekerCoachMarks from "../src/components/SeekerCoachMarks";
 import { useAvailabilityNotify, AvailabilityPatch } from "../src/hooks/useAvailabilityNotify";
 import AppModal from "../src/components/AppModal";
 import { seekerApi } from "../src/api/seeker";
+import { getDataVersion } from "../src/api/requestSharing";
 import { miscApi } from "../src/api/misc";
 import { pakistanLocations as fallbackLocations, provinces as fallbackProvinces } from "../src/data/pakistanLocations";
 import { apiError } from "../src/api/client";
@@ -20,7 +21,6 @@ import { useFeatureFlag } from "../src/context/FeatureFlagContext";
 import { useAuth } from "../src/context/AuthContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
-import { useDonorRequests } from "../src/context/DonorRequestsContext";
 import { useDesign } from "../src/theme/redesign";
 import { F } from "../src/theme/fonts";
 import { textStyle, textScale } from "../src/theme/typography";
@@ -34,8 +34,6 @@ type Donor = {
   isAvailable: boolean;
   distanceKm?: number | null;
   distanceBand?: string | null;
-  requestStatus?: string | null;
-  requestId?: string | null;
   donorType?: "VOLUNTARY" | "COMPENSATION";
   badge?: "VOLUNTARY_HERO" | null;
   // Resting donors: UTC instant they return + whether this seeker asked to be notified.
@@ -79,7 +77,7 @@ export default function GuidedSearch() {
   // Optional presets (from a resting donor's profile -> "Find similar donors"):
   // same blood group in the same area, searched immediately.
   const { preBlood, preProvince, preCity, method: methodParam } = useLocalSearchParams<{ preBlood?: string; preProvince?: string; preCity?: string; method?: string }>();
-  // New engine: the method step comes first (UI/UX D, boards 07, 09); Send request on a
+  // The method step comes first (UI/UX D, boards 07, 09); Send request on a
   // result then opens the New request flow with this method preselected.
   const [method, setMethodState] = useState<StartMethod>(() => (isStartMethod(methodParam) ? methodParam : getStartMethod() ?? "simple"));
   const chooseMethod = (m: StartMethod) => {
@@ -87,10 +85,9 @@ export default function GuidedSearch() {
     setStartMethod(m);
   };
   useEffect(() => {
-    if (lifecycleButtons) setStartMethod(method);
-  }, [lifecycleButtons, method]);
+    setStartMethod(method);
+  }, [method]);
   const liveLocationEnabled = useFeatureFlag("live_location_search");
-  const { notifying, mergeStatuses, sendDirectRequest, clearPendingNotify } = useDonorRequests();
   const align = isRTL ? ("right" as const) : ("left" as const);
   const rowDir = isRTL ? ("row-reverse" as const) : ("row" as const);
 
@@ -125,6 +122,28 @@ export default function GuidedSearch() {
   // Only the newest search may write results: a slow earlier response (or one that
   // finishes after the seeker went back) is dropped.
   const searchSeq = useRef(0);
+  // Back from a profile or a sent request: the donors' buttons may have changed.
+  const lastSearch = useRef<{ params: Parameters<typeof seekerApi.searchDonors>[0]; version: number } | null>(null);
+  const runSearch = async (params: Parameters<typeof seekerApi.searchDonors>[0]) => {
+    const res = await seekerApi.searchDonors(params);
+    lastSearch.current = { params, version: getDataVersion() };
+    return res;
+  };
+  useFocusEffect(
+    useCallback(() => {
+      const last = lastSearch.current;
+      if (!results || !last || last.version === getDataVersion()) return;
+      const seq = searchSeq.current;
+      last.version = getDataVersion();
+      seekerApi
+        .searchDonors(last.params)
+        .then((res) => {
+          if (seq === searchSeq.current) setResults(res.data.donors ?? []);
+        })
+        .catch(() => {});
+    }, [results]),
+  );
+
   // Which search path is running. ONE action at a time: only that path's button shows a spinner,
   // the other stays idle (just disabled) and cannot start a second search. `actionRef` mirrors the
   // state so a fast double tap is rejected before React re-renders.
@@ -139,10 +158,7 @@ export default function GuidedSearch() {
   // Compensation-based donors stay hidden unless the seeker switches this on (the backend enforces it).
   const [includeComp, setIncludeComp] = useState(false);
 
-  // Notify feedback on the donors list (per-card loading lives in the shared
-  // DonorRequests layer; this is only the failure / "add address" messaging).
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
-  const [addressPromptVisible, setAddressPromptVisible] = useState(false);
 
   useEffect(() => {
     miscApi.getRegions().then((res) => {
@@ -194,7 +210,7 @@ export default function GuidedSearch() {
       }
       if (seq !== searchSeq.current) return;
       // Strict radius: only donors with a known position inside 30 km (no area fallback).
-      const res = await seekerApi.searchDonors({
+      const res = await runSearch({
         bloodType: group,
         userLat: pos.coords.latitude,
         userLng: pos.coords.longitude,
@@ -220,8 +236,7 @@ export default function GuidedSearch() {
     setCity(preCity);
     setAction("area");
     const seq = ++searchSeq.current;
-    seekerApi
-      .searchDonors({ province: preProvince, district: preCity, bloodType: preBlood, availableOnly: true, limit: 30, includeCompensation: includeComp || undefined })
+    runSearch({ province: preProvince, district: preCity, bloodType: preBlood, availableOnly: true, limit: 30, includeCompensation: includeComp || undefined })
       .then((res) => {
         if (seq !== searchSeq.current) return;
         setResultsFor({ group: preBlood, province: preProvince, city: preCity });
@@ -239,7 +254,7 @@ export default function GuidedSearch() {
     const seq = ++searchSeq.current;
     setAction("area");
     try {
-      const res = await seekerApi.searchDonors({ province, district: city, bloodType: group, limit: 30, includeCompensation: includeComp || undefined });
+      const res = await runSearch({ province, district: city, bloodType: group, limit: 30, includeCompensation: includeComp || undefined });
       if (seq !== searchSeq.current) return;
       setResultsFor({ group, province, city });
       setResults(res.data.donors ?? []);
@@ -258,10 +273,6 @@ export default function GuidedSearch() {
     setResultsFor(null);
   }, []);
 
-  // Shared request status overlaid on this list's own fetch, so a request sent
-  // from here or from a Donor Profile is reflected on every card at once.
-  const shownResults = useMemo(() => (results ? mergeStatuses(results) : null), [results, mergeStatuses]);
-
   // "Notify me when available" on resting cards: apply the server-confirmed
   // change to this screen's own result list.
   const patchAvailability = useCallback(
@@ -270,17 +281,6 @@ export default function GuidedSearch() {
     [],
   );
   const availability = useAvailabilityNotify(patchAvailability);
-
-  const notify = async (donorId: string, bloodType: string) => {
-    const result = await sendDirectRequest(donorId, bloodType);
-    if (result.ok) return; // card flips to "Notified" through the shared state
-    if (result.requiresAddress) {
-      setAddressPromptVisible(true);
-      return;
-    }
-    if (!result.message) return; // duplicate tap while this card was already sending
-    setErrorModal({ title: t("couldNotSendRequest"), message: result.message });
-  };
 
   const goHome = useCallback(() => {
     // Invalidate any search still in flight before leaving setup.
@@ -309,35 +309,27 @@ export default function GuidedSearch() {
   const pillLabel = (name: string, map: Record<string, string>) => label(name, map) ?? name;
 
   // ---------------------------------------------------------------- Donors list
-  if (shownResults) {
+  if (results) {
     return (
       <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
         <DetailHeader
           title={`${resultsFor?.group ?? group} ${t("donorsIn")} ${label(resultsFor?.city ?? city, cityLabels)}`}
-          subtitle={`${label(resultsFor?.province ?? province, provinceLabels)} → ${label(resultsFor?.city ?? city, cityLabels)} → ${resultsFor?.group ?? group} · ${shownResults.length} ${t("foundLabel")}`}
+          subtitle={`${label(resultsFor?.province ?? province, provinceLabels)} → ${label(resultsFor?.city ?? city, cityLabels)} → ${resultsFor?.group ?? group} · ${results.length} ${t("foundLabel")}`}
           onBack={closeResults}
         />
         <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 40 + insets.bottom }} showsVerticalScrollIndicator={false}>
-          {shownResults.length === 0 ? (
+          {results.length === 0 ? (
             <DCard style={{ alignItems: "center", paddingVertical: 30, paddingHorizontal: 16 }}>
               <Icon name="search-outline" size={30} tone="secondary" style={{ marginBottom: 10 }} />
               <Text style={{ ...textStyle("body"), color: d.text2, textAlign: "center" }}>{t("noDonorsExactCombo")}</Text>
             </DCard>
           ) : (
-            shownResults.map((donor, i) => (
+            results.map((donor) => (
               <DonorRow
                 key={donor._id}
                 donor={donor}
-                index={i}
-                total={shownResults.length}
                 districtLabel={label(donor.district, cityLabels) ?? donor.district}
-                notifying={!!notifying[donor._id]}
-                onNotify={notify}
                 onPress={() => router.push({ pathname: "/donor-profile/[id]", params: { id: donor._id } })}
-                onChat={(requestId) => router.push({ pathname: "/chat/[requestId]", params: { requestId } })}
-                // Completing a donation (with its rating) is done from Seeker
-                // Home; from here the card opens the donor's profile instead.
-                onComplete={() => router.push({ pathname: "/donor-profile/[id]", params: { id: donor._id } })}
                 onToggleAvailabilityNotify={availability.toggle}
                 availabilityBusy={!!availability.busy[donor._id]}
                 lifecycle={lifecycleButtons}
@@ -346,24 +338,6 @@ export default function GuidedSearch() {
           )}
         </ScrollView>
 
-        <AppModal
-          visible={addressPromptVisible}
-          onClose={() => { setAddressPromptVisible(false); clearPendingNotify(); }}
-          tone="warning"
-          icon="location-outline"
-          title={t("addressRequiredTitle")}
-          message={t("addressRequiredBody")}
-          buttons={[
-            { label: t("cancelLabel"), variant: "outline", onPress: () => { setAddressPromptVisible(false); clearPendingNotify(); } },
-            {
-              label: t("addAddressAction"),
-              onPress: () => {
-                setAddressPromptVisible(false);
-                router.push({ pathname: "/manage-addresses", params: { openForm: "1" } });
-              },
-            },
-          ]}
-        />
         <AppModal
           visible={!!errorModal}
           onClose={() => setErrorModal(null)}
@@ -396,34 +370,32 @@ export default function GuidedSearch() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          {lifecycleButtons ? (
-            <View testID="gs-method-step" style={{ marginBottom: 18 }}>
-              {sectionHeader(t("lc2NewMethod"))}
-              {START_METHODS.map((m) => {
-                const on = m === method;
-                return (
-                  <Pressable
-                    key={m}
-                    testID={`gs-method-${m}`}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
-                    onPress={() => chooseMethod(m)}
-                    style={{ borderWidth: on ? 2 : 1, borderColor: on ? d.teal : d.border, backgroundColor: d.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44, marginBottom: 8 }}
-                  >
-                    <Text style={{ ...textStyle("body"), fontFamily: F.sansSemi, color: d.ink, textAlign: align }}>
-                      {t(m === "simple" ? "lc2MethodSimple" : m === "streak" ? "lc2MethodStreak" : "lc2MethodAppointment")}
-                    </Text>
-                    <Text style={{ ...textStyle("bodySmall"), color: d.text2, textAlign: align }}>
-                      {t(m === "simple" ? "lc2MethodSimpleDesc" : m === "streak" ? "lc2MethodStreakDesc" : "lc2MethodAppointmentDesc")}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              {method === "appointment" ? (
-                <Text style={{ ...textStyle("caption"), color: d.muted, textAlign: align }}>{t("lc2StartAppointmentNote")}</Text>
-              ) : null}
-            </View>
-          ) : null}
+          <View testID="gs-method-step" style={{ marginBottom: 18 }}>
+            {sectionHeader(t("lc2NewMethod"))}
+            {START_METHODS.map((m) => {
+              const on = m === method;
+              return (
+                <Pressable
+                  key={m}
+                  testID={`gs-method-${m}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => chooseMethod(m)}
+                  style={{ borderWidth: on ? 2 : 1, borderColor: on ? d.teal : d.border, backgroundColor: d.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44, marginBottom: 8 }}
+                >
+                  <Text style={{ ...textStyle("body"), fontFamily: F.sansSemi, color: d.ink, textAlign: align }}>
+                    {t(m === "simple" ? "lc2MethodSimple" : m === "streak" ? "lc2MethodStreak" : "lc2MethodAppointment")}
+                  </Text>
+                  <Text style={{ ...textStyle("bodySmall"), color: d.text2, textAlign: align }}>
+                    {t(m === "simple" ? "lc2MethodSimpleDesc" : m === "streak" ? "lc2MethodStreakDesc" : "lc2MethodAppointmentDesc")}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            {method === "appointment" ? (
+              <Text style={{ ...textStyle("caption"), color: d.muted, textAlign: align }}>{t("lc2StartAppointmentNote")}</Text>
+            ) : null}
+          </View>
           <SectionLabel style={{ marginBottom: 12 }}>{t("gsChangeYourFilters")}</SectionLabel>
           {/* Compensation-based donors: off unless the seeker switches it on; applies to BOTH search paths. */}
           <View style={{ flexDirection: rowDir, alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>

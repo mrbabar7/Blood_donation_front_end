@@ -3,7 +3,7 @@
 // Run: npx tsx --test tests/lifecycleListModel.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import * as m from "../src/utils/lifecycleListModel.ts";
 
 const read = (p) => readFileSync(`${process.cwd()}/${p}`, "utf8");
@@ -33,7 +33,7 @@ test("every chip, sort and date choice has English and Urdu text", () => {
   for (const s of [...m.SORT_CHOICES, "ended"]) assert.ok(hasBoth(m.sortLabelKey(s)), s);
   for (const c of m.DATE_CHOICES) assert.ok(hasBoth(c.key), c.key);
   for (const k of ["lc2DockActive", "lc2DockNeedYou", "lc2DockLeftBy", "lc2YourCommitment", "lc2GroupOnHoldCommitted", "lc2ReleaseNote",
-    "lc2DeleteCommitted", "lc2OpenRequest", "lc2SwitchTitle", "lc2SwitchOffOpenCards", "lc2RequestsForYou", "lc2EarlierRequests", "lc2BackToNewRequests", "lc2Close"])
+    "lc2DeleteCommitted", "lc2OpenRequest", "lc2SwitchTitle", "lc2SwitchOffOpenCards", "lc2RequestsForYou", "lc2Close"])
     assert.ok(hasBoth(k), k);
 });
 
@@ -77,15 +77,20 @@ test("Step 8 refusals are recognised only for their own codes", () => {
   assert.equal(m.switchLockedCommitted(e(403, { code: "SWITCH_LOCKED_COMMITTED" })), false);
 });
 
-test("the Requests tab, Home dock and switch only appear with the server's v2 answer", () => {
-  const tab = read("app/(tabs)/requests.tsx");
-  assert.match(tab, /showsV2\(state\) && \(picked \?\? \(on \? "new" : "classic"\)\) === "new"/);
-  const dock = read("src/components/LifecycleDock.tsx");
-  assert.match(dock, /isV2\.current = showsV2\(state\)/);
-  assert.match(dock, /publishHome\(role, state\.engine === "v2" \? res\.data : null\)/);
-  assert.match(dock, /if \(isV2.current\) load\(\)/);
-  const sw = read("src/components/LifecycleAvailabilitySwitch.tsx");
-  assert.match(sw, /engine !== "v2"/);
+test("the old request screens, their endpoints and the engine switch are gone", () => {
+  const files = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(`${dir}/${e.name}`);
+      else if (/\.tsx?$/.test(e.name)) files.push(`${dir}/${e.name}`);
+    }
+  };
+  walk("app");
+  walk("src");
+  const gone = /REQUEST_LIFECYCLE_V2|fetchRequestEngine|fetchEngineState|useDonorRequests|\/seeker\/(send-request|cancel-request|complete|my-requests)|\/donors\/(accept|reject|mark-donated|start-donation|cannot-donate|my-requests)|blood_request_status_updated/;
+  assert.deepEqual(files.filter((f) => gone.test(read(f))), []);
+  assert.match(read("app/(tabs)/requests.tsx"), /<LifecycleRequestsView/);
+  assert.match(read("src/components/LifecycleRequestsView.tsx"), /<BloodBankReservations tab=\{tab\}/, "blood bank reservations stay on the Requests screen");
 });
 
 test("Step 9: Help on every card, Report a Problem only when the server allows it, strings in both languages", () => {
@@ -140,9 +145,9 @@ test("the dock steps through campaigns and cards alike", () => {
   assert.deepEqual(items.map((x) => x.id), ["r9", "c1"]);
 });
 
-test("the Requests badge and the drawer add the new engine's number to the classic one", () => {
-  assert.match(read("src/hooks/useTabCounts.ts"), /setRequests\(active \+ \(await newEngine\)\)/);
-  assert.match(read("src/components/SideDrawer.tsx"), /setOpenRequests\(active \+ n\)/);
+test("the Requests badge and the drawer show the same number as the dock", () => {
+  assert.match(read("src/hooks/useTabCounts.ts"), /setRequests\(await fetchRequestBadge\(/);
+  assert.match(read("src/components/SideDrawer.tsx"), /fetchRequestBadge\(role\)/);
 });
 
 test("campaign, calendar and alert texts exist in both languages", () => {

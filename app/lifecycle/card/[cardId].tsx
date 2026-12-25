@@ -1,6 +1,4 @@
-// One card of the new Request Lifecycle (engine "v2"), for its seeker or donor.
-// Reachable only while the server's REQUEST_LIFECYCLE_V2 switch is on: otherwise
-// the server answers 404 and the screen just shows the error.
+// One request card, for its seeker or donor.
 //
 // Every action is sent once per tap with its own Idempotency-Key and the card
 // version the user saw. A refusal shows "This request has changed." and the card
@@ -25,6 +23,7 @@ import { AppealSheet, CasePanel, StatementSheet, type PickedFile } from "../../.
 import { setAddTarget } from "../../../src/utils/lifecycleAddTarget";
 import { guideScreenFor, guideSeenKey } from "../../../src/utils/lifecycleGuide";
 import { useAuth } from "../../../src/context/AuthContext";
+import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
 
 export default function LifecycleCardScreen() {
   const { cardId } = useLocalSearchParams<{ cardId: string }>();
@@ -37,7 +36,8 @@ export default function LifecycleCardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** Why the card could not be opened: it is gone or not this user's, or loading failed. */
+  const [failed, setFailed] = useState<"gone" | "error" | null>(null);
   // One key per intent: a network retry of the same tap reuses it.
   const pending = useRef<{ action: string; key: string } | null>(null);
 
@@ -45,9 +45,10 @@ export default function LifecycleCardScreen() {
     try {
       const res = await requestsV2Api.getCard(String(cardId));
       setCard(res.data.card);
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setFailed(null);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      setFailed(status === 403 || status === 404 ? "gone" : "error");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -60,11 +61,15 @@ export default function LifecycleCardScreen() {
     }, [load]),
   );
 
+  useRequestUpdates(() => {
+    if (!busy) load();
+  });
+
   // The "How requests work" guide opens once, from the first request sent or
   // received (J.2), on the side the user is on.
   const { user } = useAuth();
   const guideChecked = useRef(false);
-  const cardRole = card?.role;
+  const cardRole = card && !card.earlier ? card.role : undefined;
   useEffect(() => {
     if (!cardRole || guideChecked.current) return;
     guideChecked.current = true;
@@ -90,7 +95,7 @@ export default function LifecycleCardScreen() {
       sent = true;
       // Find More Donors: the seeker picks another donor for the same Unit
       if (res.data.next?.includes("add_another_donor")) {
-        setAddTarget(res.data.card.requestId, res.data.card.bloodGroup);
+        setAddTarget(res.data.card.requestId!, res.data.card.bloodGroup);
         router.push("/guided-search");
       }
     } catch (err: any) {
@@ -210,13 +215,13 @@ export default function LifecycleCardScreen() {
   // Add Another Donor for This Unit / Find Another Donor: the seeker picks a donor in
   // the usual search; that donor's profile then adds the card to this request.
   const offer = card ? addDonorOffer(card) : null;
-  const extras: { key: string; labelKey: string; onPress: () => void }[] = card && offer
+  const extras: { key: string; labelKey: string; onPress: () => void }[] = card?.requestId && offer
     ? [
         {
           key: offer,
           labelKey: offer === "find" ? "lc2FindAnotherDonor" : "lc2AddAnotherDonor",
           onPress: () => {
-            setAddTarget(card.requestId, card.bloodGroup);
+            setAddTarget(card.requestId!, card.bloodGroup);
             router.push("/guided-search");
           },
         },
@@ -235,6 +240,32 @@ export default function LifecycleCardScreen() {
   if (card?.campaign && card.role === "seeker") {
     const requestId = card.campaign.requestId;
     extras.push({ key: "campaign", labelKey: "lc2OpenCampaign", onPress: () => router.push({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId } } as any) });
+  }
+
+  // Hide from My List (D-3): a finished request leaves this user's own list; nothing is deleted.
+  const hideKey = useRef<string | null>(null);
+  const hide = async () => {
+    if (!card) return;
+    if (!hideKey.current) hideKey.current = newIdempotencyKey();
+    try {
+      await requestsV2Api.hideCard(card.id, hideKey.current);
+      router.back();
+    } catch (err: any) {
+      if (err?.response?.status) hideKey.current = null;
+      alert(t("errorTitle"), apiError(err).message);
+    }
+  };
+  // A Streak card is listed as part of its campaign, so it is never hidden on its own.
+  if (card?.final && !card.campaign) {
+    extras.push({
+      key: "hide",
+      labelKey: "lc2HideFromList",
+      onPress: () =>
+        alert(t("lc2HideFromList"), t("lc2HideFromListBody"), [
+          { text: t("cancel"), style: "cancel" },
+          { text: t("lc2HideFromList"), onPress: hide },
+        ]),
+    });
   }
 
   return (
@@ -259,10 +290,13 @@ export default function LifecycleCardScreen() {
           ) : null}
           {card ? (
             <CasePanel card={card} nowMs={Date.now()} onAppeal={() => setAppealing("outcome")} onAppealRestriction={() => setAppealing("restriction")} />
-          ) : !card && failed ? (
-            <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 40 }}>
-              {t("lc2ErrRequestChanged")}
-            </AppText>
+          ) : failed ? (
+            <View testID="lc-card-failed" style={{ alignItems: "center", gap: 14, marginTop: 40 }}>
+              <AppText variant="body" style={{ color: d.muted, textAlign: "center" }}>
+                {t(failed === "gone" ? "requestUnavailableBody" : "requestOpenFailedBody")}
+              </AppText>
+              {failed === "error" ? <AppButton label={t("retryLabel")} variant="outline" height={46} onPress={() => { setLoading(true); load(); }} /> : null}
+            </View>
           ) : null}
         </ScrollView>
       )}

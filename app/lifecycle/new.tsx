@@ -1,11 +1,10 @@
-// New request: method and details (board 07). Opened from a donor's profile only
-// while the server says the new engine is on (fetchRequestEngine). Simple asks one
-// donor; Streak opens a campaign of 2-20 Units with the profile donor first and
+// New request: method and details (board 07), opened from a donor card or profile.
+// Simple asks one donor; Streak opens a campaign of 2-20 Units with the profile donor first and
 // suggested donors for the rest (C2 p.20). Appointment sets a date with one or more
 // Units (board 20, UI/UX I.1).
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../src/components/AuthKit";
 import AppText from "../../src/components/AppText";
 import AppButton from "../../src/components/AppButton";
@@ -57,17 +56,20 @@ export default function NewLifecycleRequest() {
   // Add / Find Another Donor: the card joins the seeker's existing request (same Unit).
   const [addTo, setAddTo] = useState<string | null>(params.requestId ? String(params.requestId) : null);
 
-  useEffect(() => {
-    addressApi
-      .list()
-      .then((res) => {
-        const list = res.data.data ?? [];
-        setAddresses(list);
-        // Each request has its own location, defaulting to the primary address (Q-DISC-3)
-        setAddressId((list.find((a) => a.isPrimary) ?? list[0])?._id ?? null);
-      })
-      .catch(() => setAddresses([]));
-  }, []);
+  // Read again on focus, so an address added from here is ready to use on the way back.
+  useFocusEffect(
+    useCallback(() => {
+      addressApi
+        .list()
+        .then((res) => {
+          const list = res.data.data ?? [];
+          setAddresses(list);
+          // Each request has its own location, defaulting to the primary address (Q-DISC-3)
+          setAddressId((cur) => (cur && list.some((a) => a._id === cur) ? cur : (list.find((a) => a.isPrimary) ?? list[0])?._id ?? null));
+        })
+        .catch(() => {});
+    }, []),
+  );
 
   const validityLabel = (c: (typeof VALIDITY_CHOICES)[number]) =>
     c.unlimited ? t("lc2ValidityUnlimited") : c.hours === 24 ? t("lc2Validity24h") : t("lc2ValidityDays").replace("{n}", String((c.hours ?? 0) / 24));

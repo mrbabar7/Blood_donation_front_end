@@ -1,11 +1,9 @@
-// Phase 1, Step 1 (app): status presentation of the new Request Lifecycle, the
-// shared vocabulary fixture, the strict flag (TB-5) and the engine probe.
+// Status presentation of the Request Lifecycle and the shared vocabulary fixture.
 // Run: node --experimental-strip-types --test tests/lifecyclePresentation.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { evaluateFlag } from "../src/utils/featureFlagEval.ts";
 
 const read = (p) => readFileSync(`${process.cwd()}/${p}`, "utf8");
 const fixture = JSON.parse(read("src/constants/requestLifecycleStatuses.json"));
@@ -64,19 +62,10 @@ test("presentation: stage, hold overlay, final statuses and unknown values", asy
   for (const f of fixture.finals) assert.equal(presentCard({ stage: null, final: { status: f.key } }).isFinal, true, f.key);
 });
 
-test("TB-5: strict flags never fail open; the default behaviour is unchanged", () => {
-  assert.equal(evaluateFlag(undefined, "u", "ANY", false), true, "existing flags: unknown key stays enabled");
-  assert.equal(evaluateFlag(undefined, "u", "REQUEST_LIFECYCLE_V2", true), false, "strict: unknown key is off");
-  assert.equal(evaluateFlag({ key: "K", status: "off", rolloutPercent: 100 }, "u", "K", true), false);
-  assert.equal(evaluateFlag({ key: "K", status: "ga", rolloutPercent: 0 }, "u", "K", true), true);
-  assert.equal(evaluateFlag({ key: "K", status: "beta", rolloutPercent: 0 }, "u", "K", true), false);
-  assert.equal(evaluateFlag({ key: "K", status: "beta", rolloutPercent: 100 }, "u", "K", true), true);
-  const ctx = read("src/context/FeatureFlagContext.tsx");
-  assert.match(ctx, /isEnabledStrict: \(\) => false/, "strict default before flags load is off");
-});
-
-test("the app asks the server which engine to use and falls back to legacy", () => {
-  const api = read("src/api/requests.ts");
-  assert.match(api, /apiClient\.get<[^>]+>\("\/v2\/engine"\)/);
-  assert.match(api, /state = engineAfterFailure\(lastAnswer, failure\)/); // the rules: tests/requestEngine.test.mjs
+test("a request from before the Request Lifecycle without a matching result is 'Closed'", async () => {
+  const { presentCard, UNKNOWN_PRESENTATION } = await loadPresentation();
+  const p = presentCard({ stage: null, final: { status: "earlier_closed" } });
+  assert.deepEqual([p.nameKey, p.isFinal, p.stageIndex, p.icon], ["lc2FinalEarlierClosed", true, null, UNKNOWN_PRESENTATION.icon]);
+  assert.match(translations, /lc2FinalEarlierClosed: "Closed"/);
+  assert.equal(translations.match(/\blc2FinalEarlierClosed:/g)?.length, 2, "English and Urdu");
 });

@@ -53,14 +53,13 @@ test("request-related socket events invalidate, unrelated ones do not", () => {
   resetRequestSharing(); const v = getDataVersion();
   onServerEvent("typing"); onServerEvent("call:history:update"); assert.equal(getDataVersion(), v);
   onServerEvent("chat_message"); assert.equal(getDataVersion(), v + 1, "the conversation list changed");
-  onServerEvent("blood_request_status_updated"); assert.equal(getDataVersion(), v + 2);
-  onServerEvent("new_blood_request_received"); assert.equal(getDataVersion(), v + 3);
+  onServerEvent("new_notification_received"); assert.equal(getDataVersion(), v + 2, "every request change notifies its people");
 });
 
 test("a result started before a socket event is not served after it", async () => {
   resetRequestSharing(); let calls = 0;
   await shareRequest("k", async () => ++calls);
-  onServerEvent("blood_request_status_updated");
+  onServerEvent("new_notification_received");
   assert.equal(await shareRequest("k", async () => ++calls), 2);
 });
 

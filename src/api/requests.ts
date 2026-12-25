@@ -1,12 +1,6 @@
-// New Request Lifecycle API (engine "v2"). Grows step by step in Phase 1.
-// The app follows the server's answer to decide which engine to use (blocker TB-5):
-// while the REQUEST_LIFECYCLE_V2 switch is off the server answers "legacy" and every
-// other /v2 endpoint answers 404, so nothing changes for users.
+// Request Lifecycle API (/v2 routes). The server decides every state and action.
 import { apiClient } from "./client";
 import type { LcCardView, LcDeadline } from "../utils/lifecycleCardModel";
-import { engineAfterFailure, engineFailure, engineFromAnswer, showsV2, type EngineState, type RequestEngine } from "../utils/requestEngine";
-
-export type { EngineState, RequestEngine } from "../utils/requestEngine";
 
 export type CreateSimpleRequestBody = {
   method: "simple";
@@ -241,7 +235,8 @@ export const requestsV2Api = {
   reportProblem: (cardId: string, text: string, key: string) =>
     apiClient.post<{ success: boolean; ticketId: string }>(`/v2/cards/${cardId}/problem-report`, { text }, keyed(key)),
   home: (role: "seeker" | "donor") => apiClient.get<LcHomeSummary>("/v2/home", { params: { role } }),
-  engine: () => apiClient.get<{ success: boolean; engine: RequestEngine; manageV2?: boolean }>("/v2/engine"),
+  /** Answers only on a server that has the Request Lifecycle (About screen). */
+  serverCheck: () => apiClient.get<{ success: boolean }>("/v2/engine"),
   createRequest: (body: CreateSimpleRequestBody, key: string) =>
     apiClient.post<CardAnswer & { request: { id: string; unitId: string } }>("/v2/requests", body, keyed(key)),
   editRequest: (requestId: string, body: { notes?: string; addressId?: string; version?: number }) =>
@@ -250,6 +245,8 @@ export const requestsV2Api = {
     apiClient.post<CardAnswer>(`/v2/requests/${requestId}/donors`, { donorId }, keyed(key)),
   releaseAll: (key: string) => apiClient.post<{ success: boolean; released: string[] }>("/v2/donor/release-all", {}, keyed(key)),
   getCard: (cardId: string) => apiClient.get<CardAnswer>(`/v2/cards/${cardId}`),
+  /** "Hide from My List" (D-3): a finished request leaves the caller's own list only. */
+  hideCard: (cardId: string, key: string) => apiClient.post<{ success: boolean; hidden: boolean }>(`/v2/cards/${cardId}/hide`, {}, keyed(key)),
   // Needs Attention evidence, Admin outcome appeals and restrictions (G.7, G.8)
   addEvidence: (cardId: string, file: { uri: string; name: string; type: string }, key: string) => {
     const form = new FormData();
@@ -268,36 +265,8 @@ export const requestsV2Api = {
     apiClient.post<CardAnswer>(`/v2/cards/${cardId}/actions/${action}`, body, keyed(key)),
 };
 
-let lastAnswer: EngineState | null = null;
-let checked: { at: number; state: EngineState } | null = null;
-
-/**
- * Which engine the server uses, whether this user has new-engine requests to finish,
- * and the reason when the server could not be asked. `maxAgeMs` reuses a recent
- * answer, for callers that ask often (tab badges).
- */
-export async function fetchEngineState(opts: { maxAgeMs?: number } = {}): Promise<EngineState> {
-  if (opts.maxAgeMs && checked && Date.now() - checked.at < opts.maxAgeMs) return checked.state;
-  let state: EngineState;
-  try {
-    state = engineFromAnswer((await requestsV2Api.engine()).data);
-    lastAnswer = state;
-  } catch (err) {
-    const failure = engineFailure(err);
-    state = engineAfterFailure(lastAnswer, failure);
-    if (failure === "sign_in") lastAnswer = null; // the next user gets their own answer
-  }
-  checked = { at: Date.now(), state };
-  return state;
-}
-
-/** The engine that new requests use. */
-export const fetchRequestEngine = async (): Promise<RequestEngine> => (await fetchEngineState()).engine;
-
-/** New-engine requests for the Requests badge, by the same rule as the classic count. */
-export async function fetchLifecycleBadge(role: "seeker" | "donor"): Promise<number> {
-  const s = await fetchEngineState({ maxAgeMs: 60 * 1000 });
-  if (!showsV2(s)) return 0;
+/** Requests that need attention, for the Requests badge: the donor's open replies, the seeker's active requests. */
+export async function fetchRequestBadge(role: "seeker" | "donor"): Promise<number> {
   const { data } = await requestsV2Api.home(role);
   return role === "donor" ? (data.tiles?.needs_reply ?? 0) : data.activeCount;
 }

@@ -131,11 +131,10 @@ test("every key the card and the flow can show has English and an Urdu draft", (
   assert.deepEqual(missing, []);
 });
 
-test("wiring: the new flow opens only on the server's 'v2' answer; calls carry a key and the card version", () => {
+test("wiring: donor cards and profile open the request flow; calls carry a key and the card version", () => {
   const profile = read("app/donor-profile/[id].tsx");
-  assert.match(profile, /fetchRequestEngine\(\)/);
-  assert.match(profile, /if \(engine === "v2" && donor\)/);
-  assert.match(profile, /useState<RequestEngine>\("legacy"\)/); // legacy until the server says otherwise
+  assert.match(profile, /discovery\.onSend\(donor\)/);
+  assert.match(profile, /discovery\.onOpenCard\(donor\.lifecycle!\.openCardId!\)/);
   const api = read("src/api/requests.ts");
   assert.match(api, /"Idempotency-Key": key/);
   const screen = read("app/lifecycle/card/[cardId].tsx");
@@ -144,6 +143,15 @@ test("wiring: the new flow opens only on the server's 'v2' answer; calls carry a
   const flow = read("app/lifecycle/new.tsx");
   assert.match(flow, /method: "simple"/);
   assert.doesNotMatch(flow, /bloodGroup: .*setBloodGroup/); // the blood group comes from the donor and is not edited
+});
+
+test("a request from before the Request Lifecycle offers nothing to do", () => {
+  const earlier = { ...base, earlier: true, method: null, requestId: null, unitId: null, stage: null, holdReasons: [], allowedActions: [], requestEdit: null, final: { status: "expired", at: null, by: null } };
+  assert.equal(m.nextLineKey(earlier), null);
+  assert.equal(m.primaryAction(earlier), null);
+  assert.equal(m.addDonorOffer(earlier), null);
+  assert.equal(m.canEditRequest(earlier), false);
+  for (const k of ["lc2EarlierRequest", "lc2HideFromList", "lc2HideFromListBody"]) assert.ok(hasBoth(k), k);
 });
 
 // ---------------------------------------------------------------- Step 4
@@ -175,8 +183,7 @@ test("add-donor target: fresh for 30 minutes and only for the same blood group",
 });
 
 test("wiring: the donor profile adds to the request only through a fresh target; held time is shown", () => {
-  const profile = read("app/donor-profile/[id].tsx");
-  assert.match(profile, /const target = getAddTarget\(donor\.bloodType\)/);
+  assert.match(read("src/hooks/useLifecycleDiscovery.ts"), /const target = getAddTarget\(donor\.bloodType\)/);
   const flow = read("app/lifecycle/new.tsx");
   assert.match(flow, /requestsV2Api\.addDonor\(requestId/);
   assert.match(flow, /clearAddTarget\(\)/);
@@ -299,7 +306,7 @@ test("RL-77 edit: only the seeker of a live card; the body carries what changed 
   const screen = read("app/lifecycle/card/[cardId].tsx");
   assert.match(screen, /canEditRequest\(card\)/);
   assert.match(screen, /\/lifecycle\/edit\/\[cardId\]/);
-  assert.match(read("app/lifecycle/edit/[cardId].tsx"), /requestsV2Api\.editRequest\(card\.requestId, body\)/);
+  assert.match(read("app/lifecycle/edit/[cardId].tsx"), /requestsV2Api\.editRequest\(card\.requestId!, body\)/);
 });
 
 test("Appointment, Arrangement Confirmed: the cutoff note for both; the donor's Donation Started by the date end", () => {
@@ -313,11 +320,10 @@ test("Appointment, Arrangement Confirmed: the cutoff note for both; the donor's 
   assert.match(translations, /lc2ApptCutoffNoEffect: "The cutoff does not affect a confirmed arrangement\."/);
 });
 
-test("Start a request and Sort by Seekability are wired on the new engine only", () => {
+test("Start a request and Sort by Seekability are wired", () => {
   const home = read("src/screens/SeekerDashboard.tsx");
-  assert.match(home, /lifecycleButtons \? <LifecycleStartRequest \/> : null/);
-  assert.match(home, /lifecycle=\{!!lifecycleButtons\}/);
-  assert.match(read("src/components/FilterSheet.tsx"), /\{lifecycle \? \(/);
+  assert.match(home, /<LifecycleStartRequest \/>/);
+  assert.match(read("src/components/FilterSheet.tsx"), /testID="fs-sort-by"/);
   assert.match(read("app/guided-search.tsx"), /gs-method-step/);
   for (const k of ["lc2StartRequest", "lc2StartAppointmentNote", "lc2SortDistance", "lc2SortSeekability", "lc2SortSeekabilityHint"]) assert.ok(hasBoth(k), k);
 });

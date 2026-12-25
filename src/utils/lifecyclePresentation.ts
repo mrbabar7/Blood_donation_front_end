@@ -1,4 +1,4 @@
-// Presentation of the new Request Lifecycle (engine "v2") card state.
+// Presentation of a request card's state.
 // Presentation only: the server decides every state and action (D-22); this file
 // maps the server's keys to the board 01 / UI-UX section C name, colours and icon.
 // The vocabulary comes from src/constants/requestLifecycleStatuses.json, an exact
@@ -69,11 +69,15 @@ export const UNKNOWN_PRESENTATION: LcPresentation = {
   held: false,
 };
 
+/** A request made before the Request Lifecycle whose old result has no match in the vocabulary. */
+const EARLIER_CLOSED = "earlier_closed";
+
 /** The status chip of a card: final status, else the On Hold overlay, else its stage. */
 export function presentCard(card: LcCardState): LcPresentation {
   const finalKey = card.final?.status ?? null;
   if (finalKey) {
     const f = FINALS.get(finalKey);
+    if (finalKey === EARLIER_CLOSED) return { ...UNKNOWN_PRESENTATION, key: finalKey, nameKey: finalNameKey(finalKey), isFinal: true };
     if (!f) return UNKNOWN_PRESENTATION;
     return { key: f.key, nameKey: finalNameKey(f.key), ...look(f.family as LcFamily), stageIndex: null, isFinal: true, held: false };
   }

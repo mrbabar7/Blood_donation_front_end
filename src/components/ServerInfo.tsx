@@ -1,28 +1,27 @@
-// About: which server this build talks to and which Request Engine that server uses.
-// A failed check is shown with its reason and can be repeated, so a connection or
-// engine problem is never hidden behind the classic screens. Shown on every build.
+// About: which server this build talks to and whether it answers. A failed check is
+// shown with its reason and can be repeated. Shown on every build.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import AppText from "./AppText";
 import { API_URL } from "../config";
-import { fetchEngineState } from "../api/requests";
+import { requestsV2Api } from "../api/requests";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
-import { engineFailureKey, engineNameKey, serverHost, type EngineState } from "../utils/requestEngine";
+import { serverFailure, serverFailureKey, serverHost, type ServerFailure } from "../utils/serverCheck";
 
 export default function ServerInfo() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
-  const [state, setState] = useState<EngineState | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [failure, setFailure] = useState<ServerFailure | null>(null);
+  const [checking, setChecking] = useState(true);
   const alive = useRef(true);
   const check = useCallback(async () => {
     setChecking(true);
-    const s = await fetchEngineState();
+    const result = await requestsV2Api.serverCheck().then(() => null, serverFailure);
     if (!alive.current) return;
-    setState(s);
+    setFailure(result);
     setChecking(false);
   }, []);
   useEffect(() => {
@@ -40,20 +39,19 @@ export default function ServerInfo() {
       <AppText variant="bodySmall" weight="semibold" style={{ color, flexShrink: 1, textAlign: isRTL ? "left" : "right" }}>{value}</AppText>
     </View>
   );
-  const failure = state && !state.ok ? state.failure : null;
 
   return (
     <View testID="server-info" style={{ alignSelf: "stretch", backgroundColor: d.surface, borderRadius: 16, borderWidth: 1, borderColor: failure ? d.warnBorder : d.border, padding: 14, gap: 8, marginVertical: 14 }}>
       {line("about-server", t("lc2ServerLabel"), serverHost(API_URL), d.ink)}
-      {line("about-engine", t("lc2EngineLabel"), state && !checking ? tr(engineNameKey(state)) : t("lc2EngineChecking"), failure ? d.warnText : d.ink)}
+      {line("about-connection", t("lc2ServerStatusLabel"), t(checking ? "lc2ServerChecking" : failure ? "lc2ServerUnavailable" : "lc2ServerConnected"), !checking && failure ? d.warnText : d.ink)}
       {failure && !checking ? (
-        <AppText testID="about-engine-reason" variant="caption" style={{ color: d.warnText, textAlign: align }}>{tr(engineFailureKey(failure))}</AppText>
+        <AppText testID="about-server-reason" variant="caption" style={{ color: d.warnText, textAlign: align }}>{tr(serverFailureKey(failure))}</AppText>
       ) : null}
       {checking ? (
         <ActivityIndicator size="small" color={d.teal} />
       ) : failure ? (
-        <Pressable testID="about-engine-retry" accessibilityRole="button" onPress={check} style={{ minHeight: 44, justifyContent: "center", alignSelf: isRTL ? "flex-end" : "flex-start" }}>
-          <AppText variant="label" weight="semibold" style={{ color: d.teal }}>{t("lc2EngineRetry")}</AppText>
+        <Pressable testID="about-server-retry" accessibilityRole="button" onPress={check} style={{ minHeight: 44, justifyContent: "center", alignSelf: isRTL ? "flex-end" : "flex-start" }}>
+          <AppText variant="label" weight="semibold" style={{ color: d.teal }}>{t("lc2ServerRetry")}</AppText>
         </Pressable>
       ) : null}
     </View>

@@ -19,11 +19,10 @@ import * as Location from "expo-location";
 import FilterSheet, { Filters } from "../components/FilterSheet";
 import SeekerCoachMarks from "../components/SeekerCoachMarks";
 import Skeleton from "../components/Skeleton";
-import AppModal, { AppModalTone } from "../components/AppModal";
+import AppModal from "../components/AppModal";
 
 import RescueEmergency from "../components/RescueEmergency";
 import DirectoryGrid from "../components/DirectoryGrid";
-import RatingModal from "../components/RatingModal";
 import {
   Card as DCard,
   HomeHeader,
@@ -50,12 +49,10 @@ import BloodDrop from "../components/BloodDrop";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { seekerApi } from "../api/seeker";
+import { getDataVersion } from "../api/requestSharing";
 import { addressApi, Address } from "../api/address";
-import { apiError } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
-import { useSocket } from "../context/SocketContext";
-import { useDonorRequests } from "../context/DonorRequestsContext";
 import { useAppDispatch, useAppSelector, useAppStore } from "../store";
 import {
   NearbyDonor,
@@ -82,7 +79,6 @@ import {
 } from "../store/donorSearchLogic";
 import { textStyle, textScale } from "../theme/typography";
 import Icon from "../components/Icon";
-import { createCoalescer } from "../utils/coalescer";
 import { openAppSettings } from "../services/permissionService";
 
 // ---- live-position helpers (first-launch fix) --------------------------------
@@ -479,59 +475,13 @@ export default function SeekerDashboard() {
   const locationCoachRef = useRef<View>(null);
   const filtersCoachRef = useRef<View>(null);
   const guidedSearchCoachRef = useRef<View>(null);
-  const socket = useSocket();
 
-  const {
-    notifying,
-    setStatus,
-    mergeStatuses,
-    reconcile,
-    sendDirectRequest,
-    queuePendingNotify,
-    clearPendingNotify,
-  } = useDonorRequests();
-
-  const [infoModal, setInfoModal] = useState<{
-    visible: boolean;
-    tone: AppModalTone;
-    title: string;
-    message: string;
-  }>({
-    visible: false,
-    tone: "primary",
-    title: "",
-    message: "",
-  });
-  const showInfoModal = useCallback(
-    (tone: AppModalTone, title: string, message: string) => {
-      setInfoModal({ visible: true, tone, title, message });
-    },
-    [],
-  );
-  const closeInfoModal = useCallback(
-    () => setInfoModal((m) => ({ ...m, visible: false })),
-    [],
-  );
-
-  const [addressPromptVisible, setAddressPromptVisible] = useState(false);
   const [locationChoiceVisible, setLocationChoiceVisible] = useState(false);
-  const [ratingTarget, setRatingTarget] = useState<{
-    requestId: string;
-    donorId: string;
-  } | null>(null);
-  const [ratingSubmitting, setRatingSubmitting] = useState(false);
-
   const dispatch = useAppDispatch();
   const store = useAppStore();
   // Results, filters and pagination live in the Redux store (src/store/
   // donorSearchSlice.ts) - one source of truth, selective subscriptions.
   const donors = useAppSelector(selectDonorItems);
-  const donorsRef = useRef<NearbyDonor[]>([]);
-  donorsRef.current = donors;
-  const donorsView = useMemo(
-    () => mergeStatuses(donors),
-    [mergeStatuses, donors],
-  );
   const hasMore = useAppSelector(selectDonorHasMore);
   // "Notify me when available" on resting cards. The patch goes into the store
   // so the card (and the cached feed) reflect the server-confirmed state.
@@ -541,15 +491,9 @@ export default function SeekerDashboard() {
     [dispatch],
   );
   const availability = useAvailabilityNotify(patchAvailability);
-  const [stats, setStats] = useState({ active: 0, fulfilled: 0 });
-  // New Request Lifecycle (D): the Active requests stat is the dock's number, and
-  // Fulfilled adds the new engine's completed cards. Null while the switch is off.
+  // The Home numbers are the dock's (UI/UX D). Until the first answer arrives the strip
+  // shows skeletons, never fake zeros.
   const lcHome = useLifecycleHome("seeker");
-  // The 0s above are only a placeholder: until the first request resolves the
-  // strip shows skeletons, and a failed first load shows "—", never fake zeros.
-  const [statsState, setStatsState] = useState<"loading" | "ready" | "error">(
-    "loading",
-  );
   const donorStatus = useAppSelector(selectDonorStatus);
   const [refreshing, setRefreshing] = useState(false);
   // What the chips / sheet show right now (updates instantly on every tap).
@@ -608,109 +552,29 @@ export default function SeekerDashboard() {
     }, [loadPrimaryAddress]),
   );
 
-  // Drops request-status overrides the server has now caught up with (see
-  // DonorRequestsContext.reconcile) once a fetch that started at `startedAt`
-  // has delivered rows.
-  const syncOverrides = useCallback(
-    (startedAt: number, firstPage: boolean) => {
-      const st = store.getState().donorSearch;
-      if (st.status !== "success") return;
-      if (
-        firstPage &&
-        (st.fromCache || st.fetchedAt == null || st.fetchedAt < startedAt)
-      )
-        return;
-      reconcile(
-        startedAt,
-        st.items.map((x) => x._id),
-      );
-    },
-    [store, reconcile],
-  );
-
+  const searchVersion = useRef<number | null>(null);
   // Runs a search for `activeFilters` (default: what the chips show). The
   // store decides what is actually needed: nothing (fresh data), a silent
   // revalidation (stale data), or a reset with skeletons (new query).
   const loadDonors = useCallback(
     async (activeFilters?: Filters, force = false) => {
+      // A request sent or answered since the last search changes what the donor cards offer.
+      const version = getDataVersion();
+      const changed = searchVersion.current !== null && searchVersion.current !== version;
+      searchVersion.current = version;
       const target = activeFilters ?? store.getState().donorSearch.draftFilters;
-      const startedAt = Date.now();
-      await dispatch(openDonorSearch(target, { force }));
-      syncOverrides(startedAt, true);
+      await dispatch(openDonorSearch(target, { force: force || changed }));
     },
-    [dispatch, store, syncOverrides],
+    [dispatch, store],
   );
 
   const onEndReached = useCallback(() => {
-    const startedAt = Date.now();
-    const request = dispatch(loadMoreDonors());
-    request?.then(() => syncOverrides(startedAt, false));
-  }, [dispatch, syncOverrides]);
+    dispatch(loadMoreDonors());
+  }, [dispatch]);
 
   const onRetryNextPage = useCallback(() => {
     dispatch(retryNextPage());
   }, [dispatch]);
-
-  const loadRequests = useCallback(async (opts?: { fresh?: boolean }) => {
-    try {
-      // The strip only shows two numbers: ask for those, not the whole history.
-      const { active, completed } = await seekerApi.myRequestCounts(opts);
-      setStats({ active, fulfilled: completed });
-      setStatsState("ready");
-    } catch (err: any) {
-      // not fatal — dashboard still usable for browsing donors. Keep resolved
-      // numbers if we have them; otherwise mark as failed (not zero).
-      setStatsState((cur) => (cur === "ready" ? cur : "error"));
-    }
-  }, []);
-
-  // Socket-driven refreshes of the stats strip: a burst of status events (one per
-  // lifecycle step, often several within a second) used to start one full
-  // /seeker/my-requests call each. Now they collapse into one call, and a call
-  // already running is never doubled (the extra ask becomes one follow-up).
-  const loadRequestsRef = useRef(loadRequests);
-  loadRequestsRef.current = loadRequests;
-  const statsRefresh = useMemo(
-    () => createCoalescer(() => loadRequestsRef.current(), 350),
-    [],
-  );
-  useEffect(() => () => statsRefresh.cancel(), [statsRefresh]);
-
-  useEffect(() => {
-    if (!socket) return;
-    const handleStatusUpdate = (payload: {
-      requestId?: string;
-      status?: string;
-      donorId?: string;
-      seekerId?: string;
-    }) => {
-      if (!payload?.requestId || !payload?.status) return;
-
-      if (payload.seekerId && user?.userId && payload.seekerId !== user.userId)
-        return;
-      const targetId =
-        payload.donorId ??
-        donorsRef.current.find((x) => x.requestId === payload.requestId)?._id;
-
-      const cancelled = payload.status === "cancelled_by_seeker";
-      if (targetId)
-        setStatus(targetId, payload.status as any, payload.requestId);
-      dispatch(
-        donorPatched({
-          requestId: payload.requestId,
-          donorId: payload.donorId,
-          patch: cancelled
-            ? { requestStatus: null, requestId: null }
-            : { requestStatus: payload.status },
-        }),
-      );
-      statsRefresh.schedule();
-    };
-    socket.on("blood_request_status_updated", handleStatusUpdate);
-    return () => {
-      socket.off("blood_request_status_updated", handleStatusUpdate);
-    };
-  }, [socket, user?.userId, statsRefresh, setStatus, dispatch]);
 
   const locationRun = useRef(0);
   const locationBusy = useRef(false);
@@ -881,15 +745,10 @@ export default function SeekerDashboard() {
     };
   }, [filters, canShowNearby, hasGroup]);
 
-  useEffect(() => {
-    loadRequests();
-  }, [loadRequests]);
-
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      // Independent requests: run side by side; one failing never blocks the other.
-      const tasks: Promise<unknown>[] = [loadRequests({ fresh: true })];
+      const tasks: Promise<unknown>[] = [loadPrimaryAddress()];
       if (canShowNearby) tasks.push(loadDonors(undefined, true));
       await Promise.allSettled(tasks);
     } finally {
@@ -932,117 +791,10 @@ export default function SeekerDashboard() {
     ],
   );
 
-  const promptAddAddress = useCallback(() => {
-    setAddressPromptVisible(true);
-  }, []);
-
-  const notify = useCallback(
-    async (donorId: string, bloodType: string) => {
-      // Known upfront (no primary address saved) — avoid a doomed round trip
-      // and send the seeker straight to add one.
-      if (hasAddress === false) {
-        queuePendingNotify(donorId, bloodType);
-        promptAddAddress();
-        return;
-      }
-      // Per-card loading + the shared status update both live in
-      // sendDirectRequest, so only this donor's card shows "Notifying…" and every
-      // screen sees the new "Notified" state immediately.
-      const result = await sendDirectRequest(donorId, bloodType);
-      if (result.ok) {
-        dispatch(
-          donorPatched({
-            donorId,
-            patch: { requestStatus: "pending", requestId: result.requestId },
-          }),
-        );
-        loadRequests();
-        showInfoModal("success", t("requestSentTitle"), t("requestSentBody"));
-        return;
-      }
-      // Fallback for a stale/unchecked local hasAddress state — the backend
-      // is the source of truth (sendBloodRequest.js sets requiresAddress: true).
-      if (result.requiresAddress) {
-        setHasAddress(false);
-        promptAddAddress();
-        return;
-      }
-      if (!result.message) return; // duplicate tap while this card was already sending
-      showInfoModal("danger", t("couldNotSendRequest"), result.message);
-    },
-    [
-      t,
-      loadRequests,
-      hasAddress,
-      promptAddAddress,
-      showInfoModal,
-      sendDirectRequest,
-      queuePendingNotify,
-      dispatch,
-    ],
-  );
-
-  // Opens the star-rating modal for this donor — the actual API call happens
-  // in submitRating below once the seeker picks a rating and taps Submit.
-  const completeRequest = useCallback((requestId: string, donorId: string) => {
-    setRatingTarget({ requestId, donorId });
-  }, []);
-
-  // Same rating flow used on the Requests tab — the backend's
-  // POST /seeker/complete takes { requestId, rating } together.
-  const submitRating = useCallback(
-    async (stars: number) => {
-      if (!ratingTarget) return;
-      setRatingSubmitting(true);
-      try {
-        await seekerApi.completeDonation(ratingTarget.requestId, stars);
-        setStatus(ratingTarget.donorId, "completed", ratingTarget.requestId);
-        dispatch(
-          donorPatched({
-            donorId: ratingTarget.donorId,
-            patch: { requestStatus: "completed" },
-          }),
-        );
-        loadRequests();
-        setRatingTarget(null);
-        showInfoModal(
-          "success",
-          t("thankYouTitle"),
-          t("markedCompleteStaySafe"),
-        );
-      } catch (err: any) {
-        setRatingTarget(null);
-        showInfoModal("danger", t("couldntComplete"), apiError(err).message);
-      } finally {
-        setRatingSubmitting(false);
-      }
-    },
-    [ratingTarget, loadRequests, t, showInfoModal, setStatus, dispatch],
-  );
-
-  const openChat = useCallback(
-    (requestId: string) => {
-      router.push({ pathname: "/chat/[requestId]", params: { requestId } });
-    },
-    [router],
-  );
-
-  // DonorRow rounds the first/last card corners from index/total. Passing the
-  // real list length would change `total` for EVERY row each time a page is
-  // appended and defeat React.memo; only the last row gets an exact total, all
-  // others a value that is constant while the list grows.
-  const listLength = useRef(0);
-  listLength.current = donorsView.length;
   const renderItem = useCallback(
-    ({ item, index }: { item: NearbyDonor; index: number }) => (
+    ({ item }: { item: NearbyDonor }) => (
       <DonorRow
         donor={item}
-        index={index}
-        total={index === listLength.current - 1 ? index + 1 : index + 2}
-        onNotify={notify}
-        onChat={openChat}
-        onComplete={completeRequest}
-        notifying={!!notifying[item._id]}
         onToggleAvailabilityNotify={availability.toggle}
         availabilityBusy={!!availability.busy[item._id]}
         lifecycle={lifecycleButtons}
@@ -1050,19 +802,9 @@ export default function SeekerDashboard() {
     ),
     [
       lifecycleButtons,
-      notify,
-      openChat,
-      completeRequest,
-      notifying,
       availability.toggle,
       availability.busy,
     ],
-  );
-
-  // Re-render rows when either a request or a subscription call changes state.
-  const listExtra = useMemo(
-    () => ({ notifying, busy: availability.busy }),
-    [notifying, availability.busy],
   );
 
   const retryFeed = useCallback(() => {
@@ -1281,7 +1023,7 @@ export default function SeekerDashboard() {
                 ]}
               >
                 {donors.length > 0
-                  ? t(lcHome ? "lc2HeroCanRequest" : "shDonorsAvailableArea").replace(
+                  ? t("lc2HeroCanRequest").replace(
                       "{n}",
                       `${totalDonorCount == null ? "…" : totalDonorCount}`,
                     )
@@ -1330,8 +1072,8 @@ export default function SeekerDashboard() {
         {/* Status tiles — active / fulfilled / donors shown (design: three separate tiles). */}
         <View style={[styles.statsRow, { flexDirection: rowDir }]}>
           {[
-            { v: lcHome ? lcHome.activeCount : stats.active, l: t(lcHome ? "lc2StatActiveRequests" : "reqTabActive"), s: lcHome ? "ready" : statsState },
-            { v: stats.fulfilled + (lcHome?.completedCount ?? 0), l: t("fulfilledLabel"), s: statsState },
+            { v: lcHome?.activeCount ?? 0, l: t("lc2StatActiveRequests"), s: lcHome ? "ready" : "loading" },
+            { v: lcHome?.completedCount ?? 0, l: t("fulfilledLabel"), s: lcHome ? "ready" : "loading" },
             {
               v: totalDonorCount == null ? "…" : String(totalDonorCount),
               l: t("donorsShown"),
@@ -1402,8 +1144,8 @@ export default function SeekerDashboard() {
         {/* Order: address -> card (hero + stats) -> directories -> search donors -> donors list.
             Directories (with the Rescue shortcut that always travelled with them) live up here,
             OUTSIDE the donor list, so the donors below are one continuous, uninterrupted list. */}
-        {/* Start a request (new engine only): Simple, Streak, Appointment (board 03) */}
-        {lifecycleButtons ? <LifecycleStartRequest /> : null}
+        {/* Start a request: Simple, Streak, Appointment (board 03) */}
+        <LifecycleStartRequest />
         <DirectoryGrid />
         <RescueEmergency />
 
@@ -1591,8 +1333,7 @@ export default function SeekerDashboard() {
     ),
     [
       d,
-      stats,
-      statsState,
+      lcHome,
       donorStatus,
       loadPrimaryAddress,
       addressError,
@@ -1625,8 +1366,8 @@ export default function SeekerDashboard() {
       <HomeHeader compact />
       <ModeSwitch />
       <FlatList
-        data={canShowNearby ? donorsView : []}
-        extraData={listExtra}
+        data={canShowNearby ? donors : []}
+        extraData={availability.busy}
         keyExtractor={(x) => x._id}
         renderItem={renderItem}
         style={{ flex: 1 }}
@@ -1678,7 +1419,6 @@ export default function SeekerDashboard() {
         initial={filters}
         resultCount={totalDonorCount ?? donors.length}
         userId={user?.userId}
-        lifecycle={!!lifecycleButtons}
         onApply={(f) => {
           // A deliberate "Apply": search now, no debounce.
           dispatch(draftFiltersEdited(f));
@@ -1719,55 +1459,6 @@ export default function SeekerDashboard() {
             },
           },
         ]}
-      />
-
-      <AppModal
-        visible={addressPromptVisible}
-        onClose={() => {
-          setAddressPromptVisible(false);
-          clearPendingNotify();
-        }}
-        tone="warning"
-        icon="location-outline"
-        title={t("addressRequiredTitle")}
-        message={t("addressRequiredBody")}
-        buttons={[
-          {
-            label: t("cancelLabel"),
-            variant: "outline",
-            onPress: () => {
-              setAddressPromptVisible(false);
-              clearPendingNotify();
-            },
-          },
-          {
-            label: t("addAddressAction"),
-            onPress: () => {
-              setAddressPromptVisible(false);
-              router.push({
-                pathname: "/manage-addresses",
-                params: { openForm: "1" },
-              });
-            },
-          },
-        ]}
-      />
-
-      <RatingModal
-        visible={!!ratingTarget}
-        onClose={() => setRatingTarget(null)}
-        onSubmit={submitRating}
-        submitting={ratingSubmitting}
-        title={t("donationCompleteTitle")}
-        message={t("rateThisDonorBody")}
-      />
-
-      <AppModal
-        visible={infoModal.visible}
-        onClose={closeInfoModal}
-        tone={infoModal.tone}
-        title={infoModal.title}
-        message={infoModal.message}
       />
 
       {availability.ui}
@@ -1888,17 +1579,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 14,
     paddingVertical: 14,
-  },
-  donorName: { ...textStyle("button") },
-  donorGroup: { ...textStyle("label", "semibold", "mono") },
-  donorDistance: { ...textStyle("label", "regular", "mono") },
-  statusDot: { width: 7, height: 7, borderRadius: 4 },
-  donorStatus: { ...textStyle("bodySmall", "medium") },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

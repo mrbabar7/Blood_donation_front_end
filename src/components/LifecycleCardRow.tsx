@@ -1,4 +1,4 @@
-// One compact row of a new-engine card, for the Requests list and the Home sheet
+// One compact row of a request card, for the Requests list and the Home sheet
 // (UI/UX F: status chip, method, party, one line of what is happening, countdown,
 // one primary button). Tapping opens the full card, where the actions are sent.
 import React, { useEffect, useState } from "react";

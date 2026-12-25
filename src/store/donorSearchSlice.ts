@@ -47,8 +47,6 @@ export type NearbyDonor = {
   // Set instead of distanceKm when the donor turned off "Show exact distance".
   distanceBand?: string | null;
   mobileNumber?: string | null;
-  requestStatus?: string | null;
-  requestId?: string | null;
   // Voluntary (green badge) vs compensation-based, decided by the backend.
   donorType?: "VOLUNTARY" | "COMPENSATION";
   badge?: "VOLUNTARY_HERO" | null;
@@ -236,11 +234,11 @@ const slice = createSlice({
       state.fetchedAt = p.savedAt;
       state.fromCache = true;
     },
-    // Live update of one row (socket status events, Notify result, rating...).
-    donorPatched(state, action: PayloadAction<{ donorId?: string; requestId?: string; patch: Partial<NearbyDonor> }>) {
-      const { donorId, requestId, patch } = action.payload;
+    // Live update of one row (Notify result, rating...).
+    donorPatched(state, action: PayloadAction<{ donorId: string; patch: Partial<NearbyDonor> }>) {
+      const { donorId, patch } = action.payload;
       for (const d of state.items) {
-        if ((requestId && d.requestId === requestId) || (donorId && d._id === donorId)) Object.assign(d, patch);
+        if (d._id === donorId) Object.assign(d, patch);
       }
     },
   },

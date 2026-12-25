@@ -13,14 +13,9 @@ export function bucket(subject: string, key: string): number {
   return hash % 100;
 }
 
-/**
- * `strict: false` (default, existing behaviour): an unknown key or a flags outage
- * counts as enabled, so a feature that worked before flags existed never vanishes.
- * `strict: true` (opt-in, blocker TB-5): only an explicit, matching flag enables the
- * key. Used for switches that must never fail open, such as REQUEST_LIFECYCLE_V2.
- */
-export function evaluateFlag(flag: Flag | undefined, subject: string, key: string, strict = false): boolean {
-  if (!flag) return !strict;
+/** An unknown key or a flags outage counts as enabled, so a feature that worked before flags existed never vanishes. */
+export function evaluateFlag(flag: Flag | undefined, subject: string, key: string): boolean {
+  if (!flag) return true;
   if (flag.status === "off") return false;
   if (flag.status === "ga") return true;
   return bucket(subject, key) < flag.rolloutPercent;

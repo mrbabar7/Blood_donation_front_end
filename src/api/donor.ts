@@ -1,6 +1,5 @@
 import { apiClient } from "./client";
 import { shareRequest } from "./requestSharing";
-import type { RequestStatus } from "../utils/requestLifecycle";
 
 // Maps to routes/donorRoutes.js
 export const donorApi = {
@@ -32,45 +31,6 @@ export const donorApi = {
   deleteProfile: () => apiClient.delete("/donors/delete-profile"),
   deleteAccount: () => apiClient.delete("/donors/delete-account"),
 
-  // `limit` (optional, server caps it at 300) asks for only the newest N - Donor Home shows 2
-  // completed cards and does not need the whole history.
-  myIncomingRequests: (status: "ALL" | RequestStatus = "ALL", opts?: { fresh?: boolean; limit?: number }) =>
-    shareRequest(
-      `donor:my-requests:${status}:${opts?.limit ?? "all"}`,
-      () => apiClient.get(`/donors/my-requests`, { params: opts?.limit ? { status, limit: opts.limit } : { status } }),
-      { fresh: opts?.fresh },
-    ),
-
-  // One server-side page of ONE donor Requests tab (10 per page, newest first). No cursor = the
-  // first page, which also returns the three tab totals (`counts`); later pages pass the previous
-  // response's `pagination.nextCursor`.
-  myIncomingRequestsPage: (opts: { tab: "waiting" | "accepted" | "history"; limit: number; cursor?: string | null; fresh?: boolean }) =>
-    opts.cursor
-      ? apiClient.get(`/donors/my-requests`, { params: { tab: opts.tab, limit: opts.limit, cursor: opts.cursor } })
-      : shareRequest(
-          `donor:my-requests:page:${opts.tab}:${opts.limit}`,
-          () => apiClient.get(`/donors/my-requests`, { params: { tab: opts.tab, limit: opts.limit } }),
-          { fresh: opts.fresh },
-        ),
-
-  acceptRequest: (requestId: string) => apiClient.put(`/donors/accept/${requestId}`),
-  rejectRequest: (requestId: string) => apiClient.put(`/donors/reject/${requestId}`),
-  // Donor confirms they physically gave the blood — starts the seeker's
-  // 3-day confirmation window before the chat is auto-deleted. Maps to
-  // donorController/markDonated.js.
-  markDonated: (requestId: string) => apiClient.put(`/donors/mark-donated/${requestId}`),
-  // Donation lifecycle (donor side). "Donation Started" needs the seeker's lock; the
-  // server lets only ONE start per donor at a time (409 DONOR_BUSY otherwise).
-  startDonation: (requestId: string) => apiClient.put(`/donors/start-donation/${requestId}`),
-  // "Send Reminder to Seeker" while the seeker's answer is Not Yet. The SERVER enforces the
-  // 10-minute cooldown (HTTP 429 NUDGE_COOLDOWN with retryAfterSec / nextNudgeAt).
-  nudgeSeeker: (requestId: string) => apiClient.post(`/donors/requests/${requestId}/nudge-seeker`),
-  // Hide an expired card from THIS donor's list only (the request itself is never deleted).
-  dismissRequest: (requestId: string) => apiClient.post(`/donors/requests/${requestId}/dismiss`),
-  // "I can't donate at this time" + a friendly message. Not an allegation.
-  cannotDonate: (requestId: string, message: string) =>
-    apiClient.put(`/donors/cannot-donate/${requestId}`, { message }),
-
   notifications: () => apiClient.get("/donors/notifications/get-all"),
   // One page of the inbox, newest first. The first page (no cursor) also carries `unreadCount`, the
   // user's TOTAL unread, so the badge is right even when unread items are on pages not loaded yet.
@@ -84,9 +44,6 @@ export const donorApi = {
   // Opening / acting on a request: clear every unread notification about it (idempotent).
   markNotificationsReadForRequest: (requestId: string) =>
     apiClient.post(`/donors/notifications/by-request/${requestId}/read`),
-  // Authoritative, access-checked lookup used by notification deep links (404 = missing or not yours).
-  requestContext: (requestId: string, role?: "donor" | "seeker") =>
-    apiClient.get(`/donors/requests/${requestId}/context`, role ? { params: { role } } : undefined),
   deleteNotification: (id: string) => apiClient.delete(`/donors/notifications/${id}/delete`),
   // Selection-mode bulk delete (backend: POST /donors/notifications/delete-many).
   deleteNotifications: (ids: string[]) => apiClient.post("/donors/notifications/delete-many", { ids }),

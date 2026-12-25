@@ -5,24 +5,19 @@ import { useRole } from "../context/RoleContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
 import { useNotificationActions } from "../context/NotificationsContext";
-import { donorApi } from "../api/donor";
 import { chatApi } from "../api/chat";
 import { apiError } from "../api/client";
 import {
   AnyNotificationTap,
   ChatNotificationTap,
-  NotificationRole,
-  NotificationTap,
   chatAccessOutcome,
   chatTarget,
   cardTarget,
   chatsListTarget,
   isLaunchSettled,
-  RequestContext,
   clearPendingNotificationTaps,
   rememberHandledNotification,
   requestsListTarget,
-  resolveRouteTarget,
   subscribeNotificationTaps,
   takeNextNotificationTap,
 } from "../utils/notificationRouting";
@@ -34,7 +29,7 @@ export default function NotificationRouter() {
   const { role, loadingRole, setRole } = useRole();
   const { t } = useLanguage();
   const alert = useAlert();
-  const { markRead, markReadByRequest } = useNotificationActions();
+  const { markRead } = useNotificationActions();
 
   const draining = useRef(false);
   // Latest values for use inside async work / alert callbacks.
@@ -55,20 +50,6 @@ export default function NotificationRouter() {
     !loadingRole &&
     !!navState?.key &&
     isLaunchSettled(pathname);
-
-  const open = useCallback(
-    (
-      target: ReturnType<typeof requestsListTarget>,
-      requestId: string | null,
-    ) => {
-      live.current.router.navigate({
-        pathname: target.pathname as any,
-        params: target.params,
-      } as any);
-      if (requestId) markReadByRequest(requestId);
-    },
-    [markReadByRequest],
-  );
 
   // Chat: re-check with the server that this conversation is still open to
   // this user (participant, not blocked, chat readable) before navigating. A
@@ -117,7 +98,7 @@ export default function NotificationRouter() {
         return;
       }
       if (anyTap.kind === "card") {
-        // New Request Lifecycle: open the card; the card screen loads it fresh and
+        // Open the card; the card screen loads it fresh and
         // shows the history view once it has ended (or a message if it's gone).
         const { card } = anyTap;
         rememberHandledNotification(card.notificationId);
@@ -128,81 +109,27 @@ export default function NotificationRouter() {
         else live.current.router.push(target as any);
         return;
       }
-      const tap = anyTap as NotificationTap;
-      const { payload } = tap;
-      rememberHandledNotification(payload.notificationId);
-      if (payload.notificationId) markRead(payload.notificationId);
-
-      // Blood-bank reservation answers aren't DonationRequests: no lookup, just
-      // the seeker's list.
-      let ctx: RequestContext | null = null;
-      let lookupFailed: "unavailable" | "error" | null = null;
-      if (payload.requestType !== "reservation") {
-        try {
-          const res = await donorApi.requestContext(
-            payload.requestId,
-            payload.role,
-          );
-          ctx = res.data as RequestContext;
-        } catch (err: any) {
-          lookupFailed =
-            err?.response?.status === 404 ? "unavailable" : "error";
-        }
-      }
-
-      // Missing / not yours / lookup failed: message + the list for the mode the
-      // user is in now (no mode switch is needed to see "nothing here").
-      if (payload.requestType !== "reservation" && !ctx) {
-        const activeRole: NotificationRole =
-          live.current.role === "donor" ? "donor" : "seeker";
-        alert(
-          t("requestUnavailableTitle"),
-          lookupFailed === "error"
-            ? t("requestOpenFailedBody")
-            : t("requestUnavailableBody"),
-        );
-        open(requestsListTarget(activeRole), null);
-        return;
-      }
-
-      // The API's answer decides the role (it knows which side the user is on).
-      const targetRole: NotificationRole = ctx?.role ?? payload.role;
-      const target = resolveRouteTarget(payload, ctx);
-      const requestId = ctx?.requestId ?? payload.requestId;
-
-      const current = live.current.role;
-      if (current === targetRole) {
-        open(target, requestId);
-        return;
-      }
-      // No mode chosen yet: nothing to protect, just adopt the intended mode.
-      if (current === null) {
-        await live.current.setRole(targetRole);
-        open(target, requestId);
-        return;
-      }
-      // Other mode: confirm first. Cancel = stay put, no navigation at all.
-      alert(
-        t("notifSwitchModeTitle"),
-        targetRole === "donor"
-          ? t("notifSwitchToDonorBody")
-          : t("notifSwitchToSeekerBody"),
-        [
-          { text: t("cancel"), style: "cancel" },
-          {
-            text: t("notifYesSwitch"),
-            onPress: () => {
-              (async () => {
-                await live.current.setRole(targetRole);
-                // Let the tabs re-render for the new mode before navigating.
-                setTimeout(() => open(target, requestId), 0);
-              })();
-            },
-          },
-        ],
-      );
+      // Blood bank reservation: the seeker's list. In donor mode, ask before switching.
+      const { notificationId } = anyTap;
+      rememberHandledNotification(notificationId);
+      if (notificationId) markRead(notificationId);
+      const openList = () => {
+        const list = requestsListTarget();
+        live.current.router.navigate({ pathname: list.pathname as any, params: list.params } as any);
+      };
+      if (live.current.role === "seeker") return openList();
+      const switchAndOpen = async () => {
+        await live.current.setRole("seeker");
+        // Let the tabs re-render for the new mode before navigating.
+        setTimeout(openList, 0);
+      };
+      if (live.current.role === null) return switchAndOpen();
+      alert(t("notifSwitchModeTitle"), t("notifSwitchToSeekerBody"), [
+        { text: t("cancel"), style: "cancel" },
+        { text: t("notifYesSwitch"), onPress: () => void switchAndOpen() },
+      ]);
     },
-    [alert, markRead, open, t, handleChat],
+    [alert, markRead, t, handleChat],
   );
 
   const drain = useCallback(async () => {

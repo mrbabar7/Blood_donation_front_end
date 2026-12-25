@@ -14,12 +14,9 @@ const ANON_ID_KEY = "blood_donation_anon_id";
 // a feature that already worked before flags existed.
 const FeatureFlagCtx = createContext<{
   isEnabled: (key: string) => boolean;
-  // Never fails open: an unknown key or a flags outage is OFF (blocker TB-5).
-  isEnabledStrict: (key: string) => boolean;
   loaded: boolean;
 }>({
   isEnabled: () => true,
-  isEnabledStrict: () => false,
   loaded: false,
 });
 
@@ -55,22 +52,16 @@ export const FeatureFlagProvider = ({ children }: { children: React.ReactNode })
   const isEnabled = useMemo(() => {
     const subject = user?.userId || anonId || "anon";
     // unknown key — nothing to gate, never hide by accident
-    return (key: string): boolean => evaluateFlag(flags[key], subject, key, false);
-  }, [flags, user?.userId, anonId]);
-
-  const isEnabledStrict = useMemo(() => {
-    const subject = user?.userId || anonId || "anon";
-    return (key: string): boolean => evaluateFlag(flags[key], subject, key, true);
+    return (key: string): boolean => evaluateFlag(flags[key], subject, key);
   }, [flags, user?.userId, anonId]);
 
   // Memoized: this provider re-renders on every `user` object change (profile
   // photo sync, account edits) and on its own 3 boot-time state updates; without
   // this each of those handed all flag consumers a fresh value object.
-  const value = useMemo(() => ({ isEnabled, isEnabledStrict, loaded }), [isEnabled, isEnabledStrict, loaded]);
+  const value = useMemo(() => ({ isEnabled, loaded }), [isEnabled, loaded]);
 
   return <FeatureFlagCtx.Provider value={value}>{children}</FeatureFlagCtx.Provider>;
 };
 
 export const useFeatureFlag = (key: string) => useContext(FeatureFlagCtx).isEnabled(key);
 export const useFeatureFlags = () => useContext(FeatureFlagCtx);
-export const useFeatureFlagStrict = (key: string) => useContext(FeatureFlagCtx).isEnabledStrict(key);

@@ -1307,10 +1307,7 @@ const en = {
   reportChatMessage: "Report",
   // Donor and seeker chat card
   dsRequestFor: "Request for {group}",
-  dsStepDonorDonated: "Donor said they donated",
-  dsStepUpdated: "Request updated",
   dsChatClosed: "This request has ended. You can read the chat but not send new messages.",
-  dsOpenRequests: "Open my requests",
 };
 
 export type OrgTextKey = keyof typeof en;
@@ -2583,10 +2580,7 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   reportChatMessage: "رپورٹ کریں",
   // Donor and seeker chat card
   dsRequestFor: "{group} کی درخواست",
-  dsStepDonorDonated: "ڈونر نے بتایا کہ خون دے دیا",
-  dsStepUpdated: "درخواست اپ ڈیٹ ہوئی",
   dsChatClosed: "یہ درخواست ختم ہو چکی ہے۔ آپ چیٹ پڑھ سکتے ہیں مگر نئے پیغام نہیں بھیج سکتے۔",
-  dsOpenRequests: "میری درخواستیں کھولیں",
 };
 
 export const organizationText = { en, ur };
