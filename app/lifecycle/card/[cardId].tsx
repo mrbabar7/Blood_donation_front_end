@@ -9,6 +9,7 @@ import ScreenLoader from "../../../src/components/ScreenLoader";
 import AppText from "../../../src/components/AppText";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
+import { useNotificationActions } from "../../../src/context/NotificationsContext";
 import { requestsV2Api } from "../../../src/api/requests";
 import type { LcCardView } from "../../../src/utils/lifecycleCardModel";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
@@ -18,6 +19,7 @@ import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
 export default function LifecycleCardScreen() {
   const { cardId } = useLocalSearchParams<{ cardId: string }>();
   const router = useRouter();
+  const { markReadByRequest } = useNotificationActions();
   const d = useDesign();
   const { t } = useLanguage();
   const [card, setCard] = useState<LcCardView | null>(null);
@@ -30,6 +32,7 @@ export default function LifecycleCardScreen() {
     try {
       const res = await requestsV2Api.getCard(String(cardId));
       setCard(res.data.card);
+      markReadByRequest(String(cardId)); // its notifications have done their job
       setFailed(null);
     } catch (err: any) {
       const status = err?.response?.status;
@@ -38,7 +41,7 @@ export default function LifecycleCardScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [cardId]);
+  }, [cardId, markReadByRequest]);
 
   useFocusEffect(
     useCallback(() => {

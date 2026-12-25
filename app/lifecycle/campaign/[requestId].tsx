@@ -20,6 +20,7 @@ import { useNow } from "../../../src/hooks/useNow";
 import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
+import { useNotificationActions } from "../../../src/context/NotificationsContext";
 import { useAlert } from "../../../src/context/AlertContext";
 import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
@@ -34,6 +35,7 @@ const DARK = { ground: "#0F3B32", box: "#1D5A4C", deadline: "#174A3F", soft: "#B
 export default function CampaignScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const router = useRouter();
+  const { markReadByRequest } = useNotificationActions();
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const l = lang(language);
@@ -68,6 +70,7 @@ export default function CampaignScreen() {
     try {
       const res = await requestsV2Api.getCampaign(String(requestId));
       setC(res.data.campaign);
+      markReadByRequest(String(requestId)); // its notifications have done their job
       setMissing(false);
     } catch (err: any) {
       setMissing(err?.response?.status === 404);
@@ -75,7 +78,7 @@ export default function CampaignScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [requestId]);
+  }, [requestId, markReadByRequest]);
 
   useFocusEffect(
     useCallback(() => {

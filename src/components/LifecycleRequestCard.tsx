@@ -33,7 +33,7 @@ import {
   splitLead,
   type LcCardView,
 } from "../utils/lifecycleCardModel";
-import { dayMonth, lang, pktDate, pktKey, pktLabel, pktStart } from "../utils/lifecycleTime";
+import { dayMonth, lang, pktDate, pktDateTime, pktKey, pktLabel, pktStart } from "../utils/lifecycleTime";
 
 const LABEL_KEYS: Record<string, string> = {
   waiting_for_seeker_decision: "lc2LabelWaitingForSeekerDecision",
@@ -75,7 +75,8 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const seekerSees = card.role === "seeker";
   const other = seekerSees ? card.donor : card.seeker;
   const name = other.name || tr(seekerSees ? "lc2Donor" : "lc2Seeker");
-  const area = seekerSees ? card.donor.area || "" : [card.location.city, card.location.province].filter(Boolean).join(", ");
+  // A finished card says when it ended instead of where (UI/UX History)
+  const area = card.final?.at ? pktDateTime(card.final.at, l) : seekerSees ? card.donor.area || "" : [card.location.city, card.location.province].filter(Boolean).join(", ");
   const finalCard = look.isFinal;
   const attention = look.family === "needs_attention";
   const yourMove = isYourMove(card);
