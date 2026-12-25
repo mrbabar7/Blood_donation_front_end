@@ -88,6 +88,8 @@ export default function AppointmentScreen() {
     if (fresh) setA(fresh);
     else load();
     const code = lifecycleRefusal(err).code;
+    // The donor limits are rules about this user, not a change of the request
+    if (code === "SEND_LIMIT_REACHED" || code === "RATE_LIMITED") return setError(tr(errorKey(code)));
     setError([t("lc2ErrRequestChanged"), code && code !== "REQUEST_CHANGED" ? tr(errorKey(code)) : ""].filter((x, i, all) => x && all.indexOf(x) === i).join(" "));
   };
 

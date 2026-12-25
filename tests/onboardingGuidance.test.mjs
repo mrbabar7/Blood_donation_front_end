@@ -85,7 +85,7 @@ test("every guided screen has its text in both languages; shared screens have on
     "app/guided-search.tsx": 'screen="guided-search"',
     "app/lifecycle/campaign/[requestId].tsx": 'screen="lc-campaign"',
     "app/(tabs)/chats.tsx": 'screen="chats"',
-    "app/(tabs)/calls.tsx": 'screen="calls"',
+    "src/screens/CallHistory.tsx": 'screen="calls"',
     "app/(tabs)/profile.tsx": 'screen="profile"',
     "app/organization/index.tsx": 'screen="org-home"',
     "app/organization/org/[orgId].tsx": "screen={`org-${org.type}`}",

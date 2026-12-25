@@ -7,7 +7,6 @@ export type NotificationPrefs = {
   incomingCalls: boolean;
   eligibilityReminders: boolean;
 };
-export type QuietHours = { enabled: boolean; startHour: number; endHour: number };
 export type BlockedUser = { userId: string; name: string; bloodType: string | null; city: string | null; blockedAt: string };
 
 export type AuthProvider = "google" | "manual" | "phone";
@@ -65,12 +64,12 @@ export const userApi = {
     apiClient.post<{ success: boolean; message: string; phone: string }>("/user/verify-phone-change", { phone, otp }),
 
   // Maps to controllers/accountController/preferencesController.js — the
-  // Notification preferences screen's per-category switches and quiet hours,
+  // Notification preferences screen's per-category switches,
   // stored on the user so pushes are filtered server-side.
   getPreferences: () =>
-    apiClient.get<{ success: boolean; notificationPrefs: NotificationPrefs; quietHours: QuietHours }>("/user/preferences"),
-  updatePreferences: (payload: { notificationPrefs?: Partial<NotificationPrefs>; quietHours?: Partial<QuietHours> }) =>
-    apiClient.put<{ success: boolean; notificationPrefs: NotificationPrefs; quietHours: QuietHours }>("/user/preferences", payload),
+    apiClient.get<{ success: boolean; notificationPrefs: NotificationPrefs }>("/user/preferences"),
+  updatePreferences: (payload: { notificationPrefs?: Partial<NotificationPrefs> }) =>
+    apiClient.put<{ success: boolean; notificationPrefs: NotificationPrefs }>("/user/preferences", payload),
 
   // Blocked users (Privacy & data).
   listBlocked: () => apiClient.get<{ success: boolean; count: number; blocked: BlockedUser[] }>("/user/blocked"),

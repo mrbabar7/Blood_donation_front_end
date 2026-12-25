@@ -1,6 +1,7 @@
 // Request Lifecycle API (/v2 routes). The server decides every state and action.
 import { apiClient } from "./client";
 import type { LcCardView, LcDeadline } from "../utils/lifecycleCardModel";
+import type { LcSendLimit } from "../utils/sendLimitModel";
 
 export type CreateSimpleRequestBody = {
   method: "simple";
@@ -134,7 +135,7 @@ const listParams = (q: LcListQuery) => {
 };
 
 // ------------------------------------------------------------------ Streak Parent Campaign (FD 11; H)
-export type LcUnitAttempt = { number: number; cardId: string; donorId: string; donorName?: string; createdAt: string | null; stage: string | null; final: { status: string; at: string | null } | null };
+export type LcUnitAttempt = { number: number; cardId: string; donorId: string; donorName?: string; createdAt: string | null; stage: string | null; final: { status: string; at: string | null; reason?: string | null } | null };
 export type LcCampaignUnit = {
   id: string;
   number: number;
@@ -237,12 +238,14 @@ export const requestsV2Api = {
     apiClient.get<{ success: boolean; donors: LcSuggestedDonor[]; total: number; nextSkip: number | null }>("/v2/suggestions", {
       params: { ...q, exclude: q.exclude && q.exclude.length ? q.exclude.join(",") : undefined },
     }),
+  /** Donors this user can still contact this hour, for a send to `donors` of them. */
+  sendLimit: (donors: number) => apiClient.get<{ success: boolean; sendLimit: LcSendLimit }>("/v2/send-limit", { params: { donors } }),
   listCards: (q: LcListQuery) => apiClient.get<LcListPage>("/v2/cards", { params: listParams(q) }),
   reportProblem: (cardId: string, text: string, key: string) =>
     apiClient.post<{ success: boolean; ticketId: string }>(`/v2/cards/${cardId}/problem-report`, { text }, keyed(key)),
   home: (role: "seeker" | "donor") => apiClient.get<LcHomeSummary>("/v2/home", { params: { role } }),
   /** Answers only on a server that has the Request Lifecycle (About screen). */
-  serverCheck: () => apiClient.get<{ success: boolean }>("/v2/engine"),
+  serverCheck: () => apiClient.get<{ success: boolean }>("/v2/cards", { params: { limit: 1 } }),
   createRequest: (body: CreateSimpleRequestBody, key: string) =>
     apiClient.post<CardAnswer & { request: { id: string; unitId: string } }>("/v2/requests", body, keyed(key)),
   editRequest: (requestId: string, body: { notes?: string; addressId?: string; version?: number }) =>

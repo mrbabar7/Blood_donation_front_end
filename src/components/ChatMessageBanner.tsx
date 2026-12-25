@@ -18,7 +18,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { useLanguage } from "../context/LanguageContext";
 import { chatApi, ChatMessage } from "../api/chat";
-import { userApi, NotificationPrefs, QuietHours } from "../api/user";
+import { userApi, NotificationPrefs } from "../api/user";
 import { bannerPreview } from "../utils/chatPreview";
 import { isActiveChat, registerBannerChannel } from "../utils/chatPresence";
 import { enqueueChatTap } from "../utils/notificationRouting";
@@ -56,8 +56,8 @@ import UserAvatar from "./UserAvatar";
 //
 // SUPPRESSED when: the message is the user's own / a tombstone / a duplicate
 // delivery; the app is not in the foreground; the conversation is on screen;
-// "Chat messages" is switched off in Notification preferences or quiet hours
-// are in effect (same rule the server uses to hold back chat pushes); or the OS
+// "Chat messages" is switched off in Notification preferences (same rule the
+// server uses to hold back chat pushes); or the OS
 // notification permission is denied.
 //
 // The banner is silent and does no haptics on purpose: the OS already plays the
@@ -74,11 +74,6 @@ const RESOLVE_TIMEOUT_MS = 1500; // never hold a banner longer than this for a n
 const SEEN_LIMIT = 100;
 const SLIDE_IN_MS = 260;
 const SLIDE_OUT_MS = 200;
-
-// Quiet hours are defined in Pakistan time on the server
-// (utils/notificationPrefs.js, QUIET_HOURS_TZ_OFFSET, default +5). Mirrored so
-// the banner honours the same window as the push.
-const QUIET_TZ_OFFSET_HOURS = 5;
 
 type ChatMessagePayload = {
   requestId?: string;
@@ -105,19 +100,12 @@ type BannerItem = {
 type Gate = {
   at: number;
   prefs: NotificationPrefs | null;
-  quiet: QuietHours | null;
   osDenied: boolean;
-};
-
-const inQuietHours = (q: QuietHours | null) => {
-  if (!q || !q.enabled || q.startHour === q.endHour) return false;
-  const h = (new Date().getUTCHours() + QUIET_TZ_OFFSET_HOURS + 24) % 24;
-  return q.startHour < q.endHour ? h >= q.startHour && h < q.endHour : h >= q.startHour || h < q.endHour;
 };
 
 // Fail open: if preferences could not be fetched, the user is in the app and a
 // banner is harmless; the server still decides what gets PUSHED.
-const gateAllows = (g: Gate) => !g.osDenied && g.prefs?.chatMessages !== false && !inQuietHours(g.quiet);
+const gateAllows = (g: Gate) => !g.osDenied && g.prefs?.chatMessages !== false;
 
 // Same-conversation items fold into one (latest content, summed count);
 // different conversations: the newer item simply replaces the older one.
@@ -272,18 +260,16 @@ export default function ChatMessageBannerHost() {
     if (!gateLoadRef.current) {
       gateLoadRef.current = (async () => {
         let prefs: NotificationPrefs | null = null;
-        let quiet: QuietHours | null = null;
         let osDenied = false;
         try {
           const res = await userApi.getPreferences();
           prefs = res.data.notificationPrefs ?? null;
-          quiet = res.data.quietHours ?? null;
         } catch {}
         try {
           const perm = await Notifications.getPermissionsAsync();
           osDenied = perm.status === "denied";
         } catch {}
-        const gate: Gate = { at: Date.now(), prefs, quiet, osDenied };
+        const gate: Gate = { at: Date.now(), prefs, osDenied };
         gateRef.current = gate;
         return gate;
       })().finally(() => {

@@ -54,6 +54,7 @@ export default function LifecycleUnitHistory({ title, attempts, onClose, onOpenC
                           : t("lc2AttemptSent").replace("{when}", pktLabel(a.createdAt, l))}
                       </AppText>
                     ) : null}
+                    {a.final?.reason ? <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2DonorReason").replace("{reason}", a.final.reason)}</AppText> : null}
                     <AppText variant="label" weight="bold" style={{ color: d.teal, textAlign: align }}>{t(a.final ? "lc2ViewCardReadOnly" : "lc2OpenCard")}</AppText>
                   </Pressable>
                 </View>

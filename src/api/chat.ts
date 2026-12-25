@@ -43,8 +43,8 @@ export const chatApi = {
   // any chat socket event or mutation invalidates it, `fresh: true` always hits the network.
   getConversations: (opts?: { fresh?: boolean }) =>
     shareRequest("chat:conversations", () => apiClient.get(`/chat/conversations`), { fresh: opts?.fresh }),
-  // Paginated Chats list (opt-in on the server via `limit`; the unpaginated call above is kept
-  // for the tab badge / banner). The first page is shared like getConversations; later pages
+  // Paginated Chats list (the call above returns every chat, for the tab badge and the
+  // banner). The first page is shared like getConversations; later pages
   // are one-off requests keyed by their cursor.
   getConversationsPage: (opts: { limit: number; cursor?: string | null; fresh?: boolean }) =>
     opts.cursor
@@ -52,25 +52,19 @@ export const chatApi = {
       : shareRequest(`chat:conversations:page:${opts.limit}`, () => apiClient.get(`/chat/conversations`, { params: { limit: opts.limit } }), {
           fresh: opts.fresh,
         }),
-  getMessages: (requestId: string) => apiClient.get(`/chat/${requestId}/messages`),
-  // Newest page of the WHOLE thread with this person (merged across shared requests) plus the
-  // header data (name, photo, presence) - one call instead of getMessages + getUserMessages.
-  getThreadPage: (requestId: string, opts: { limit: number }) =>
-    apiClient.get(`/chat/${requestId}/messages`, { params: { limit: opts.limit, merged: 1 } }),
-  // One page of OLDER messages: `before` is "<ms>_<id>" of the oldest message already shown.
-  getOlderMessages: (otherUserId: string, opts: { limit: number; before: string }) =>
-    apiClient.get(`/chat/user/${otherUserId}/messages`, { params: { limit: opts.limit, before: opts.before } }),
-  // Full history with one person, merged across every request you've shared
-  // with them — backs the "Chats" tab so a bar opens the complete thread.
-  getUserMessages: (otherUserId: string) => apiClient.get(`/chat/user/${otherUserId}/messages`),
+  // Newest page of the whole thread with this person plus the header data (name, photo,
+  // presence), in one call.
+  getThreadPage: (requestId: string, opts: { limit: number }) => apiClient.get(`/chat/${requestId}/messages`, { params: { limit: opts.limit } }),
+  // One page of older messages: `before` is "<ms>_<id>" of the oldest message already shown.
+  getOlderMessages: (requestId: string, opts: { limit: number; before: string }) =>
+    apiClient.get(`/chat/${requestId}/messages`, { params: { limit: opts.limit, before: opts.before } }),
   sendMessage: (
     requestId: string,
     payload: {
       text?: string;
       location?: { label?: string; latitude: number; longitude: number; isLive?: boolean; durationMinutes?: number };
       // base64 data URI (e.g. "data:image/jpeg;base64,...") — validated and
-      // written to disk server-side by utils/imageUpload.js, same pattern
-      // register-organization.tsx already uses for listing photos.
+      // stored privately by the server.
       image?: { dataUri: string; width?: number; height?: number };
       // Quote an earlier message in this conversation.
       replyToMessageId?: string;
@@ -81,11 +75,9 @@ export const chatApi = {
     timeout: 60000,
   }),
   markThreadRead: (requestId: string) => apiClient.post(`/chat/${requestId}/mark-read`),
-  // Delete a whole conversation. forEveryone=false (default) only hides it
-  // for the caller (they can still get new messages later); true hard-deletes
-  // it for both participants. Maps to chatController.js's deleteConversation.
-  deleteConversation: (otherUserId: string, forEveryone: boolean) =>
-    apiClient.delete(`/chat/user/${otherUserId}`, { data: { forEveryone } }),
+  // Hides a whole conversation for the caller; new messages bring it back. The other
+  // person keeps their copy.
+  deleteConversation: (otherUserId: string) => apiClient.delete(`/chat/user/${otherUserId}`),
   // One tick of an in-progress live share — called every few seconds from a
   // watchPositionAsync callback while sharing is active.
   updateLiveLocation: (requestId: string, messageId: string, coords: { latitude: number; longitude: number }) =>

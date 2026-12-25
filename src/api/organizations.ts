@@ -112,11 +112,7 @@ export type OrganizationApplication = {
   submittedAt?: string | null;
   resubmittedAt?: string | null;
   withdrawnAt?: string | null;
-  legacyListingId?: string | null;
 };
-
-/** One of the applicant's listings from the old form, which a new application can replace. */
-export type LegacyListing = { id: string; name: string; address: string; phone: string; createdAt: string; chosen: boolean };
 
 export type MemberRole = "owner" | "manager" | "inventory_officer" | "front_desk" | "dispatcher" | "driver" | "coordinator" | "reception";
 
@@ -244,16 +240,6 @@ export const organizationsApi = {
       .then((r) => r.data.application),
 
   discard: (id: string) => apiClient.delete(`${base}/applications/${id}`),
-
-  legacyListings: (id: string) =>
-    apiClient
-      .get<{ listings: LegacyListing[] }>(`${base}/applications/${id}/legacy-listings`)
-      .then((r) => r.data.listings ?? []),
-
-  setLegacyListing: (id: string, listingId: string | null) =>
-    apiClient
-      .put<{ application: OrganizationApplication }>(`${base}/applications/${id}/legacy-listing`, { listingId })
-      .then((r) => r.data.application),
 };
 
 export type StockLevel = "high" | "medium" | "low" | "none";

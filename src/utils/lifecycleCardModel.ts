@@ -14,8 +14,6 @@ export type LcDeadline = { kind: string; at: string; pktTime: string; pktDate: s
 export type LcCardView = {
   id: string;
   engine: "v2";
-  /** Made before the Request Lifecycle: history only, with no method and no actions. */
-  earlier?: boolean;
   role: LcRole;
   method: string | null;
   requestId: string | null;
@@ -24,7 +22,12 @@ export type LcCardView = {
   stage: string | null;
   label: string | null;
   holdReasons: string[];
-  final: { status: string; at: string | null; by: string | null } | null;
+  /** `reason`: what the donor wrote with Can't Help Now, if anything. */
+  final: { status: string; at: string | null; by: string | null; reason?: string | null } | null;
+  /** Seeker, ended card: its Unit still needs a donor (K.3). */
+  unitOpen?: boolean;
+  /** Donor, Needs Attention: how many requests are held behind it (K.1). */
+  heldRequests?: number;
   deadline: LcDeadline;
   /** While held: the countdown time kept ("Paused · [time] kept"). */
   paused?: { remainingMs: number } | null;
@@ -55,6 +58,8 @@ export type LcCardView = {
   seeker: { id: string; name: string; phone: string };
   location: { province: string; city: string; addressLine: string };
   donor: { id: string; name?: string; bloodType?: string; area?: string; phone?: string };
+  /** Between the donor and the request, on a live card; a band when the donor hides the exact distance. */
+  distance?: { km: number | null; band: string | null } | null;
   /** Declined: from when the seeker can ask this donor again (K.3). */
   requestAgainAt?: string | null;
   /** Completed: from when the donor can receive requests again (K.3). */
@@ -195,19 +200,38 @@ export function chatLineKey(card: LcCardView): string {
   return "lc2ChatHeld";
 }
 
+// Why a request ended, for its seeker and its donor (K.3). Completed cards thank instead.
+const ENDED: Record<string, { seeker: string; donor: string }> = {
+  rejected: { seeker: "lc2EndDeclined", donor: "lc2EndYouDeclined" },
+  withdrawn: { seeker: "lc2EndWithdrawn", donor: "lc2EndYouDeclined" },
+  released: { seeker: "lc2EndReleased", donor: "lc2EndYouReleased" },
+  ended_by_seeker: { seeker: "lc2EndYouEnded", donor: "lc2EndTheyEnded" },
+  cancelled_by_seeker: { seeker: "lc2EndYouEnded", donor: "lc2EndTheyEnded" },
+  expired: { seeker: "lc2EndExpired", donor: "lc2EndExpired" },
+  confirmation_time_ended: { seeker: "lc2EndNotConfirmed", donor: "lc2EndNotConfirmed" },
+  donation_not_started: { seeker: "lc2EndNotStarted", donor: "lc2EndNotStarted" },
+  donation_not_completed: { seeker: "lc2EndNotCompleted", donor: "lc2EndNotCompleted" },
+  closed_unverified: { seeker: "lc2EndUnverified", donor: "lc2EndUnverified" },
+  unit_filled: { seeker: "lc2EndUnitFilled", donor: "lc2EndUnitFilledDonor" },
+  donor_donated_elsewhere: { seeker: "lc2EndElsewhere", donor: "lc2EndYouElsewhere" },
+  appointment_window_closed: { seeker: "lc2EndCutoff", donor: "lc2EndCutoff" },
+  appointment_date_passed: { seeker: "lc2NextApptDatePassed", donor: "lc2EndDatePassed" },
+  campaign_ended: { seeker: "lc2EndWithCampaign", donor: "lc2EndWithCampaign" },
+  account_closed: { seeker: "lc2EndAccountClosed", donor: "lc2EndAccountClosed" },
+};
+function endedKey(card: LcCardView): string | null {
+  const f = card.final!;
+  if (f.status === "arrangement_cancelled") return f.by === card.role ? "lc2EndYouCancelled" : "lc2EndTheyCancelled";
+  return ENDED[f.status]?.[card.role] ?? null;
+}
+
 /** "Your move:" / "Waiting:" / "Next:" sentence (G.5) for the states served so far. */
 export function nextLineKey(card: LcCardView): string | null {
-  if (card.earlier) return null;
   if (card.final) {
     if (card.final.status === "completed_seeker_confirmed" || card.final.status === "completed_admin_verified") {
       return card.role === "seeker" ? "lc2NextThanks" : "lc2NextRestDonor";
     }
-    if (card.role !== "seeker") return null;
-    if (card.final.status === "appointment_date_passed") return "lc2NextApptDatePassed";
-    if (card.final.status === "appointment_window_closed") return "lc2NextApptNewRequest";
-    return ["rejected", "withdrawn", "expired", "released", "arrangement_cancelled", "confirmation_time_ended", "donation_not_started", "donation_not_completed", "closed_unverified"].includes(card.final.status)
-      ? "lc2NextFindAnother"
-      : null;
+    return endedKey(card);
   }
   if (card.holdReasons.length) {
     // Appointment held at the cutoff (N-9): stays held until it clears or the date ends
@@ -253,10 +277,14 @@ export const isYourMove = (card: LcCardView): boolean => {
   return !card.final && !!key && (key.startsWith("lc2Move") || key.startsWith("lc2Checkin"));
 };
 
-/** That sentence in the app language, with the appointment's date where it names it. */
+/** That sentence in the app language, with the other party and the appointment's date where it names them. */
 export function nextLineText(card: LcCardView, t: (k: string) => string, l: Lang = "en"): string | null {
   const key = nextLineKey(card);
-  return key ? t(key).replace("{date}", card.appointment ? dayMonth(card.appointment.date, l) : "") : null;
+  if (!key) return null;
+  const other = card.role === "seeker" ? card.donor?.name || t("lc2Donor") : card.seeker?.name || t("lc2Seeker");
+  const text = t(key).replace("{name}", other).replace("{date}", card.appointment ? dayMonth(card.appointment.date, l) : "");
+  const then = addDonorOffer(card) === "find" && card.final ? "lc2NextFindAnother" : key === "lc2EndCutoff" && card.role === "seeker" ? "lc2NextApptNewRequest" : null;
+  return then ? `${text} ${t(then)}` : text;
 }
 
 /** Appointment: accepted, but Choose opens only 48 hours before the date. */
@@ -272,17 +300,19 @@ export function splitLead(text: string): { lead: string; text: string } {
   return m ? { lead: m[1], text: m[2] } : { lead: "", text };
 }
 
-/** What a final card says instead of the general line, with the date it names (K.3). */
-export function finalNote(card: LcCardView, nowMs: number): { key: string; at: string } | null {
+/** What a final card adds, with the date it names (K.3). `alone`: it says everything by itself. */
+export function finalNote(card: LcCardView, nowMs: number): { key: string; at: string; alone: boolean } | null {
   if (!card.final) return null;
-  if (card.requestAgainAt && Date.parse(card.requestAgainAt) > nowMs) return { key: "lc2RequestAgainAfter", at: card.requestAgainAt };
-  if (card.availableAgainAt && Date.parse(card.availableAgainAt) > nowMs) return { key: "lc2AvailableAgainFrom", at: card.availableAgainAt };
+  if (card.requestAgainAt && Date.parse(card.requestAgainAt) > nowMs) return { key: "lc2RequestAgainAfter", at: card.requestAgainAt, alone: false };
+  if (card.availableAgainAt && Date.parse(card.availableAgainAt) > nowMs) {
+    const unverified = card.final.status === "closed_unverified";
+    return { key: unverified ? "lc2RestingUntil" : "lc2AvailableAgainFrom", at: card.availableAgainAt, alone: !unverified };
+  }
   return null;
 }
 
 /** "Simple", "Streak · Unit 2 of 5", "Appointment · Wed 7 Jan · Unit 1 of 3" (G.5). */
 export function methodTag(card: LcCardView, t: (k: string) => string, l: Lang = "en"): string {
-  if (card.earlier) return t("lc2EarlierRequest");
   const unit = campaignLine(card) ?? appointmentUnitLine(card);
   return [
     t(`lc2Method${camel(card.method || "simple")}`),
@@ -365,6 +395,9 @@ export function errorKey(code: string | undefined | null): string {
     "APPOINTMENT_TOO_SOON",
     "APPOINTMENT_ACCEPTED",
     "UNIT_REQUIRED",
+    // The hourly donor limit (LifecycleSendLimit shows its numbers) and too many refused calls
+    "SEND_LIMIT_REACHED",
+    "RATE_LIMITED",
   ];
   if (code && known.includes(code)) return `lc2Err${camel(code.toLowerCase())}`;
   return "lc2ErrRequestChanged";
@@ -436,13 +469,15 @@ export function editRequestBody(
 /** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
 export function addDonorOffer(card: LcCardView): "find" | "add" | null {
   if (card.role !== "seeker") return null;
+  // An ended card offers another donor while its Unit still needs one (FD 11.3, K.3)
+  if (card.final && (card.unitOpen === false || ["completed_seeker_confirmed", "completed_admin_verified", "unit_filled", "appointment_window_closed", "appointment_date_passed"].includes(card.final.status))) return null;
   // Single-unit Appointment takes several candidates as Simple does (Q-APT-6), not within
   // 6h of the cutoff (Q-APT-3); a multi-unit one refills Units from the appointment screen.
   if (card.method === "appointment") {
     const a = card.appointment;
     if (!a || a.multiUnit || Date.parse(a.cutoff) - Date.now() <= 6 * 3600 * 1000) return null;
   } else if (card.method !== "simple") return null;
-  if (card.final) return nextLineKey(card) === "lc2NextFindAnother" ? "find" : null;
+  if (card.final) return "find";
   if (card.holdReasons.includes("donor_busy")) return "find";
   // The decision window already offers Find More Donors: one way in is enough
   if (card.allowedActions.some((a) => a.action === "find_more_donors")) return null;

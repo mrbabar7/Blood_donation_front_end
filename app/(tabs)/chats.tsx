@@ -307,8 +307,7 @@ export default function Chats() {
   // "chat_message" (see also app/chat/[requestId].tsx, which listens for the
   // same event) — this was previously listening for "new_message", an event
   // the backend never emits, so a new chat message never refreshed this tab
-  // in real time. "chat_deleted" (the other side deleting "for everyone")
-  // needs the same refresh so a wiped conversation disappears here too.
+  // in real time.
   useEffect(() => {
     if (!socket) return;
     // Coalesce bursts of events (several messages / notifications in a row)
@@ -366,13 +365,11 @@ export default function Chats() {
     };
     socket.on("chat_message", onChatMessage);
     socket.on("new_notification_received", onMessage);
-    socket.on("chat_deleted", onMessage);
     socket.on("chat_message_deleted", onMessage);
     return () => {
       if (timer) clearTimeout(timer);
       socket.off("chat_message", onChatMessage);
       socket.off("new_notification_received", onMessage);
-      socket.off("chat_deleted", onMessage);
       socket.off("chat_message_deleted", onMessage);
     };
   }, [socket]);
@@ -443,30 +440,21 @@ export default function Chats() {
   };
 
   // Professional pop-up confirmation (themed AppModal via useAlert — never
-  // the OS Alert) instead of a bare swipe-to-delete, since "for me" vs "for
-  // everyone" both need an explicit, unambiguous choice.
+  // the OS Alert) instead of a bare swipe-to-delete.
   const confirmDelete = (item: Conversation) => {
     alert(t("deleteChatTitle"), t("deleteChatMessage"), [
-      {
-        text: t("deleteForMeLabel"),
-        onPress: () => performDelete(item, false),
-      },
-      {
-        text: t("deleteForEveryoneLabel"),
-        style: "destructive",
-        onPress: () => performDelete(item, true),
-      },
+      { text: t("delete"), style: "destructive", onPress: () => performDelete(item) },
       { text: t("cancelLabel"), style: "cancel" },
     ]);
   };
 
-  const performDelete = async (item: Conversation, forEveryone: boolean) => {
+  const performDelete = async (item: Conversation) => {
     setDeletingId(item.otherUserId);
     // Optimistic — the row disappears immediately; a failed request re-adds
     // it on the next load() rather than leaving a stale row visible.
     setItems((prev) => prev.filter((c) => c.otherUserId !== item.otherUserId));
     try {
-      await chatApi.deleteConversation(item.otherUserId, forEveryone);
+      await chatApi.deleteConversation(item.otherUserId);
     } catch (err: any) {
       alert(t("couldntDeleteChat"), apiError(err).message);
       refresh(true);

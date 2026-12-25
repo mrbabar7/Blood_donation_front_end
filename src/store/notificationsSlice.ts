@@ -23,7 +23,6 @@ export type AppNotification = {
     type?: string;
     role?: string;
     requestId?: string;
-    requestType?: string;
     // Request Lifecycle: the card, what happened, and the other party's name
     engine?: string;
     event?: string;

@@ -8,6 +8,7 @@ export type Address = {
   city: string;
   addressLine: string;
   isPrimary: boolean;
+  coords?: { latitude: number | null; longitude: number | null };
   createdAt?: string;
   updatedAt?: string;
 };
@@ -18,6 +19,8 @@ export type AddressInput = {
   province: string;
   city: string;
   addressLine: string;
+  /** The map pin, or the place found for the typed address; null when unknown. */
+  coords?: { latitude: number; longitude: number } | null;
 };
 
 // Maps 1:1 to routes/addressRouter.js / controllers/authController/addressController.js.

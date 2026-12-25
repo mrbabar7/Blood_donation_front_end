@@ -76,7 +76,7 @@ const fallback: Record<LegalKind, Section[]> = {
     {
       title: "How your contact info is shared",
       body: [
-        "Your phone number stays hidden until you explicitly accept a request. Chat and calls happen inside the app.",
+        "Phone numbers stay hidden until the seeker and the donor have a confirmed arrangement. Chat and calls happen inside the app.",
       ],
     },
     {
@@ -94,7 +94,7 @@ const fallback: Record<LegalKind, Section[]> = {
     {
       title: "Third parties",
       body: [
-        "We never sell personal data. Limited data is shared with partner hospitals and blood banks only for requests you've accepted.",
+        "We never sell personal data. Limited data is shared with partner hospitals and blood banks only for services you ask them for.",
       ],
     },
   ],

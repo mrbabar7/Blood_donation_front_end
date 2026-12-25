@@ -68,7 +68,6 @@ export const DATA_CHANGING_EVENTS = new Set([
   "notifications_read",
   // The conversation list (Chats tab, tab badge, message banner) changes on these.
   "chat_message",
-  "chat_deleted",
   "chat_message_deleted",
   "new_notification_received",
 ]);

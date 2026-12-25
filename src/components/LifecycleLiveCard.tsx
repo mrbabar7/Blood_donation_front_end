@@ -13,7 +13,7 @@ import AppButton from "./AppButton";
 import AppText from "./AppText";
 import RatingModal from "./RatingModal";
 import LifecycleRequestCard, { type CardExtra } from "./LifecycleRequestCard";
-import { AppealSheet, CasePanel, StatementSheet, type PickedFile } from "./LifecycleCasePanels";
+import { AppealSheet, CasePanel, DeclineSheet, StatementSheet, type PickedFile } from "./LifecycleCasePanels";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
@@ -23,6 +23,7 @@ import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../api/reque
 import { addDonorOffer, buttonLabelKey, canEditRequest, errorKey, isEndingAction, isStatementAction, needsConfirm, type LcCardView } from "../utils/lifecycleCardModel";
 import { setAddTarget } from "../utils/lifecycleAddTarget";
 import { guideScreenFor } from "../utils/lifecycleGuide";
+import { useReleaseAll } from "../hooks/useReleaseAll";
 
 type Props = {
   card: LcCardView;
@@ -43,7 +44,8 @@ type Props = {
 export default function LifecycleLiveCard({ card, compact = false, bare = false, onCard, onReload, onHidden = () => {}, linked = false, onLeave }: Props) {
   const router = useRouter();
   const d = useDesign();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
+  const align = isRTL ? "right" : "left";
   const tr = (k: string) => t(k as TranslationKey);
   const alert = useAlert();
   const go = (to: any) => {
@@ -51,15 +53,16 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
     router.push(to);
   };
   const [busy, setBusy] = useState<string | null>(null);
+  const releaseHeld = useReleaseAll(onReload);
   // One key per intent: a network retry of the same tap reuses it.
   const pending = useRef<{ action: string; key: string } | null>(null);
 
-  const send = async (action: string, details?: string) => {
+  const send = async (action: string, words: { details?: string; reason?: string } = {}) => {
     if (!pending.current || pending.current.action !== action) pending.current = { action, key: newIdempotencyKey() };
     setBusy(action);
     let sent = false;
     try {
-      const res = await requestsV2Api.act(card.id, action, { version: card.version, ...(details ? { details } : {}) }, pending.current.key);
+      const res = await requestsV2Api.act(card.id, action, { version: card.version, ...words }, pending.current.key);
       pending.current = null;
       onCard(res.data.card);
       sent = true;
@@ -108,6 +111,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
   };
   const onAction = (action: string) => {
     if (isStatementAction(card, action)) return setStatementFor(action);
+    if (action === "cant_help_now") return setDeclining(true);
     if (!needsConfirm(action)) return send(action);
     const label = tr(buttonLabelKey(card, action));
     alert(label, confirmBody(action), [
@@ -116,7 +120,13 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
     ]);
   };
 
-  // Needs Attention statement (board 27): the statement, then the optional photo.
+  // Can't Help Now takes an optional reason (D-21 (4)); the seeker reads it on the card
+  const [declining, setDeclining] = useState(false);
+  const decline = async (reason: string) => {
+    if (await send("cant_help_now", reason ? { reason } : {})) setDeclining(false);
+  };
+
+  // Needs Attention statement (board 27): the statement, then the optional photo or document.
   const [statementFor, setStatementFor] = useState<string | null>(null);
   const uploadEvidence = async (file: PickedFile) => {
     try {
@@ -127,7 +137,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
     }
   };
   const sendStatement = async (action: string, details: string, file: PickedFile | null) => {
-    const ok = await send(action, details);
+    const ok = await send(action, details ? { details } : {});
     if (!ok) return;
     setStatementFor(null);
     if (file && !(await uploadEvidence(file))) alert(t("errorTitle"), t("lc2StmtEvidenceFailed"));
@@ -146,9 +156,9 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
       if (appealing === "outcome") await requestsV2Api.appeal(card.id, reason, appealKey.current);
       else if (card.case?.restriction) await requestsV2Api.appealRestriction(card.case.restriction.id, reason, appealKey.current);
       appealKey.current = null;
-      if (file && appealing === "outcome") await uploadEvidence(file);
+      const uploaded = !file || appealing !== "outcome" || (await uploadEvidence(file));
       setAppealing(null);
-      alert(t("lc2AppealSent"), t("lc2AppealSentBody"));
+      alert(t("lc2AppealSent"), t(uploaded ? "lc2AppealSentBody" : "lc2AppealFileFailed"));
       onReload();
     } catch (err: any) {
       if (err?.response?.status) appealKey.current = null;
@@ -199,6 +209,8 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
         },
       ]
     : [];
+  // Streak frozen at its deadline: the seeker's move is the campaign's decision (K.1)
+  const frozen = card.label === "frozen_campaign" && card.role === "seeker";
   // RL-77: the seeker can change the notes and the location while the card is live
   if (canEditRequest(card)) {
     extras.push({ key: "edit", labelKey: "lc2EditRequest", onPress: () => go({ pathname: "/lifecycle/edit/[cardId]", params: { cardId: card.id } } as any) });
@@ -211,8 +223,11 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
   // Streak: the seeker's card links back to its campaign (H.2)
   if (card.campaign && card.role === "seeker") {
     const requestId = card.campaign.requestId;
-    extras.push({ key: "campaign", labelKey: "lc2OpenCampaign", onPress: () => go({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId } } as any) });
+    extras.push({ key: "campaign", kind: frozen ? "primary" : "outline", labelKey: frozen ? "lc2OpenCampaignDecision" : "lc2OpenCampaign", onPress: () => go({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId } } as any) });
   }
+
+  // Needs Attention: the donor is asked to free the requests held behind it (K.1, board 27)
+  if (card.heldRequests) extras.push({ key: "release-held", labelKey: "lc2ReleaseHeld", onPress: () => releaseHeld.ask() });
 
   // Star rating after a completed donation: optional, once.
   const [ratingOpen, setRatingOpen] = useState(false);
@@ -287,6 +302,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
         title={t("lc2RateDonor")}
         message={t("lc2RateBody").replace("{name}", card.donor.name || t("lc2Donor"))}
       />
+      {declining ? <DeclineSheet name={card.seeker.name || t("lc2Seeker")} blocks={card.stage === "pending"} busy={busy === "cant_help_now"} onClose={() => setDeclining(false)} onSend={decline} /> : null}
       {statementFor ? (
         <StatementSheet
           card={card}
@@ -302,7 +318,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
         visible
         busy={appealBusy}
         title={appealing === "restriction" ? t("lc2RestrictionAppeal") : t("lc2AppealTitle")}
-        withPhoto={appealing === "outcome"}
+        withFile={appealing === "outcome"}
         onClose={() => setAppealing(null)}
         onSend={sendAppeal}
       />
@@ -311,8 +327,8 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
       <Modal visible transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setReportOpen(false)} />
         <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 }}>
-          <AppText variant="h3" weight="semibold" style={{ color: d.ink }}>{t("lc2ReportProblem")}</AppText>
-          <AppText variant="bodySmall" style={{ color: d.muted }}>{t("lc2ReportHint")}</AppText>
+          <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{t("lc2ReportProblem")}</AppText>
+          <AppText variant="bodySmall" style={{ color: d.muted, textAlign: align }}>{t("lc2ReportHint")}</AppText>
           <TextInput
             testID="lc-report-text"
             value={reportText}
@@ -321,7 +337,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
             maxLength={2000}
             placeholder={t("lc2ReportPlaceholder")}
             placeholderTextColor={d.muted}
-            style={{ minHeight: 110, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 12, color: d.ink, textAlignVertical: "top" }}
+            style={{ minHeight: 110, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 12, color: d.ink, textAlign: align, textAlignVertical: "top" }}
           />
           <AppButton label={t("lc2ReportSend")} onPress={sendReport} isLoading={reporting} disabled={!reportText.trim()} testID="lc-report-send" />
         </View>

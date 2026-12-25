@@ -53,12 +53,10 @@ test("a Streak campaign notification opens the campaign screen", () => {
   assert.equal(parseCardNotificationPayload({ engine: "v2", screen: "Campaign", requestId: "bad" }), null);
 });
 
-test("a notification saved before the Request Lifecycle opens the request in the same screen", () => {
+test("a notification without a Request Lifecycle card is not routed as a request", () => {
   clearPendingNotificationTaps();
-  assert.equal(enqueueNotificationTap({ type: "request_accepted", role: "seeker", requestId: CARD, requestType: "direct", notificationId: "c".repeat(24) }, "inbox"), true);
-  const tap = takeNextNotificationTap();
-  assert.equal(tap?.kind, "card");
-  assert.deepEqual(tap.card, { cardId: CARD, notificationId: "c".repeat(24) });
+  assert.equal(enqueueNotificationTap({ type: "request_accepted", role: "seeker", requestId: CARD, requestType: "direct", notificationId: "c".repeat(24) }, "inbox"), false);
+  assert.equal(takeNextNotificationTap(), undefined);
 });
 
 test("a blood bank reservation opens the Requests tab, not a request card", () => {

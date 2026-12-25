@@ -61,11 +61,3 @@ test("presentation: stage, hold overlay, final statuses and unknown values", asy
   for (const s of fixture.stages) assert.notEqual(presentCard({ stage: s.key }), UNKNOWN_PRESENTATION, s.key);
   for (const f of fixture.finals) assert.equal(presentCard({ stage: null, final: { status: f.key } }).isFinal, true, f.key);
 });
-
-test("a request from before the Request Lifecycle without a matching result is 'Closed'", async () => {
-  const { presentCard, UNKNOWN_PRESENTATION } = await loadPresentation();
-  const p = presentCard({ stage: null, final: { status: "earlier_closed" } });
-  assert.deepEqual([p.nameKey, p.isFinal, p.stageIndex, p.icon], ["lc2FinalEarlierClosed", true, null, UNKNOWN_PRESENTATION.icon]);
-  assert.match(translations, /lc2FinalEarlierClosed: "Closed"/);
-  assert.equal(translations.match(/\blc2FinalEarlierClosed:/g)?.length, 2, "English and Urdu");
-});

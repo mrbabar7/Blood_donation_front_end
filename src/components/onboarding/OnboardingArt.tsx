@@ -549,7 +549,7 @@ function Slide3({ s, active }: ArtProps) {
       <Text x="166" y="56" fontSize="13.500" fill="#0c3b34" fontFamily={F.sansXBold}>+92 3•• ••• ••21</Text>
       <G transform="translate(164,64)">
         <Rect width="110" height="21" rx="10.500" fill="#e5f6f2" />
-        <Text x="24" y="14" fontSize="8.200" fill="#0b816b" fontFamily={F.sansXBold}>Hidden until accepted</Text>
+        <Text x="24" y="14" fontSize="8.200" fill="#0b816b" fontFamily={F.sansXBold}>Hidden until confirmed</Text>
       </G>
       </Layer>
       <Animated.View

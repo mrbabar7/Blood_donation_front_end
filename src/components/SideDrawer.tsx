@@ -132,7 +132,7 @@ export default function SideDrawer({
     { label: t("callHistoryTitle"), icon: "phone", to: "/(tabs)/calls" },
   ];
   const MANAGE_LINKS: NavItem[] = [
-    { label: t("navMyListings"), icon: "storefront", to: "/my-directories" },
+    { label: t("navOtherServices"), icon: "storefront", to: "/organization" },
     ...(role === "donor" && donorInfo
       ? [
           {

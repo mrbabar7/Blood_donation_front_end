@@ -3,8 +3,8 @@
 //
 // Server contract (see salam_back/utils/chatPagination.js):
 //   * conversations: GET /chat/conversations?limit=10&cursor=<c>   -> { conversations, pagination }
-//   * thread:        GET /chat/:requestId/messages?limit=25&merged=1 (newest page)
-//                    GET /chat/user/:otherUserId/messages?limit=25&before=<c> (older page)
+//   * thread:        GET /chat/:requestId/messages?limit=25 (newest page)
+//                    GET /chat/:requestId/messages?limit=25&before=<c> (older page)
 //   * cursor = "<epoch ms>_<24-hex id>" of the OLDEST row already held, so the client can
 //     always derive the next `before` from what it actually has (cache merges included).
 

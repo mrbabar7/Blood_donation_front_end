@@ -69,15 +69,11 @@ export const UNKNOWN_PRESENTATION: LcPresentation = {
   held: false,
 };
 
-/** A request made before the Request Lifecycle whose old result has no match in the vocabulary. */
-const EARLIER_CLOSED = "earlier_closed";
-
 /** The status chip of a card: final status, else the On Hold overlay, else its stage. */
 export function presentCard(card: LcCardState): LcPresentation {
   const finalKey = card.final?.status ?? null;
   if (finalKey) {
     const f = FINALS.get(finalKey);
-    if (finalKey === EARLIER_CLOSED) return { ...UNKNOWN_PRESENTATION, key: finalKey, nameKey: finalNameKey(finalKey), isFinal: true };
     if (!f) return UNKNOWN_PRESENTATION;
     return { key: f.key, nameKey: finalNameKey(f.key), ...look(f.family as LcFamily), stageIndex: null, isFinal: true, held: false };
   }
@@ -93,7 +89,3 @@ export function presentCard(card: LcCardState): LcPresentation {
     held,
   };
 }
-
-export const ALL_STAGE_KEYS = fixture.stages.map((s) => s.key);
-export const ALL_FINAL_KEYS = fixture.finals.map((f) => f.key);
-export const ALL_HOLD_KEYS = fixture.holdReasons.map((h) => h.key);

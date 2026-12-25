@@ -3,7 +3,7 @@
 // server's card view only: the status, the countdown and every button come from the
 // server (D-22). LifecycleLiveCard sends the actions.
 import React from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import AppText from "./AppText";
 import Icon from "./Icon";
 import LifecycleButton, { type LcButtonKind } from "./LifecycleButton";
@@ -77,6 +77,8 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const name = other.name || tr(seekerSees ? "lc2Donor" : "lc2Seeker");
   // A finished card says when it ended instead of where (UI/UX History)
   const area = card.final?.at ? pktDateTime(card.final.at, l) : seekerSees ? card.donor.area || "" : [card.location.city, card.location.province].filter(Boolean).join(", ");
+  const far = card.distance?.km ?? card.distance?.band?.replace(/ km$/, "");
+  const distance = far != null ? t("distanceAwayTemplate").replace("{d}", `\u200E${far}\u200E`) : "";
   const finalCard = look.isFinal;
   const attention = look.family === "needs_attention";
   const yourMove = isYourMove(card);
@@ -85,10 +87,14 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const closed = heldAfterCutoff(card, now) ? card.appointment : null;
   const label = closed && !card.label && !card.holdReasons.includes("donor_busy") ? tr("lc2HeldUnitArranged") : card.label === "failure_reported" ? tr(failureLabelKey(card)) : card.label && LABEL_KEYS[card.label] ? tr(LABEL_KEYS[card.label]) : null;
   const note = finalNote(card, now);
+  const tag = methodTag(card, tr, l);
+  // Under 360 px the buttons stack (UI/UX M)
+  const stacked = useWindowDimensions().width < 360;
+  // Read as one sentence by a screen reader (UI/UX M)
+  const spoken = [status, tag, name, cd ? `${tr(cd.whatKey)} ${cd.when}, ${leftText(cd, tr)}` : card.paused && !closed ? t("lc2TimerPaused") : "", next].filter(Boolean).join(", ");
   const reasons = [...new Set(card.allowedActions.map(disabledReasonKey).filter((x): x is string => !!x))];
   const notes = apptNotes(card, now);
   const buttons = cardButtons(card, !!onChat);
-  const tag = methodTag(card, tr, l);
 
   const chip = (
     <View style={{ flexDirection: row, alignItems: "center", gap: 6, flexShrink: 1 }}>
@@ -117,12 +123,12 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
               disabled={!b.enabled || (!!busyAction && busyAction !== b.action)}
               busy={busyAction === b.action}
               onPress={() => (chat ? onChat?.() : onAction(b.action))}
-              style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? "100%" : "40%" }}
+              style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide || stacked ? "100%" : "40%" }}
             />
           );
         })}
         {extras.map((x) => (
-          <LifecycleButton key={x.key} testID={`lc-extra-${x.key}`} label={tr(x.labelKey)} kind={x.kind} onPress={x.onPress} style={{ flexGrow: 1, flexShrink: 1, flexBasis: x.kind === "primary" ? "100%" : "40%" }} />
+          <LifecycleButton key={x.key} testID={`lc-extra-${x.key}`} label={tr(x.labelKey)} kind={x.kind} onPress={x.onPress} style={{ flexGrow: 1, flexShrink: 1, flexBasis: x.kind === "primary" || stacked ? "100%" : "40%" }} />
         ))}
       </View>
       {card.allowedActions.some((a) => a.action === "extend_start_time" && a.enabled) && card.t3ExtensionsLeft != null ? (
@@ -131,6 +137,9 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
       {reasons.map((why) => (
         <AppText key={why} variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(why)}</AppText>
       ))}
+      {card.heldRequests ? (
+        <AppText testID="lc-held-behind" variant="caption" style={{ color: d.text2, textAlign: align }}>{card.heldRequests === 1 ? t("lc2HeldBehindOne") : t("lc2HeldBehind").replace("{n}", String(card.heldRequests))}</AppText>
+      ) : null}
       {notes.map((k) => (
         <AppText key={k} testID={`lc-appt-note-${k}`} variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(k)}</AppText>
       ))}
@@ -148,7 +157,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   if (compact) {
     return (
       <View testID={`lc-card-${card.id}`} style={bare ? { gap: 8 } : { ...outline, padding: 12, gap: 8 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${status}, ${name}`} onPress={onOpen} disabled={!onOpen} style={{ gap: 6 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onOpen} disabled={!onOpen} style={{ gap: 6 }}>
           <View style={{ flexDirection: row, alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <View style={{ backgroundColor: look.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>{chip}</View>
             {bare ? null : (
@@ -169,16 +178,14 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
     );
   }
 
-  const sentence = note
-    ? { lead: "", text: tr(note.key).replace("{name}", name).replace("{date}", pktDate(note.at, l)).replace("{time}", pktLabel(note.at, l)) }
-    : next
-      ? splitLead(next)
-      : null;
+  const dated = note ? tr(note.key).replace("{name}", name).replace("{date}", pktDate(note.at, l)).replace("{time}", pktLabel(note.at, l)) : "";
+  const said = [note?.alone ? "" : next, dated].filter(Boolean).join(" ");
+  const sentence = said ? (finalCard ? { lead: "", text: said } : splitLead(said)) : null;
 
   return (
     <View testID={`lc-card-${card.id}`} style={{ ...outline, overflow: "hidden" }}>
       {/* Status band: icon and exact name, method tag */}
-      <Pressable accessibilityRole={onOpen ? "button" : undefined} accessibilityLabel={onOpen ? `${t("lc2OpenRequest")}, ${status}, ${name}` : undefined} disabled={!onOpen} onPress={onOpen}>
+      <Pressable accessibilityRole={onOpen ? "button" : undefined} accessibilityLabel={onOpen ? `${t("lc2OpenRequest")}, ${spoken}` : undefined} disabled={!onOpen} onPress={onOpen}>
         <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", backgroundColor: look.tint, paddingHorizontal: 14, paddingVertical: 9 }}>
           {chip}
           <View style={{ backgroundColor: "rgba(255,255,255,0.75)", borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
@@ -195,7 +202,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
             <View style={{ flex: 1 }}>
               <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{name}</AppText>
               <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={2} testID="lc-party-sub">
-                {[tr(seekerSees ? "lc2Donor" : "lc2Seeker"), `\u200E${card.bloodGroup}\u200E`, area].filter(Boolean).join(" · ")}
+                {[tr(seekerSees ? "lc2Donor" : "lc2Seeker"), `\u200E${card.bloodGroup}\u200E`, area, distance].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ")}
               </AppText>
             </View>
           </View>
@@ -267,6 +274,12 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
               {sentence.lead ? <AppText variant="label" weight="bold" style={{ color: d.ink }}>{`${sentence.lead} `}</AppText> : null}
               {sentence.text}
             </AppText>
+          </View>
+        ) : null}
+
+        {card.final?.reason ? (
+          <View testID="lc-decline-reason" style={{ borderWidth: 1, borderStyle: "dashed", borderColor: d.dot, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 }}>
+            <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t(seekerSees ? "lc2DonorReason" : "lc2YourReason").replace("{reason}", card.final.reason)}</AppText>
           </View>
         ) : null}
 

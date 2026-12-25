@@ -52,8 +52,7 @@ import {
 } from "../../src/utils/chatPagination";
 import { readChatCache, removeChatCache, writeChatCache } from "../../src/store/chatCache";
 import ReportSheet from "../../src/components/chat/ReportSheet";
-import DonationRequestCard from "../../src/components/chat/DonationRequestCard";
-import { chatPhotoSource } from "../../src/chat/donationContext";
+import { chatPhotoSource } from "../../src/chat/chatPhoto";
 import { API_URL } from "../../src/config";
 import { getAccessToken } from "../../src/services/sessionStorage";
 import { donorSeekerReportApi } from "../../src/api/conversations";
@@ -255,10 +254,6 @@ export default function Chat() {
   const otherUserIdRef = useRef<string | null>(null);
   const activeRequestIdRef = useRef<string>(requestId);
   const socketRef = useRef<typeof socket>(socket);
-  const [chatDeletedInfo, setChatDeletedInfo] = useState<{
-    reason: string;
-    at: string;
-  } | null>(null);
   const listRef = useRef<FlatList>(null);
   // Prevent onContentSizeChange from repeatedly calling scrollToEnd while
   // images/maps and other native children finish mounting.
@@ -378,14 +373,13 @@ export default function Chat() {
       !hasOlderRef.current
     )
       return;
-    const peer = otherUserIdRef.current;
     const anchor = oldestPersisted(messagesRef.current);
-    if (!peer || !anchor) return;
+    if (!anchor) return;
     const token = openTokenRef.current;
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     try {
-      const res = await chatApi.getOlderMessages(peer, {
+      const res = await chatApi.getOlderMessages(requestId, {
         limit: MESSAGE_PAGE_SIZE,
         before: messageCursor(anchor),
       });
@@ -401,7 +395,7 @@ export default function Chat() {
         setLoadingOlder(false);
       }
     }
-  }, []);
+  }, [requestId]);
 
   // Open: paint the cached thread at once (if any), then fetch ONLY the newest page and merge
   // it in. The header comes from the same single response.
@@ -453,12 +447,6 @@ export default function Chat() {
         if (typeof data.otherProfilePicture === "string")
           setOtherPhoto(data.otherProfilePicture);
         if (typeof data.otherIsOnline === "boolean") setPeerOnline(data.otherIsOnline);
-        if (data.chatDeletedAt) {
-          setChatDeletedInfo({
-            reason: data.chatDeletedReason,
-            at: data.chatDeletedAt,
-          });
-        }
         setRequestIds((data.requestIds ?? [requestId]).map(String));
         setActiveRequestId(String(data.activeRequestId ?? requestId));
         setReadOnly(data.readOnly === true);
@@ -1407,21 +1395,16 @@ export default function Chat() {
   const confirmDeleteChat = () => {
     if (!otherUserId) return;
     alert(t("deleteChatTitle"), t("deleteChatMessage"), [
-      { text: t("deleteForMeLabel"), onPress: () => performDeleteChat(false) },
-      {
-        text: t("deleteForEveryoneLabel"),
-        style: "destructive",
-        onPress: () => performDeleteChat(true),
-      },
+      { text: t("delete"), style: "destructive", onPress: performDeleteChat },
       { text: t("cancelLabel"), style: "cancel" },
     ]);
   };
 
-  const performDeleteChat = async (forEveryone: boolean) => {
+  const performDeleteChat = async () => {
     if (!otherUserId) return;
     setDeleting(true);
     try {
-      await chatApi.deleteConversation(otherUserId, forEveryone);
+      await chatApi.deleteConversation(otherUserId);
       // The deleted history must not flash from the cache if this conversation is reopened.
       if (ownerId)
         void removeChatCache(ownerId, [
@@ -1562,7 +1545,6 @@ export default function Chat() {
         </Pressable>
       </View>
 
-      {!!activeRequestId && <DonationRequestCard requestId={String(activeRequestId)} />}
 
       <FlatList
         ref={listRef}
@@ -1599,47 +1581,6 @@ export default function Chat() {
                 ]}
               >
                 {t("chatLoadingMessages")}
-              </Text>
-            </View>
-          ) : chatDeletedInfo ? (
-            <View
-              style={{
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingTop: 60,
-                paddingHorizontal: 24,
-              }}
-            >
-              <View
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 32,
-                  backgroundColor: theme.accent + "1A",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: 14,
-                }}
-              >
-                <Icon name="trash-outline" size="large" color={theme.accent} />
-              </View>
-              <Text
-                style={[
-                  typography.bodyBold,
-                  {
-                    color: theme.textPrimary,
-                    marginBottom: 4,
-                    textAlign: "center",
-                  },
-                ]}
-              >
-                {t("chatHistoryDeletedTitle")}
-              </Text>
-              <Text style={{ color: theme.textSecondary, textAlign: "center" }}>
-                {chatDeletedInfo.reason === "completed"
-                  ? t("chatHistoryDeletedCompletedDesc")
-                  : t("chatHistoryDeletedTimeoutDesc")}
               </Text>
             </View>
           ) : (

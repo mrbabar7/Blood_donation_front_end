@@ -15,14 +15,14 @@ import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import AppTabBar from "../src/components/AppTabBar";
 import { Card, DetailHeader } from "../src/components/DesignKit";
-import { directoryApi, OrgType } from "../src/api/directory";
+import { OrgType } from "../src/api/directory";
 import {
   useDirectoryCounts,
   useDirectorySearch,
 } from "../src/hooks/useDirectoryOverview";
 import { addressApi } from "../src/api/address";
+import { enterServicesMode } from "../src/organizations/appMode";
 import { useAuth } from "../src/context/AuthContext";
-import { useFeatureFlag } from "../src/context/FeatureFlagContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useDesign } from "../src/theme/redesign";
 import { textStyle, inputStyle } from "../src/theme/typography";
@@ -36,11 +36,9 @@ function DirectoriesScreen() {
   const { t, isRTL } = useLanguage();
   const router = useRouter();
   const { token } = useAuth();
-  const registrationEnabled = useFeatureFlag("directory_registration");
   const rowDir = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
 
-  const [mineCount, setMineCount] = useState(0);
   const [city, setCity] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
@@ -49,18 +47,9 @@ function DirectoriesScreen() {
   const q = query.trim().toLowerCase();
   const { results, searching } = useDirectorySearch(query);
 
-  // Signed-in only: number of listings managed by this user and their city.
+  // Signed-in only: the city of the person's main address.
   useEffect(() => {
     if (!token) return;
-
-    Promise.all(
-      types.map((type) =>
-        directoryApi
-          .mine(type)
-          .then((res) => (res.data.data ?? []).length as number)
-          .catch(() => 0),
-      ),
-    ).then((values) => setMineCount(values.reduce((a, b) => a + b, 0)));
 
     addressApi
       .listPage({ limit: 1 })
@@ -95,6 +84,12 @@ function DirectoriesScreen() {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  // Registering and managing an organization happens in the Other Services workspace.
+  const openOtherServices = async () => {
+    await enterServicesMode();
+    router.replace("/organization");
+  };
 
   const orgLabel = (type: OrgType): string =>
     ({
@@ -141,10 +136,7 @@ function DirectoriesScreen() {
   const categoryEntrances = useRef(
     types.map(() => new Animated.Value(0)),
   ).current;
-  const organizationEntrances = useRef([
-    new Animated.Value(0),
-    new Animated.Value(0),
-  ]).current;
+  const organizationEntrance = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const animations = [
@@ -156,7 +148,7 @@ function DirectoriesScreen() {
       }),
       Animated.stagger(
         105,
-        [...categoryEntrances, ...organizationEntrances].map((value) =>
+        [...categoryEntrances, organizationEntrance].map((value) =>
           Animated.timing(value, {
             toValue: 1,
             duration: 520,
@@ -172,9 +164,9 @@ function DirectoriesScreen() {
     return () => {
       searchEntrance.stopAnimation();
       categoryEntrances.forEach((value) => value.stopAnimation());
-      organizationEntrances.forEach((value) => value.stopAnimation());
+      organizationEntrance.stopAnimation();
     };
-  }, [searchEntrance, categoryEntrances, organizationEntrances]);
+  }, [searchEntrance, categoryEntrances, organizationEntrance]);
 
   const reveal = (value: Animated.Value) => ({
     opacity: value,
@@ -488,125 +480,41 @@ function DirectoriesScreen() {
             <View style={styles.organizationSection}>
               {sectionHeading(t("dirForOrgs"))}
 
-              <View style={styles.organizationGrid}>
-                <Animated.View
-                  style={[
-                    styles.organizationGridItem,
-                    reveal(organizationEntrances[0]),
-                    !registrationEnabled && styles.singleOrganizationItem,
+              <Animated.View style={reveal(organizationEntrance)}>
+                <Pressable
+                  onPress={openOtherServices}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.organizationPressable,
+                    { opacity: pressed ? 0.78 : 1 },
                   ]}
                 >
-                  <Pressable
-                    onPress={() => router.push("/my-directories")}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.organizationPressable,
-                      { opacity: pressed ? 0.78 : 1 },
-                    ]}
-                  >
-                    <Card
-                      style={[
-                        styles.organizationCard,
-                        {
-                          backgroundColor: d.surface,
-                          borderColor: d.dark ? d.border : "#DDE8E5",
-                        },
-                      ]}
-                    >
-                      <GradientTile kind="teal" size={54}>
-                        <Icon
-                          symbol="storefront"
-                          size="large"
-                          color="#FFFFFF"
-                        />
-                      </GradientTile>
-                      <Text
-                        style={[styles.organizationTitle, { color: d.ink }]}
-                        numberOfLines={2}
-                      >
-                        {t("dirMyListings")}
-                      </Text>
-                      <View
-                        style={[
-                          styles.organizationCount,
-                          { backgroundColor: d.dark ? d.canvasAlt : "#EAF5F2" },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.organizationCountText,
-                            { color: d.teal },
-                          ]}
-                        >
-                          {mineCount}
-                        </Text>
-                      </View>
-                    </Card>
-                  </Pressable>
-                </Animated.View>
-
-                {registrationEnabled && (
-                  <Animated.View
+                  <Card
                     style={[
-                      styles.organizationGridItem,
-                      reveal(organizationEntrances[1]),
+                      styles.organizationCard,
+                      {
+                        backgroundColor: d.surface,
+                        borderColor: d.dark ? d.border : "#DDE8E5",
+                      },
                     ]}
                   >
-                    <Pressable
-                      onPress={() => router.push("/register-organization")}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.organizationPressable,
-                        { opacity: pressed ? 0.78 : 1 },
-                      ]}
-                    >
-                      <Card
-                        style={[
-                          styles.organizationCard,
-                          {
-                            backgroundColor: d.surface,
-                            borderColor: d.dark ? d.border : "#E8E3D7",
-                          },
-                        ]}
-                      >
-                        <GradientTile kind="amber" size={54}>
-                          <Icon symbol="add" size="large" color="#FFFFFF" />
-                        </GradientTile>
-                        <Text
-                          style={[styles.organizationTitle, { color: d.ink }]}
-                          numberOfLines={2}
-                        >
-                          {t("dirRegisterOrg")}
-                        </Text>
-                        <View
-                          style={[
-                            styles.organizationCount,
-                            {
-                              backgroundColor: d.dark ? d.canvasAlt : "#FBF4E8",
-                            },
-                          ]}
-                        >
-                          <Icon
-                            symbol="add"
-                            size="small"
-                            color={d.dark ? "#E6B45E" : "#C58A32"}
-                          />
-                        </View>
-                      </Card>
-                    </Pressable>
-                  </Animated.View>
-                )}
-              </View>
+                    <GradientTile kind="teal" size={54}>
+                      <Icon symbol="storefront" size="large" color="#FFFFFF" />
+                    </GradientTile>
+                    <Text style={[styles.organizationTitle, { color: d.ink }]}>
+                      {t("navOtherServices")}
+                    </Text>
+                    <Text style={[styles.organizationBody, { color: d.text2 }]}>
+                      {t("dirOtherServicesBody")}
+                    </Text>
+                  </Card>
+                </Pressable>
+              </Animated.View>
             </View>
           </>
         )}
       </ScrollView>
 
-      {/* <AppTabBar
-        focusedName={null}
-        routeNames={["home", "requests", "chats", "alerts", "profile"]}
-        onNavigate={(name) => router.replace(`/(tabs)/${name}` as any)}
-      /> */}
     </View>
   );
 }
@@ -788,18 +696,6 @@ const styles = StyleSheet.create({
   organizationSection: {
     marginTop: 6,
   },
-  organizationGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-  },
-  organizationGridItem: {
-    width: "48.2%",
-    marginBottom: 12,
-  },
-  singleOrganizationItem: {
-    width: "100%",
-  },
   organizationPressable: {
     borderRadius: 23,
   },
@@ -823,16 +719,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
     minHeight: 22,
   },
-  organizationCount: {
-    minWidth: 30,
-    height: 25,
-    borderRadius: 13,
-    paddingHorizontal: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  organizationCountText: {
-    ...textStyle("caption", "bold"),
+
+  organizationBody: {
+    ...textStyle("bodySmall", "regular"),
+    textAlign: "center",
+    marginTop: 4,
   },
 
   // Search result presentation remains a compact, readable list.

@@ -19,6 +19,7 @@ import {
 } from "../../src/components/DesignKit";
 import Skeleton from "../../src/components/Skeleton";
 import { useLanguage } from "../../src/context/LanguageContext";
+import { useFeatureFlag } from "../../src/context/FeatureFlagContext";
 import CoachMarks from "../../src/components/CoachMarks";
 import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import Icon from "../../src/components/Icon";
@@ -50,8 +51,7 @@ function formatDay(iso?: string | null): string {
     : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
 
-// Other Services home: the person's organization workspace. In F1 it holds the
-// Blood Bank registration applications; the organization dashboard arrives with F3.
+// Other Services home: the person's organizations, invitations and registration applications.
 function OtherServicesHome() {
   const d = useDesign();
   const { t, tt, isRTL } = useOrgText();
@@ -59,6 +59,8 @@ function OtherServicesHome() {
   const alert = useAlert();
   const insets = useSafeAreaInsets();
   const { role } = useRole();
+  // Admins can pause new registrations; drafts and organizations already here stay usable.
+  const registrationOpen = useFeatureFlag("directory_registration");
   const [apps, setApps] = useState<OrganizationApplication[] | null>(null);
   const [orgs, setOrgs] = useState<WorkspaceOrganization[]>([]);
   const [incoming, setIncoming] = useState<OrganizationRequest[]>([]);
@@ -289,12 +291,16 @@ function OtherServicesHome() {
             <Text style={[styles.note, { color: d.muted, textAlign: align }]}>
               {t("punjabOnlyNote")} {t("saveAnytimeNote")}
             </Text>
-            <LargeButton
-              label={t("startApplication")}
-              onPress={() => start(chosen)}
-              loading={starting === chosen}
-              style={{ marginTop: 16 }}
-            />
+            {registrationOpen ? (
+              <LargeButton
+                label={t("startApplication")}
+                onPress={() => start(chosen)}
+                loading={starting === chosen}
+                style={{ marginTop: 16 }}
+              />
+            ) : (
+              <Text style={[styles.body, { color: d.ink, textAlign: align }]}>{t("registrationPaused")}</Text>
+            )}
           </Card>
         ) : (
           <>
@@ -462,7 +468,8 @@ function OtherServicesHome() {
                 </Pressable>
               );
             })}
-            {openCount < MAX_OPEN &&
+            {registrationOpen &&
+              openCount < MAX_OPEN &&
               (["bloodbank", "ambulance", "hospital"] as const).map((type) => (
                 <LargeButton
                   key={type}

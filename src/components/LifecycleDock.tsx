@@ -11,10 +11,9 @@ import Icon from "./Icon";
 import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
-import { AlertProvider, useAlert } from "../context/AlertContext";
+import { AlertProvider } from "../context/AlertContext";
 import type { TranslationKey } from "../i18n/translations";
-import { apiError } from "../api/client";
-import { newIdempotencyKey, requestsV2Api, type LcHomeSummary, type LcListItem } from "../api/requests";
+import { requestsV2Api, type LcHomeSummary, type LcListItem } from "../api/requests";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
 import { dockContent, isCampaignItem, dockItems, swipeIndex } from "../utils/lifecycleListModel";
 import { offerHomeLoader, publishHome, publishHomeFailed } from "../utils/lifecycleHomeStore";
@@ -22,6 +21,8 @@ import { lang } from "../utils/lifecycleTime";
 import CoachMarks from "./CoachMarks";
 import { dockCoachTarget } from "./coachTargets";
 import { isGuided, onGuided } from "../utils/coachProgress";
+import { useReleaseAll } from "../hooks/useReleaseAll";
+import { useReduceMotion } from "../hooks/useReduceMotion";
 import { useRequestUpdates } from "../hooks/useRequestUpdates";
 
 const REFRESH_MS = 60 * 1000;
@@ -80,13 +81,16 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       }),
     [isRTL],
   );
-  // The sheet closes when its top is dragged down (F)
+  // The sheet closes when its top is dragged down and opens fully when dragged up (F)
+  const [tall, setTall] = useState(false);
+  const still = useReduceMotion();
   const sheetPan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => g.dy > 8 && g.dy > Math.abs(g.dx),
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
         onPanResponderRelease: (_e, g) => {
           if (g.dy > 60) setOpen(false);
+          else if (g.dy < -30) setTall(true);
         },
       }),
     [],
@@ -125,9 +129,12 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       <Pressable
         testID="lc-dock"
         accessibilityRole="button"
-        accessibilityLabel={`${dock.activeCount} ${tr("lc2DockActive")}, ${dock.needsYouCount} ${tr("lc2DockNeedYou")}`}
+        accessibilityLabel={[`${dock.activeCount} ${tr("lc2DockActive")}`, `${dock.needsYouCount} ${tr("lc2DockNeedYou")}`, dock.action, dock.party, dock.countdown?.left].filter(Boolean).join(", ")}
         accessibilityHint={items.length > 1 ? tr("lc2DockSwipeHint") : undefined}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          setTall(false);
+          setOpen(true);
+        }}
         {...pan.panHandlers}
         style={{ backgroundColor: "#0F3B32", marginHorizontal: 12, marginBottom: 8, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexDirection: row, alignItems: "center", gap: 10, maxWidth: 560, alignSelf: "center", width: "100%" }}
       >
@@ -176,11 +183,11 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
         />
       ) : null}
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType={still ? "none" : "slide"} onRequestClose={() => setOpen(false)}>
         {/* Its own alerts, so a confirmation opens above the sheet and not behind it */}
         <AlertProvider>
           <Pressable testID="lc-dock-scrim" style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setOpen(false)} />
-          <View style={{ height: narrow ? "60%" : "85%", backgroundColor: d.canvasAlt, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
+          <View style={{ height: narrow && !tall ? "60%" : "85%", backgroundColor: d.canvasAlt, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
             <View {...sheetPan.panHandlers}>
               <View style={{ alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: d.dot, marginTop: 10 }} />
               <View style={{ flexDirection: row, alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
@@ -228,32 +235,6 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
 /** "Release All" of the held cards, confirmed first. */
 function ReleaseAll({ onDone }: { onDone: () => void }) {
   const { t } = useLanguage();
-  const tr = (k: string) => t(k as TranslationKey);
-  const alert = useAlert();
-  const [releasing, setReleasing] = useState(false);
-  const releaseKey = useRef<string | null>(null);
-  const releaseAll = () => {
-    alert(tr("lc2ReleaseAll"), tr("lc2ReleaseAllBody"), [
-      { text: t("cancel"), style: "cancel" },
-      {
-        text: tr("lc2ReleaseAll"),
-        style: "destructive",
-        onPress: async () => {
-          if (!releaseKey.current) releaseKey.current = newIdempotencyKey();
-          setReleasing(true);
-          try {
-            await requestsV2Api.releaseAll(releaseKey.current);
-            releaseKey.current = null;
-          } catch (err: any) {
-            if (err?.response?.status) releaseKey.current = null;
-            alert(t("errorTitle"), apiError(err).message);
-          } finally {
-            setReleasing(false);
-            onDone();
-          }
-        },
-      },
-    ]);
-  };
-  return <LifecycleButton label={tr("lc2ReleaseAll")} kind="ending" busy={releasing} onPress={releaseAll} testID="lc-release-all" />;
+  const { ask, busy } = useReleaseAll(onDone);
+  return <LifecycleButton label={t("lc2ReleaseAll")} kind="ending" busy={busy} onPress={ask} testID="lc-release-all" />;
 }
