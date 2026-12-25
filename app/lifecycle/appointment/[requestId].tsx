@@ -1,31 +1,34 @@
 // Appointment Request (boards 20, 21; UI/UX I): the date and its timeline (I.2), the
-// Units with their cards, Find Another Donor for an open Unit of a multi-unit
-// request (not within 6h of the cutoff), and changing the date before any Accept
-// (Q-APT-8). There is no campaign-level status. The server decides every state and
-// which actions are allowed; each action is sent once with its own Idempotency-Key.
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
+// Units with their cards, Add or Find Another Donor (not within 6h of the cutoff), and
+// changing the date before any Accept (Q-APT-8). There is no campaign-level status. The
+// server decides every state and which actions are allowed; each action is sent once
+// with its own Idempotency-Key.
+import React, { useCallback, useRef, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import AppText from "../../../src/components/AppText";
-import AppButton from "../../../src/components/AppButton";
-import { BloodTag } from "../../../src/components/DesignKit";
+import LifecycleAppointmentCalendar from "../../../src/components/LifecycleAppointmentCalendar";
+import { AppointmentTimeline } from "../../../src/components/LifecycleAppointmentTimes";
+import LifecycleButton from "../../../src/components/LifecycleButton";
+import LifecycleFindDonor from "../../../src/components/LifecycleFindDonor";
+import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
+import LifecycleMessage from "../../../src/components/LifecycleMessage";
+import LifecycleSheet, { SheetTitle } from "../../../src/components/LifecycleSheet";
+import LifecycleUnitHistory, { attemptsText } from "../../../src/components/LifecycleUnitHistory";
 import { useNow } from "../../../src/hooks/useNow";
-import LifecycleCardRow from "../../../src/components/LifecycleCardRow";
-import LifecycleUnitHistory from "../../../src/components/LifecycleUnitHistory";
-import LifecycleDonorPicker from "../../../src/components/LifecycleDonorPicker";
+import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
-import { useAlert } from "../../../src/context/AlertContext";
 import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
-import { lifecycleRefusal, newIdempotencyKey, requestsV2Api, type LcAppointment, type LcAppointmentUnit } from "../../../src/api/requests";
+import { lifecycleRefusal, newIdempotencyKey, requestsV2Api, type LcAppointment, type LcAppointmentUnit, type LcUnitAttempt } from "../../../src/api/requests";
 import { errorKey } from "../../../src/utils/lifecycleCardModel";
+import { apptUnitOffer } from "../../../src/utils/lifecycleAppointmentModel";
 import { unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
-import { lang, pktLabel, pktStart, shortDay } from "../../../src/utils/lifecycleTime";
-import LifecycleAppointmentCalendar from "../../../src/components/LifecycleAppointmentCalendar";
-import { timeline } from "../../../src/utils/lifecycleAppointmentModel";
+import { presentCard, type LcCardState } from "../../../src/utils/lifecyclePresentation";
+import { lang, pktLabel, shortDay } from "../../../src/utils/lifecycleTime";
 
 export default function AppointmentScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
@@ -33,29 +36,34 @@ export default function AppointmentScreen() {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const l = lang(language);
-  const tr = (k: string) => t(k as TranslationKey);
-  const alert = useAlert();
+  const tr = (k: string, vars: Record<string, string | number> = {}) =>
+    Object.entries(vars).reduce((s, [name, v]) => s.split(`{${name}}`).join(String(v)), t(k as TranslationKey));
   const now = useNow();
   const align = isRTL ? "right" : "left";
   const row = isRTL ? "row-reverse" : "row";
   const [a, setA] = useState<LcAppointment | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [dateOpen, setDateOpen] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const [busy, setBusy] = useState<"date" | "find" | null>(null);
+  const [sheet, setSheetState] = useState<null | "date" | { find: string }>(null);
+  const [error, setError] = useState<string | null>(null);
   const [newDate, setNewDate] = useState<string | null>(null);
-  const [findFor, setFindFor] = useState<LcAppointmentUnit | null>(null);
-  const [historyOf, setHistoryOf] = useState<LcAppointmentUnit | null>(null);
+  const [history, setHistory] = useState<{ title: string; attempts: LcUnitAttempt[] } | null>(null);
   const pending = useRef<{ intent: string; key: string } | null>(null);
+
+  const setSheet = (s: typeof sheet) => {
+    setError(null);
+    setSheetState(s);
+  };
 
   const load = useCallback(async () => {
     try {
       const res = await requestsV2Api.getAppointment(String(requestId));
       setA(res.data.appointment);
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setMissing(false);
+    } catch (err: any) {
+      setMissing(err?.response?.status === 404);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -67,32 +75,31 @@ export default function AppointmentScreen() {
       load();
     }, [load]),
   );
+  useRequestUpdates(load);
 
   const keyFor = (intent: string) => {
     if (!pending.current || pending.current.intent !== intent) pending.current = { intent, key: newIdempotencyKey() };
     return pending.current.key;
   };
   const refused = (err: any) => {
-    if (!err?.response?.status) {
-      alert(t("errorTitle"), apiError(err).message); // offline: keep the key for the retry
-      return;
-    }
+    if (!err?.response?.status) return setError(apiError(err).message); // offline: keep the key for the retry
     pending.current = null;
     const fresh = err?.response?.data?.appointment;
     if (fresh) setA(fresh);
     else load();
     const code = lifecycleRefusal(err).code;
-    alert(t("lc2ErrRequestChanged"), code && code !== "REQUEST_CHANGED" ? tr(errorKey(code)) : undefined);
+    setError([t("lc2ErrRequestChanged"), code && code !== "REQUEST_CHANGED" ? tr(errorKey(code)) : ""].filter((x, i, all) => x && all.indexOf(x) === i).join(" "));
   };
 
   const changeDate = async (date: string) => {
-    if (!a) return;
+    if (!a || busy) return;
     setBusy("date");
+    setError(null);
     try {
       const res = await requestsV2Api.changeAppointmentDate(a.id, date, a.version, keyFor(`date:${date}`));
       pending.current = null;
       setA(res.data.appointment);
-      setDateOpen(false);
+      setSheet(null);
     } catch (err) {
       refused(err);
     } finally {
@@ -101,13 +108,14 @@ export default function AppointmentScreen() {
   };
 
   const sendFind = async (unit: LcAppointmentUnit, donorId: string) => {
-    if (!a) return;
+    if (!a || busy) return;
     setBusy("find");
+    setError(null);
     try {
-      const res = await requestsV2Api.findAppointmentDonor(a.id, unit.id, donorId, keyFor(`find:${unit.id}:${donorId}`));
+      await requestsV2Api.findAppointmentDonor(a.id, unit.id, donorId, keyFor(`find:${unit.id}:${donorId}`));
       pending.current = null;
-      setFindFor(null);
-      router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
+      setSheet(null);
+      load();
     } catch (err) {
       refused(err);
     } finally {
@@ -115,138 +123,133 @@ export default function AppointmentScreen() {
     }
   };
 
+  const openCard = (cardId: string) => {
+    setHistory(null);
+    router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId } });
+  };
+
   if (loading) return <ScreenLoader />;
-  const tl = a ? timeline({ chooseOpensAt: Date.parse(a.chooseOpensAt), cutoff: Date.parse(a.cutoff), dateEnd: Date.parse(a.dateEnd) }, Date.parse(a.createdAt ?? a.chooseOpensAt), now) : null;
+  if (!a)
+    return (
+      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+        <AuthHeader title={t("lc2ApptTitle")} onBack={() => router.back()} />
+        <LifecycleMessage
+          testID="lc-appt-failed"
+          symbol="error"
+          title={t(missing ? "lc2RequestGone" : "lc2ApptFailed")}
+          action={missing ? undefined : { label: t("retryLabel"), onPress: () => { setLoading(true); load(); } }}
+        />
+      </View>
+    );
+
+  const group = `\u200E${a.bloodGroup}\u200E`;
+  const finding = sheet && typeof sheet === "object" ? a.units.find((u) => u.id === sheet.find) : null;
+  const small = (text: string) => <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{text}</AppText>;
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <AuthHeader title={t("lc2ApptTitle")} onBack={() => router.back()} />
-      {!a || !tl ? (
-        <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 40 }}>{failed ? t("lc2ErrRequestChanged") : ""}</AppText>
-      ) : (
-        <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
-        >
-          {/* Summary and the I.2 timeline */}
-          <View testID="lc-appt-summary" style={{ backgroundColor: d.surface, borderRadius: 16, borderWidth: 1, borderColor: d.border, padding: 14, gap: 10 }}>
-            <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-              <BloodTag group={a.bloodGroup} />
-              <View style={{ flex: 1 }}>
-                <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{shortDay(a.date, l)}</AppText>
-                <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
-                  {t("lc2ApptProgress").replace("{k}", String(a.counts.completed)).replace("{n}", String(a.unitsTotal))}
+      <AuthHeader title={[a.location?.city, group].filter(Boolean).join(" · ")} onBack={() => router.back()} />
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
+      >
+        {/* The date and the I.2 timeline */}
+        <View testID="lc-appt-summary" style={{ backgroundColor: d.surface, borderRadius: 18, borderWidth: 1, borderColor: d.border, padding: 14, gap: 12 }}>
+          <View style={{ gap: 2 }}>
+            <AppText variant="caption" weight="bold" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptTitle")}</AppText>
+            <AppText testID="lc-appt-date" variant="h2" weight="bold" style={{ color: d.ink, textAlign: align }}>{shortDay(a.date, l)}</AppText>
+            <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
+              {a.multiUnit ? tr("lc2ApptProgress", { k: a.counts.completed, n: a.unitsTotal }) : t("lc2OneUnit")}
+            </AppText>
+          </View>
+          <AppointmentTimeline a={a} now={now} />
+          {small(`${t("lc2ApptCutoffNeverMoves")} ${t("lc2TimesInPkt")}.`)}
+          {a.allowed.changeDate ? (
+            <>
+              <LifecycleButton testID="lc-appt-change-date" label={t("lc2ApptChangeDate")} onPress={() => { setNewDate(null); setSheet("date"); }} />
+              {small(t("lc2ApptChangeDateHint"))}
+            </>
+          ) : a.allowed.changeDateReason === "APPOINTMENT_ACCEPTED" && now < Date.parse(a.cutoff) ? (
+            small(t("lc2ErrAppointmentAccepted"))
+          ) : null}
+        </View>
+
+        {/* Units (I.3): one card per Unit at a time on a multi-unit request */}
+        {a.units.map((u) => {
+          const last = u.attempts[0];
+          const offer = apptUnitOffer(a, u, now);
+          return (
+            <View key={u.id} testID={`lc-appt-unit-${u.number}`} style={{ borderWidth: 1.5, borderStyle: u.state === "open" && !u.cards.length ? "dashed" : "solid", borderColor: u.state === "open" && !u.cards.length ? "#94A3B8" : d.border, borderRadius: 16, backgroundColor: d.surface, overflow: "hidden" }}>
+              <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: d.segment, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <AppText variant="caption" weight="bold" style={{ color: d.text2, flexShrink: 1 }}>
+                  {a.multiUnit ? `${tr("lc2UnitN", { n: u.number }).toUpperCase()}${u.cards.length ? "" : ` · ${tr(offer === "over" && u.state === "open" ? "lc2UnitNotFilled" : unitStateKey(u.state))}`}` : t("lc2DonorsForUnit")}
                 </AppText>
+                {u.attempts.length ? (
+                  <Pressable
+                    testID={`lc-appt-history-${u.number}`}
+                    accessibilityRole="button"
+                    hitSlop={12}
+                    onPress={() => setHistory({ title: a.multiUnit ? tr("lc2UnitOfN", { n: u.number, total: a.unitsTotal }) : t("lc2ApptTitle"), attempts: u.attempts })}
+                  >
+                    <AppText variant="caption" weight="bold" style={{ color: d.teal, textDecorationLine: "underline" }}>{attemptsText(u.attempts.length, t)}</AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+              <View style={{ padding: 12, gap: 12 }}>
+                {u.cards.map((c, i) => (
+                  <View key={c.id} style={i ? { borderTopWidth: 1, borderTopColor: d.divider, paddingTop: 12 } : undefined}>
+                    <LifecycleLiveCard card={c} bare linked onCard={load} onReload={load} onHidden={load} />
+                  </View>
+                ))}
+                {!u.cards.length && last ? (
+                  <Pressable accessibilityRole="button" onPress={() => openCard(last.cardId)}>
+                    <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
+                      {u.state === "filled" ? "" : `${t("lc2LastAttempt")} `}
+                      <AppText variant="bodySmall" weight="bold" style={{ color: d.ink }}>{`${last.donorName || t("lc2Donor")} · ${tr(presentCard({ stage: last.stage, final: last.final } as LcCardState).nameKey)}`}</AppText>
+                      {last.final?.at ? ` (${pktLabel(last.final.at, l)})` : ""}
+                    </AppText>
+                  </Pressable>
+                ) : null}
+                {offer === "find" || offer === "add" ? (
+                  <LifecycleButton testID={`lc-appt-find-${u.number}`} kind={offer === "find" ? "primary" : "outline"} label={t(offer === "find" ? "lc2FindAnotherDonor" : "lc2AddAnotherDonor")} onPress={() => setSheet({ find: u.id })} />
+                ) : offer === "too_late" ? (
+                  small(t("lc2ApptFindTooLate"))
+                ) : null}
               </View>
             </View>
-            <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptCutoffNeverMoves")}</AppText>
-            <View testID="lc-appt-timeline" style={{ flexDirection: row, height: 10, borderRadius: 5, overflow: "hidden" }}>
-              <View style={{ flex: tl.waiting, backgroundColor: d.indigo, opacity: 0.35 }} />
-              <View style={{ flex: tl.choose, backgroundColor: d.teal }} />
-              <View style={{ flex: tl.date, backgroundColor: d.amber }} />
-            </View>
-            <View style={{ gap: 2 }}>
-              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptChooseOpens").replace("{when}", pktStart(a.chooseOpensAt, l))}</AppText>
-              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptCutoff").replace("{when}", pktStart(a.cutoff, l))}</AppText>
-              <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2ApptDateEnds").replace("{when}", pktLabel(a.dateEnd, l))}</AppText>
-            </View>
-            {a.allowed.changeDate ? (
-              <AppButton testID="lc-appt-change-date" label={t("lc2ApptChangeDate")} variant="outline" height={40} onPress={() => { setNewDate(null); setDateOpen(true); }} />
-            ) : a.allowed.changeDateReason === "APPOINTMENT_ACCEPTED" ? (
-              <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ErrAppointmentAccepted")}</AppText>
-            ) : null}
-          </View>
+          );
+        })}
+        {a.multiUnit ? small(t("lc2ApptUnitsRule")) : null}
+      </ScrollView>
 
-          {/* Units (I.3): one card per Unit on a multi-unit request */}
-          {a.units.map((u) => (
-            <View key={u.id} testID={`lc-appt-unit-${u.number}`} style={{ gap: 6 }}>
-              {a.multiUnit ? (
-                <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between" }}>
-                  <AppText variant="label" weight="semibold" style={{ color: u.state === "filled" ? d.green : u.state === "open" ? d.amber : d.text2 }}>
-                    {`${t("lc2UnitN").replace("{n}", String(u.number))} · ${tr(unitStateKey(u.state))}`}
-                  </AppText>
-                  {u.attempts.length ? (
-                    <Pressable testID={`lc-appt-history-${u.number}`} onPress={() => setHistoryOf(u)} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }}>
-                      <AppText variant="caption" weight="semibold" style={{ color: d.teal }}>{t("lc2UnitHistory").replace("{n}", String(u.attempts.length))}</AppText>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
-              {u.cards.map((c) => (
-                <LifecycleCardRow key={c.id} card={c} onPress={() => router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: c.id } })} />
-              ))}
-              {!u.cards.length && u.state === "open" ? (
-                <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: d.border, borderRadius: 14, padding: 12, gap: 8, backgroundColor: d.surface }}>
-                  <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("lc2UnitNeedsDonor")}</AppText>
-                  {a.allowed.findAnother ? (
-                    <AppButton testID={`lc-appt-find-${u.number}`} label={t("lc2FindAnotherDonor")} height={40} onPress={() => setFindFor(u)} />
-                  ) : a.allowed.findAnotherReason ? (
-                    <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(errorKey(a.allowed.findAnotherReason))}</AppText>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </ScrollView>
-      )}
-
-      {/* Change the date (Q-APT-8) */}
-      <Modal visible={dateOpen} transparent animationType="slide" onRequestClose={() => setDateOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setDateOpen(false)} />
-        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "90%" }}>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
-            <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{t("lc2ApptChangeDate")}</AppText>
-            {dateOpen ? <LifecycleAppointmentCalendar value={newDate ?? a?.date ?? null} onChange={setNewDate} /> : null}
-            <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptChangeDateHint")}</AppText>
-            <AppButton
-              testID="lc-appt-newdate-send"
-              label={newDate && newDate !== a?.date ? t("lc2ApptChangeTo").replace("{date}", shortDay(newDate, l)) : t("lc2ApptPickNewDate")}
-              disabled={!newDate || newDate === a?.date}
-              isLoading={busy === "date"}
-              onPress={() => {
-                if (newDate) changeDate(newDate);
-              }}
-            />
-          </ScrollView>
-        </View>
-      </Modal>
-
-      {/* Unit history */}
-      <LifecycleUnitHistory
-        title={historyOf ? t("lc2UnitN").replace("{n}", String(historyOf.number)) : ""}
-        attempts={historyOf?.attempts ?? null}
-        onClose={() => setHistoryOf(null)}
-        onOpenCard={(cardId) => {
-          setHistoryOf(null);
-          router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId } });
-        }}
-      />
-
-      <FindSheet unit={findFor} requestId={a?.id ?? null} busy={busy === "find"} onClose={() => setFindFor(null)} onSend={sendFind} />
-    </View>
-  );
-}
-
-function FindSheet({ unit, requestId, busy, onClose, onSend }: { unit: LcAppointmentUnit | null; requestId: string | null; busy: boolean; onClose: () => void; onSend: (u: LcAppointmentUnit, donorId: string) => void }) {
-  const d = useDesign();
-  const { t, isRTL } = useLanguage();
-  const [picked, setPicked] = useState<string[]>([]);
-  return (
-    <Modal visible={!!unit} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={onClose} />
-      <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, maxHeight: "80%" }}>
-        <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>
-          {unit ? `${t("lc2FindAnotherDonor")} · ${t("lc2UnitN").replace("{n}", String(unit.number))}` : ""}
-        </AppText>
-        {unit && requestId ? (
+      <LifecycleSheet visible={!!sheet} onClose={() => setSheet(null)} error={error} testID="lc-appt-sheet">
+        {sheet === "date" ? (
           <>
-            <ScrollView style={{ maxHeight: 360 }}>
-              <LifecycleDonorPicker mode="single" count={5} requestId={requestId} onChange={setPicked} />
-            </ScrollView>
-            <AppButton testID="lc-appt-find-send" label={t("lc2Send")} disabled={!picked.length} isLoading={busy} onPress={() => { if (picked[0]) onSend(unit, picked[0]); }} />
+            <SheetTitle>{t("lc2ApptChangeDate")}</SheetTitle>
+            <LifecycleAppointmentCalendar value={newDate ?? a.date} onChange={setNewDate} />
+            {small(t("lc2ApptChangeDateHint"))}
+            <LifecycleButton
+              testID="lc-appt-newdate-send"
+              kind="primary"
+              label={newDate && newDate !== a.date ? tr("lc2ApptChangeTo", { date: shortDay(newDate, l) }) : t("lc2ApptPickNewDate")}
+              disabled={!newDate || newDate === a.date}
+              busy={busy === "date"}
+              onPress={() => { if (newDate) changeDate(newDate); }}
+            />
           </>
         ) : null}
-      </View>
-    </Modal>
+        {finding ? (
+          <LifecycleFindDonor
+            title={a.multiUnit ? tr("lc2UnitNeedsTitle", { n: finding.number }) : t("lc2FindAnotherDonor")}
+            requestId={a.id}
+            unitsTotal={a.unitsTotal}
+            busy={busy === "find"}
+            onSend={(donorId) => sendFind(finding, donorId)}
+          />
+        ) : null}
+      </LifecycleSheet>
+
+      <LifecycleUnitHistory title={history?.title ?? ""} attempts={history?.attempts ?? null} onClose={() => setHistory(null)} onOpenCard={openCard} />
+    </View>
   );
 }

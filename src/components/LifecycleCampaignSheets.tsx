@@ -2,15 +2,16 @@
 // deadline, the 12-hour decision, Adjust Units, End Campaign and Find Another Donor.
 // They only collect the seeker's choice. The screen sends it, and the server decides.
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import AppText from "./AppText";
 import Icon from "./Icon";
 import LifecycleButton from "./LifecycleButton";
-import LifecycleDonorPicker from "./LifecycleDonorPicker";
+import LifecycleFindDonor from "./LifecycleFindDonor";
+import LifecycleSheet, { SheetTitle as Title } from "./LifecycleSheet";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
-import type { LcCampaign, LcCampaignUnit, LcSuggestedDonor } from "../api/requests";
+import type { LcCampaign, LcCampaignUnit } from "../api/requests";
 import { errorKey, formatLeft } from "../utils/lifecycleCardModel";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
 import { adjustBounds, campaignLook, extendPreview, lengthenedUnits, MIN_UNITS, removeEffect } from "../utils/lifecycleCampaignModel";
@@ -40,35 +41,28 @@ function useText() {
 }
 
 export default function LifecycleCampaignSheets(p: Props) {
-  const { d, align } = useText();
+  const { tr } = useText();
   const { sheet, c, onSheet, error } = p;
   const close = () => onSheet(null);
   const unit = sheet && typeof sheet === "object" ? c.units.find((u) => u.id === sheet.find) : null;
   return (
-    <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={close}>
-      <Pressable testID="lc-campaign-scrim" style={{ flex: 1, minHeight: 60, backgroundColor: d.scrim }} onPress={close} />
-      <View style={{ backgroundColor: d.canvasAlt, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "88%" }}>
-        <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: d.dot, marginTop: 10 }} />
-        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 30, gap: 12 }}>
-          {error ? (
-            <View testID="lc-campaign-error" accessibilityRole="alert" style={{ backgroundColor: "#2B1B1E", borderRadius: 14, padding: 12 }}>
-              <AppText variant="bodySmall" style={{ color: "#FFFFFF", textAlign: align }}>{error}</AppText>
-            </View>
-          ) : null}
-          {sheet === "extend" ? <Extend {...p} /> : null}
-          {sheet === "decide" ? <Decide {...p} /> : null}
-          {sheet === "adjust" ? <Adjust {...p} /> : null}
-          {sheet === "end" ? <End {...p} /> : null}
-          {unit ? <Find {...p} unit={unit} /> : null}
-        </ScrollView>
-      </View>
-    </Modal>
+    <LifecycleSheet visible={!!sheet} onClose={close} error={error} testID="lc-campaign">
+      {sheet === "extend" ? <Extend {...p} /> : null}
+      {sheet === "decide" ? <Decide {...p} /> : null}
+      {sheet === "adjust" ? <Adjust {...p} /> : null}
+      {sheet === "end" ? <End {...p} /> : null}
+      {unit ? (
+        <LifecycleFindDonor
+          title={tr("lc2UnitNeedsTitle", { n: unit.number })}
+          requestId={c.id}
+          unitsTotal={c.unitsTotal}
+          offerLeftMs={unit.offerUntil ? Date.parse(unit.offerUntil) - p.now : 0}
+          busy={p.busy === "find"}
+          onSend={(donorId) => p.onFind(unit, donorId)}
+        />
+      ) : null}
+    </LifecycleSheet>
   );
-}
-
-function Title({ children }: { children: string }) {
-  const { d, align } = useText();
-  return <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{children}</AppText>;
 }
 
 function Box({ tone = "plain", children }: { tone?: "plain" | "warn"; children: React.ReactNode }) {
@@ -278,30 +272,6 @@ function End({ c, busy, onAct, onSheet }: Props) {
       <Line muted>{tr("lc2EndCantUndo")}</Line>
       <LifecycleButton testID="lc-end-send" kind="ending" label={tr("lc2EndCampaign")} busy={busy === "end_campaign"} onPress={() => onAct("end_campaign")} />
       <LifecycleButton label={tr("lc2BackLabel")} onPress={() => onSheet(c.status === "awaiting_decision" ? "decide" : null)} />
-    </>
-  );
-}
-
-// H.4 Find Another Donor for an open Unit: one suggested donor
-function Find({ c, unit, now, busy, onFind }: Props & { unit: LcCampaignUnit }) {
-  const { tr, l } = useText();
-  const [picked, setPicked] = useState<LcSuggestedDonor | null>(null);
-  const left = unit.offerUntil ? Date.parse(unit.offerUntil) - now : 0;
-  return (
-    <>
-      <Title>{tr("lc2UnitNeedsTitle", { n: unit.number })}</Title>
-      <Line muted>{`${tr("lc2PickOne")}${left > 0 ? ` ${tr("lc2OfferOpenFor", { left: formatLeft(left, l) })}` : ""}`}</Line>
-      <LifecycleDonorPicker mode="single" count={5} requestId={c.id} onChange={(_ids, donors) => setPicked(donors[0] ?? null)} />
-      <LifecycleButton
-        testID="lc-find-send"
-        kind="primary"
-        label={picked ? tr("lc2SendTo", { name: picked.fullName }) : tr("lc2Send")}
-        disabled={!picked}
-        busy={busy === "find"}
-        onPress={() => { if (picked) onFind(unit, picked._id); }}
-      />
-      <Line muted>{tr("lc2SameUnitHint", { n: c.unitsTotal })}</Line>
-      <Line muted>{tr("lc2NotSuggested")}</Line>
     </>
   );
 }

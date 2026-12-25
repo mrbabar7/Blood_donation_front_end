@@ -25,8 +25,9 @@ import { campaignDateChoices, MAX_UNITS, MIN_UNITS } from "../../src/utils/lifec
 import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
 import LifecycleMonth from "../../src/components/LifecycleMonth";
 import LifecycleAppointmentCalendar from "../../src/components/LifecycleAppointmentCalendar";
-import { firstOpenDay, keyTimes } from "../../src/utils/lifecycleAppointmentModel";
-import { lang, pktKey, pktLabel, pktStart, shortDay } from "../../src/utils/lifecycleTime";
+import { AppointmentKeyTimes } from "../../src/components/LifecycleAppointmentTimes";
+import { firstOpenDay } from "../../src/utils/lifecycleAppointmentModel";
+import { lang, pktKey, shortDay } from "../../src/utils/lifecycleTime";
 
 type Chosen = { id: string; name: string };
 const STEPS = ["lc2StepMethod", "lc2StepDetails", "lc2StepDonors", "lc2StepReview"];
@@ -402,36 +403,34 @@ export default function NewLifecycleRequest() {
                 ) : null}
 
                 {method === "appointment" ? (
-                  <Part>
-                    <Sub title={t("lc2ApptDate")}>
-                      <LifecycleAppointmentCalendar value={apptDate} onChange={setApptDate} onUseSimple={() => setMethod("simple")} />
-                      {apptDate ? (
-                        <AppText testID="lc-appt-chosen" variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{shortDay(apptDate, l)}</AppText>
-                      ) : null}
-                      <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptNoSlot")}</AppText>
-                    </Sub>
-                    <Sub title={t("lc2Units")}>
-                      <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
+                  <>
+                    <Part>
+                      <Sub title={t("lc2ApptWhen")}>
+                        <LifecycleAppointmentCalendar value={apptDate} onChange={setApptDate} onUseSimple={() => setMethod("simple")} />
+                        {hint("lc2ApptNoSlot")}
+                      </Sub>
+                    </Part>
+                    <Part>
+                      <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          {hint("lc2Units")}
+                          <AppText testID="lc-appt-units" variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>
+                            {apptUnits === 1 ? t("lc2OneUnit") : t("lc2UnitsCount").replace("{n}", String(apptUnits))}
+                          </AppText>
+                        </View>
                         <Stepper testID="lc-appt-units-minus" icon="-" disabled={apptUnits <= 1} onPress={() => setApptUnits((n) => Math.max(1, n - 1))} />
-                        <AppText testID="lc-appt-units" variant="h3" weight="semibold" style={{ color: d.ink, minWidth: 32, textAlign: "center" }}>{String(apptUnits)}</AppText>
                         {/* One or more Units: the approved specification sets no maximum */}
                         <Stepper testID="lc-appt-units-plus" icon="+" disabled={false} onPress={() => setApptUnits((n) => n + 1)} />
                       </View>
-                      <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2ApptUnitsHint")}</AppText>
-                    </Sub>
+                      {hint("lc2ApptUnitsHint")}
+                    </Part>
                     {apptDate ? (
-                      <View testID="lc-appt-key-times" style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 }}>
-                        <AppText variant="label" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptKeyTimes")}</AppText>
-                        <AppText variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptFromSending")}</AppText>
-                        {keyTimes(apptDate).map((k) => (
-                          <AppText key={k.key} variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>
-                            {tr(k.key).replace("{when}", (k.start ? pktStart : pktLabel)(new Date(k.at).toISOString(), l))}
-                          </AppText>
-                        ))}
-                        <AppText variant="caption" style={{ color: d.infoText, textAlign: align }}>{t("lc2ApptChangeDateHint")}</AppText>
-                      </View>
+                      <Part>
+                        <AppointmentKeyTimes date={apptDate} />
+                        {hint("lc2ApptChangeDateHint")}
+                      </Part>
                     ) : null}
-                  </Part>
+                  </>
                 ) : null}
 
                 <Part>

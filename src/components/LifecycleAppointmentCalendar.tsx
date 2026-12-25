@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import { View } from "react-native";
 import AppText from "./AppText";
-import AppButton from "./AppButton";
+import LifecycleButton from "./LifecycleButton";
 import LifecycleMonth from "./LifecycleMonth";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -30,6 +30,7 @@ export default function LifecycleAppointmentCalendar({
       <LifecycleMonth
         testID="lc-appt-calendar"
         dayTestID="lc-appt-day"
+        caption={t("lc2TimesInPkt")}
         start={value || today}
         minMonth={today.slice(0, 7)}
         maxMonth={lastAppointmentMonth(Date.now())}
@@ -57,7 +58,7 @@ export default function LifecycleAppointmentCalendar({
           <AppText variant="bodySmall" style={{ color: d.warnText, textAlign: isRTL ? "right" : "left" }}>
             {t("lc2ApptTooSoon").replace("{date}", shortDay(tooSoon, lang(language)))}
           </AppText>
-          {onUseSimple ? <AppButton testID="lc-appt-use-simple" label={t("lc2ApptUseSimple")} variant="outline" height={44} onPress={onUseSimple} /> : null}
+          {onUseSimple ? <LifecycleButton testID="lc-appt-use-simple" label={t("lc2ApptUseSimple")} onPress={onUseSimple} /> : null}
         </View>
       ) : null}
     </View>

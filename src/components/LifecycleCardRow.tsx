@@ -10,7 +10,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useNow } from "../hooks/useNow";
 import type { TranslationKey } from "../i18n/translations";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
-import { actionLabelKey, compactTitle, countdown, methodTag, nextLineKey, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
+import { actionLabelKey, compactTitle, countdown, leftText, methodTag, nextLineText, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
 import { lang } from "../utils/lifecycleTime";
 
 export default function LifecycleCardRow({ card, needsYou, onPress }: { card: LcCardView; needsYou?: boolean; onPress: () => void }) {
@@ -21,7 +21,7 @@ export default function LifecycleCardRow({ card, needsYou, onPress }: { card: Lc
   const now = useNow();
   const look = presentCard(card as LcCardState);
   const cd = countdown(card, now, l);
-  const next = nextLineKey(card);
+  const next = nextLineText(card, tr, l);
   const primary = needsYou ? primaryAction(card) : null;
   const name = (card.role === "seeker" ? card.donor.name : card.seeker.name) || tr(card.role === "seeker" ? "lc2Donor" : "lc2Seeker");
   const status = `${look.held ? `${tr("lc2TileOnHold")} · ` : ""}${tr(look.nameKey)}`;
@@ -54,13 +54,13 @@ export default function LifecycleCardRow({ card, needsYou, onPress }: { card: Lc
           <AppText variant="caption" weight="semibold" style={{ color: d.text2 }}>{methodTag(card, tr, l)}</AppText>
         </View>
         <AppText variant="caption" weight="bold" style={{ color: cd?.urgent ? d.red : d.text2, flexGrow: 1, textAlign: isRTL ? "left" : "right" }}>
-          {cd ? tr("lc2CdLeft").replace("{time}", cd.left) : card.paused ? tr("lc2TimerPaused") : ""}
+          {cd ? `${cd.opens ? `${tr(cd.whatKey)} ` : ""}${leftText(cd, tr)}` : card.paused ? tr("lc2TimerPaused") : ""}
         </AppText>
       </View>
       <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{compactTitle(card, name, tr)}</AppText>
-          {next ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={2}>{tr(next)}</AppText> : null}
+          {next ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={2}>{next}</AppText> : null}
         </View>
         {primary ? (
           <View style={{ backgroundColor: d.teal, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, maxWidth: "45%" }}>
