@@ -72,7 +72,7 @@ type Entry = {
   openMinutes?: number | null;
   closeMinutes?: number | null;
   location?: { latitude?: number | null; longitude?: number | null };
-  // Normalized address; legacy listings only have the single `address` string above.
+  // The parts of `address`, when the listing has them.
   addressDetails?: { province?: string; city?: string; fullAddress?: string };
   distanceKm?: number | null;
 };

@@ -23,11 +23,14 @@ import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
 import { clearStartMethod } from "../../src/utils/lifecycleStartMethod";
 import { campaignDateChoices, MAX_UNITS, MIN_UNITS } from "../../src/utils/lifecycleCampaignModel";
 import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
+import LifecycleSendLimit from "../../src/components/LifecycleSendLimit";
 import LifecycleMonth from "../../src/components/LifecycleMonth";
 import LifecycleAppointmentCalendar from "../../src/components/LifecycleAppointmentCalendar";
 import { AppointmentKeyTimes } from "../../src/components/LifecycleAppointmentTimes";
 import { firstOpenDay } from "../../src/utils/lifecycleAppointmentModel";
 import { lang, pktKey, shortDay } from "../../src/utils/lifecycleTime";
+import { useSendLimit } from "../../src/hooks/useSendLimit";
+import { limitRefusal } from "../../src/utils/sendLimitModel";
 
 type Chosen = { id: string; name: string };
 const STEPS = ["lc2StepMethod", "lc2StepDetails", "lc2StepDonors", "lc2StepReview"];
@@ -96,6 +99,11 @@ export default function NewLifecycleRequest() {
     }, []),
   );
 
+  const single = !addTo && (method === "simple" || (method === "appointment" && apptUnits === 1));
+  // How many donors this Send contacts: each one counts toward the hourly limit
+  const contacts = addTo ? 1 : single ? chosen.length : Math.min(method === "streak" ? units : apptUnits, 1 + others.length);
+  const { limit, setLimit } = useSendLimit(contacts);
+
   const validityLabel = (c: (typeof VALIDITY_CHOICES)[number]) =>
     c.unlimited ? t("lc2ValidityUnlimited") : c.hours === 24 ? t("lc2Validity24h") : t("lc2ValidityDays").replace("{n}", String((c.hours ?? 0) / 24));
 
@@ -105,7 +113,12 @@ export default function NewLifecycleRequest() {
       return;
     }
     key.current = null;
-    setRefusal(tr(errorKey(lifecycleRefusal(err).code)));
+    const limited = limitRefusal(err);
+    // The limit card above the button shows the numbers and the time to try again
+    if (limited) return setLimit(limited.sendLimit);
+    const code = lifecycleRefusal(err).code;
+    if (code === "RATE_LIMITED") return alert(t("errorTitle"), t("lc2ErrRateLimited"));
+    setRefusal(tr(errorKey(code)));
   };
 
   /** Asks the other chosen donors for the same unit. Returns how many could not be asked. */
@@ -246,7 +259,6 @@ export default function NewLifecycleRequest() {
     setRefusal(null);
     setAdding(true);
   };
-  const single = !addTo && (method === "simple" || (method === "appointment" && apptUnits === 1));
   const address = addresses.find((a) => a._id === addressId);
   const need = method === "streak" ? units - 1 : apptUnits - 1;
   const place = (i: number) => (e: LayoutChangeEvent) => {
@@ -509,7 +521,8 @@ export default function NewLifecycleRequest() {
           </View>
         ) : null}
 
-        <LifecycleButton testID="lc-send" kind="primary" label={t(sending ? "lc2Sending" : "lc2Send")} busy={sending} onPress={submit} />
+        <LifecycleSendLimit limit={limit} needed={contacts} />
+        <LifecycleButton testID="lc-send" kind="primary" label={t(sending ? "lc2Sending" : "lc2Send")} busy={sending} disabled={!!limit && contacts > limit.remaining} onPress={submit} />
       </ScrollView>
     </View>
   );

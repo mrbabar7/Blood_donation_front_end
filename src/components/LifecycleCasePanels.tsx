@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { Image, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import AppText from "./AppText";
+import { chooseDocument } from "../organizations/pickFile";
 import AppButton from "./AppButton";
 import Icon from "./Icon";
 import LifecycleButton from "./LifecycleButton";
@@ -19,7 +20,7 @@ import { appealDaysLeft, methodTag, outcomeMeaningKey, statementLabelKey, type L
 export type PickedFile = { uri: string; name: string; type: string };
 
 /** Lets the user pick one photo for evidence. Null when cancelled or not allowed. */
-export async function pickEvidencePhoto(): Promise<PickedFile | null> {
+async function pickEvidencePhoto(): Promise<PickedFile | null> {
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== "granted") return null;
   const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
@@ -42,35 +43,54 @@ function Sheet({ visible, onClose, children, testID }: { visible: boolean; onClo
   );
 }
 
-function PhotoPicker({ file, onChange }: { file: PickedFile | null; onChange: (f: PickedFile | null) => void }) {
+/** One photo, or one document (PDF) such as a hospital or blood bank record. */
+function EvidencePicker({ file, onChange }: { file: PickedFile | null; onChange: (f: PickedFile | null) => void }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
+  const [problem, setProblem] = useState<string | null>(null);
   const align = isRTL ? "right" : "left";
   const row = isRTL ? "row-reverse" : "row";
+  const photo = async () => {
+    setProblem(null);
+    const f = await pickEvidencePhoto();
+    if (f) onChange(f);
+  };
+  const document = async () => {
+    setProblem(null);
+    const r = await chooseDocument("evidence");
+    if (!r) return;
+    if ("problem" in r) setProblem(t(r.problem === "orgFileTooLarge" ? "lc2EvidenceTooLarge" : "lc2EvidenceWrongType"));
+    else onChange({ uri: r.file.uri, name: r.file.name, type: r.file.mimeType });
+  };
   return (
-    <View style={{ gap: 6 }}>
-      <Pressable
-        testID="lc-evidence-pick"
-        accessibilityRole="button"
-        onPress={async () => onChange((await pickEvidencePhoto()) || file)}
-        style={{ flexDirection: row, alignItems: "center", gap: 10, borderWidth: 1, borderStyle: "dashed", borderColor: d.border, borderRadius: 12, padding: 12 }}
-      >
-        {file ? <Image source={{ uri: file.uri }} style={{ width: 40, height: 40, borderRadius: 6 }} /> : <Icon name="image-outline" size={20} tone="secondary" />}
-        <View style={{ flex: 1 }}>
-          <AppText variant="bodySmall" weight="semibold" style={{ color: d.ink, textAlign: align }}>{file ? t("lc2StmtEvidenceChosen") : t("lc2StmtEvidence")}</AppText>
-          <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2StmtEvidenceHint")}</AppText>
-        </View>
-        {file ? (
-          <Pressable onPress={() => onChange(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("cancel")}>
+    <View style={{ gap: 8, borderWidth: 1, borderStyle: "dashed", borderColor: d.border, borderRadius: 12, padding: 12 }}>
+      {file ? (
+        <View testID="lc-evidence-file" style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
+          {file.type.startsWith("image/") ? <Image source={{ uri: file.uri }} style={{ width: 40, height: 40, borderRadius: 6 }} /> : <Icon name="document-text-outline" size={24} tone="secondary" />}
+          <View style={{ flex: 1 }}>
+            <AppText variant="bodySmall" weight="semibold" style={{ color: d.ink, textAlign: align }}>{t("lc2StmtEvidenceChosen")}</AppText>
+            <AppText variant="caption" numberOfLines={1} style={{ color: d.muted, textAlign: align }}>{file.name}</AppText>
+          </View>
+          <Pressable testID="lc-evidence-remove" onPress={() => onChange(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("lc2RemoveDonor")}>
             <Icon name="close" size={18} tone="secondary" />
           </Pressable>
-        ) : null}
-      </Pressable>
+        </View>
+      ) : (
+        <>
+          <AppText variant="bodySmall" weight="semibold" style={{ color: d.ink, textAlign: align }}>{t("lc2StmtEvidence")}</AppText>
+          <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2StmtEvidenceHint")}</AppText>
+          <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
+            <LifecycleButton testID="lc-evidence-photo" label={t("lc2EvidencePhoto")} onPress={photo} style={{ flexGrow: 1 }} />
+            <LifecycleButton testID="lc-evidence-document" label={t("lc2EvidenceDocument")} onPress={document} style={{ flexGrow: 1 }} />
+          </View>
+        </>
+      )}
+      {problem ? <AppText variant="caption" accessibilityRole="alert" style={{ color: d.red, textAlign: align }}>{problem}</AppText> : null}
     </View>
   );
 }
 
-/** Board 27: one statement per party, optional details and photo, can't be edited. */
+/** Board 27: one statement per party, optional details and one file, can't be edited. */
 export function StatementSheet({
   card, action, visible, busy, onClose, onSend,
 }: {
@@ -121,7 +141,7 @@ export function StatementSheet({
         placeholderTextColor={d.muted}
         style={{ minHeight: 90, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 12, color: d.ink, textAlign: align, textAlignVertical: "top" }}
       />
-      <PhotoPicker file={file} onChange={setFile} />
+      <EvidencePicker file={file} onChange={setFile} />
       <View style={{ flexDirection: row, gap: 8 }}>
         <Icon name="lock-closed-outline" size={14} tone="secondary" />
         <AppText variant="caption" style={{ color: d.muted, flex: 1, textAlign: align }}>{t("lc2StmtPrivacy")}</AppText>
@@ -162,9 +182,9 @@ export function DeclineSheet({ name, blocks, busy, onClose, onSend }: { name: st
 
 /** Board 28: the appeal form. One appeal per party per case, decided by a different Admin. */
 export function AppealSheet({
-  visible, busy, title, onClose, onSend, withPhoto = true,
+  visible, busy, title, onClose, onSend, withFile = true,
 }: {
-  visible: boolean; busy: boolean; title: string; onClose: () => void; onSend: (reason: string, file: PickedFile | null) => void; withPhoto?: boolean;
+  visible: boolean; busy: boolean; title: string; onClose: () => void; onSend: (reason: string, file: PickedFile | null) => void; withFile?: boolean;
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -185,8 +205,8 @@ export function AppealSheet({
         placeholderTextColor={d.muted}
         style={{ minHeight: 110, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 12, color: d.ink, textAlign: align, textAlignVertical: "top" }}
       />
-      {withPhoto ? <PhotoPicker file={file} onChange={setFile} /> : null}
-      {withPhoto ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2EvidencePrivacyShort")}</AppText> : null}
+      {withFile ? <EvidencePicker file={file} onChange={setFile} /> : null}
+      {withFile ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2EvidencePrivacyShort")}</AppText> : null}
       <AppText variant="caption" weight="semibold" style={{ color: d.red, textAlign: align }}>{t("lc2AppealWarning")}</AppText>
       <AppButton testID="lc-appeal-send" label={t("lc2AppealSend")} isLoading={busy} disabled={!reason.trim()} onPress={() => onSend(reason.trim(), file)} />
     </Sheet>

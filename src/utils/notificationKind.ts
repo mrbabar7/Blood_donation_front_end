@@ -6,7 +6,7 @@ type Row = { message: string; link?: string; data?: { link?: string; engine?: st
 
 const GOOD = new Set([
   "accepted", "kept", "seeker_selected", "arrangement_confirmed", "donation_started", "completed", "active_again",
-  "admin_outcome_completed", "campaign_fulfilled", "restriction_lifted",
+  "admin_outcome_completed", "campaign_fulfilled", "restriction_lifted", "send_limit_open",
 ]);
 // The reader has something to answer or decide, or a deadline is near
 const ATTENTION = new Set([

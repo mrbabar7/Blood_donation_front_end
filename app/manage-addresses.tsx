@@ -399,7 +399,10 @@ export default function ManageAddresses() {
       city: a.city,
       addressLine: a.addressLine,
     });
-    setPin(null);
+    const at = a.coords;
+    const saved = at && at.latitude != null && at.longitude != null ? { latitude: at.latitude, longitude: at.longitude } : null;
+    setPin(saved);
+    if (saved) setRegion({ ...saved, latitudeDelta: 0.02, longitudeDelta: 0.02 });
     setSubmitted(false);
     setMode("form");
   };
@@ -543,6 +546,23 @@ export default function ManageAddresses() {
     }
   };
 
+  // The place on the map, for the distance shown on request cards: the pin, or the place
+  // the phone finds for the typed address. A pin saved with another text no longer counts.
+  // It never asks for a permission and never blocks saving.
+  const placeFor = async () => {
+    const old = editingId ? addressesRef.current.find((x) => x._id === editingId) : null;
+    const typed = `${form.addressLine}, ${form.city}, ${form.province}`;
+    const stale = !!old?.coords && pin?.latitude === old.coords.latitude && typed !== `${old.addressLine}, ${old.city}, ${old.province}`;
+    if (pin && !stale) return pin;
+    const lookup = async () => {
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== "granted") return null;
+      const [found] = await Location.geocodeAsync(`${typed}, Pakistan`);
+      return found ? { latitude: found.latitude, longitude: found.longitude } : null;
+    };
+    return Promise.race([lookup().catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 4000))]);
+  };
+
   const submitForm = async () => {
     setSubmitted(true);
     const { fullName, phone, province, city, addressLine } = form;
@@ -557,8 +577,9 @@ export default function ManageAddresses() {
     }
     setSaving(true);
     try {
+      const payload = { ...form, coords: await placeFor() };
       if (editingId) {
-        const res = await addressApi.update(editingId, form);
+        const res = await addressApi.update(editingId, payload);
         const saved = res.data.data;
         if (saved) {
           setAddresses((prev) =>
@@ -571,7 +592,7 @@ export default function ManageAddresses() {
           await loadAddresses();
         }
       } else {
-        const res = await addressApi.add(form);
+        const res = await addressApi.add(payload);
         const created = res.data.data;
         if (created) {
           // A new address is always primary: demote the loaded rows, put it on top.

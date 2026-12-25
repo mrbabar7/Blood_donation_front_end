@@ -212,7 +212,6 @@ export function enqueueNotificationTap(
 
 export const takeNextNotificationTap = (): AnyNotificationTap | undefined =>
   pending.shift();
-export const hasPendingNotificationTaps = () => pending.length > 0;
 export const clearPendingNotificationTaps = () => {
   pending = [];
 };

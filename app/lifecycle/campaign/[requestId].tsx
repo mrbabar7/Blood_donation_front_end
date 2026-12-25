@@ -121,7 +121,9 @@ export default function CampaignScreen() {
       if (live) setC(live);
       else load();
       const code = lifecycleRefusal(err).code;
-      text = [t("lc2ErrRequestChanged"), code && code !== "REQUEST_CHANGED" ? tr(errorKey(code)) : ""].filter((x, i, a) => x && a.indexOf(x) === i).join(" ");
+      // The donor limits are rules about this user, not a change of the request
+      if (code === "SEND_LIMIT_REACHED" || code === "RATE_LIMITED") text = tr(errorKey(code));
+      else text = [t("lc2ErrRequestChanged"), code && code !== "REQUEST_CHANGED" ? tr(errorKey(code)) : ""].filter((x, i, a) => x && a.indexOf(x) === i).join(" ");
     }
     if (inSheet) setError(text);
     else alert(t("errorTitle"), text);

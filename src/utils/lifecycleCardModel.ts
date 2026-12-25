@@ -58,6 +58,8 @@ export type LcCardView = {
   seeker: { id: string; name: string; phone: string };
   location: { province: string; city: string; addressLine: string };
   donor: { id: string; name?: string; bloodType?: string; area?: string; phone?: string };
+  /** Between the donor and the request, on a live card; a band when the donor hides the exact distance. */
+  distance?: { km: number | null; band: string | null } | null;
   /** Declined: from when the seeker can ask this donor again (K.3). */
   requestAgainAt?: string | null;
   /** Completed: from when the donor can receive requests again (K.3). */
@@ -393,6 +395,9 @@ export function errorKey(code: string | undefined | null): string {
     "APPOINTMENT_TOO_SOON",
     "APPOINTMENT_ACCEPTED",
     "UNIT_REQUIRED",
+    // The hourly donor limit (LifecycleSendLimit shows its numbers) and too many refused calls
+    "SEND_LIMIT_REACHED",
+    "RATE_LIMITED",
   ];
   if (code && known.includes(code)) return `lc2Err${camel(code.toLowerCase())}`;
   return "lc2ErrRequestChanged";

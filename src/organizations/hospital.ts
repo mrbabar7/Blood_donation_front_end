@@ -18,7 +18,6 @@ export const AVAILABILITY: Availability[] = ["available", "limited", "unavailabl
 export const WINDOWS: PreferredWindow[] = ["morning", "afternoon", "evening", "any"];
 export const DECLINE_REASONS = ["fully_booked", "not_available", "needs_referral", "outside_scope", "not_reachable", "duplicate", "other"] as const;
 export const CANCEL_REASONS = ["not_needed", "went_elsewhere", "took_too_long", "other"] as const;
-export const OPEN_CARE: CareStatus[] = ["pending", "accepted"];
 /** Services that ask for a bed, and which bed. */
 export const SERVICE_BED: Partial<Record<string, BedKind>> = { admission: "general", icu_bed: "icu", ccu_bed: "ccu", nicu_bed: "nicu", isolation_bed: "isolation", ventilator: "ventilator" };
 

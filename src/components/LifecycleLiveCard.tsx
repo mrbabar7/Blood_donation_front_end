@@ -126,7 +126,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
     if (await send("cant_help_now", reason ? { reason } : {})) setDeclining(false);
   };
 
-  // Needs Attention statement (board 27): the statement, then the optional photo.
+  // Needs Attention statement (board 27): the statement, then the optional photo or document.
   const [statementFor, setStatementFor] = useState<string | null>(null);
   const uploadEvidence = async (file: PickedFile) => {
     try {
@@ -156,9 +156,9 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
       if (appealing === "outcome") await requestsV2Api.appeal(card.id, reason, appealKey.current);
       else if (card.case?.restriction) await requestsV2Api.appealRestriction(card.case.restriction.id, reason, appealKey.current);
       appealKey.current = null;
-      if (file && appealing === "outcome") await uploadEvidence(file);
+      const uploaded = !file || appealing !== "outcome" || (await uploadEvidence(file));
       setAppealing(null);
-      alert(t("lc2AppealSent"), t("lc2AppealSentBody"));
+      alert(t("lc2AppealSent"), t(uploaded ? "lc2AppealSentBody" : "lc2AppealFileFailed"));
       onReload();
     } catch (err: any) {
       if (err?.response?.status) appealKey.current = null;
@@ -318,7 +318,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
         visible
         busy={appealBusy}
         title={appealing === "restriction" ? t("lc2RestrictionAppeal") : t("lc2AppealTitle")}
-        withPhoto={appealing === "outcome"}
+        withFile={appealing === "outcome"}
         onClose={() => setAppealing(null)}
         onSend={sendAppeal}
       />

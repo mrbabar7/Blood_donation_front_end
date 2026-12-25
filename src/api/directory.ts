@@ -52,15 +52,3 @@ export const directoryApi = {
   counts: () =>
     apiClient.get<{ success: boolean; data: Record<OrgType, number> }>("/forms/directory-counts"),
 };
-
-export const orgTypeLabels: Record<OrgType, string> = {
-  bloodbanks: "Blood Banks",
-  hospitals: "Hospitals",
-  ambulances: "Ambulances",
-};
-
-export const orgTypeIcons: Record<OrgType, string> = {
-  bloodbanks: "🩸",
-  hospitals: "🏥",
-  ambulances: "🚑",
-};

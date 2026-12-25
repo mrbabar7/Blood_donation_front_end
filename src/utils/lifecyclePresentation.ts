@@ -89,7 +89,3 @@ export function presentCard(card: LcCardState): LcPresentation {
     held,
   };
 }
-
-export const ALL_STAGE_KEYS = fixture.stages.map((s) => s.key);
-export const ALL_FINAL_KEYS = fixture.finals.map((f) => f.key);
-export const ALL_HOLD_KEYS = fixture.holdReasons.map((h) => h.key);

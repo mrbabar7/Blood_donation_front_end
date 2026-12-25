@@ -77,6 +77,8 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const name = other.name || tr(seekerSees ? "lc2Donor" : "lc2Seeker");
   // A finished card says when it ended instead of where (UI/UX History)
   const area = card.final?.at ? pktDateTime(card.final.at, l) : seekerSees ? card.donor.area || "" : [card.location.city, card.location.province].filter(Boolean).join(", ");
+  const far = card.distance?.km ?? card.distance?.band?.replace(/ km$/, "");
+  const distance = far != null ? t("distanceAwayTemplate").replace("{d}", `\u200E${far}\u200E`) : "";
   const finalCard = look.isFinal;
   const attention = look.family === "needs_attention";
   const yourMove = isYourMove(card);
@@ -200,7 +202,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
             <View style={{ flex: 1 }}>
               <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{name}</AppText>
               <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={2} testID="lc-party-sub">
-                {[tr(seekerSees ? "lc2Donor" : "lc2Seeker"), `\u200E${card.bloodGroup}\u200E`, area].filter(Boolean).join(" · ")}
+                {[tr(seekerSees ? "lc2Donor" : "lc2Seeker"), `\u200E${card.bloodGroup}\u200E`, area, distance].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ")}
               </AppText>
             </View>
           </View>
