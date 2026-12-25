@@ -26,7 +26,7 @@ export type DonorSearchFilters = {
   userLocation: { latitude: number; longitude: number } | null;
   geoProvince: string | null;
   geoCity: string | null;
-  // Board 15 "Sort by Distance or Seekability" (new engine only). Absent means distance.
+  // Board 15 "Sort by Distance or Seekability". Absent means distance.
   sortBy?: DonorSortBy;
 };
 

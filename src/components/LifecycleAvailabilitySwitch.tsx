@@ -1,6 +1,5 @@
 // Donor Home "Available for new requests" switch (board 10, Q-DISC-5, RL-52, RL-78).
-// Shown only while the server answers engine "v2". Off = no new requests and hidden
-// from discovery; existing cards continue, and the donor is reminded about them.
+// Off = no new requests and hidden from discovery; existing cards continue, and the donor is reminded about them.
 // The server refuses to turn it off while the donor is committed.
 import React, { useCallback, useState } from "react";
 import { Switch, View } from "react-native";
@@ -12,7 +11,6 @@ import { useAlert } from "../context/AlertContext";
 import type { TranslationKey } from "../i18n/translations";
 import { apiError } from "../api/client";
 import { donorApi } from "../api/donor";
-import { fetchRequestEngine } from "../api/requests";
 import { switchLockedCommitted } from "../utils/lifecycleListModel";
 
 export default function LifecycleAvailabilitySwitch({
@@ -26,22 +24,16 @@ export default function LifecycleAvailabilitySwitch({
   const { t, isRTL } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
   const alert = useAlert();
-  const [engine, setEngine] = useState<"legacy" | "v2">("legacy");
   const [saving, setSaving] = useState(false);
   const [override, setOverride] = useState<boolean | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      let alive = true;
-      fetchRequestEngine().then((e) => alive && setEngine(e));
       setOverride(null);
-      return () => {
-        alive = false;
-      };
     }, []),
   );
 
-  if (engine !== "v2" || !donor) return null;
+  if (!donor) return null;
   // Same rule as the server (utils/availabilitySwitch.js, TB-4).
   const resting = !!donor.nextAvailableDate && new Date(donor.nextAvailableDate).getTime() > Date.now();
   const stored = typeof donor.availabilitySwitch === "boolean" ? donor.availabilitySwitch : resting ? true : donor.isAvailable !== false;

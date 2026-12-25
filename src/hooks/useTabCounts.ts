@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { donorApi } from "../api/donor";
-import { seekerApi } from "../api/seeker";
 import { chatApi } from "../api/chat";
-import { fetchLifecycleBadge } from "../api/requests";
+import { fetchRequestBadge } from "../api/requests";
 import { useRole } from "../context/RoleContext";
 import { useSocket } from "../context/SocketContext";
 
@@ -11,37 +9,19 @@ import { useSocket } from "../context/SocketContext";
 // the number of unread messages. Both come from endpoints the screens already
 // use, and refresh whenever the tab changes or a relevant socket event fires.
 //
-//   donor  -> requests waiting for the donor's answer
-//   seeker -> requests still open (pending or accepted)
-//   both   -> plus the same number of new-engine requests (a campaign counts once)
+//   donor  -> requests waiting for the donor's reply
+//   seeker -> active requests (a campaign counts once)
 export function useTabCounts(refreshKey: unknown) {
   const { role } = useRole();
   const socket = useSocket();
   const [requests, setRequests] = useState(0);
   const [chats, setChats] = useState(0);
-  const lifecycleCount = useRef(0);
-  useEffect(() => {
-    lifecycleCount.current = 0; // the other role has its own number
-  }, [role]);
-
   const load = useCallback(async () => {
     // The two counts are independent, so fetch them at the same time instead
     // of one after the other (halves the wait on every tab switch).
     const loadRequests = async () => {
-      // Never fails the classic count: on an error the new-engine part is its last value.
-      const newEngine = fetchLifecycleBadge(role === "seeker" ? "seeker" : "donor").then(
-        (n) => (lifecycleCount.current = n),
-        () => lifecycleCount.current,
-      );
       try {
-        if (role === "seeker") {
-          // Only the number is needed: the light /counts call, not the whole history.
-          const { active } = await seekerApi.myRequestCounts();
-          setRequests(active + (await newEngine));
-        } else {
-          const res = await donorApi.myIncomingRequests("pending");
-          setRequests((res.data.requests ?? []).length + (await newEngine));
-        }
+        setRequests(await fetchRequestBadge(role === "seeker" ? "seeker" : "donor"));
       } catch {
         // Keep the last known count: a dropped connection is not "nothing to do".
       }
@@ -110,11 +90,9 @@ export function useTabCounts(refreshKey: unknown) {
   useEffect(() => {
     if (!socket) return;
     const events = [
-      "blood_request_status_updated",
-      "new_blood_request_received",
+      "new_notification_received",
       "chat_message",
       "messages_marked_read",
-      "chat_history_deleted",
     ];
     events.forEach((e) => socket.on(e, scheduleLoad));
     return () => {

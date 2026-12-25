@@ -1,6 +1,6 @@
 // Run with: node --experimental-strip-types --test tests/phase0RequestSafety.test.mjs (from the repo root)
 // Phase 0 (Request Lifecycle): version handshake and update-required handling (D-5),
-// plus wiring checks for the contact placeholder and Hide from my list (D-3).
+// plus wiring checks for the contact placeholder and Hide from My List (D-3).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -71,26 +71,18 @@ test("the API client sends the headers and routes 426 to the update prompt", () 
   assert.match(layout, /<UpdateRequiredHost \/>/);
 });
 
-test("donor sees a placeholder, not a blank, while seeker contact is withheld", () => {
-  const screen = read("app/(tabs)/requests.tsx");
-  assert.match(screen, /!phone && \([\s\S]{0,400}lcContactAfterArrangement/);
+test("each side sees why the phone is withheld, not a blank", () => {
+  assert.match(read("src/components/LifecycleRequestCard.tsx"), /!card\.contactShared && !finalCard[\s\S]{0,200}lc2PhoneAfterConfirm/);
   const tr = read("src/i18n/translations.ts");
-  assert.equal(tr.match(/lcContactAfterArrangement:/g)?.length, 2, "English and Urdu");
+  assert.equal(tr.match(/lc2PhoneAfterConfirm:/g)?.length, 2, "English and Urdu");
   for (const k of ["updateRequiredTitle", "updateRequiredMessage", "updateRequiredMessageVersion", "updateRequiredButton", "updateRequiredLater"])
     assert.equal(tr.match(new RegExp(`\\b${k}:`, "g"))?.length, 2, `${k} in English and Urdu`);
 });
 
-test("hiding is labelled 'Hide from my list' and never calls a delete endpoint", () => {
-  const tr = read("src/i18n/translations.ts");
-  assert.match(tr, /lcDismiss: "Hide from my list"/);
-  const seeker = read("src/api/seeker.ts");
-  assert.match(seeker, /\/history\/requests\/\$\{requestId\}\/hide/);
-  assert.doesNotMatch(seeker, /delete-request|clear-history|delete-rejected/);
-});
-
-test("seeker sees a placeholder, not a blank, while the donor's phone is withheld", () => {
-  const screen = read("app/donor-profile/[id].tsx");
-  assert.match(screen, /donor\.mobileNumber \?[\s\S]{0,800}contactAfterArrangementForSeeker/);
-  const tr = read("src/i18n/translations.ts");
-  assert.equal(tr.match(/contactAfterArrangementForSeeker:/g)?.length, 2, "English and Urdu");
+test("'Hide from My List' hides a finished request and never deletes one", () => {
+  assert.match(read("src/i18n/translations.ts"), /lc2HideFromList: "Hide from My List"/);
+  const api = read("src/api/requests.ts");
+  assert.match(api, /\/v2\/cards\/\$\{cardId\}\/hide/);
+  assert.doesNotMatch(api, /apiClient\.delete/);
+  assert.match(read("app/lifecycle/card/[cardId].tsx"), /card\?\.final && !card\.campaign/);
 });

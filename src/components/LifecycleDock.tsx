@@ -1,6 +1,5 @@
 // Priority dock + bottom sheet on both Homes (UI/UX F, N-1; boards 04, 05, 10, 11).
-// Shown while the user has an active new-engine request: with engine "v2", and also
-// after the switch goes off, until those requests are finished.
+// Shown while the user has an active request.
 // It sits in its own band above the tab bar (never over Home content), never opens
 // by itself, and shows only what the server returns. Tapping a row opens the card.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,13 +15,13 @@ import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
 import type { TranslationKey } from "../i18n/translations";
 import { apiError } from "../api/client";
-import { fetchEngineState, newIdempotencyKey, requestsV2Api, type LcHomeSummary, type LcListItem } from "../api/requests";
+import { newIdempotencyKey, requestsV2Api, type LcHomeSummary, type LcListItem } from "../api/requests";
 import { dockContent, dockItems, swipeIndex } from "../utils/lifecycleListModel";
 import { publishHome } from "../utils/lifecycleHomeStore";
 import { lang } from "../utils/lifecycleTime";
-import { showsV2 } from "../utils/requestEngine";
 import SeekerCoachMarks from "./SeekerCoachMarks";
 import { useAuth } from "../context/AuthContext";
+import { useRequestUpdates } from "../hooks/useRequestUpdates";
 
 const REFRESH_MS = 60 * 1000;
 
@@ -49,23 +48,11 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       .catch(() => {});
   }, [role, summary, homeCoachDone, user?.userId]);
 
-  // Users without new-engine requests only check the engine on focus, so they add no
-  // background traffic.
-  const isV2 = useRef(false);
   const load = useCallback(async () => {
     try {
-      const state = await fetchEngineState();
-      isV2.current = showsV2(state);
-      if (!isV2.current) {
-        setSummary(null);
-        publishHome(role, null);
-        return;
-      }
       const res = await requestsV2Api.home(role);
       setSummary(res.data);
-      // With the switch off the Home numbers stay the classic ones; the dock alone
-      // keeps the existing new-engine requests in reach.
-      publishHome(role, state.engine === "v2" ? res.data : null);
+      publishHome(role, res.data);
     } catch {
       /* keep the last answer; the next refresh retries */
     }
@@ -74,12 +61,12 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   useFocusEffect(
     useCallback(() => {
       load();
-      const id = setInterval(() => {
-        if (isV2.current) load();
-      }, REFRESH_MS);
+      const id = setInterval(load, REFRESH_MS);
       return () => clearInterval(id);
     }, [load]),
   );
+
+  useRequestUpdates(load);
 
   // Sideways swipe steps through the "Needs you" items (F); dots show position.
   const [index, setIndex] = useState(0);

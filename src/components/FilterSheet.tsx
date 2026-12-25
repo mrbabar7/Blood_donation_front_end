@@ -124,14 +124,11 @@ export default function FilterSheet({
   onApply,
   resultCount,
   userId,
-  lifecycle,
 }: {
   visible: boolean;
   onClose: () => void;
   initial: Filters;
   onApply: (f: Filters) => void;
-  // New engine on: shows "Sort by Distance or Seekability" (board 15).
-  lifecycle?: boolean;
   resultCount?: number;
   userId?: string;
 }) {
@@ -474,34 +471,32 @@ export default function FilterSheet({
           )}
           </View>
 
-          {lifecycle ? (
-            <View testID="fs-sort-by">
-              <View style={[styles.rule, { backgroundColor: d.divider, marginTop: 18 }]} />
-              <SectionLabel style={{ marginBottom: 10 }}>{t("lc2SortBy")}</SectionLabel>
-              <View style={[styles.groupRow, { flexDirection: rowDir }]}>
-                {(["distance", "seekability"] as const).map((k) => {
-                  const on = sortBy === k;
-                  return (
-                    <Pressable
-                      key={k}
-                      testID={`fs-sort-${k}`}
-                      onPress={() => setSortBy(k)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: on }}
-                      style={[styles.groupBtn, { flex: 1, backgroundColor: on ? d.buttonBottom : d.surface, borderColor: on ? d.buttonBottom : d.border }]}
-                    >
-                      <Text style={{ ...textStyle("button"), color: on ? "#FFFFFF" : d.ink }}>
-                        {t(k === "distance" ? "lc2SortDistance" : "lc2SortSeekability")}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {sortBy === "seekability" ? (
-                <Text style={[styles.distHint, { color: d.muted, textAlign: align }]}>{t("lc2SortSeekabilityHint")}</Text>
-              ) : null}
+          <View testID="fs-sort-by">
+            <View style={[styles.rule, { backgroundColor: d.divider, marginTop: 18 }]} />
+            <SectionLabel style={{ marginBottom: 10 }}>{t("lc2SortBy")}</SectionLabel>
+            <View style={[styles.groupRow, { flexDirection: rowDir }]}>
+              {(["distance", "seekability"] as const).map((k) => {
+                const on = sortBy === k;
+                return (
+                  <Pressable
+                    key={k}
+                    testID={`fs-sort-${k}`}
+                    onPress={() => setSortBy(k)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    style={[styles.groupBtn, { flex: 1, backgroundColor: on ? d.buttonBottom : d.surface, borderColor: on ? d.buttonBottom : d.border }]}
+                  >
+                    <Text style={{ ...textStyle("button"), color: on ? "#FFFFFF" : d.ink }}>
+                      {t(k === "distance" ? "lc2SortDistance" : "lc2SortSeekability")}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          ) : null}
+            {sortBy === "seekability" ? (
+              <Text style={[styles.distHint, { color: d.muted, textAlign: align }]}>{t("lc2SortSeekabilityHint")}</Text>
+            ) : null}
+          </View>
         </ScrollView>
 
         <View style={[styles.footer, { flexDirection: rowDir }]}>
@@ -526,7 +521,7 @@ export default function FilterSheet({
                 userLocation: distanceOn ? userLocation : null,
                 geoProvince: distanceOn ? geoProvince : null,
                 geoCity: distanceOn ? geoCity : null,
-                sortBy: lifecycle && sortBy === "seekability" ? "seekability" : undefined,
+                sortBy: sortBy === "seekability" ? "seekability" : undefined,
               });
               onClose();
             }}

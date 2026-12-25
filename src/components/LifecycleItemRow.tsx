@@ -1,4 +1,4 @@
-// One item of the new engine in the dock sheet or the Requests list: a campaign or a card.
+// One request item in the dock sheet or the Requests list: a campaign or a card.
 import React from "react";
 import { useRouter } from "expo-router";
 import type { LcListItem } from "../api/requests";

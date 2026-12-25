@@ -1,4 +1,4 @@
-// The Request Card of the new Request Lifecycle (boards 02 and 16, UI/UX G.5).
+// The Request Card (boards 02 and 16, UI/UX G.5).
 // One component for both roles. It renders the server's card view only: the status,
 // the countdown and every button come from the server (D-22). Tapping a button calls
 // `onAction`; the screen sends it and refreshes the card with the server's answer.
@@ -108,7 +108,7 @@ export default function LifecycleRequestCard({ card, busyAction = null, onAction
           ) : null}
         </View>
         <AppText variant="caption" style={{ color: d.muted }} testID="lc-method-tag">
-          {tr(`lc2Method${card.method === "simple" ? "Simple" : card.method === "streak" ? "Streak" : "Appointment"}`)}
+          {tr(card.earlier ? "lc2EarlierRequest" : `lc2Method${card.method === "simple" ? "Simple" : card.method === "streak" ? "Streak" : "Appointment"}`)}
           {campaignLine(card)
             ? ` · ${tr("lc2UnitOfN").replace("{n}", String(campaignLine(card)!.unit)).replace("{total}", String(campaignLine(card)!.total))}`
             : ""}

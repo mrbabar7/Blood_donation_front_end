@@ -25,7 +25,6 @@ import { textStyle, inputStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 import GradientTile from "../src/components/GradientTile";
 import FadeUp from "../src/components/FadeUp";
-import { fetchRequestEngine } from "../src/api/requests";
 
 type FAQItem = {
   q: string;
@@ -209,16 +208,6 @@ export default function HelpCenter() {
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
   const router = useRouter();
-  // "How requests work" (board 23) is listed only while the server serves the
-  // new request engine.
-  const [lcGuide, setLcGuide] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    fetchRequestEngine().then((e) => alive && setLcGuide(e === "v2"));
-    return () => {
-      alive = false;
-    };
-  }, []);
   const insets = useSafeAreaInsets();
 
   const align = isRTL ? "right" : "left";
@@ -714,7 +703,7 @@ export default function HelpCenter() {
           </FadeUp>
         ) : null}
 
-        {!query && lcGuide ? (
+        {!query ? (
           <Pressable
             testID="hc-lc-guide"
             accessibilityRole="button"

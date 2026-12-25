@@ -7,7 +7,7 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
-import { SmallButton, StatusPill } from "./DesignKit";
+import { SmallButton } from "./DesignKit";
 import { cardDepth } from "../theme/depth";
 import InitialsAvatar from "./InitialsAvatar";
 import { useDesign } from "../theme/redesign";
@@ -15,11 +15,6 @@ import { lifecycleCardState } from "../utils/lifecycleListModel";
 import { useLanguage } from "../context/LanguageContext";
 import { textStyle } from "../theme/typography";
 import Icon from "./Icon";
-import {
-  badgeFor,
-  isAcceptedFamily,
-  needsRenotifyLabel,
-} from "../utils/requestLifecycle";
 import AvailabilitySummary from "./AvailabilitySummary";
 import { pktClock, pktKey } from "../utils/lifecycleTime";
 import { isRestingDonor } from "../utils/availabilityText";
@@ -35,10 +30,6 @@ export type DonorRowData = {
   distanceKm?: number | null;
   // Set instead of distanceKm when the donor turned off "Show exact distance".
   distanceBand?: string | null;
-  // Reflects any DonationRequest this seeker already has against this donor:
-  // null (never requested) or the canonical DonationRequest.status (utils/requestLifecycle.ts).
-  requestStatus?: string | null;
-  requestId?: string | null;
   donorType?: "VOLUNTARY" | "COMPENSATION";
   badge?: "VOLUNTARY_HERO" | null;
   // Resting donors (cooldown window still open). The server sends the UTC instant
@@ -47,11 +38,11 @@ export type DonorRowData = {
   nextAvailableDate?: string | null;
   daysRemaining?: number;
   isSubscribed?: boolean;
-  /** New Request Lifecycle state for this seeker (server, switch on only). */
+  /** This seeker's request state with the donor, from the server. */
   lifecycle?: { openCardId: string | null; rejectionBlockUntil: string | null; pending: number; accepted: number; open?: number; seekability?: number | null } | null;
 };
 
-/** With the new Request Lifecycle on: View profile + the state button (UI/UX D). */
+/** View profile + the state button (UI/UX D). */
 export type DonorRowLifecycle = {
   onViewProfile: (donor: DonorRowData) => void;
   onSend: (donor: DonorRowData) => void;
@@ -65,17 +56,8 @@ const PANEL_INDENT = 72;
 // The donor card used by Seeker Home and by the Guided Search donors list.
 // All rows of a list share one bordered surface: the first/last rows carry the
 // rounded top/bottom corners and every row after the first draws a divider.
-//
-// `notifying` is per card: only the donor whose request is in flight shows
-// "Notifying…" (disabled); every other card stays interactive.
 const DonorRow = React.memo(function DonorRow({
   donor,
-  index,
-  total,
-  onNotify,
-  onChat,
-  onComplete,
-  notifying = false,
   onPress,
   districtLabel,
   onToggleAvailabilityNotify,
@@ -83,12 +65,6 @@ const DonorRow = React.memo(function DonorRow({
   lifecycle,
 }: {
   donor: DonorRowData;
-  index: number;
-  total: number;
-  onNotify: (id: string, bloodType: string) => void;
-  onChat: (requestId: string) => void;
-  onComplete: (requestId: string, donorId: string) => void;
-  notifying?: boolean;
   /** Makes the whole card open the donor's profile (Guided Search list). */
   onPress?: () => void;
   /** Localised district name to show when there is no distance. */
@@ -97,153 +73,21 @@ const DonorRow = React.memo(function DonorRow({
   onToggleAvailabilityNotify?: (donor: DonorRowData) => void;
   /** This donor's subscribe/unsubscribe call is in flight. */
   availabilityBusy?: boolean;
-  /** Set while the server answers engine "v2": the new discovery card states. */
-  lifecycle?: DonorRowLifecycle;
+  lifecycle: DonorRowLifecycle;
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const rowDir = isRTL ? "row-reverse" : "row";
 
   // Status dot + label under the donor's name.
-  let statusColor = d.okIcon;
-  let statusLabel = donor.isAvailable ? t("availableLabel") : t("restingLabel");
-  if (!donor.isAvailable) statusColor = d.muted;
-  switch (donor.requestStatus) {
-    case "pending":
-      statusColor = d.warnIcon;
-      statusLabel = t("shRequestSent");
-      break;
-    case "accepted":
-      statusColor = d.okIcon;
-      statusLabel = t("acceptedLabel");
-      break;
-    case "rejected":
-      statusColor = d.red;
-      statusLabel = t("rejectedLabel");
-      break;
-    case "completed":
-      statusColor = d.muted;
-      statusLabel = t("completedStatus");
-      break;
-    default:
-      // Lifecycle states (Locked by Seeker, On Hold, Donation Started, Expired, Released ...):
-      // the server's canonical status, with the same badge text as the Requests tab.
-      if (
-        donor.requestStatus &&
-        (isAcceptedFamily(donor.requestStatus) ||
-          needsRenotifyLabel(donor.requestStatus))
-      ) {
-        statusColor = isAcceptedFamily(donor.requestStatus)
-          ? d.okIcon
-          : d.muted;
-        statusLabel = t(badgeFor(donor.requestStatus).label);
-      }
-  }
+  const statusColor = donor.isAvailable ? d.okIcon : d.muted;
+  const statusLabel = donor.isAvailable ? t("availableLabel") : t("restingLabel");
 
-  // "Notify" for a never-requested donor, "Re-notify" once the last request closed
-  // (expired at 12 h, released, donor could not donate, ...).
-  const notifyButton = (variant: "primary" | "outline", again = false) =>
-    notifying ? (
-      <SmallButton
-        label={t("notifyingLabel")}
-        variant={variant}
-        height={40}
-        disabled
-        style={{ minWidth: 104 }}
-      />
-    ) : (
-      <SmallButton
-        label={again ? t("lcReNotify") : t("notify")}
-        variant={variant}
-        height={40}
-        style={{ minWidth: again ? 110 : 84 }}
-        onPress={() => onNotify(donor._id, donor.bloodType)}
-      />
-    );
-
-  const renderAction = () => {
-    // A request in flight always wins, whatever the card showed before.
-    if (notifying)
-      return notifyButton(
-        donor.requestStatus === "rejected" ? "outline" : "primary",
-        needsRenotifyLabel(donor.requestStatus),
-      );
-    switch (donor.requestStatus) {
-      case "pending":
-        return <StatusPill kind="ok" icon="check" label={t("notifiedLabel")} />;
-      case "accepted":
-      case "locked":
-      case "on_hold":
-      case "donation_started":
-      case "seeker_not_yet":
-      case "donation_agreed":
-        return (
-          <View style={{ flexDirection: rowDir, alignItems: "center", gap: 8 }}>
-            <Pressable
-              onPress={() => donor.requestId && onChat(donor.requestId)}
-              accessibilityRole="button"
-              accessibilityLabel="Chat"
-              style={[
-                styles.iconBtn,
-                { borderWidth: 1, borderColor: d.border },
-              ]}
-            >
-              <Icon symbol="chat" size="medium" tone="primary" />
-            </Pressable>
-            {/* Mark Complete only exists after the seeker agreed ("Yes, Agree"). */}
-            {donor.requestStatus === "donation_agreed" && (
-              <Pressable
-                onPress={() =>
-                  donor.requestId && onComplete(donor.requestId, donor._id)
-                }
-                accessibilityRole="button"
-                accessibilityLabel="Mark complete"
-                style={[styles.iconBtn, { backgroundColor: d.buttonBottom }]}
-              >
-                <Icon symbol="check" size="medium" tone="white" />
-              </Pressable>
-            )}
-          </View>
-        );
-      case "rejected":
-        // A resting donor can't be re-notified either — same gate as the
-        // default (never-requested) case below, so no Notify button here.
-        return donor.isAvailable ? notifyButton("outline") : null;
-      case "completed":
-        return (
-          <StatusPill
-            kind="neutral"
-            icon="check"
-            label={t("completedStatus")}
-          />
-        );
-      case "expired":
-      case "released":
-      case "auto_released":
-      case "donor_unable":
-      case "reported":
-        // Closed: back to Notify / Re-notify (a resting donor still gets no button).
-        return donor.isAvailable ? notifyButton("primary", true) : null;
-      default:
-        // Resting donors (recent donation / marked unavailable) never get a
-        // live Notify button — mirrors donor-profile/[id].tsx's own gate on
-        // donor.isAvailable, and is enforced again server-side in
-        // sendBloodRequest.js regardless of what the client shows.
-        if (!donor.isAvailable) return null;
-        return notifyButton("primary");
-    }
-  };
-
-  const lcState = lifecycle ? lifecycleCardState(donor, Date.now()) : null;
-  const action = lifecycle ? null : renderAction();
-  // Every resting donor used to end up here with NO action at all (blank area).
-  // The cases that return null above are exactly the resting ones, so they get
-  // the availability panel instead; every other state keeps its own action.
-  const showAvailabilityPanel = (lifecycle ? lcState === "resting" : action === null) && !donor.isAvailable;
+  const lcState = lifecycleCardState(donor, Date.now());
+  // A resting donor gets the availability panel instead of a request button.
+  const showAvailabilityPanel = lcState === "resting" && !donor.isAvailable;
   const restingWithWindow = showAvailabilityPanel && isRestingDonor(donor);
 
-  const first = index === 0;
-  const last = index === total - 1;
   const distance =
     donor.distanceKm != null
       ? `${donor.distanceKm} km`
@@ -335,13 +179,12 @@ const DonorRow = React.memo(function DonorRow({
               {statusLabel}
             </Text>
           </View>
-          {lifecycle && donor.lifecycle && (donor.lifecycle.pending || donor.lifecycle.accepted || donor.lifecycle.seekability != null) ? (
+          {donor.lifecycle && (donor.lifecycle.pending || donor.lifecycle.accepted || donor.lifecycle.seekability != null) ? (
             <Text testID="donor-seekability" numberOfLines={1} style={[styles.donorStatus, { color: d.text2, marginTop: 2, textAlign: isRTL ? "right" : "left" }]}>
               {lifecycleLine(donor.lifecycle, (k) => t(k as any))}
             </Text>
           ) : null}
         </View>
-        {action ? <View style={{ flexShrink: 0 }}>{action}</View> : null}
       </View>
       {showAvailabilityPanel ? (
         <View
@@ -390,9 +233,7 @@ const DonorRow = React.memo(function DonorRow({
           </View>
         </View>
       ) : null}
-      {lifecycle && lcState ? (
-        <LifecycleActions donor={donor} state={lcState} handlers={lifecycle} />
-      ) : null}
+      <LifecycleActions donor={donor} state={lcState} handlers={lifecycle} />
     </Inner>
   );
 });
@@ -506,13 +347,6 @@ const styles = StyleSheet.create({
   donorDistance: { ...textStyle("bodySmall", "regular") },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   donorStatus: { ...textStyle("bodySmall", "medium") },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   panelWrap: { paddingBottom: 14 },
   panel: {
     borderWidth: 1,

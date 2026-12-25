@@ -15,9 +15,6 @@ run "chat messages + conversations (pure)" $N --import ./tests/mocks/chat/regist
 run "chat message cache"                    $N --import ./tests/mocks/chat/register.mjs --test tests/chatCache.test.ts
 run "calls + notifications lists (pure)"    $N --import ./tests/mocks/chat/register.mjs --test tests/pagedLists.test.ts
 run "notifications store + unread badge"    $N --import ./tests/mocks/store/register.mjs --test tests/notificationsStore.test.mjs
-run "requests: paging state (pure)"          $N --import ./tests/mocks/chat/register.mjs --test tests/requestPaging.test.ts
-run "requests: status badge map (en/ur)"     $N --import ./tests/mocks/chat/register.mjs --test tests/requestStatusBadge.test.ts
-run "requests: card layout / RTL guards"     node --test tests/requestCardLayout.test.mjs
 echo "== Issue 9 global UX (button loading + typography)"
 run "typography tokens (all roles, weights, en/ur)" $N --import ./tests/mocks/typography/register.mjs --test tests/typography.test.ts
 run "press lock (duplicate-tap guard)"            $N --test tests/pressLock.test.ts

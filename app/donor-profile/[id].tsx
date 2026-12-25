@@ -7,29 +7,14 @@ import {
   BloodTag,
   Card as DCard,
   DetailHeader,
-  FormField,
   LargeButton,
   SectionLabel,
   StatusPill,
 } from "../../src/components/DesignKit";
-import Dropdown from "../../src/components/Dropdown";
 import { useDesign } from "../../src/theme/redesign";
 import { F } from "../../src/theme/fonts";
-import { useDonorRequests } from "../../src/context/DonorRequestsContext";
-import Skeleton from "../../src/components/Skeleton";
 import KeyboardFormView from "../../src/components/KeyboardFormView";
 import { seekerApi } from "../../src/api/seeker";
-import { fetchRequestEngine, type RequestEngine } from "../../src/api/requests";
-import { getAddTarget } from "../../src/utils/lifecycleAddTarget";
-import { getStartMethod } from "../../src/utils/lifecycleStartMethod";
-import { addressApi, Address, AddressInput } from "../../src/api/address";
-import { miscApi } from "../../src/api/misc";
-import {
-  pakistanLocations as fallbackLocations,
-  provinces as fallbackProvinces,
-} from "../../src/data/pakistanLocations";
-import { resolveAreaFromCoords } from "../../src/utils/geo";
-import { useAuth } from "../../src/context/AuthContext";
 import { apiError } from "../../src/api/client";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useAlert } from "../../src/context/AlertContext";
@@ -38,11 +23,10 @@ import { textStyle, textScale } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
 import AvailabilitySummary from "../../src/components/AvailabilitySummary";
 import { useActionToast } from "../../src/components/ActionToast";
-import { lang, pktDate } from "../../src/utils/lifecycleTime";
-import {
-  isAcceptedFamily,
-  RequestStatus,
-} from "../../src/utils/requestLifecycle";
+import { lang, pktClock, pktDate, pktKey } from "../../src/utils/lifecycleTime";
+import { lifecycleCardState, lifecycleLine } from "../../src/utils/lifecycleListModel";
+import { useLifecycleDiscovery } from "../../src/hooks/useLifecycleDiscovery";
+import type { DonorRowData } from "../../src/components/DonorRow";
 
 type Donor = {
   _id: string;
@@ -55,8 +39,8 @@ type Donor = {
   isOnline: boolean;
   livesSaved?: number;
   rating?: number;
-  requestStatus: RequestStatus | null;
-  requestId?: string | null;
+  /** This seeker's request state with the donor (same as on the donor cards). */
+  lifecycle?: DonorRowData["lifecycle"];
   mobileNumber: string | null;
   // Seeker-view profile data (all real backend values; absent => not shown).
   distanceKm?: number | null;
@@ -97,33 +81,16 @@ type Donor = {
 
 const DAY_MS = 86400000;
 
-const EMPTY_NEW_ADDRESS: AddressInput = {
-  fullName: "",
-  phone: "",
-  province: "",
-  city: "",
-  addressLine: "",
-};
-
-// Was completely missing before — guided-search.tsx could list matching
-// donors but tapping one did nothing. Backend's GET /seeker/details/:donorId
-// already existed (it even masks the phone number until a request is
-// accepted) — this screen is the piece that was never built to use it.
 export default function DonorProfile() {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const alert = useAlert();
   const router = useRouter();
-  const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  // Shared request-status layer: a request sent here is visible on Seeker Home
-  // and the Guided Search list immediately, and vice versa.
-  const { setStatus, mergeStatuses } = useDonorRequests();
+  const discovery = useLifecycleDiscovery();
 
-  const [fetchedDonor, setDonor] = useState<Donor | null>(null);
+  const [donor, setDonor] = useState<Donor | null>(null);
   const [loading, setLoading] = useState(true);
-  const [confirming, setConfirming] = useState(false);
-  const [sending, setSending] = useState(false);
   // "Notify me when available" (resting donors). `null` = use what the server said.
   const [subscribedOverride, setSubscribedOverride] = useState<boolean | null>(
     null,
@@ -137,32 +104,7 @@ export default function DonorProfile() {
   const reloadedAtZeroRef = useRef(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // The seeker can send a request either by picking one of their saved
-  // addresses, or by typing a brand-new one (or using live location) right
-  // here without saving it. The backend now accepts either shape (addressId,
-  // or plain seekerName/seekerPhone/seekerLocation) — see sendBloodRequest.js
-  // — so this screen no longer forces "you must have a primary address
-  // saved" before a request can go out.
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [addressesLoading, setAddressesLoading] = useState(true);
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
-    null,
-  );
-  const [useNewAddress, setUseNewAddress] = useState(false);
-  const [newAddress, setNewAddress] = useState<AddressInput>(EMPTY_NEW_ADDRESS);
-  const [locatingSelf, setLocatingSelf] = useState(false);
-
-  // Region list — same backend-driven list + bundled fallback pattern used
-  // on manage-addresses.tsx / the Home notify flow.
-  const [locations, setLocations] =
-    useState<Record<string, string[]>>(fallbackLocations);
-  const [provinceList, setProvinceList] = useState<string[]>(fallbackProvinces);
-
-  // The donor as fetched, overlaid with any status already recorded in the
-  // shared layer (e.g. a request sent from the Donors List a moment ago).
-  const donor = fetchedDonor ? mergeStatuses([fetchedDonor])[0] : null;
-
-  const load = async () => {
+  const load = useCallback(async () => {
     // Position is used only for the distance line. Never prompts: if location
     // permission isn't already granted the distance is simply not shown.
     let coords: { userLat: number; userLng: number } | undefined;
@@ -195,14 +137,17 @@ export default function DonorProfile() {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    load();
   }, [id]);
 
+  // On focus: a request sent, answered or ended elsewhere changes what this screen offers.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
   // Tick the countdown once a minute, only while the donor is resting.
-  const isResting = !!fetchedDonor?.availability?.isResting;
+  const isResting = !!donor?.availability?.isResting;
   useEffect(() => {
     if (!isResting) return;
     reloadedAtZeroRef.current = false;
@@ -214,7 +159,7 @@ export default function DonorProfile() {
   // When the countdown reaches zero, re-fetch once: the backend reconciles the
   // donor to "available" on read and the normal Request flow comes back.
   const nextAvailableIso =
-    fetchedDonor?.availability?.nextAvailableDate ?? null;
+    donor?.availability?.nextAvailableDate ?? null;
   useEffect(() => {
     if (!isResting || !nextAvailableIso || reloadedAtZeroRef.current) return;
     if (Date.parse(nextAvailableIso) - (nowMs + serverOffsetRef.current) <= 0) {
@@ -222,191 +167,6 @@ export default function DonorProfile() {
       load();
     }
   }, [nowMs, isResting, nextAvailableIso]);
-
-  useEffect(() => {
-    miscApi
-      .getRegions()
-      .then((res) => {
-        const regions = res.data.regions ?? [];
-        if (regions.length > 0) {
-          setLocations(
-            Object.fromEntries(regions.map((r: any) => [r.province, r.cities])),
-          );
-          setProvinceList(regions.map((r: any) => r.province));
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  // Re-check on every focus so coming back from /manage-addresses after
-  // adding one immediately shows it in the picker, no manual refresh needed.
-  const loadAddresses = useCallback(async () => {
-    try {
-      const res = await addressApi.list();
-      const list = res.data.data ?? [];
-      setAddresses(list);
-      setSelectedAddressId((prev) => {
-        if (prev && list.some((a) => a._id === prev)) return prev;
-        const primary = list.find((a) => a.isPrimary);
-        return (primary ?? list[0])?._id ?? null;
-      });
-      // No saved addresses at all — go straight to the "enter a new
-      // address" form instead of showing an empty picker.
-      setUseNewAddress((prev) => (list.length === 0 ? true : prev));
-    } catch {
-      setAddresses([]);
-      setSelectedAddressId(null);
-      setUseNewAddress(true);
-    } finally {
-      setAddressesLoading(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadAddresses();
-    }, [loadAddresses]),
-  );
-
-  // Which engine sends new requests: the server's answer only (TB-5). While the
-  // REQUEST_LIFECYCLE_V2 switch is off it is "legacy" and this screen is unchanged.
-  const [engine, setEngine] = useState<RequestEngine>("legacy");
-  useEffect(() => {
-    let alive = true;
-    fetchRequestEngine().then((e) => alive && setEngine(e));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const startSend = () => {
-    if (engine === "v2" && donor) {
-      // Adding a donor to an existing request (Add / Find Another Donor), if the
-      // seeker came here from that request's card.
-      const target = getAddTarget(donor.bloodType);
-      router.push({
-        pathname: "/lifecycle/new",
-        params: {
-          donorId: id,
-          donorName: donor.fullName ?? "",
-          bloodGroup: donor.bloodType,
-          ...(target ? { requestId: target.requestId } : {}),
-          // The method chosen in "Start a request" or Guided Search's method step
-          ...(!target && getStartMethod() ? { method: getStartMethod() as string } : {}),
-        },
-      });
-      return;
-    }
-    setNewAddress((f) => ({ ...f, fullName: f.fullName || user?.name || "" }));
-    setConfirming(true);
-  };
-
-  // Live-location capture for the inline "new address" form — same
-  // resolveAreaFromCoords reverse-geocode helper used on manage-addresses.tsx,
-  // plus a best-effort street-level guess for the address line.
-  const useMyLocation = async () => {
-    setLocatingSelf(true);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        alert(t("permissionNeededTitle"), t("locationAccessPinDesc"));
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({});
-      const coords = {
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-      };
-      const { province, city } = await resolveAreaFromCoords(
-        coords.latitude,
-        coords.longitude,
-        provinceList,
-        locations,
-      );
-
-      if (!province) {
-        alert(t("couldntGetLocationTitle"), t("tryTappingMapInstead"));
-        return;
-      }
-      setNewAddress((prev) => ({ ...prev, province, city: city ?? prev.city }));
-
-      try {
-        const [place] = await Location.reverseGeocodeAsync(coords);
-        const guessedAddress = place
-          ? [place.name, place.street, place.district]
-              .filter(Boolean)
-              .join(", ")
-          : "";
-        if (guessedAddress) {
-          setNewAddress((prev) =>
-            prev.addressLine ? prev : { ...prev, addressLine: guessedAddress },
-          );
-        }
-      } catch {
-        // Street-line guess is a convenience only — province/city already filled in either way.
-      }
-    } catch {
-      alert(t("couldntGetLocationTitle"), t("tryTappingMapInstead"));
-    } finally {
-      setLocatingSelf(false);
-    }
-  };
-
-  const sendRequest = async () => {
-    let payload: Parameters<typeof seekerApi.sendRequest>[1];
-
-    if (!useNewAddress) {
-      if (!selectedAddressId) {
-        alert(t("missingInfoTitle"), t("selectAddressPrompt"));
-        return;
-      }
-      payload = {
-        requestedBloodType: donor!.bloodType,
-        addressId: selectedAddressId,
-      };
-    } else {
-      const { fullName, phone, province, city, addressLine } = newAddress;
-      if (
-        !fullName.trim() ||
-        !phone.trim() ||
-        !province ||
-        !city ||
-        !addressLine.trim()
-      ) {
-        alert(t("missingInfoTitle"), t("fillAllAddressFields"));
-        return;
-      }
-      payload = {
-        requestedBloodType: donor!.bloodType,
-        seekerName: fullName.trim(),
-        seekerPhone: phone.trim(),
-        seekerLocation: { province, city, addressLine: addressLine.trim() },
-      };
-    }
-
-    setSending(true);
-    try {
-      const res = await seekerApi.sendRequest(id, payload);
-      setStatus(id, "pending", res?.data?.request?._id ?? null);
-      alert(
-        t("requestSentTitle"),
-        t("donorNotifiedTemplate").replace("{name}", donor?.fullName ?? ""),
-      );
-      load();
-      setConfirming(false);
-    } catch (err: any) {
-      if (err?.response?.data?.requiresAddress) {
-        // Edge case only — e.g. a picked saved address was deleted elsewhere
-        // moments earlier. Drop into the new-address form instead of a dead end.
-        setUseNewAddress(true);
-        alert(t("addressRequiredTitle"), t("addressRequiredBody"));
-        return;
-      }
-      alert(t("couldNotSendRequest"), apiError(err).message);
-    } finally {
-      setSending(false);
-    }
-  };
 
   const toggleNotify = async () => {
     if (notifyBusy || !donor) return;
@@ -492,6 +252,7 @@ export default function DonorProfile() {
           year: "numeric",
         })
       : "—";
+  const clockMs = nowMs + serverOffsetRef.current;
   const avail = donor.availability;
   const resting = !!avail?.isResting;
   const subscribed = subscribedOverride ?? !!avail?.isSubscribed;
@@ -500,6 +261,9 @@ export default function DonorProfile() {
   // arrangement). Reasons on the seeker's own side (already requested) keep Send
   // request, whose refusal explains them.
   const notNow = !resting && (!donor.isAvailable || !!avail?.alertOffered);
+  const requestState = lifecycleCardState(donor, clockMs);
+  const blockedUntil = requestState === "blocked" ? Date.parse(donor.lifecycle!.rejectionBlockUntil!) : null;
+  const requestLine = donor.lifecycle ? lifecycleLine(donor.lifecycle, (k) => t(k as any)) : "";
   const canAlert = subscribed || resting || !!avail?.alertOffered;
   const cancelledOn =
     cancelledAt ?? (avail?.alert?.state === "cancelled" ? avail.alert.at : null);
@@ -572,12 +336,11 @@ export default function DonorProfile() {
         : null;
 
   // Countdown + progress, from the real stored window (last -> next donation date).
-  const clockNow = nowMs + serverOffsetRef.current;
   const nextMs = avail?.nextAvailableDate
     ? Date.parse(avail.nextAvailableDate)
     : NaN;
   const remainingMs = Number.isFinite(nextMs)
-    ? Math.max(0, nextMs - clockNow)
+    ? Math.max(0, nextMs - clockMs)
     : 0;
   const cdD = Math.floor(remainingMs / DAY_MS);
   const cdH = Math.floor((remainingMs % DAY_MS) / 3600000);
@@ -596,7 +359,7 @@ export default function DonorProfile() {
           100,
           Math.max(
             0,
-            Math.round(((clockNow - startMs) / (nextMs - startMs)) * 100),
+            Math.round(((clockMs - startMs) / (nextMs - startMs)) * 100),
           ),
         )
       : (avail?.progressPercent ?? 0);
@@ -619,18 +382,6 @@ export default function DonorProfile() {
       />
     </View>
   );
-  const textLink = (text: string, onPress: () => void) => (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={{ marginBottom: 14, alignSelf: isRTL ? "flex-end" : "flex-start" }}
-    >
-      <Text style={{ ...textStyle("body", "semibold"), color: d.teal }}>
-        {text}
-      </Text>
-    </Pressable>
-  );
-
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("donorProfileTitle")} onBack={goBack} />
@@ -786,7 +537,7 @@ export default function DonorProfile() {
         </DCard>
 
         {/* Resting donors: the same availability summary as their list card, right under the stats. */}
-        {resting && !isAcceptedFamily(donor.requestStatus) ? (
+        {resting && requestState !== "open" ? (
           <DCard
             style={{
               paddingHorizontal: 14,
@@ -803,294 +554,28 @@ export default function DonorProfile() {
           </DCard>
         ) : null}
 
-        {isAcceptedFamily(donor.requestStatus) ? (
+        {requestLine ? (
+          <Text testID="donor-request-line" style={{ ...textStyle("label"), color: d.text2, textAlign: align, marginBottom: 12 }}>
+            {requestLine}
+          </Text>
+        ) : null}
+
+        {requestState === "open" ? (
           <>
             <DCard style={{ padding: 16, marginBottom: 12 }}>
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  { color: d.muted, textAlign: align },
-                ]}
-              >
-                {t("contactLabel")}
-              </Text>
               {donor.mobileNumber ? (
-                <Text
-                  style={{
-                    ...textStyle("bodyLarge", "semibold", "mono"),
-                    color: d.ink,
-                    textAlign: align,
-                  }}
-                >
-                  {donor.mobileNumber}
-                </Text>
+                <>
+                  <Text style={[styles.fieldLabel, { color: d.muted, textAlign: align }]}>{t("contactLabel")}</Text>
+                  <Text style={{ ...textStyle("bodyLarge", "semibold", "mono"), color: d.ink, textAlign: align }}>{donor.mobileNumber}</Text>
+                </>
               ) : (
-                // The donor's number is only shared once the arrangement is
-                // confirmed (enforced by the server); chat works meanwhile.
-                <Text
-                  style={{
-                    ...textStyle("bodySmall"),
-                    color: d.muted,
-                    textAlign: align,
-                  }}
-                >
-                  {t("contactAfterArrangementForSeeker")}
+                <Text style={{ ...textStyle("body"), color: d.text2, textAlign: align }}>
+                  {t("lc2OpenRequestLine").replace("{name}", (donor.fullName ?? "").split(" ")[0])}
                 </Text>
               )}
             </DCard>
-            <LargeButton
-              label={t("chatWithDonor")}
-              onPress={() =>
-                router.push({
-                  pathname: "/chat/[requestId]",
-                  params: { requestId: donor.requestId ?? donor._id },
-                })
-              }
-            />
+            <LargeButton label={t("lc2OpenRequest")} onPress={() => discovery.onOpenCard(donor.lifecycle!.openCardId!)} />
           </>
-        ) : donor.requestStatus === "pending" ? (
-          <DCard
-            tone="soft"
-            style={{
-              padding: 16,
-              flexDirection: rowDir,
-              alignItems: "center",
-              backgroundColor: d.warnBg,
-              borderColor: d.warnBorder,
-            }}
-          >
-            <Icon symbol="check" size="medium" color={d.warnIcon} />
-            <Text
-              style={[
-                {
-                  flex: 1,
-                  ...textStyle("body"),
-                  color: d.warnText,
-                  textAlign: align,
-                },
-                isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-              ]}
-            >
-              {t("requestSentWaitingTemplate").replace(
-                "{name}",
-                donor.fullName,
-              )}
-            </Text>
-          </DCard>
-        ) : donor.requestStatus === "completed" ? (
-          noteCard(t("alreadyCompletedDonation"))
-        ) : confirming ? (
-          <DCard style={{ padding: 16 }}>
-            <Text
-              style={{
-                ...textStyle("h3"),
-                color: d.ink,
-                marginBottom: 4,
-                textAlign: align,
-              }}
-            >
-              {t("sendARequest")}
-            </Text>
-            <Text
-              style={{
-                ...textStyle("label", "regular"),
-                color: d.text2,
-                marginBottom: 16,
-                textAlign: align,
-              }}
-            >
-              {t("requestWillUseAddressNote")}
-            </Text>
-
-            {addressesLoading ? (
-              <View style={{ marginBottom: 14 }}>
-                <Skeleton width="70%" height={14} style={{ marginBottom: 8 }} />
-                <Skeleton width="90%" height={12} />
-              </View>
-            ) : !useNewAddress ? (
-              <>
-                {sectionLine(t("chooseAddressLabel"))}
-                {addresses.map((a) => {
-                  const selected = selectedAddressId === a._id;
-                  return (
-                    <Pressable
-                      key={a._id}
-                      onPress={() => setSelectedAddressId(a._id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      style={[
-                        styles.addressBox,
-                        {
-                          borderColor: selected ? d.teal : d.border,
-                          backgroundColor: selected ? d.tealTint : d.surface,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={{
-                          flexDirection: rowDir,
-                          justifyContent: "space-between",
-                          alignItems: "flex-start",
-                        }}
-                      >
-                        <Text
-                          style={{
-                            ...textStyle("button"),
-                            color: d.ink,
-                            flex: 1,
-                            textAlign: align,
-                          }}
-                        >
-                          {a.fullName}
-                          {a.isPrimary ? `  ·  ${t("primaryLabel")}` : ""}
-                        </Text>
-                        <Icon
-                          name={
-                            selected ? "radio-button-on" : "radio-button-off"
-                          }
-                          size="medium"
-                          color={selected ? d.teal : d.muted}
-                        />
-                      </View>
-                      <Text
-                        style={{
-                          ...textStyle("label", "regular", "mono"),
-                          color: d.text2,
-                          marginTop: 2,
-                          textAlign: align,
-                        }}
-                      >
-                        {a.phone}
-                      </Text>
-                      <View
-                        style={{
-                          flexDirection: rowDir,
-                          alignItems: "flex-start",
-                          marginTop: 6,
-                        }}
-                      >
-                        <Icon
-                          name="location-outline"
-                          size={15}
-                          tone="secondary"
-                          style={{ marginTop: 2 }}
-                        />
-                        <Text
-                          style={{
-                            ...textStyle("label", "regular"),
-                            color: d.text2,
-                            marginLeft: isRTL ? 0 : 6,
-                            marginRight: isRTL ? 6 : 0,
-                            flex: 1,
-                            textAlign: align,
-                          }}
-                        >
-                          {a.addressLine}, {a.city}, {a.province}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-                {textLink(t("useNewAddressAction"), () =>
-                  setUseNewAddress(true),
-                )}
-              </>
-            ) : (
-              <>
-                <View style={{ marginBottom: 14 }}>
-                  <FormField
-                    label={t("fullNameLabel")}
-                    value={newAddress.fullName}
-                    onChangeText={(v) =>
-                      setNewAddress((f) => ({ ...f, fullName: v }))
-                    }
-                  />
-                </View>
-                <View style={{ marginBottom: 14 }}>
-                  <FormField
-                    label={t("phoneNumberLabel")}
-                    value={newAddress.phone}
-                    onChangeText={(v) =>
-                      setNewAddress((f) => ({ ...f, phone: v }))
-                    }
-                    keyboardType="phone-pad"
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: d.ink, textAlign: align },
-                  ]}
-                >
-                  {t("provinceLabel")}
-                </Text>
-                <View style={{ marginBottom: 14 }}>
-                  <Dropdown
-                    compact
-                    label={t("provinceLabel")}
-                    value={newAddress.province || null}
-                    options={provinceList}
-                    onSelect={(v) =>
-                      setNewAddress((f) => ({ ...f, province: v, city: "" }))
-                    }
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: d.ink, textAlign: align },
-                  ]}
-                >
-                  {t("cityLabel")}
-                </Text>
-                <View style={{ marginBottom: 14 }}>
-                  <Dropdown
-                    compact
-                    label={t("cityLabel")}
-                    value={newAddress.city || null}
-                    options={
-                      newAddress.province
-                        ? (locations[newAddress.province] ?? [])
-                        : []
-                    }
-                    onSelect={(v) => setNewAddress((f) => ({ ...f, city: v }))}
-                    disabled={!newAddress.province}
-                  />
-                </View>
-                <View style={{ marginBottom: 14 }}>
-                  <FormField
-                    label={t("addressLineLabel")}
-                    value={newAddress.addressLine}
-                    onChangeText={(v) =>
-                      setNewAddress((f) => ({ ...f, addressLine: v }))
-                    }
-                  />
-                </View>
-
-                {textLink(
-                  locatingSelf ? t("locatingEllipsis") : t("orUseLiveLocation"),
-                  useMyLocation,
-                )}
-                {addresses.length > 0 &&
-                  textLink(t("useSavedAddressAction"), () =>
-                    setUseNewAddress(false),
-                  )}
-              </>
-            )}
-
-            <LargeButton
-              label={t("confirmAndSendAction")}
-              onPress={sendRequest}
-              disabled={sending}
-            />
-            <LargeButton
-              label={t("cancel")}
-              variant="outline"
-              onPress={() => setConfirming(false)}
-              disabled={sending}
-              style={{ marginTop: 10 }}
-            />
-          </DCard>
         ) : resting ? (
           <>
             {/* Calm, positive resting card: orange/blue, never an error state. */}
@@ -1280,8 +765,16 @@ export default function DonorProfile() {
             <LargeButton
               label={t("sendBloodRequestBtn")}
               variant="primary"
-              onPress={startSend}
+              disabled={blockedUntil != null}
+              onPress={() => discovery.onSend(donor)}
             />
+            {blockedUntil != null ? (
+              <Text testID="donor-blocked-line" style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginTop: 8 }}>
+                {t(pktKey(blockedUntil) === pktKey(clockMs) ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow")
+                  .replace("{name}", (donor.fullName ?? "").split(" ")[0])
+                  .replace("{time}", pktClock(blockedUntil))}
+              </Text>
+            ) : null}
             {/* Opened from a delivered alert: the alert itself sent nothing (UI/UX R) */}
             {avail?.alert?.state === "delivered" ? (
               <Text
@@ -1596,12 +1089,6 @@ const styles = StyleSheet.create({
   fieldLabel: { ...textStyle("body", "semibold"), marginBottom: 6 },
   sectionLine: { alignItems: "center", marginBottom: 10 },
   hairline: { flex: 1, height: 1 },
-  addressBox: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 10,
-  },
   countdownBox: {
     borderWidth: 1,
     borderRadius: 16,

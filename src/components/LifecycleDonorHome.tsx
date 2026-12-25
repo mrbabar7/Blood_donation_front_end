@@ -1,7 +1,7 @@
-// Donor Home with the new Request Lifecycle on (UI/UX E, board 10): four tiles that
+// Donor Home requests (UI/UX E, board 10): four tiles that
 // open the Requests screen filtered, "Needs your reply" (nearest deadline first),
 // "Waiting on the seeker", and the completed summary. Everything comes from the
-// Home summary the dock already loaded; nothing renders while the switch is off.
+// Home summary the dock already loaded.
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";

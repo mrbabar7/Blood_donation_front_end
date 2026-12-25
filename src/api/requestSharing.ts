@@ -2,10 +2,9 @@
 // runs under plain Node in tests/requestSharing.test.ts).
 //
 // Problem it solves: several parts of the app ask for the SAME list at the same
-// moment - the tab bar badge counts, the dashboard stats strip, the Requests
-// tab and the side drawer all call /seeker/my-requests (or the donor
-// equivalents) on mount, focus and every socket event. Each used to start its
-// own full request.
+// moment - the tab bar badge counts, Home, the Requests tab and the side drawer
+// all ask for the same requests on mount, focus and every socket event. Each
+// used to start its own full request.
 //
 // Rules that keep the data correct:
 //   * A caller joins an existing request only if it started under the SAME
@@ -66,10 +65,6 @@ export function shareRequest<T = any>(key: string, start: () => Promise<T>, opts
 
 // Socket events after which any earlier list response may be out of date.
 export const DATA_CHANGING_EVENTS = new Set([
-  "blood_request_status_updated",
-  "new_blood_request_received",
-  "donor_marked_donated",
-  "chat_history_deleted",
   "notifications_read",
   // The conversation list (Chats tab, tab badge, message banner) changes on these.
   "chat_message",

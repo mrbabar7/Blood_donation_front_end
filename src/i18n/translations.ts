@@ -113,17 +113,10 @@ export const translations = {
     helpCentreRow: "Help centre",
     aboutRow: "About, contact, team & legal",
     languageEnglishValue: "English",
-    reqTabActive: "Active",
-    reqTabHistory: "History",
-    reqTabWaiting: "Waiting",
-    messageLabel: "Message",
     reqNeededAt: "Needed at",
     reqEarlier: "Earlier",
     reqDeclined: "Declined",
-    reqDirectMeta: "Direct request",
     reqWaitingPill: "Waiting",
-    reqNoneHere: "Nothing here yet.",
-    reqFilterSoon: "Filters are coming soon.",
     reqRequiredWord: "Required",
     quietFrom: "From",
     quietTo: "To",
@@ -146,6 +139,7 @@ export const translations = {
     todayWord: "Today",
     reqNoDonorsNow:
       "No matching donors are available right now. Try widening your search, or check back soon.",
+    reqReservationsTitle: "Blood bank reservations",
     reqReservationMeta: "{group} reservation · requested {ago}",
     reqReservationConfirmed: "Confirmed",
     reqResFulfilled: "Collected",
@@ -327,9 +321,6 @@ export const translations = {
     nearbyDonors: "Nearby donors",
     searchingDonors: "Searching…",
     noDonorsFound: "No donors found for this filter yet.",
-    requestSentTitle: "Request sent",
-    requestSentBody: "This donor has been notified.",
-    couldNotSendRequest: "Couldn't send request",
     notify: "Notify",
     availableLabel: "Available",
     restingLabel: "Resting",
@@ -401,55 +392,16 @@ export const translations = {
 
     // Requests tab (seeker + donor)
     myRequests: "My Requests",
-    incomingRequestsTitle: "Incoming Requests",
-    noRequestsYetSeekerTitle: "No requests yet",
-    noRequestsYetSeeker:
-      "You haven't sent a request yet. Find a donor nearby and notify them the moment you need blood.",
-    cancelThisRequestTitle: "Cancel this request?",
     cancelThisRequestBody:
       "Donors who haven't responded yet will be pulled back.",
-    cancelDirectRequestBody:
-      "This donor will no longer be notified about this request.",
-    noKeepIt: "No, keep it",
-    yesCancel: "Yes, cancel",
     couldntCancel: "Couldn't cancel",
     pleaseTryAgain: "Please try again.",
-    couldntUpdate: "Couldn't update",
     cancelledStatus: "Cancelled",
-    completedStatus: "Completed",
-    rejectedLabel: "Rejected",
-    acceptedLabel: "Accepted",
     // Donor confirms donation given -> seeker confirms received (two-step
     // handoff, see backend donorController/markDonated.js). Auto-deletes the
     // chat if the seeker never confirms within 3 days.
-    markDonatedTitle: "Mark as donated?",
-    markDonatedConfirmBody:
-      "This tells the seeker you've given the blood and asks them to confirm. If they don't confirm within 3 days, this chat's history will be automatically deleted.",
-    markDonatedSuccessBody:
-      "The seeker has been notified to confirm the donation.",
-    awaitingSeekerConfirmation:
-      "Waiting for the seeker to confirm — you'll be notified once they do.",
-    pleaseConfirmDonationNotice:
-      "Your donor marked this as donated. Please confirm below — if you don't within 3 days, this chat's history will be automatically deleted.",
-    donorMarkedDonatedTitle: "Please confirm your donation",
-    donorMarkedDonatedBody:
-      "Your donor has marked this donation as given. Please confirm it on the Requests tab within 3 days, or this chat's history will be automatically deleted.",
-    chatHistoryDeletedTitle: "Chat history deleted",
-    chatHistoryDeletedCompletedDesc:
-      "This donation was completed successfully, so its chat history has been deleted to keep things tidy.",
-    chatHistoryDeletedTimeoutDesc:
-      "This chat wasn't confirmed as completed within 3 days, so its history has been automatically deleted.",
-    noRequestsYetDonorTitle: "No requests yet",
-    noRequestsYetDonor:
-      "No requests yet — check back once seekers nearby need your blood type.",
-    rejectLabel: "Reject",
     acceptLabel: "Accept",
-    acceptingLabel: "Accepting…",
-    rejectingLabel: "Rejecting…",
     requestAcceptedToast: "Request accepted",
-    requestRejectedToast: "Request rejected",
-    chatWithSeeker: "Chat with seeker",
-    notRatedYet: "Not rated yet",
     cancelRequestLabel: "Cancel request",
 
     // Alerts tab
@@ -490,14 +442,7 @@ export const translations = {
     communitySectionLabel: "COMMUNITY & NETWORK",
     accountSectionLabel: "ACCOUNT",
     supportLegalSectionLabel: "SUPPORT & LEGAL",
-    pendingLabel: "Pending",
-    nextSlotLabel: "Next slot",
-    statusLabelWord: "Status",
-    readyLabel: "Ready",
     donorCardLabel: "Donor Card",
-    donorAllCaughtUp: "All caught up",
-    noPendingRequests:
-      "No pending requests right now. We'll notify you the moment someone nearby needs your blood type.",
     declineLabel: "Decline",
     errorTitle: "Error",
     quickActionsTitle: "Quick Actions",
@@ -794,80 +739,6 @@ export const translations = {
     listLoadMoreFailed: "Couldn't load more. Tap to retry",
     callsEndOfList: "That's all your calls",
     notificationsEndOfList: "That's all your notifications",
-    rsLabelPending: "Pending",
-    rsLabelAccepted: "Accepted",
-    rsLabelLocked: "Locked",
-    rsLabelOnHold: "On hold",
-    rsLabelStarted: "Started",
-    rsLabelNotYet: "Not yet",
-    rsLabelInProgress: "In progress",
-    rsLabelCompleted: "Completed",
-    rsLabelDeclined: "Declined",
-    rsLabelExpired: "Expired",
-    rsLabelReleased: "Released",
-    rsLabelAutoReleased: "Auto-released",
-    rsLabelUnavailable: "Unavailable",
-    rsLabelReported: "Reported",
-    rsLabelCancelled: "Cancelled",
-    rsLabelUnknown: "Unknown",
-    rsInfoPendingSeeker:
-      "You've notified this donor. They have 12 hours to respond; after that the request expires.",
-    rsInfoPendingDonor:
-      "A seeker needs your help. Accept or decline within 12 hours, otherwise the request expires.",
-    rsInfoAcceptedSeeker:
-      "The donor accepted your request. You can message them, then lock them in for your donation or release them.",
-    rsInfoAcceptedDonor:
-      "You accepted this request. You can message the seeker; they may lock you in for the donation or release you.",
-    rsInfoLockedSeeker:
-      "You've locked this donor for your donation. Message them and wait for them to start the donation.",
-    rsInfoLockedDonor:
-      "The seeker has locked you for the donation. Tap Donation Started when you begin.",
-    rsInfoOnHoldSeeker:
-      "The donor is busy with another seeker's donation. You'll be notified as soon as they're free.",
-    rsInfoOnHoldDonor:
-      "You're busy with another donation, so this request is on hold.",
-    rsInfoStartedSeeker:
-      "The donor has started the donation. Tap Yes, Agree if you agree to proceed, or Not Yet to ask them to wait.",
-    rsInfoStartedDonor:
-      "You started the donation. Waiting for the seeker to agree.",
-    rsInfoNotYetSeeker:
-      "You asked the donor to wait. Tap Yes, Agree when you're ready to proceed.",
-    rsInfoNotYetDonor:
-      "The seeker asked you to wait. You can message them or send a reminder.",
-    rsInfoInProgressSeeker:
-      "You agreed to proceed. Tap Mark Complete once the donation is done.",
-    rsInfoInProgressDonor:
-      "The seeker agreed. Mark your donation once it's done.",
-    rsInfoCompletedSeeker:
-      "The donation was completed and confirmed. Thank you.",
-    rsInfoCompletedDonor:
-      "The donation was completed and confirmed. Thank you for saving a life.",
-    rsInfoDeclinedSeeker: "The donor declined this request.",
-    rsInfoDeclinedDonor: "You declined this request.",
-    rsInfoExpiredSeeker:
-      "The donor didn't respond within 12 hours, so this request expired.",
-    rsInfoExpiredDonor: "This request expired before it was accepted.",
-    rsInfoReleasedSeeker: "You released this donor from the request.",
-    rsInfoReleasedDonor: "The seeker released you from this request.",
-    rsInfoAutoReleasedSeeker:
-      "The donor donated to another seeker, so this request was released automatically.",
-    rsInfoAutoReleasedDonor:
-      "You donated to another seeker, so this request was released automatically.",
-    rsInfoUnavailableSeeker:
-      "The donor told us they can't donate at this time.",
-    rsInfoUnavailableDonor:
-      "You told the seeker you can't donate at this time.",
-    rsInfoReportedSeeker: "You reported this donor for an unreasonable delay.",
-    rsInfoReportedDonor: "The seeker reported a delay on this request.",
-    rsInfoCancelledSeeker: "This request was cancelled.",
-    rsInfoCancelledDonor: "The seeker cancelled this request.",
-    rsInfoUnknown:
-      "This request has a status this version of the app doesn't recognise. Update the app to see its details.",
-    rsBadgeHint: "Tap to see what this status means",
-    rsBadgeA11y: "Status: {label}",
-    reqEndOfList: "That's all your requests",
-    reqLoadErrorTitle: "Couldn't load your requests",
-    reqLoadErrorDesc: "Check your connection and try again.",
     chatSendingLabel: "Sending…",
     chatFailedToSend: "Not sent · Tap to retry",
     chatRetryLabel: "Retry",
@@ -903,11 +774,6 @@ export const translations = {
     availableLabelWord: "Available",
     yesLabel: "Yes",
     contactLabel: "Contact",
-    chatWithDonor: "Chat with donor",
-    requestSentWaitingTemplate: "Request sent — waiting for {name} to respond.",
-    alreadyCompletedDonation:
-      "You've already completed a donation with this donor. Thank you!",
-    sendARequest: "Send a request",
     yourPhoneLabel: "Your phone",
     sendRequestBtn: "Send request",
     restingProfileTitle: "Taking a well-earned rest",
@@ -961,7 +827,6 @@ export const translations = {
     fillLocationPhoneDesc:
       "Please fill in your location and phone so this donor can reach you.",
     donorNotFoundLabel: "Donor not found.",
-    donorNotifiedTemplate: "{name} has been notified.",
 
     // Profile screen
     yourProfile: "Your profile",
@@ -1119,12 +984,9 @@ export const translations = {
     switchToDonorModeCta: "Switch to Donor mode",
     goBackLabel: "Go back",
     notifSwitchModeTitle: "Switch mode?",
-    notifSwitchToDonorBody:
-      "This notification is for Donor mode. Switch to Donor mode and open it?",
     notifSwitchToSeekerBody:
       "This notification is for Seeker mode. Switch to Seeker mode and open it?",
     notifYesSwitch: "Yes, switch",
-    requestUnavailableTitle: "Request not available",
     requestUnavailableBody:
       "This request was deleted or you no longer have access to it. Here are your requests.",
     requestOpenFailedBody:
@@ -1164,7 +1026,6 @@ export const translations = {
     cancelLabel: "Cancel",
     thankYouTitle: "Thank you",
     markedCompleteStaySafe: "Marked complete. Stay safe!",
-    couldntComplete: "Couldn't complete",
 
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "OK",
@@ -1206,6 +1067,7 @@ export const translations = {
     lc2FinalAppointmentWindowClosed: "Appointment Window Closed",
     lc2FinalAppointmentDatePassed: "Appointment Date Passed",
     lc2FinalCampaignEnded: "Campaign Ended",
+    lc2FinalEarlierClosed: "Closed",
     lc2FinalAccountClosed: "Account Closed",
     lc2ActAccept: "Accept",
     lc2ActCantHelpNow: "Can't Help Now",
@@ -1338,8 +1200,6 @@ export const translations = {
     lc2ConfirmCantProceed: "The arrangement ends and the seeker can find another donor.",
     lc2ConfirmCancelArrangement: "The arrangement ends and the donor is told.",
     lc2RequestsForYou: "Requests for you",
-    lc2BackToNewRequests: "Back to your current requests",
-    lc2EarlierRequests: "Earlier requests",
     lc2TabActive: "Active",
     lc2TabHistory: "History",
     lc2Filters: "Filter and sort",
@@ -1646,24 +1506,24 @@ export const translations = {
     lc2WhyStatementGiven: "Your statement was sent and can't be edited.",
 
     // Audit fixes: engine state (About, Requests), campaign rows, calendar, alerts
+    chatHistoryDeletedTitle: "Chat history deleted",
+    chatHistoryDeletedCompletedDesc:
+      "This donation was completed successfully, so its chat history has been deleted to keep things tidy.",
+    chatHistoryDeletedTimeoutDesc:
+      "This chat wasn't confirmed as completed within 3 days, so its history has been automatically deleted.",
+    lc2EarlierRequest: "Earlier request",
+    lc2HideFromList: "Hide from My List",
+    lc2HideFromListBody: "It leaves your list only. The request and its history are kept, and the other person still sees it.",
+    lc2ServerStatusLabel: "Connection",
+    lc2ServerChecking: "Checking…",
+    lc2ServerConnected: "Connected",
+    lc2ServerUnavailable: "Not available",
+    lc2ServerOffline: "No connection to the server. Check your internet and try again.",
+    lc2ServerNotFound: "This server does not offer requests yet. It needs an update.",
+    lc2ServerSignIn: "Sign in to check the connection.",
+    lc2ServerError: "The server had a problem answering. Try again in a moment.",
+    lc2ServerRetry: "Check again",
     lc2ServerLabel: "Server",
-    lc2EngineLabel: "Request Engine",
-    lc2EngineChecking: "Checking…",
-    lc2EngineNew: "New",
-    lc2EngineClassic: "Classic",
-    lc2EngineClassicManage: "Classic · your new-engine requests stay open until they are finished",
-    lc2EngineUnknown: "Could not check",
-    lc2EngineOffline: "No connection to the server. Check your internet and try again.",
-    lc2EngineNotFound: "This server does not have the new Request Engine yet, so the app uses the classic one.",
-    lc2EngineSignIn: "Sign in to check the Request Engine.",
-    lc2EngineServer: "The server had a problem answering. Try again in a moment.",
-    lc2EngineRetry: "Check again",
-    lc2EngineCheckFailed: "We couldn't check your requests with the server, so this list may not be complete.",
-    lc2ManageNotice: "Some of your requests were made with the new request system. You can still follow and finish them.",
-    lc2ManageOpen: "Open those requests",
-    lc2ManageBack: "Back to your other requests",
-    lc2EarlierOpen: "Earlier requests still open: {n}",
-    lc2EarlierOpenAction: "Open earlier requests",
     lc2CampaignNeedsDecision: "Deadline reached: extend, adjust or end",
     lc2CampaignNeedsCheckin: "Do you still need blood?",
     lc2CampaignNeedsDonor: "Unit {n} needs a donor",
@@ -1680,10 +1540,6 @@ export const translations = {
     availAlertNotOffered: "You can't set an alert for this donor right now.",
     donorCantTakeRequests: "This donor can't take new requests right now.",
     availNothingSent: "Nothing was sent to {name}.",
-    lcContactAfterArrangement:
-      "The seeker's phone number and address are shared once the arrangement is confirmed. Until then, use chat or an in-app call.",
-    contactAfterArrangementForSeeker:
-      "The donor's phone number is shared once the arrangement is confirmed. Until then, use chat or an in-app call.",
     submitRatingLabel: "Submit rating",
     noDonorsFoundTitle: "No donors nearby",
     retryLabel: "Retry",
@@ -1985,9 +1841,6 @@ export const translations = {
     getStartedAction: "Get started",
 
     // Address management (Seeker Home "Add address" + /manage-addresses)
-    addressRequiredTitle: "Address required",
-    addressRequiredBody:
-      "Add your address first so donors know where to meet you.",
     addAddressAction: "Add address",
     addAddressPromptTitle: "Add your address to notify donors",
     addAddressPromptBody:
@@ -2013,15 +1866,7 @@ export const translations = {
     noAddressesYetSub: "Add one so donors know where to meet you.",
     addressNamePlaceholder: "e.g. Ahmed Khan",
     addressLinePlaceholder: "House / street / area",
-    requestWillUseAddressNote:
-      "This request will share the address below with the donor.",
     changeAddressAction: "Change address",
-    confirmAndSendAction: "Confirm & send",
-    chooseAddressLabel: "Choose an address",
-    useNewAddressAction: "+ Enter a different address",
-    useSavedAddressAction: "Use a saved address instead",
-    selectAddressPrompt: "Please select an address to continue.",
-    orUseLiveLocation: "Or use your live location",
     savedAddressesLabel: "Saved addresses",
     changePhotoLabel: "Change photo",
     dhClearedSince: "Last donation {last} · cleared since {since}",
@@ -2029,7 +1874,6 @@ export const translations = {
     dhEligibleAgain: "Eligible again from {date}",
     dhDonationsCount: "{n} donations",
     donorCardShort: "Donor card",
-    dhWaiting: "waiting",
     dhIncomplete: "Donor profile incomplete",
     dhFinishTitle: "Finish your donor profile to start receiving requests",
     dhFinishBody:
@@ -2093,12 +1937,10 @@ export const translations = {
     modeSeekerSwitch: "Seeker mode",
     modeDonorSwitch: "Donor mode",
     donorPillLabel: "DONOR",
-    shDonorsAvailableArea: "{n} donors available in your area",
     shDonorsAvailableNone: "Pick a blood group to see donors near you",
     rescueCallSub: "Call rescue emergency",
     shSortedByDistance: "Sorted by distance from your location",
     shRequestSent: "Request sent",
-    notifyingLabel: "Notifying…",
     notifiedLabel: "Notified",
     donorProfileTitle: "Donor profile",
     useLiveLocationAction: "Use my live location (12 km)",
@@ -2268,107 +2110,7 @@ export const translations = {
     lgNote:
       "Icons, chevrons, progress bars and bottom navigation mirror automatically. Long Urdu labels wrap instead of truncating.",
     // ---- Donation lifecycle (Request tab, Home cards, notifications) ----
-    lcStPending: "Notified",
-    lcStAccepted: "Accepted",
-    lcStLocked: "Locked by Seeker",
-    lcStOnHold: "On Hold — Donor is busy with another donation",
-    lcStDonationStarted: "Donation Started",
-    lcStDonationAgreed: "Donation in progress",
-    lcStCompleted: "Completed",
-    lcStRejected: "Declined",
-    lcStExpired: "Expired",
-    lcStReleased: "Released by Seeker",
-    lcStAutoReleased: "Auto-released",
-    lcStDonorUnable: "Donor can't donate now",
-    lcStReported: "Reported",
-    lcLock: "Lock",
-    lcRelease: "Release",
-    lcAgree: "Yes, Agree",
-    lcNotYet: "Not yet",
-    lcMarkComplete: "Mark Complete",
-    lcReport: "Report delay",
-    lcReNotify: "Re-notify",
-    lcReNotifyReleased: "Re-notify Released Donors ({n})",
-    lcReNotifyTitle: "Re-notify released donors?",
-    lcReNotifyBody:
-      "The donation with your locked donor could not be completed. {n} donor(s) you released in the last 12 hours will be asked again, each with a fresh 12-hour window.",
-    lcReNotifyConfirm: "Re-notify {n}",
-    lcReNotifyDone: "{n} donor(s) notified again.",
-    lcReNotifyNone: "No donors were available to re-notify.",
-    lcLockTitle: "Lock this donor?",
-    lcLockBody:
-      "The donor will be told you've locked them for donation. Your other accepted donors stay as they are.",
-    lcReleaseTitle: "Release this donor?",
-    lcReleaseBody:
-      "The donor will be thanked and released. You can notify them again later.",
-    lcCancel: "Cancel",
-    lcStartDonation: "Donation Started",
-    lcIHaveDonated: "I have donated blood",
-    lcCannotDonate: "I can't donate at this time",
-    lcCannotDonateTitle: "Can't donate right now?",
-    lcCannotDonateBody:
-      "No problem. Please leave a friendly message so the seeker understands.",
-    lcCannotDonatePh: "Write a message to the seeker",
-    lcSend: "Send",
-    lcDonorLockedInfo:
-      "The seeker has locked you for donation. Tap Donation Started when you begin.",
-    lcDonorHoldInfo:
-      "You're busy with another donation, so this request is on hold.",
-    lcDonorWaitAgree: "Waiting for the seeker to agree…",
-    lcDonorAgreedInfo: "The seeker agreed. Mark your donation once it's done.",
-    lcSeekerStartedInfo: "Donor has started his donation, do you agree?",
-    lcSeekerHoldInfo:
-      "Donor is busy with another seeker's donation. You'll be notified as soon as they're free.",
-    lcSeekerDonorMarked:
-      "The donor marked the donation as given. Please tap Mark Complete.",
-    lcDonorUnableInfo: "Donor message: {message}",
-    lcExpiresOn: "Expires on: {date}",
-    lcExpiredOn: "Expired on: {date}",
-    lcSendBlocked:
-      "You cannot send new requests until you complete your previous request.",
-    lcReportTitle: "Report a delay",
-    lcReportBody:
-      "Only report if the donor agreed or chatted with you but is unreasonably delaying. They will be temporarily restricted from accepting new requests.",
-    lcReportPh: "Describe the delay",
-    lcReportSubmit: "Submit report",
-    lcLockedToast: "Donor locked",
-    lcReleasedToast: "Donor released",
-    lcAgreedToast: "You agreed. The donor can now mark the donation.",
-    lcNotYetToast: "The donor was asked to wait.",
-    lcStartedToast: "Donation started. Waiting for the seeker to agree.",
     // Not Yet / reminder / expired card
-    lcStSeekerNotYet: "Seeker not confirmed",
-    lcSeekerNotYetInfo:
-      "You asked the donor to wait. Tap Yes, Agree when you are ready to proceed.",
-    lcDonorNotYetTitle: "The seeker has not confirmed yet",
-    lcDonorNotYetBody:
-      "The seeker has not confirmed that you can proceed. Message them, or send a reminder.",
-    lcDonorNotYetAgainTitle: "Still waiting for confirmation",
-    lcDonorNotYetAgainBody:
-      "The seeker has said Not Yet more than once. If it is urgent, you can call them to confirm.",
-    lcSendReminder: "Send Reminder to Seeker",
-    lcReminderIn: "Remind again in {time}",
-    lcReminderSentToast: "Reminder sent to the seeker.",
-    lcReminderFailed: "Couldn't send the reminder",
-    lcCallSeeker: "Call Seeker",
-    lcCallFailed: "Couldn't start the call on this device.",
-    lcExpiredCardTitle: "Request Expired",
-    lcExpiredCardBody: "This request expired before it was accepted.",
-    lcCreatedOn: "Created: {date}",
-    lcExpiryTime: "Expiry time: {date}",
-    lcDismiss: "Hide from my list",
-    lcDismissedToast: "Hidden from your list. The request history is kept.",
-    lcUnableToast: "Your message was sent to the seeker.",
-    lcReportedToast: "Report submitted",
-    lcActionFailed: "Couldn't update this request. Please try again.",
-    lcRequestChanged: "This request has changed. The list was refreshed.",
-    lcOffline: "You're offline. Check your connection and try again.",
-    lcRequestUnavailable: "This request is no longer available.",
-    lcGroupInProgress: "In progress",
-    lcGroupWaiting: "Waiting for a reply",
-    lcGroupClosed: "Closed",
-    lcFindDonors: "Find donors",
-    lcFindDonorsEmpty: "Find donors nearby",
   },
   ur: {
     appTagline: "خون کا عطیہ دیں · زندگی بچائیں",
@@ -2478,17 +2220,10 @@ export const translations = {
     helpCentreRow: "مدد مرکز",
     aboutRow: "ہمارے بارے میں، رابطہ، ٹیم اور قانونی",
     languageEnglishValue: "اردو",
-    reqTabActive: "فعال",
-    reqTabHistory: "ہسٹری",
-    reqTabWaiting: "انتظار میں",
-    messageLabel: "پیغام",
     reqNeededAt: "ضرورت کی جگہ",
     reqEarlier: "پہلے",
     reqDeclined: "مسترد",
-    reqDirectMeta: "براہ راست درخواست",
     reqWaitingPill: "انتظار",
-    reqNoneHere: "یہاں ابھی کچھ نہیں۔",
-    reqFilterSoon: "فلٹرز جلد آ رہے ہیں۔",
     reqRequiredWord: "ضروری",
     quietFrom: "سے",
     quietTo: "تک",
@@ -2512,6 +2247,7 @@ export const translations = {
     todayWord: "آج",
     reqNoDonorsNow:
       "ابھی کوئی مطابقت رکھنے والا عطیہ دہندہ دستیاب نہیں۔ اپنی تلاش کا دائرہ بڑھائیں یا کچھ دیر بعد دوبارہ دیکھیں۔",
+    reqReservationsTitle: "بلڈ بینک ریزرویشنز",
     reqReservationMeta: "{group} ریزرویشن · {ago} درخواست کی گئی",
     reqReservationConfirmed: "تصدیق شدہ",
     reqResFulfilled: "وصول ہو گیا",
@@ -2695,9 +2431,6 @@ export const translations = {
     nearbyDonors: "قریبی عطیہ دہندگان",
     searchingDonors: "تلاش کیا جا رہا ہے…",
     noDonorsFound: "اس فلٹر کے لیے ابھی تک کوئی عطیہ دہندہ نہیں ملا۔",
-    requestSentTitle: "درخواست بھیج دی گئی",
-    requestSentBody: "اس عطیہ دہندہ کو مطلع کر دیا گیا ہے۔",
-    couldNotSendRequest: "درخواست نہیں بھیجی جا سکی",
     notify: "مطلع کریں",
     availableLabel: "دستیاب",
     restingLabel: "آرام میں",
@@ -2773,52 +2506,13 @@ export const translations = {
 
     // Requests tab (seeker + donor)
     myRequests: "میری درخواستیں",
-    incomingRequestsTitle: "موصولہ درخواستیں",
-    noRequestsYetSeekerTitle: "ابھی تک کوئی درخواست نہیں",
-    noRequestsYetSeeker:
-      "آپ نے ابھی تک کوئی درخواست نہیں بھیجی۔ جیسے ہی خون کی ضرورت ہو، قریبی ڈونر تلاش کر کے انہیں اطلاع دیں۔",
-    cancelThisRequestTitle: "کیا یہ درخواست منسوخ کریں؟",
     cancelThisRequestBody:
       "جن عطیہ دہندگان نے ابھی جواب نہیں دیا، انہیں واپس بلا لیا جائے گا۔",
-    cancelDirectRequestBody:
-      "اس درخواست کے بارے میں اس عطیہ دہندہ کو مزید مطلع نہیں کیا جائے گا۔",
-    noKeepIt: "نہیں، رہنے دیں",
-    yesCancel: "ہاں، منسوخ کریں",
     couldntCancel: "منسوخ نہیں ہو سکا",
     pleaseTryAgain: "براہ کرم دوبارہ کوشش کریں۔",
-    couldntUpdate: "اپڈیٹ نہیں ہو سکا",
     cancelledStatus: "منسوخ شدہ",
-    completedStatus: "مکمل",
-    rejectedLabel: "مسترد",
-    acceptedLabel: "قبول شدہ",
-    markDonatedTitle: "عطیہ شدہ کے طور پر نشان زد کریں؟",
-    markDonatedConfirmBody:
-      "اس سے وصول کنندہ کو بتایا جائے گا کہ آپ نے خون دے دیا ہے اور اس سے تصدیق کرنے کو کہا جائے گا۔ اگر وہ 3 دن کے اندر تصدیق نہیں کرتے تو اس چیٹ کی ہسٹری خودکار طور پر حذف کر دی جائے گی۔",
-    markDonatedSuccessBody:
-      "وصول کنندہ کو عطیہ کی تصدیق کرنے کے لیے مطلع کر دیا گیا ہے۔",
-    awaitingSeekerConfirmation:
-      "وصول کنندہ کی تصدیق کا انتظار ہے — تصدیق ہوتے ہی آپ کو مطلع کیا جائے گا۔",
-    pleaseConfirmDonationNotice:
-      "آپ کے ڈونر نے اسے عطیہ شدہ کے طور پر نشان زد کیا ہے۔ براہ کرم نیچے تصدیق کریں — اگر آپ 3 دن کے اندر تصدیق نہیں کرتے تو اس چیٹ کی ہسٹری خودکار طور پر حذف کر دی جائے گی۔",
-    donorMarkedDonatedTitle: "براہ کرم اپنے عطیہ کی تصدیق کریں",
-    donorMarkedDonatedBody:
-      "آپ کے ڈونر نے اس عطیہ کو دیا گیا نشان زد کیا ہے۔ براہ کرم اسے 3 دن کے اندر ریکوئسٹس ٹیب پر تصدیق کریں، ورنہ اس چیٹ کی ہسٹری خودکار طور پر حذف کر دی جائے گی۔",
-    chatHistoryDeletedTitle: "چیٹ کی ہسٹری حذف کر دی گئی",
-    chatHistoryDeletedCompletedDesc:
-      "یہ عطیہ کامیابی سے مکمل ہو گیا، اس لیے چیزوں کو صاف ستھرا رکھنے کے لیے اس کی چیٹ ہسٹری حذف کر دی گئی ہے۔",
-    chatHistoryDeletedTimeoutDesc:
-      "اس چیٹ کی 3 دن کے اندر تصدیق نہیں ہوئی، اس لیے اس کی ہسٹری خودکار طور پر حذف کر دی گئی ہے۔",
-    noRequestsYetDonorTitle: "ابھی تک کوئی درخواست نہیں",
-    noRequestsYetDonor:
-      "ابھی تک کوئی درخواست نہیں — قریبی طالبین کو آپ کے بلڈ گروپ کی ضرورت ہونے پر یہاں دیکھیں۔",
-    rejectLabel: "مسترد کریں",
     acceptLabel: "قبول کریں",
-    acceptingLabel: "قبول کیا جا رہا ہے…",
-    rejectingLabel: "مسترد کیا جا رہا ہے…",
     requestAcceptedToast: "درخواست قبول کر لی گئی",
-    requestRejectedToast: "درخواست مسترد کر دی گئی",
-    chatWithSeeker: "طالب سے چیٹ کریں",
-    notRatedYet: "ابھی درجہ بندی نہیں ہوئی",
     cancelRequestLabel: "درخواست منسوخ کریں",
 
     // Alerts tab
@@ -2859,14 +2553,7 @@ export const translations = {
     communitySectionLabel: "کمیونٹی اور نیٹ ورک",
     accountSectionLabel: "اکاؤنٹ",
     supportLegalSectionLabel: "معاونت اور قانونی",
-    pendingLabel: "زیر التوا",
-    nextSlotLabel: "اگلا وقت",
-    statusLabelWord: "حالت",
-    readyLabel: "تیار",
     donorCardLabel: "عطیہ دہندہ کارڈ",
-    donorAllCaughtUp: "سب کچھ مکمل ہے",
-    noPendingRequests:
-      "فی الحال کوئی زیر التوا درخواست نہیں۔ جیسے ہی کسی قریبی شخص کو آپ کے بلڈ گروپ کی ضرورت ہوگی، ہم آپ کو مطلع کریں گے۔",
     declineLabel: "مسترد کریں",
     errorTitle: "خرابی",
     quickActionsTitle: "فوری اقدامات",
@@ -3168,76 +2855,6 @@ export const translations = {
     listLoadMoreFailed: "مزید لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے ٹیپ کریں",
     callsEndOfList: "آپ کی تمام کالز یہیں تک ہیں",
     notificationsEndOfList: "آپ کی تمام اطلاعات یہیں تک ہیں",
-    rsLabelPending: "زیرِ التوا",
-    rsLabelAccepted: "قبول",
-    rsLabelLocked: "لاک",
-    rsLabelOnHold: "روکا گیا",
-    rsLabelStarted: "شروع",
-    rsLabelNotYet: "ابھی نہیں",
-    rsLabelInProgress: "جاری",
-    rsLabelCompleted: "مکمل",
-    rsLabelDeclined: "مسترد",
-    rsLabelExpired: "میعاد ختم",
-    rsLabelReleased: "فارغ",
-    rsLabelAutoReleased: "خودکار فارغ",
-    rsLabelUnavailable: "دستیاب نہیں",
-    rsLabelReported: "رپورٹ شدہ",
-    rsLabelCancelled: "منسوخ",
-    rsLabelUnknown: "نامعلوم",
-    rsInfoPendingSeeker:
-      "آپ نے اس ڈونر کو اطلاع بھیج دی ہے۔ ان کے پاس جواب دینے کے لیے 12 گھنٹے ہیں، اس کے بعد درخواست کی میعاد ختم ہو جائے گی۔",
-    rsInfoPendingDonor:
-      "ایک سیکر کو آپ کی مدد درکار ہے۔ 12 گھنٹوں کے اندر قبول یا مسترد کریں، ورنہ درخواست کی میعاد ختم ہو جائے گی۔",
-    rsInfoAcceptedSeeker:
-      "ڈونر نے آپ کی درخواست قبول کر لی ہے۔ آپ انہیں پیغام بھیج سکتے ہیں، پھر عطیے کے لیے لاک کر سکتے ہیں یا فارغ کر سکتے ہیں۔",
-    rsInfoAcceptedDonor:
-      "آپ نے یہ درخواست قبول کر لی ہے۔ آپ سیکر کو پیغام بھیج سکتے ہیں؛ وہ آپ کو عطیے کے لیے لاک یا فارغ کر سکتے ہیں۔",
-    rsInfoLockedSeeker:
-      "آپ نے اس ڈونر کو اپنے عطیے کے لیے لاک کر دیا ہے۔ انہیں پیغام بھیجیں اور عطیہ شروع ہونے کا انتظار کریں۔",
-    rsInfoLockedDonor:
-      "سیکر نے آپ کو عطیے کے لیے لاک کر دیا ہے۔ آغاز کرتے وقت «عطیہ شروع کریں» دبائیں۔",
-    rsInfoOnHoldSeeker:
-      "ڈونر کسی اور سیکر کے عطیے میں مصروف ہے۔ ان کے فارغ ہوتے ہی آپ کو اطلاع دی جائے گی۔",
-    rsInfoOnHoldDonor:
-      "آپ کسی اور عطیے میں مصروف ہیں، اس لیے یہ درخواست روک دی گئی ہے۔",
-    rsInfoStartedSeeker:
-      "ڈونر نے عطیہ شروع کر دیا ہے۔ آگے بڑھنے پر متفق ہوں تو «ہاں، متفق ہوں» دبائیں، یا «ابھی نہیں» دبا کر انتظار کرنے کو کہیں۔",
-    rsInfoStartedDonor:
-      "آپ نے عطیہ شروع کر دیا ہے۔ سیکر کی رضامندی کا انتظار ہے۔",
-    rsInfoNotYetSeeker:
-      "آپ نے ڈونر سے انتظار کرنے کو کہا ہے۔ تیار ہونے پر «ہاں، متفق ہوں» دبائیں۔",
-    rsInfoNotYetDonor:
-      "سیکر نے آپ سے انتظار کرنے کو کہا ہے۔ آپ انہیں پیغام یا یاد دہانی بھیج سکتے ہیں۔",
-    rsInfoInProgressSeeker:
-      "آپ آگے بڑھنے پر متفق ہو گئے ہیں۔ عطیہ مکمل ہونے پر «مکمل کریں» دبائیں۔",
-    rsInfoInProgressDonor: "سیکر متفق ہے۔ عطیہ مکمل ہونے کے بعد اسے مارک کریں۔",
-    rsInfoCompletedSeeker: "عطیہ مکمل ہو گیا اور اس کی تصدیق ہو چکی ہے۔ شکریہ۔",
-    rsInfoCompletedDonor:
-      "عطیہ مکمل ہو گیا اور اس کی تصدیق ہو چکی ہے۔ ایک جان بچانے کا شکریہ۔",
-    rsInfoDeclinedSeeker: "ڈونر نے یہ درخواست مسترد کر دی۔",
-    rsInfoDeclinedDonor: "آپ نے یہ درخواست مسترد کر دی۔",
-    rsInfoExpiredSeeker:
-      "ڈونر نے 12 گھنٹوں میں جواب نہیں دیا، اس لیے یہ درخواست ختم ہو گئی۔",
-    rsInfoExpiredDonor: "یہ درخواست قبول ہونے سے پہلے ہی ختم ہو گئی۔",
-    rsInfoReleasedSeeker: "آپ نے اس ڈونر کو درخواست سے فارغ کر دیا۔",
-    rsInfoReleasedDonor: "سیکر نے آپ کو اس درخواست سے فارغ کر دیا۔",
-    rsInfoAutoReleasedSeeker:
-      "ڈونر نے کسی اور سیکر کو عطیہ دے دیا، اس لیے یہ درخواست خودکار طور پر فارغ ہو گئی۔",
-    rsInfoAutoReleasedDonor:
-      "آپ نے کسی اور سیکر کو عطیہ دے دیا، اس لیے یہ درخواست خودکار طور پر فارغ ہو گئی۔",
-    rsInfoUnavailableSeeker: "ڈونر نے بتایا ہے کہ وہ ابھی عطیہ نہیں دے سکتے۔",
-    rsInfoUnavailableDonor: "آپ نے سیکر کو بتایا کہ آپ ابھی عطیہ نہیں دے سکتے۔",
-    rsInfoReportedSeeker: "آپ نے غیر مناسب تاخیر پر اس ڈونر کی رپورٹ کی ہے۔",
-    rsInfoReportedDonor: "سیکر نے اس درخواست پر تاخیر کی رپورٹ کی ہے۔",
-    rsInfoCancelledSeeker: "یہ درخواست منسوخ کر دی گئی۔",
-    rsInfoCancelledDonor: "سیکر نے یہ درخواست منسوخ کر دی۔",
-    rsInfoUnknown:
-      "اس درخواست کی حالت ایپ کے اس ورژن میں نہیں پہچانی جاتی۔ تفصیل دیکھنے کے لیے ایپ اپڈیٹ کریں۔",
-    rsBadgeHint: "اس حالت کا مطلب دیکھنے کے لیے ٹیپ کریں",
-    rsBadgeA11y: "حالت: {label}",
-    reqEndOfList: "آپ کی تمام درخواستیں یہیں تک ہیں",
-    reqLoadErrorTitle: "آپ کی درخواستیں لوڈ نہیں ہو سکیں",
-    reqLoadErrorDesc: "اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
     chatSendingLabel: "بھیجا جا رہا ہے…",
     chatFailedToSend: "نہیں بھیجا گیا · دوبارہ کوشش کے لیے ٹیپ کریں",
     chatRetryLabel: "دوبارہ کوشش",
@@ -3273,12 +2890,6 @@ export const translations = {
     availableLabelWord: "دستیاب",
     yesLabel: "ہاں",
     contactLabel: "رابطہ",
-    chatWithDonor: "عطیہ دہندہ سے چیٹ کریں",
-    requestSentWaitingTemplate:
-      "درخواست بھیج دی گئی — {name} کے جواب کا انتظار ہے۔",
-    alreadyCompletedDonation:
-      "آپ اس عطیہ دہندہ کے ساتھ پہلے ہی ایک عطیہ مکمل کر چکے ہیں۔ شکریہ!",
-    sendARequest: "درخواست بھیجیں",
     yourPhoneLabel: "آپ کا فون",
     sendRequestBtn: "درخواست بھیجیں",
     restingProfileTitle: "اچھے کام کے بعد آرام",
@@ -3333,7 +2944,6 @@ export const translations = {
     fillLocationPhoneDesc:
       "براہ کرم اپنا مقام اور فون نمبر پُر کریں تاکہ یہ عطیہ دہندہ آپ سے رابطہ کر سکے۔",
     donorNotFoundLabel: "عطیہ دہندہ نہیں ملا۔",
-    donorNotifiedTemplate: "{name} کو مطلع کر دیا گیا ہے۔",
 
     // Profile screen
     yourProfile: "آپ کی پروفائل",
@@ -3495,12 +3105,9 @@ export const translations = {
     switchToDonorModeCta: "عطیہ دہندہ موڈ میں تبدیل کریں",
     goBackLabel: "واپس جائیں",
     notifSwitchModeTitle: "موڈ تبدیل کریں؟",
-    notifSwitchToDonorBody:
-      "یہ اطلاع عطیہ دہندہ موڈ کے لیے ہے۔ عطیہ دہندہ موڈ میں جا کر اسے کھولیں؟",
     notifSwitchToSeekerBody:
       "یہ اطلاع طلب گار موڈ کے لیے ہے۔ طلب گار موڈ میں جا کر اسے کھولیں؟",
     notifYesSwitch: "ہاں، تبدیل کریں",
-    requestUnavailableTitle: "درخواست دستیاب نہیں",
     requestUnavailableBody:
       "یہ درخواست حذف ہو چکی ہے یا آپ کو اس تک رسائی نہیں رہی۔ یہ آپ کی درخواستیں ہیں۔",
     requestOpenFailedBody:
@@ -3540,7 +3147,6 @@ export const translations = {
     cancelLabel: "منسوخ کریں",
     thankYouTitle: "شکریہ",
     markedCompleteStaySafe: "مکمل کے طور پر نشان زد کر دیا گیا۔ محفوظ رہیں!",
-    couldntComplete: "مکمل نہیں ہو سکا",
 
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "ٹھیک ہے",
@@ -3582,6 +3188,7 @@ export const translations = {
     lc2FinalAppointmentWindowClosed: "اپائنٹمنٹ کا وقت ختم",
     lc2FinalAppointmentDatePassed: "اپائنٹمنٹ کی تاریخ گزر گئی",
     lc2FinalCampaignEnded: "مہم ختم",
+    lc2FinalEarlierClosed: "بند",
     lc2FinalAccountClosed: "اکاؤنٹ بند",
     lc2ActAccept: "قبول کریں",
     lc2ActCantHelpNow: "ابھی مدد نہیں کر سکتا",
@@ -3714,8 +3321,6 @@ export const translations = {
     lc2ConfirmCantProceed: "انتظام ختم ہو جائے گا اور درخواست گزار دوسرا عطیہ دہندہ تلاش کر سکتا ہے۔",
     lc2ConfirmCancelArrangement: "انتظام ختم ہو جائے گا اور عطیہ دہندہ کو بتایا جائے گا۔",
     lc2RequestsForYou: "آپ کے لیے درخواستیں",
-    lc2BackToNewRequests: "اپنی موجودہ درخواستوں پر واپس جائیں",
-    lc2EarlierRequests: "پچھلی درخواستیں",
     lc2TabActive: "فعال",
     lc2TabHistory: "تاریخچہ",
     lc2Filters: "فلٹر اور ترتیب",
@@ -4021,24 +3626,24 @@ export const translations = {
     lc2WhyStatementGiven: "آپ کا بیان بھیج دیا گیا ہے اور اس میں تبدیلی نہیں ہو سکتی۔",
 
     // Audit fixes: engine state (About, Requests), campaign rows, calendar, alerts
+    chatHistoryDeletedTitle: "چیٹ کی ہسٹری حذف کر دی گئی",
+    chatHistoryDeletedCompletedDesc:
+      "یہ عطیہ کامیابی سے مکمل ہو گیا، اس لیے چیزوں کو صاف ستھرا رکھنے کے لیے اس کی چیٹ ہسٹری حذف کر دی گئی ہے۔",
+    chatHistoryDeletedTimeoutDesc:
+      "اس چیٹ کی 3 دن کے اندر تصدیق نہیں ہوئی، اس لیے اس کی ہسٹری خودکار طور پر حذف کر دی گئی ہے۔",
+    lc2EarlierRequest: "پچھلی درخواست",
+    lc2HideFromList: "میری فہرست سے چھپائیں",
+    lc2HideFromListBody: "یہ صرف آپ کی فہرست سے ہٹے گی۔ درخواست اور اس کی ہسٹری محفوظ رہے گی اور دوسرا فرد اسے دیکھ سکے گا۔",
+    lc2ServerStatusLabel: "رابطہ",
+    lc2ServerChecking: "چیک کیا جا رہا ہے…",
+    lc2ServerConnected: "منسلک",
+    lc2ServerUnavailable: "دستیاب نہیں",
+    lc2ServerOffline: "سرور سے رابطہ نہیں ہو سکا۔ اپنا انٹرنیٹ دیکھیں اور دوبارہ کوشش کریں۔",
+    lc2ServerNotFound: "اس سرور پر درخواستوں کی سہولت ابھی موجود نہیں۔ اسے اپ ڈیٹ کی ضرورت ہے۔",
+    lc2ServerSignIn: "رابطہ چیک کرنے کے لیے سائن اِن کریں۔",
+    lc2ServerError: "سرور جواب نہیں دے سکا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
+    lc2ServerRetry: "دوبارہ چیک کریں",
     lc2ServerLabel: "سرور",
-    lc2EngineLabel: "درخواستوں کا نظام",
-    lc2EngineChecking: "چیک کیا جا رہا ہے…",
-    lc2EngineNew: "نیا",
-    lc2EngineClassic: "پرانا",
-    lc2EngineClassicManage: "پرانا · نئے نظام کی آپ کی درخواستیں مکمل ہونے تک کھلی رہیں گی",
-    lc2EngineUnknown: "چیک نہیں ہو سکا",
-    lc2EngineOffline: "سرور سے رابطہ نہیں ہو سکا۔ اپنا انٹرنیٹ دیکھیں اور دوبارہ کوشش کریں۔",
-    lc2EngineNotFound: "اس سرور پر درخواستوں کا نیا نظام ابھی موجود نہیں، اس لیے ایپ پرانا نظام استعمال کر رہی ہے۔",
-    lc2EngineSignIn: "درخواستوں کا نظام دیکھنے کے لیے سائن اِن کریں۔",
-    lc2EngineServer: "سرور جواب نہیں دے سکا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
-    lc2EngineRetry: "دوبارہ چیک کریں",
-    lc2EngineCheckFailed: "ہم سرور سے آپ کی درخواستیں چیک نہیں کر سکے، اس لیے ممکن ہے یہ فہرست مکمل نہ ہو۔",
-    lc2ManageNotice: "آپ کی کچھ درخواستیں نئے نظام میں بنائی گئی تھیں۔ آپ اب بھی انہیں دیکھ اور مکمل کر سکتے ہیں۔",
-    lc2ManageOpen: "وہ درخواستیں کھولیں",
-    lc2ManageBack: "اپنی دوسری درخواستوں پر واپس جائیں",
-    lc2EarlierOpen: "پچھلی درخواستیں جو ابھی کھلی ہیں: {n}",
-    lc2EarlierOpenAction: "پچھلی درخواستیں کھولیں",
     lc2CampaignNeedsDecision: "آخری تاریخ آ گئی: بڑھائیں، تبدیل کریں یا ختم کریں",
     lc2CampaignNeedsCheckin: "کیا آپ کو ابھی بھی خون درکار ہے؟",
     lc2CampaignNeedsDonor: "یونٹ {n} کو عطیہ دہندہ درکار ہے",
@@ -4055,10 +3660,6 @@ export const translations = {
     availAlertNotOffered: "آپ فی الحال اس عطیہ دہندہ کے لیے الرٹ نہیں لگا سکتے۔",
     donorCantTakeRequests: "یہ عطیہ دہندہ فی الحال نئی درخواستیں نہیں لے سکتا۔",
     availNothingSent: "{name} کو کچھ نہیں بھیجا گیا۔",
-    lcContactAfterArrangement:
-      "انتظام کی تصدیق کے بعد درخواست گزار کا فون نمبر اور پتہ شیئر کیا جاتا ہے۔ تب تک چیٹ یا ایپ کے اندر کال استعمال کریں۔",
-    contactAfterArrangementForSeeker:
-      "انتظام کی تصدیق کے بعد عطیہ دہندہ کا فون نمبر شیئر کیا جاتا ہے۔ تب تک چیٹ یا ایپ کے اندر کال استعمال کریں۔",
     submitRatingLabel: "درجہ جمع کرائیں",
     noDonorsFoundTitle: "قریب کوئی عطیہ دہندہ نہیں",
     retryLabel: "دوبارہ کوشش",
@@ -4365,9 +3966,6 @@ export const translations = {
     getStartedAction: "شروع کریں",
 
     // Address management (Seeker Home "Add address" + /manage-addresses)
-    addressRequiredTitle: "پتہ درکار ہے",
-    addressRequiredBody:
-      "پہلے اپنا پتہ شامل کریں تاکہ عطیہ دہندگان کو معلوم ہو آپ سے کہاں ملنا ہے۔",
     addAddressAction: "پتہ شامل کریں",
     addAddressPromptTitle:
       "عطیہ دہندگان کو مطلع کرنے کے لیے اپنا پتہ شامل کریں",
@@ -4395,15 +3993,7 @@ export const translations = {
       "ایک شامل کریں تاکہ عطیہ دہندگان کو معلوم ہو آپ سے کہاں ملنا ہے۔",
     addressNamePlaceholder: "مثال: احمد خان",
     addressLinePlaceholder: "مکان نمبر / گلی / علاقہ",
-    requestWillUseAddressNote:
-      "یہ درخواست عطیہ دہندہ کے ساتھ نیچے دیا گیا پتہ شیئر کرے گی۔",
     changeAddressAction: "پتہ تبدیل کریں",
-    confirmAndSendAction: "تصدیق کریں اور بھیجیں",
-    chooseAddressLabel: "ایک پتہ منتخب کریں",
-    useNewAddressAction: "+ مختلف پتہ درج کریں",
-    useSavedAddressAction: "محفوظ شدہ پتہ استعمال کریں",
-    selectAddressPrompt: "براہ کرم جاری رکھنے کے لیے ایک پتہ منتخب کریں۔",
-    orUseLiveLocation: "یا اپنا موجودہ مقام استعمال کریں",
     savedAddressesLabel: "محفوظ شدہ پتے",
     changePhotoLabel: "تصویر تبدیل کریں",
     dhClearedSince: "آخری عطیہ {last} · {since} سے اہل",
@@ -4411,7 +4001,6 @@ export const translations = {
     dhEligibleAgain: "{date} سے دوبارہ اہل",
     dhDonationsCount: "{n} عطیات",
     donorCardShort: "عطیہ دہندہ کارڈ",
-    dhWaiting: "منتظر",
     dhIncomplete: "عطیہ دہندہ پروفائل نامکمل",
     dhFinishTitle:
       "درخواستیں موصول کرنے کے لیے اپنا عطیہ دہندہ پروفائل مکمل کریں",
@@ -4476,13 +4065,11 @@ export const translations = {
     modeSeekerSwitch: "طالب موڈ",
     modeDonorSwitch: "عطیہ دہندہ موڈ",
     donorPillLabel: "عطیہ دہندہ",
-    shDonorsAvailableArea: "آپ کے علاقے میں {n} عطیہ دہندگان دستیاب ہیں",
     shDonorsAvailableNone:
       "اپنے قریب عطیہ دہندگان دیکھنے کے لیے خون کا گروپ منتخب کریں",
     rescueCallSub: "ریسکیو ایمرجنسی کو کال کریں",
     shSortedByDistance: "آپ کے مقام سے فاصلے کے لحاظ سے ترتیب",
     shRequestSent: "درخواست بھیجی گئی",
-    notifyingLabel: "مطلع کیا جا رہا ہے…",
     notifiedLabel: "مطلع کر دیا",
     donorProfileTitle: "عطیہ دہندہ کی پروفائل",
     useLiveLocationAction: "میرا موجودہ مقام استعمال کریں (12 کلومیٹر)",
@@ -4654,108 +4241,7 @@ export const translations = {
     lgNote:
       "آئیکنز، تیر، پروگریس بارز اور نچلی نیویگیشن خود بخود الٹ جاتی ہیں۔ لمبے اردو لیبل کٹنے کے بجائے اگلی لائن پر چلے جاتے ہیں۔",
     // ---- Donation lifecycle (Request tab, Home cards, notifications) ----
-    lcStPending: "اطلاع بھیجی گئی",
-    lcStAccepted: "قبول کیا",
-    lcStLocked: "سیکر نے لاک کیا",
-    lcStOnHold: "روکا گیا — ڈونر کسی اور عطیے میں مصروف ہے",
-    lcStDonationStarted: "عطیہ شروع",
-    lcStDonationAgreed: "عطیہ جاری ہے",
-    lcStCompleted: "مکمل",
-    lcStRejected: "مسترد",
-    lcStExpired: "میعاد ختم",
-    lcStReleased: "سیکر نے فارغ کر دیا",
-    lcStAutoReleased: "خودکار طور پر فارغ",
-    lcStDonorUnable: "ڈونر ابھی عطیہ نہیں دے سکتا",
-    lcStReported: "رپورٹ کیا گیا",
-    lcLock: "لاک کریں",
-    lcRelease: "فارغ کریں",
-    lcAgree: "جی ہاں، متفق ہوں",
-    lcNotYet: "ابھی نہیں",
-    lcMarkComplete: "مکمل کریں",
-    lcReport: "تاخیر کی رپورٹ",
-    lcReNotify: "دوبارہ اطلاع دیں",
-    lcReNotifyReleased: "فارغ کیے گئے ڈونرز کو دوبارہ اطلاع دیں ({n})",
-    lcReNotifyTitle: "فارغ کیے گئے ڈونرز کو دوبارہ اطلاع دیں؟",
-    lcReNotifyBody:
-      "آپ کے لاک کیے گئے ڈونر کا عطیہ مکمل نہیں ہو سکا۔ پچھلے 12 گھنٹوں میں آپ کے فارغ کیے گئے {n} ڈونر(ز) سے دوبارہ درخواست کی جائے گی، ہر ایک کو نئی 12 گھنٹے کی مہلت ملے گی۔",
-    lcReNotifyConfirm: "{n} کو دوبارہ اطلاع دیں",
-    lcReNotifyDone: "{n} ڈونر(ز) کو دوبارہ اطلاع دے دی گئی۔",
-    lcReNotifyNone: "دوبارہ اطلاع دینے کے لیے کوئی ڈونر دستیاب نہیں تھا۔",
-    lcLockTitle: "اس ڈونر کو لاک کریں؟",
-    lcLockBody:
-      "ڈونر کو بتایا جائے گا کہ آپ نے انہیں عطیے کے لیے لاک کر دیا ہے۔ آپ کے دوسرے قبول کرنے والے ڈونرز جیسے ہیں ویسے ہی رہیں گے۔",
-    lcReleaseTitle: "اس ڈونر کو فارغ کریں؟",
-    lcReleaseBody:
-      "ڈونر کا شکریہ ادا کر کے انہیں فارغ کر دیا جائے گا۔ آپ بعد میں انہیں دوبارہ اطلاع دے سکتے ہیں۔",
-    lcCancel: "منسوخ کریں",
-    lcStartDonation: "عطیہ شروع کریں",
-    lcIHaveDonated: "میں نے خون عطیہ کر دیا",
-    lcCannotDonate: "میں اس وقت عطیہ نہیں دے سکتا",
-    lcCannotDonateTitle: "ابھی عطیہ نہیں دے سکتے؟",
-    lcCannotDonateBody:
-      "کوئی بات نہیں۔ براہِ کرم ایک مہذب پیغام لکھیں تاکہ سیکر سمجھ سکے۔",
-    lcCannotDonatePh: "سیکر کے لیے پیغام لکھیں",
-    lcSend: "بھیجیں",
-    lcDonorLockedInfo:
-      "سیکر نے آپ کو عطیے کے لیے لاک کر دیا ہے۔ آغاز کرتے وقت «عطیہ شروع کریں» دبائیں۔",
-    lcDonorHoldInfo:
-      "آپ کسی اور عطیے میں مصروف ہیں، اس لیے یہ درخواست روک دی گئی ہے۔",
-    lcDonorWaitAgree: "سیکر کی رضامندی کا انتظار ہے…",
-    lcDonorAgreedInfo: "سیکر متفق ہے۔ عطیہ مکمل ہونے کے بعد اسے مارک کریں۔",
-    lcSeekerStartedInfo: "ڈونر نے اپنا عطیہ شروع کر دیا ہے، کیا آپ متفق ہیں؟",
-    lcSeekerHoldInfo:
-      "ڈونر کسی اور سیکر کے عطیے میں مصروف ہے۔ ان کے فارغ ہوتے ہی آپ کو اطلاع دی جائے گی۔",
-    lcSeekerDonorMarked:
-      "ڈونر نے عطیہ دینا مارک کر دیا ہے۔ براہِ کرم «مکمل کریں» دبائیں۔",
-    lcDonorUnableInfo: "ڈونر کا پیغام: {message}",
-    lcExpiresOn: "ختم ہونے کی تاریخ: {date}",
-    lcExpiredOn: "ختم ہوئی: {date}",
-    lcSendBlocked:
-      "جب تک آپ اپنی پچھلی درخواست مکمل نہیں کرتے، آپ نئی درخواستیں نہیں بھیج سکتے۔",
-    lcReportTitle: "تاخیر کی رپورٹ کریں",
-    lcReportBody:
-      "صرف اس صورت میں رپورٹ کریں جب ڈونر نے آپ سے بات کی یا رضامندی دی ہو مگر غیر معقول تاخیر کر رہا ہو۔ انہیں نئی درخواستیں قبول کرنے سے عارضی طور پر روک دیا جائے گا۔",
-    lcReportPh: "تاخیر کی وضاحت کریں",
-    lcReportSubmit: "رپورٹ جمع کرائیں",
-    lcLockedToast: "ڈونر لاک کر دیا گیا",
-    lcReleasedToast: "ڈونر کو فارغ کر دیا گیا",
-    lcAgreedToast: "آپ نے رضامندی دے دی۔ اب ڈونر عطیہ مارک کر سکتا ہے۔",
-    lcNotYetToast: "ڈونر سے انتظار کرنے کو کہا گیا۔",
-    lcStartedToast: "عطیہ شروع ہو گیا۔ سیکر کی رضامندی کا انتظار ہے۔",
     // Not Yet / reminder / expired card
-    lcStSeekerNotYet: "سیکر نے تصدیق نہیں کی",
-    lcSeekerNotYetInfo:
-      "آپ نے ڈونر سے انتظار کرنے کو کہا ہے۔ آگے بڑھنے کے لیے تیار ہوں تو «جی ہاں، متفق ہوں» دبائیں۔",
-    lcDonorNotYetTitle: "سیکر نے ابھی تصدیق نہیں کی",
-    lcDonorNotYetBody:
-      "سیکر نے ابھی تصدیق نہیں کی کہ آپ آگے بڑھ سکتے ہیں۔ انہیں پیغام بھیجیں یا یاد دہانی بھیجیں۔",
-    lcDonorNotYetAgainTitle: "اب بھی تصدیق کا انتظار ہے",
-    lcDonorNotYetAgainBody:
-      "سیکر ایک سے زیادہ بار «ابھی نہیں» کہہ چکے ہیں۔ اگر معاملہ فوری ہے تو آپ تصدیق کے لیے انہیں کال کر سکتے ہیں۔",
-    lcSendReminder: "سیکر کو یاد دہانی بھیجیں",
-    lcReminderIn: "{time} بعد دوبارہ یاد دہانی",
-    lcReminderSentToast: "سیکر کو یاد دہانی بھیج دی گئی۔",
-    lcReminderFailed: "یاد دہانی نہیں بھیجی جا سکی",
-    lcCallSeeker: "سیکر کو کال کریں",
-    lcCallFailed: "اس ڈیوائس پر کال شروع نہیں ہو سکی۔",
-    lcExpiredCardTitle: "درخواست ختم ہو گئی",
-    lcExpiredCardBody: "یہ درخواست قبول ہونے سے پہلے ختم ہو گئی۔",
-    lcCreatedOn: "بنائی گئی: {date}",
-    lcExpiryTime: "میعاد ختم ہونے کا وقت: {date}",
-    lcDismiss: "میری فہرست سے چھپائیں",
-    lcDismissedToast: "آپ کی فہرست سے چھپا دی گئی۔ درخواست کی تاریخ محفوظ ہے۔",
-    lcUnableToast: "آپ کا پیغام سیکر کو بھیج دیا گیا۔",
-    lcReportedToast: "رپورٹ جمع ہو گئی",
-    lcActionFailed:
-      "اس درخواست کو اپ ڈیٹ نہیں کیا جا سکا۔ براہِ کرم دوبارہ کوشش کریں۔",
-    lcRequestChanged: "یہ درخواست تبدیل ہو چکی ہے۔ فہرست تازہ کر دی گئی ہے۔",
-    lcOffline: "آپ آف لائن ہیں۔ اپنا کنکشن چیک کر کے دوبارہ کوشش کریں۔",
-    lcRequestUnavailable: "یہ درخواست اب دستیاب نہیں ہے۔",
-    lcGroupInProgress: "جاری",
-    lcGroupWaiting: "جواب کے منتظر",
-    lcGroupClosed: "بند",
-    lcFindDonors: "ڈونر تلاش کریں",
-    lcFindDonorsEmpty: "قریبی ڈونر تلاش کریں",
   },
 } as const;
 

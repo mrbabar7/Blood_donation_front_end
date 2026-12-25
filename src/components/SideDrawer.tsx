@@ -20,8 +20,7 @@ import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { authApi } from "../api/auth";
 import { donorApi } from "../api/donor";
-import { seekerApi } from "../api/seeker";
-import { fetchLifecycleBadge } from "../api/requests";
+import { fetchRequestBadge } from "../api/requests";
 import { APP_NAME } from "../constants/brand";
 import LogoutOverlay from "./LogoutOverlay";
 import { MaterialSymbolName } from "../theme/materialSymbolPaths";
@@ -156,7 +155,7 @@ export default function SideDrawer({
 
   // Refresh the profile card details and the My requests count whenever the
   // drawer opens: "Donor · O+ · Lahore" and the number of requests that still
-  // need attention (pending ones for a donor, open requests for a seeker).
+  // need attention (replies for a donor, active requests for a seeker).
   useEffect(() => {
     if (!visible || !user) return;
     donorApi
@@ -172,13 +171,9 @@ export default function SideDrawer({
         ),
       )
       .catch(() => {});
-    if (role === "donor") {
-      Promise.all([donorApi.myIncomingRequests("pending"), fetchLifecycleBadge("donor").catch(() => 0)])
-        .then(([res, n]) => setOpenRequests((res.data.requests ?? []).length + n))
-        .catch(() => setOpenRequests(0));
-    } else if (role === "seeker") {
-      Promise.all([seekerApi.myRequestCounts(), fetchLifecycleBadge("seeker").catch(() => 0)])
-        .then(([{ active }, n]) => setOpenRequests(active + n))
+    if (role === "donor" || role === "seeker") {
+      fetchRequestBadge(role)
+        .then(setOpenRequests)
         .catch(() => setOpenRequests(0));
     }
   }, [visible, role, user?.email]);

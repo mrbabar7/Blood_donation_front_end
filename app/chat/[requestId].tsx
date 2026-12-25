@@ -27,9 +27,6 @@ import { useAppTheme } from "../../src/theme/ThemeContext";
 import { typography, radii } from "../../src/theme/tokens";
 import { chatApi, ChatMessage } from "../../src/api/chat";
 import { userApi } from "../../src/api/user";
-import { seekerApi } from "../../src/api/seeker";
-import { useRole } from "../../src/context/RoleContext";
-import { SmallButton } from "../../src/components/DesignKit";
 import { apiError } from "../../src/api/client";
 import { useAuth } from "../../src/context/AuthContext";
 import { useSocket } from "../../src/context/SocketContext";
@@ -315,44 +312,6 @@ export default function Chat() {
     activeRequestIdRef.current = activeRequestId;
   }, [activeRequestId]);
 
-  // New design: pinned "Donor has started his donation, do you agree?" banner (seeker only).
-  // Uses the same Agree / Not yet requests as the Requests tab. The status is read from the
-  // seeker's own request list, so nothing changes for donors or for any other chat.
-  const { role: appRole } = useRole();
-  const [lcStatus, setLcStatus] = useState<string | null>(null);
-  const [lcBusy, setLcBusy] = useState<"agree" | "notYet" | null>(null);
-  const refreshLifecycle = useCallback(async () => {
-    if (appRole !== "seeker" || !activeRequestIdRef.current) return;
-    try {
-      const res = await seekerApi.myRequestsPage({ tab: "active", limit: 50 });
-      const rows: any[] = res.data?.requests ?? [];
-      const mine = rows.find((r) => String(r._id) === String(activeRequestIdRef.current));
-      setLcStatus(mine ? String(mine.status) : null);
-    } catch {
-      /* the banner is optional: a failed lookup just leaves it hidden */
-    }
-  }, [appRole]);
-  useEffect(() => {
-    void refreshLifecycle();
-  }, [refreshLifecycle, activeRequestId, messages.length]);
-  const answerDonation = async (kind: "agree" | "notYet") => {
-    if (lcBusy) return;
-    setLcBusy(kind);
-    try {
-      const res =
-        kind === "agree"
-          ? await seekerApi.agreeToDonation(String(activeRequestId))
-          : await seekerApi.disagreeToDonation(String(activeRequestId));
-      setLcStatus(String((res as any)?.data?.status ?? (kind === "agree" ? "agreed" : "seeker_not_yet")));
-      alert(t(kind === "agree" ? "lcAgree" : "lcNotYet"), t(kind === "agree" ? "lcAgreedToast" : "lcNotYetToast"));
-    } catch (err) {
-      alert(t(kind === "agree" ? "lcAgree" : "lcNotYet"), apiError(err).message);
-      void refreshLifecycle();
-    } finally {
-      setLcBusy(null);
-    }
-  };
-
   // This conversation is "on screen" only while the screen is FOCUSED (not
   // merely mounted underneath another screen). The foreground message banner,
   // the Chats list and the foreground push handler all consult this through
@@ -616,32 +575,6 @@ export default function Chat() {
     socket.on("chat_message_deleted", handler);
     return () => {
       socket.off("chat_message_deleted", handler);
-    };
-  }, [socket]);
-  useEffect(() => {
-    if (!socket) return;
-    const handler = (payload: { requestId: string; reason: string }) => {
-      if (!requestIdsRef.current.includes(payload.requestId)) return;
-      setMessages([]);
-      setChatDeletedInfo({
-        reason: payload.reason,
-        at: new Date().toISOString(),
-      });
-    };
-    socket.on("chat_history_deleted", handler);
-    return () => {
-      socket.off("chat_history_deleted", handler);
-    };
-  }, [socket]);
-  useEffect(() => {
-    if (!socket) return;
-    const handler = (payload: { requestId: string }) => {
-      if (!requestIdsRef.current.includes(payload.requestId)) return;
-      alert(t("donorMarkedDonatedTitle"), t("donorMarkedDonatedBody"));
-    };
-    socket.on("donor_marked_donated", handler);
-    return () => {
-      socket.off("donor_marked_donated", handler);
     };
   }, [socket]);
   useEffect(() => {
@@ -1629,39 +1562,7 @@ export default function Chat() {
         </Pressable>
       </View>
 
-      {!!activeRequestId && <DonationRequestCard requestId={String(activeRequestId)} refreshKey={messages.length} />}
-
-      {appRole === "seeker" && lcStatus === "donation_started" && (
-        <View
-          style={{
-            marginHorizontal: 12,
-            marginBottom: 6,
-            padding: 12,
-            borderRadius: 16,
-            borderWidth: 1,
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-          }}
-        >
-          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center" }}>
-            <Icon name="lock-closed-outline" size="small" tone="active" />
-            <Text
-              style={[
-                textStyle("bodySmall", "semibold"),
-                { flex: 1, color: theme.textPrimary, textAlign: isRTL ? "right" : "left" },
-                isRTL ? { marginRight: 8 } : { marginLeft: 8 },
-              ]}
-            >
-              {t("lcSeekerStartedInfo")}
-            </Text>
-          </View>
-          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", marginTop: 10 }}>
-            <SmallButton label={t("lcAgree")} variant="primary" height={38} loading={lcBusy === "agree"} disabled={!!lcBusy} onPress={() => answerDonation("agree")} />
-            <View style={{ width: 8 }} />
-            <SmallButton label={t("lcNotYet")} variant="outline" ink height={38} loading={lcBusy === "notYet"} disabled={!!lcBusy} onPress={() => answerDonation("notYet")} />
-          </View>
-        </View>
-      )}
+      {!!activeRequestId && <DonationRequestCard requestId={String(activeRequestId)} />}
 
       <FlatList
         ref={listRef}
