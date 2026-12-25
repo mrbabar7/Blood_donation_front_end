@@ -13,6 +13,7 @@ import AppButton from "../../../src/components/AppButton";
 import { BloodTag } from "../../../src/components/DesignKit";
 import { useNow } from "../../../src/hooks/useNow";
 import LifecycleCardRow from "../../../src/components/LifecycleCardRow";
+import LifecycleUnitHistory from "../../../src/components/LifecycleUnitHistory";
 import LifecycleDonorPicker from "../../../src/components/LifecycleDonorPicker";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
@@ -211,32 +212,15 @@ export default function AppointmentScreen() {
       </Modal>
 
       {/* Unit history */}
-      <Modal visible={!!historyOf} transparent animationType="slide" onRequestClose={() => setHistoryOf(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setHistoryOf(null)} />
-        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 8, maxHeight: "70%" }}>
-          <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{historyOf ? t("lc2UnitN").replace("{n}", String(historyOf.number)) : ""}</AppText>
-          <ScrollView contentContainerStyle={{ gap: 8 }}>
-            {historyOf?.attempts.map((x) => (
-              <Pressable
-                key={x.cardId}
-                onPress={() => {
-                  setHistoryOf(null);
-                  router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: x.cardId } });
-                }}
-                style={{ borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 10, minHeight: 44, justifyContent: "center" }}
-              >
-                <AppText variant="bodySmall" style={{ color: d.ink, textAlign: align }}>
-                  {`${t("lc2Attempt").replace("{n}", String(x.number))} · ${
-                    x.final
-                      ? tr(`lc2Final${x.final.status.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join("")}`)
-                      : tr(`lc2Stage${(x.stage ?? "pending").split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join("")}`)
-                  }`}
-                </AppText>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      </Modal>
+      <LifecycleUnitHistory
+        title={historyOf ? t("lc2UnitN").replace("{n}", String(historyOf.number)) : ""}
+        attempts={historyOf?.attempts ?? null}
+        onClose={() => setHistoryOf(null)}
+        onOpenCard={(cardId) => {
+          setHistoryOf(null);
+          router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId } });
+        }}
+      />
 
       <FindSheet unit={findFor} requestId={a?.id ?? null} busy={busy === "find"} onClose={() => setFindFor(null)} onSend={sendFind} />
     </View>

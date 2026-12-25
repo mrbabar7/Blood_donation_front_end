@@ -44,6 +44,8 @@ type Props = {
   card: LcCardView;
   /** Status, party, one line and the buttons only. */
   compact?: boolean;
+  /** Compact, inside a frame of its own (a campaign Unit): no outline and no method tag. */
+  bare?: boolean;
   /** The action being sent, if any: its button shows the busy state. */
   busyAction?: string | null;
   onAction: (action: string) => void | Promise<unknown>;
@@ -56,7 +58,7 @@ type Props = {
   onReportProblem?: () => void;
 };
 
-export default function LifecycleRequestCard({ card, compact = false, busyAction = null, onAction, onChat, extras = [], onOpen, onHelp, onReportProblem }: Props) {
+export default function LifecycleRequestCard({ card, compact = false, bare = false, busyAction = null, onAction, onChat, extras = [], onOpen, onHelp, onReportProblem }: Props) {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const l = lang(language);
@@ -135,20 +137,22 @@ export default function LifecycleRequestCard({ card, compact = false, busyAction
 
   if (compact) {
     return (
-      <View testID={`lc-card-${card.id}`} style={{ ...outline, padding: 12, gap: 8 }}>
+      <View testID={`lc-card-${card.id}`} style={bare ? { gap: 8 } : { ...outline, padding: 12, gap: 8 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${status}, ${name}`} onPress={onOpen} disabled={!onOpen} style={{ gap: 6 }}>
           <View style={{ flexDirection: row, alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <View style={{ backgroundColor: look.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>{chip}</View>
-            <View style={{ backgroundColor: d.segment, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <AppText variant="caption" weight="semibold" style={{ color: d.text2 }}>{tag}</AppText>
-            </View>
+            {bare ? null : (
+              <View style={{ backgroundColor: d.segment, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <AppText variant="caption" weight="semibold" style={{ color: d.text2 }}>{tag}</AppText>
+              </View>
+            )}
             <AppText variant="caption" weight="bold" style={{ color: cd?.urgent ? d.red : d.text2, flexGrow: 1, textAlign: isRTL ? "left" : "right" }}>
-              {cd ? t("lc2CdLeft").replace("{time}", cd.left) : card.paused ? t("lc2TimerPaused") : ""}
+              {bare && card.stage === "pending" ? "" : cd ? t("lc2CdLeft").replace("{time}", cd.left) : card.paused ? t("lc2TimerPaused") : ""}
             </AppText>
           </View>
           {labelChip}
           <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{compactTitle(card, name, tr)}</AppText>
-          {next ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{splitLead(tr(next)).text}</AppText> : null}
+          {next ? <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{tr(next)}</AppText> : null}
         </Pressable>
         {actions}
       </View>

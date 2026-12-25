@@ -4,15 +4,13 @@
 import React from "react";
 import { Pressable, View } from "react-native";
 import AppText from "./AppText";
-import Icon from "./Icon";
-import { BloodTag } from "./DesignKit";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
 import type { LcCampaignItem } from "../api/requests";
-import { campaignStatusKey, segments } from "../utils/lifecycleCampaignModel";
+import { campaignLook, campaignStatusKey, segmentColor, segments } from "../utils/lifecycleCampaignModel";
 import { attentionText, itemCountdown, shortName } from "../utils/lifecycleListModel";
-import { lang } from "../utils/lifecycleTime";
+import { lang, pktLabel } from "../utils/lifecycleTime";
 
 export default function LifecycleCampaignRow({ item, now, onPress }: { item: LcCampaignItem; now: number; onPress: () => void }) {
   const d = useDesign();
@@ -21,14 +19,15 @@ export default function LifecycleCampaignRow({ item, now, onPress }: { item: LcC
   const row = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
   const c = item.campaign;
-  const cd = itemCountdown(item, now, lang(language));
+  const l = lang(language);
+  const cd = itemCountdown(item, now, l);
   const status = tr(campaignStatusKey(c.status));
   const progress = t("lc2CampaignProgress").replace("{k}", String(c.counts.completed)).replace("{n}", String(c.unitsTotal));
   const ask = item.attention
     ? [attentionText(item.attention, tr), shortName(item.attention.donorName || "")].filter(Boolean).join(" · ")
     : null;
   const more = item.attention && item.attention.count > 1 ? t("lc2CampaignMoreWaiting").replace("{n}", String(item.attention.count - 1)) : null;
-  const tone = (x: string) => ({ completed: d.green, open: d.border, on_hold: d.amber, pending: d.indigo })[x] ?? d.teal;
+  const look = campaignLook(c.status);
   const bar = segments(c.units.map((u) => ({ state: u.state, current: { stage: u.stage, holdReasons: u.held ? ["held"] : [] } })));
 
   return (
@@ -39,43 +38,42 @@ export default function LifecycleCampaignRow({ item, now, onPress }: { item: LcC
       onPress={onPress}
       style={({ pressed }) => ({
         backgroundColor: item.final ? d.canvasAlt : d.surface,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: item.needsYou ? d.teal : d.border,
-        padding: 12,
-        gap: 8,
+        borderRadius: 20,
+        borderWidth: item.needsYou ? 1.5 : 1,
+        borderColor: item.needsYou ? d.red + "66" : d.border,
+        overflow: "hidden",
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ backgroundColor: item.final ? d.segment : d.tealTint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 }}>
-          <AppText variant="caption" weight="semibold" style={{ color: item.final ? d.text2 : d.teal }} numberOfLines={1}>{status}</AppText>
+      <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", backgroundColor: look.tint, paddingHorizontal: 14, paddingVertical: 9 }}>
+        <AppText variant="label" weight="bold" style={{ color: look.text, flexShrink: 1 }}>{status}</AppText>
+        <View style={{ backgroundColor: "rgba(255,255,255,0.75)", borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+          <AppText variant="caption" weight="bold" style={{ color: "#2A4038" }}>{t("lc2StreakUnits").replace("{n}", String(c.unitsTotal))}</AppText>
         </View>
-        {cd ? (
-          <AppText variant="caption" weight="semibold" style={{ color: cd.urgent ? d.red : d.text2 }}>{cd.left}</AppText>
-        ) : c.unlimited && !item.final ? (
-          <AppText variant="caption" style={{ color: d.muted }}>{t("lc2ValidityUnlimited")}</AppText>
+      </View>
+      <View style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 8 }}>
+        <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{[item.location?.city, `\u200E${item.bloodGroup}\u200E`].filter(Boolean).join(" · ")}</AppText>
+        {bar.length ? (
+          <View style={{ flexDirection: row, gap: 4 }}>
+            {bar.map((s, i) => (
+              <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: s.dashed ? "transparent" : segmentColor(s.tone), borderWidth: s.dashed ? 1.5 : 0, borderStyle: "dashed", borderColor: segmentColor("open") }} />
+            ))}
+          </View>
         ) : null}
-      </View>
-      <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-        <BloodTag group={item.bloodGroup} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{progress}</AppText>
-          {ask ? (
-            <AppText testID={`lc-campaign-ask-${item.id}`} variant="bodySmall" weight="semibold" style={{ color: d.teal, textAlign: align }} numberOfLines={2}>{ask}</AppText>
-          ) : (
-            <AppText variant="bodySmall" style={{ color: d.muted, textAlign: align }} numberOfLines={1}>
-              {t("lc2CampaignCounts").replace("{c}", String(c.counts.completed)).replace("{p}", String(c.counts.in_progress)).replace("{o}", String(c.counts.open))}
-            </AppText>
-          )}
-          {more ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{more}</AppText> : null}
-        </View>
-        <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={18} tone="secondary" />
-      </View>
-      <View style={{ flexDirection: row, gap: 4 }}>
-        {bar.map((s, i) => (
-          <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: s.dashed ? "transparent" : tone(s.tone), borderWidth: s.dashed ? 1 : 0, borderStyle: "dashed", borderColor: d.muted }} />
-        ))}
+        <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>
+          {[
+            item.final ? progress : t("lc2CampaignCounts").replace("{c}", String(c.counts.completed)).replace("{p}", String(c.counts.in_progress)).replace("{o}", String(c.counts.open)),
+            item.final || c.status === "closing" ? "" : c.unlimited ? t("lc2ValidityUnlimited") : c.cd ? `${t("lc2CampaignDeadline")} ${pktLabel(c.cd, l)} PKT` : "",
+          ].filter(Boolean).join(" · ")}
+        </AppText>
+        {ask ? (
+          <View style={{ backgroundColor: d.amberTint, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, gap: 2 }}>
+            <AppText testID={`lc-campaign-ask-${item.id}`} variant="bodySmall" weight="semibold" style={{ color: d.ink, textAlign: align }}>{ask}</AppText>
+            {cd ? <AppText variant="caption" weight="bold" style={{ color: cd.urgent ? d.red : d.text2, textAlign: align }}>{t("lc2CdLeft").replace("{time}", cd.left)}</AppText> : null}
+            {more ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{more}</AppText> : null}
+          </View>
+        ) : null}
+        <AppText variant="label" weight="bold" style={{ color: d.teal, textAlign: align }}>{t("lc2OpenCampaign")}</AppText>
       </View>
     </Pressable>
   );
