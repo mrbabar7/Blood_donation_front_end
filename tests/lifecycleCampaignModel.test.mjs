@@ -1,10 +1,15 @@
 // Run: npx tsx --test tests/lifecycleCampaignModel.test.mjs
 // Streak Parent Campaign display rules (UI/UX H; C2 p.20).
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   campaignStatusKey,
   isFinalCampaign,
+  campaignLook,
+  lengthenedUnits,
+  removeEffect,
+  segmentColor,
   unitStateKey,
   segments,
   extendPreview,
@@ -77,4 +82,37 @@ test("Adjust Units keeps 2..20 and follows the server", () => {
   assert.deepEqual(adjustBounds(2, { increase: true, decrease: true }), { canAdd: true, canRemove: false });
   assert.deepEqual(adjustBounds(20, { increase: true, decrease: true }), { canAdd: false, canRemove: true });
   assert.deepEqual(adjustBounds(5, { increase: false, decrease: true }), { canAdd: false, canRemove: true });
+});
+
+test("extending names the Units whose donor gets more time; removing says how each card ends (H.5, H.6)", () => {
+  assert.deepEqual(lengthenedUnits([{ number: 1 }, { number: 4, windowCapped: true }]), [4]);
+  const u = (state, stage, removable) => ({ state, removable, current: stage ? { stage } : null });
+  assert.equal(removeEffect(u("filled", null, false)), "completed");
+  assert.equal(removeEffect(u("in_progress", "donation_started", false)), "committed");
+  assert.equal(removeEffect(u("open", null, true)), "open");
+  assert.equal(removeEffect(u("in_progress", "accepted", true)), "accepted");
+  assert.equal(removeEffect(u("in_progress", "pending", true)), "pending");
+});
+
+test("every stage has a segment colour on light and on the dark summary; every campaign status has a look", () => {
+  for (const s of ["completed", "pending", "accepted", "seeker_selected", "arrangement_confirmed", "donation_started", "needs_attention", "on_hold", "open"]) {
+    assert.match(segmentColor(s), /^#/);
+    assert.notEqual(segmentColor(s), segmentColor(s, true));
+  }
+  for (const s of ["active", "awaiting_decision", "closing", "fulfilled", "partially_fulfilled", "not_fulfilled"]) assert.match(campaignLook(s).tint, /^#/);
+});
+
+test("the campaign screen: retry after a failed load, hide only when final, confirmations stay in one sheet", () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  const screen = read("app/lifecycle/campaign/[requestId].tsx");
+  assert.match(screen, /testID="lc-campaign-failed"[\s\S]*retryLabel/);
+  assert.match(screen, /\{final \? <LifecycleButton testID="lc-campaign-hide"/);
+  assert.match(screen, /version: c\.version/);
+  const sheets = read("src/components/LifecycleCampaignSheets.tsx");
+  assert.match(sheets, /testID="lc-adjust-remove-send"/);
+  assert.match(sheets, /testID="lc-end-send"/);
+  const keys = [...(screen + sheets + read("src/components/LifecycleUnitHistory.tsx")).matchAll(/"(lc2[A-Za-z0-9]+)"/g)].map((m) => m[1]);
+  const words = read("src/i18n/translations.ts");
+  for (const k of keys) assert.equal(words.split(`    ${k}: `).length, 3, k);
+  assert.match(read("app/lifecycle/new.tsx"), /testID="lc-campaign-calendar"/);
 });

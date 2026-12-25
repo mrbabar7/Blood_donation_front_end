@@ -58,6 +58,7 @@ export type LcCampaignItem = {
     unlimited: boolean;
   };
   attention: LcCampaignAttention | null;
+  location?: { city: string; province: string };
   donorNames: string[];
   holdReasons: string[];
   createdAt: string | null;
@@ -133,14 +134,17 @@ const listParams = (q: LcListQuery) => {
 };
 
 // ------------------------------------------------------------------ Streak Parent Campaign (FD 11; H)
+export type LcUnitAttempt = { number: number; cardId: string; donorId: string; donorName?: string; createdAt: string | null; stage: string | null; final: { status: string; at: string | null } | null };
 export type LcCampaignUnit = {
   id: string;
   number: number;
   state: "filled" | "in_progress" | "open";
   offerUntil: string | null;
   current: LcCardView | null;
-  attempts: { number: number; cardId: string; donorId: string; createdAt: string | null; stage: string | null; final: { status: string; at: string | null } | null }[];
+  attempts: LcUnitAttempt[];
   removable: boolean;
+  /** The Campaign Deadline cuts this donor's choose window short. */
+  windowCapped?: boolean;
 };
 export type LcCampaign = {
   id: string;
@@ -152,13 +156,15 @@ export type LcCampaign = {
   cd: string | null;
   unlimited: boolean;
   decisionDueAt: string | null;
-  checkIn: { nextAt: string | null; promptedAt: string | null; prompts: number } | null;
+  checkIn: { nextAt: string | null; promptedAt: string | null; prompts: number; answerBy?: string | null } | null;
+  endedBy?: "seeker" | "no_answer" | "checkin" | null;
   endedAt: string | null;
   finalAt: string | null;
   location: { city: string; province: string } | null;
   notes: string;
   createdAt: string | null;
   units: LcCampaignUnit[];
+  removedUnits?: { id: string; removedAt: string | null; attempts: LcUnitAttempt[] }[];
   version: number;
   allowed: {
     extend: boolean;

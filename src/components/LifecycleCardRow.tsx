@@ -10,7 +10,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useNow } from "../hooks/useNow";
 import type { TranslationKey } from "../i18n/translations";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
-import { actionLabelKey, compactTitle, countdown, methodTag, nextLineKey, primaryAction, splitLead, type LcCardView } from "../utils/lifecycleCardModel";
+import { actionLabelKey, compactTitle, countdown, methodTag, nextLineKey, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
 import { lang } from "../utils/lifecycleTime";
 
 export default function LifecycleCardRow({ card, needsYou, onPress }: { card: LcCardView; needsYou?: boolean; onPress: () => void }) {
@@ -60,7 +60,7 @@ export default function LifecycleCardRow({ card, needsYou, onPress }: { card: Lc
       <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{compactTitle(card, name, tr)}</AppText>
-          {next ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={2}>{splitLead(tr(next)).text}</AppText> : null}
+          {next ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }} numberOfLines={2}>{tr(next)}</AppText> : null}
         </View>
         {primary ? (
           <View style={{ backgroundColor: d.teal, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, maxWidth: "45%" }}>

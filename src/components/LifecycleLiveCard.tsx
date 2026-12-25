@@ -27,6 +27,7 @@ import { guideScreenFor } from "../utils/lifecycleGuide";
 type Props = {
   card: LcCardView;
   compact?: boolean;
+  bare?: boolean;
   /** The server's new state of this card. */
   onCard: (card: LcCardView) => void;
   /** Reads the card or the list again. */
@@ -39,7 +40,7 @@ type Props = {
   onLeave?: () => void;
 };
 
-export default function LifecycleLiveCard({ card, compact = false, onCard, onReload, onHidden = () => {}, linked = false, onLeave }: Props) {
+export default function LifecycleLiveCard({ card, compact = false, bare = false, onCard, onReload, onHidden = () => {}, linked = false, onLeave }: Props) {
   const router = useRouter();
   const d = useDesign();
   const { t } = useLanguage();
@@ -267,16 +268,17 @@ export default function LifecycleLiveCard({ card, compact = false, onCard, onRel
     <View>
       <LifecycleRequestCard
         card={card}
-        compact={compact}
+        compact={compact || bare}
+        bare={bare}
         busyAction={busy}
         onAction={onAction}
         onChat={card.chatState === "none" ? undefined : openChat}
-        extras={compact ? [] : extras}
+        extras={bare && linked ? [{ key: "open", labelKey: "lc2OpenCard", onPress: () => go({ pathname: "/lifecycle/card/[cardId]", params: { cardId: card.id } } as any) }] : compact || bare ? [] : extras}
         onOpen={linked ? () => go({ pathname: "/lifecycle/card/[cardId]", params: { cardId: card.id } } as any) : undefined}
         onHelp={() => go({ pathname: "/lifecycle/guide", params: { screen: String(guideScreenFor(card.role, card.stage, !!card.final)) } } as any)}
         onReportProblem={() => setReportOpen(true)}
       />
-      {compact ? null : <CasePanel card={card} nowMs={Date.now()} onAppeal={() => setAppealing("outcome")} onAppealRestriction={() => setAppealing("restriction")} />}
+      {compact || bare ? null : <CasePanel card={card} nowMs={Date.now()} onAppeal={() => setAppealing("outcome")} onAppealRestriction={() => setAppealing("restriction")} />}
       <RatingModal
         visible={ratingOpen}
         onClose={() => setRatingOpen(false)}

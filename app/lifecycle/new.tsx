@@ -23,9 +23,10 @@ import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
 import { clearStartMethod } from "../../src/utils/lifecycleStartMethod";
 import { campaignDateChoices, MAX_UNITS, MIN_UNITS } from "../../src/utils/lifecycleCampaignModel";
 import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
+import LifecycleMonth from "../../src/components/LifecycleMonth";
 import LifecycleAppointmentCalendar from "../../src/components/LifecycleAppointmentCalendar";
 import { firstOpenDay, keyTimes } from "../../src/utils/lifecycleAppointmentModel";
-import { lang, pktLabel, pktStart, shortDay } from "../../src/utils/lifecycleTime";
+import { lang, pktKey, pktLabel, pktStart, shortDay } from "../../src/utils/lifecycleTime";
 
 type Chosen = { id: string; name: string };
 const STEPS = ["lc2StepMethod", "lc2StepDetails", "lc2StepDonors", "lc2StepReview"];
@@ -51,7 +52,8 @@ export default function NewLifecycleRequest() {
   // Streak: number of Units, Campaign Deadline date (null = 24 hours) and the other donors
   const [units, setUnits] = useState(MIN_UNITS);
   const [date, setDate] = useState<string | null>(null);
-  const [dates] = useState(() => campaignDateChoices(Date.now(), 14));
+  // The first date a campaign may end on: its end is at least 24 hours away (Q-STK-15)
+  const firstDate = campaignDateChoices(Date.now(), 1)[0];
   const [others, setOthers] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressId, setAddressId] = useState<string | null>(null);
@@ -380,23 +382,20 @@ export default function NewLifecycleRequest() {
                       <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2UnitsHint")}</AppText>
                     </Sub>
                     <Sub title={t("lc2CampaignDate")}>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
-                        {[null, ...dates].map((k) => {
-                          const on = k === date;
-                          return (
-                            <Pressable
-                              key={k ?? "none"}
-                              testID={`lc-date-${k ?? "none"}`}
-                              accessibilityRole="radio"
-                              accessibilityState={{ selected: on }}
-                              onPress={() => setDate(k)}
-                              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : d.surface }}
-                            >
-                              <AppText variant="label" weight={on ? "semibold" : "regular"} style={{ color: on ? d.teal : d.ink }}>{k ? shortDay(k, l) : t("lc2CampaignNoDate")}</AppText>
-                            </Pressable>
-                          );
-                        })}
-                      </ScrollView>
+                      <View accessibilityRole="radiogroup" style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
+                        <LifecycleButton testID="lc-date-none" label={t("lc2CampaignNoDate")} kind={date ? "outline" : "primary"} onPress={() => setDate(null)} />
+                        <LifecycleButton testID="lc-date-pick" label={date ? shortDay(date, l) : t("lc2PickDate")} kind={date ? "primary" : "outline"} onPress={() => setDate((k) => k ?? firstDate)} />
+                      </View>
+                      {date ? (
+                        <LifecycleMonth
+                          testID="lc-campaign-calendar"
+                          dayTestID="lc-campaign-day"
+                          start={date}
+                          minMonth={firstDate.slice(0, 7)}
+                          dayLook={(k) => ({ selected: k === date, disabled: k < firstDate, crossed: k < pktKey(Date.now()), note: k < firstDate ? t(k < pktKey(Date.now()) ? "lc2CalPast" : "lc2CalNotYet") : undefined })}
+                          onDay={setDate}
+                        />
+                      ) : null}
                       <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2CampaignDateHint")}</AppText>
                     </Sub>
                   </Part>

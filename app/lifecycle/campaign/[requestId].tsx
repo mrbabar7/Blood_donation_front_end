@@ -1,29 +1,33 @@
-// Streak Parent Campaign (boards 17, 18, 19, 26; UI/UX H): summary with the segment
-// bar and the Campaign Deadline (H.1), the Unit tree (H.2), open Units with Find
-// Another Donor (H.3, H.4), the deadline decision (H.5), Adjust Units (H.6) and
-// End Campaign. The server decides every state and which actions are allowed; each
-// action is sent once with its own Idempotency-Key and the version the seeker saw.
+// Streak Parent Campaign (boards 17, 18, 19, 26, 29; UI/UX H): the dark summary with
+// the segment bar and the Campaign Deadline (H.1), the Unit tree (H.2), open Units with
+// Find Another Donor (H.3), Unit history (H.4), the deadline decision (H.5), Adjust
+// Units (H.6) and End Campaign. The server decides every state and which actions are
+// allowed; each action is sent once with its own Idempotency-Key and the version seen.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import AppText from "../../../src/components/AppText";
-import AppButton from "../../../src/components/AppButton";
-import Icon from "../../../src/components/Icon";
-import { BloodTag } from "../../../src/components/DesignKit";
+import LifecycleButton from "../../../src/components/LifecycleButton";
+import LifecycleCampaignSheets, { type CampaignSheet } from "../../../src/components/LifecycleCampaignSheets";
+import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
+import LifecycleMessage from "../../../src/components/LifecycleMessage";
+import LifecycleUnitHistory, { attemptsText } from "../../../src/components/LifecycleUnitHistory";
 import { useNow } from "../../../src/hooks/useNow";
-import LifecycleCardRow from "../../../src/components/LifecycleCardRow";
-import LifecycleDonorPicker from "../../../src/components/LifecycleDonorPicker";
+import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
 import { useAlert } from "../../../src/context/AlertContext";
 import type { TranslationKey } from "../../../src/i18n/translations";
 import { apiError } from "../../../src/api/client";
-import { lifecycleRefusal, newIdempotencyKey, requestsV2Api, type LcCampaign, type LcCampaignUnit } from "../../../src/api/requests";
+import { lifecycleRefusal, newIdempotencyKey, requestsV2Api, type LcCampaign, type LcCampaignUnit, type LcUnitAttempt } from "../../../src/api/requests";
 import { errorKey, formatLeft } from "../../../src/utils/lifecycleCardModel";
-import { adjustBounds, campaignStatusKey, extendPreview, isFinalCampaign, segments, unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
+import { campaignLook, campaignStatusKey, isFinalCampaign, segmentColor, segments, unitStateKey } from "../../../src/utils/lifecycleCampaignModel";
+import { presentCard, type LcCardState } from "../../../src/utils/lifecyclePresentation";
 import { lang, pktLabel } from "../../../src/utils/lifecycleTime";
+
+const DARK = { ground: "#0F3B32", box: "#1D5A4C", deadline: "#174A3F", soft: "#BFE6D8", urgent: "#FFD5DC", line: "#5E8C80" };
 
 export default function CampaignScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
@@ -31,7 +35,8 @@ export default function CampaignScreen() {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const l = lang(language);
-  const tr = (k: string) => t(k as TranslationKey);
+  const tr = (k: string, vars: Record<string, string | number> = {}) =>
+    Object.entries(vars).reduce((s, [name, v]) => s.split(`{${name}}`).join(String(v)), t(k as TranslationKey));
   const alert = useAlert();
   const now = useNow();
   const align = isRTL ? "right" : "left";
@@ -39,20 +44,28 @@ export default function CampaignScreen() {
   const [c, setC] = useState<LcCampaign | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | "extend" | "adjust">(null);
-  const [historyOf, setHistoryOf] = useState<LcCampaignUnit | null>(null);
-  const [findFor, setFindFor] = useState<LcCampaignUnit | null>(null);
+  const [sheet, setSheetState] = useState<CampaignSheet>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<{ title: string; attempts: LcUnitAttempt[] } | null>(null);
+  // How many donors can be suggested now, for the open Units' line (H.3)
+  const [suggested, setSuggested] = useState<number | null>(null);
   const pending = useRef<{ intent: string; key: string } | null>(null);
+  const hideKey = useRef<string | null>(null);
+
+  const setSheet = (s: CampaignSheet) => {
+    setError(null);
+    setSheetState(s);
+  };
 
   const load = useCallback(async () => {
     try {
       const res = await requestsV2Api.getCampaign(String(requestId));
       setC(res.data.campaign);
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setMissing(false);
+    } catch (err: any) {
+      setMissing(err?.response?.status === 404);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -64,357 +77,317 @@ export default function CampaignScreen() {
       load();
     }, [load]),
   );
+  useRequestUpdates(load);
+
+  // The decision sheet opens by itself once (H.5.3); "Decide now" opens it again
+  const status = c?.status;
+  useEffect(() => {
+    if (status === "awaiting_decision") setSheet("decide");
+  }, [status]);
+
+  const wantsDonors = !!c && c.allowed.findAnother && c.units.some((u) => u.state === "open");
+  const campaignId = c?.id;
+  useEffect(() => {
+    if (!wantsDonors || !campaignId) return;
+    let live = true;
+    requestsV2Api
+      .suggestions({ requestId: campaignId, count: 1 })
+      .then((r) => live && setSuggested(r.data.total))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [wantsDonors, campaignId]);
 
   const keyFor = (intent: string) => {
     if (!pending.current || pending.current.intent !== intent) pending.current = { intent, key: newIdempotencyKey() };
     return pending.current.key;
   };
-  const refused = (err: any) => {
-    const status = err?.response?.status;
-    if (!status) {
-      alert(t("errorTitle"), apiError(err).message); // offline: keep the key for the retry
-      return;
+  const refused = (err: any, inSheet: boolean) => {
+    let text: string;
+    if (!err?.response?.status) {
+      text = apiError(err).message; // offline: keep the key for the retry
+    } else {
+      pending.current = null;
+      const live = err?.response?.data?.campaign;
+      if (live) setC(live);
+      else load();
+      const code = lifecycleRefusal(err).code;
+      text = [t("lc2ErrRequestChanged"), code && code !== "REQUEST_CHANGED" ? tr(errorKey(code)) : ""].filter((x, i, a) => x && a.indexOf(x) === i).join(" ");
     }
-    pending.current = null;
-    const camp = err?.response?.data?.campaign;
-    if (camp) setC(camp);
-    else load();
-    const code = lifecycleRefusal(err).code;
-    alert(t("lc2ErrRequestChanged"), code && code !== "REQUEST_CHANGED" ? tr(errorKey(code)) : undefined);
+    if (inSheet) setError(text);
+    else alert(t("errorTitle"), text);
   };
 
   const act = async (action: string, body: Record<string, unknown> = {}) => {
-    if (!c) return false;
-    const intent = `${action}:${JSON.stringify(body)}`;
-    setBusy(action);
+    if (!c || busy) return;
+    setBusy(action === "extend" && c.status === "awaiting_decision" ? `extend:${body.days}` : action);
+    setError(null);
     try {
-      const res = await requestsV2Api.campaignAction(c.id, action, { version: c.version, ...body }, keyFor(intent));
+      const res = await requestsV2Api.campaignAction(c.id, action, { version: c.version, ...body }, keyFor(`${action}:${JSON.stringify(body)}`));
       pending.current = null;
       setC(res.data.campaign);
-      return true;
+      setSheet(null);
     } catch (err) {
-      refused(err);
-      return false;
+      refused(err, !!sheet);
     } finally {
       setBusy(null);
     }
   };
 
-  const confirmEnd = () =>
-    alert(t("lc2EndCampaign"), t("lc2EndCampaignConfirm"), [
-      { text: t("cancel"), style: "cancel" },
-      { text: t("lc2EndCampaign"), style: "destructive", onPress: () => act("end_campaign") },
-    ]);
-
   const sendFind = async (unit: LcCampaignUnit, donorId: string) => {
-    if (!c) return;
+    if (!c || busy) return;
     setBusy("find");
+    setError(null);
     try {
-      const res = await requestsV2Api.findAnotherDonor(c.id, unit.id, donorId, keyFor(`find:${unit.id}:${donorId}`));
+      await requestsV2Api.findAnotherDonor(c.id, unit.id, donorId, keyFor(`find:${unit.id}:${donorId}`));
       pending.current = null;
-      setFindFor(null);
-      router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
+      setSheet(null);
+      load();
     } catch (err) {
-      refused(err);
+      refused(err, true);
     } finally {
       setBusy(null);
     }
+  };
+
+  // Hide from My List (D-3): a finished campaign leaves the seeker's own list; nothing is deleted
+  const hide = async () => {
+    if (!c) return;
+    if (!hideKey.current) hideKey.current = newIdempotencyKey();
+    try {
+      await requestsV2Api.hideCard(c.id, hideKey.current);
+      router.back();
+    } catch (err: any) {
+      if (err?.response?.status) hideKey.current = null;
+      alert(t("errorTitle"), apiError(err).message);
+    }
+  };
+  const confirmHide = () =>
+    alert(t("lc2HideFromList"), t("lc2HideFromListBody"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("lc2HideFromList"), onPress: hide },
+    ]);
+
+  const openCard = (cardId: string) => {
+    setHistory(null);
+    router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId } });
   };
 
   if (loading) return <ScreenLoader />;
+  if (!c)
+    return (
+      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+        <AuthHeader title={t("lc2CampaignTitle")} onBack={() => router.back()} />
+        <LifecycleMessage
+          testID="lc-campaign-failed"
+          symbol="error"
+          title={t(missing ? "requestUnavailableBody" : "lc2CampaignFailed")}
+          action={missing ? undefined : { label: t("retryLabel"), onPress: () => { setLoading(true); load(); } }}
+        />
+      </View>
+    );
 
-  const final = c ? isFinalCampaign(c.status) : false;
-  const done = c ? c.counts.completed : 0;
-  const segTone = (tone: string) =>
-    ({ completed: d.green, open: d.border, on_hold: d.amber, pending: d.indigo })[tone] ?? d.teal;
+  const final = isFinalCampaign(c.status);
+  const look = campaignLook(c.status);
+  const bar = segments(c.units);
+  const group = `\u200E${c.bloodGroup}\u200E`;
+  const title = [c.location?.city, group].filter(Boolean).join(" · ");
+  const ended = c.endedBy === "no_answer" ? "lc2ClosedNoAnswer" : c.endedBy === "checkin" ? "lc2ClosedCheckin" : "lc2ClosedBySeeker";
+  const box = (n: number, key: string) => (
+    <View style={{ flex: 1, backgroundColor: DARK.box, borderRadius: 12, padding: 8, alignItems: "center" }}>
+      <AppText variant="h3" weight="bold" style={{ color: "#FFFFFF" }}>{String(n)}</AppText>
+      <AppText variant="caption" style={{ color: "#FFFFFF", textAlign: "center" }}>{tr(key)}</AppText>
+    </View>
+  );
+  const deadline = final || c.status === "closing"
+    ? null
+    : c.status === "awaiting_decision"
+      ? c.decisionDueAt ? { label: tr("lc2DecisionTitle"), value: pktLabel(c.decisionDueAt, l), at: c.decisionDueAt } : null
+      : c.unlimited
+        ? { label: tr("lc2NextCheckin"), value: c.checkIn?.nextAt ? pktLabel(c.checkIn.nextAt, l) : c.checkIn?.answerBy ? pktLabel(c.checkIn.answerBy, l) : "-", at: null }
+        : c.cd ? { label: tr("lc2CampaignDeadline"), value: pktLabel(c.cd, l), at: c.cd } : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <AuthHeader title={t("lc2CampaignTitle")} onBack={() => router.back()} />
-      {!c ? (
-        <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 40 }}>{failed ? t("lc2ErrRequestChanged") : ""}</AppText>
-      ) : (
-        <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
-        >
-          {/* H.1 summary */}
-          <View testID="lc-campaign-summary" style={{ backgroundColor: d.surface, borderRadius: 16, borderWidth: 1, borderColor: d.border, padding: 14, gap: 10 }}>
-            <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-              <BloodTag group={c.bloodGroup} />
-              <View style={{ flex: 1 }}>
-                <AppText testID="lc-campaign-status" variant="label" weight="semibold" style={{ color: final ? d.muted : d.teal, textAlign: align }}>{tr(campaignStatusKey(c.status))}</AppText>
-                <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>
-                  {t("lc2CampaignProgress").replace("{k}", String(done)).replace("{n}", String(c.unitsTotal))}
-                </AppText>
-              </View>
-            </View>
-            <View style={{ flexDirection: row, gap: 4 }}>
-              {segments(c.units).map((s, i) => (
-                <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: s.dashed ? "transparent" : segTone(s.tone), borderWidth: s.dashed ? 1 : 0, borderStyle: "dashed", borderColor: d.muted }} />
-              ))}
-            </View>
-            <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
-              {t("lc2CampaignCounts").replace("{c}", String(c.counts.completed)).replace("{p}", String(c.counts.in_progress)).replace("{o}", String(c.counts.open))}
-            </AppText>
-            {!final && c.status !== "awaiting_decision" ? (
-              <AppText testID="lc-campaign-deadline" variant="bodySmall" style={{ color: d.ink, textAlign: align }}>
-                {c.unlimited
-                  ? t("lc2CampaignUnlimitedLine").replace("{when}", c.checkIn?.nextAt ? pktLabel(c.checkIn.nextAt, l) : "-")
-                  : c.cd
-                    ? t("lc2CampaignDeadlineLine").replace("{when}", pktLabel(c.cd, l)).replace("{left}", formatLeft(Date.parse(c.cd) - now, l))
-                    : ""}
+      <AuthHeader title={title} onBack={() => router.back()} />
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
+      >
+        <AppText variant="caption" weight="bold" style={{ color: d.muted, textAlign: align }}>{t("lc2ParentCampaign")}</AppText>
+
+        {/* H.1 summary */}
+        <View testID="lc-campaign-summary" style={{ backgroundColor: DARK.ground, borderRadius: 22, padding: 16, gap: 12 }}>
+          <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <View style={{ backgroundColor: look.tint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <AppText testID="lc-campaign-status" variant="caption" weight="bold" style={{ color: look.text }}>
+                {`${tr(campaignStatusKey(c.status))}${c.unlimited && c.status === "active" ? ` · ${t("lc2ValidityUnlimited")}` : ""}`}
               </AppText>
-            ) : null}
-            {!final && c.status !== "awaiting_decision" ? (
-              <View style={{ flexDirection: row, gap: 8, flexWrap: "wrap" }}>
-                {c.allowed.extend || c.allowed.makeUnlimited ? (
-                  <AppButton testID="lc-campaign-extend" label={t("lc2Extend")} variant="outline" height={40} onPress={() => setSheet("extend")} />
-                ) : null}
-                {c.allowed.adjust ? <AppButton testID="lc-campaign-adjust" label={t("lc2AdjustUnits")} variant="outline" height={40} onPress={() => setSheet("adjust")} /> : null}
-                {c.allowed.end ? <AppButton testID="lc-campaign-end" label={t("lc2EndCampaign")} variant="outline" height={40} isLoading={busy === "end_campaign"} onPress={confirmEnd} /> : null}
-              </View>
-            ) : null}
+            </View>
+            <AppText variant="caption" weight="bold" style={{ color: DARK.soft }}>{tr("lc2UnitsGroup", { n: c.unitsTotal, group })}</AppText>
           </View>
-
-          {/* H.5.3 deadline reached: the seeker decides within 12 hours */}
+          <View style={{ flexDirection: row, alignItems: "flex-end", gap: 8 }}>
+            <AppText variant="h1" weight="bold" style={{ color: "#FFFFFF" }}>{String(c.counts.completed)}</AppText>
+            <AppText variant="body" weight="bold" style={{ color: DARK.soft, paddingBottom: 4 }}>{tr("lc2OfUnits", { n: c.unitsTotal })}</AppText>
+            <AppText variant="bodySmall" style={{ color: "#D7EEE5", paddingBottom: 4 }}>{t("lc2UnitsCompleted")}</AppText>
+          </View>
+          <View style={{ flexDirection: row, gap: 4 }}>
+            {bar.map((s, i) => (
+              <View key={i} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: s.dashed ? "transparent" : segmentColor(s.tone, true), borderWidth: s.dashed ? 2 : 0, borderStyle: "dashed", borderColor: segmentColor("open", true) }} />
+            ))}
+          </View>
+          <View style={{ flexDirection: row, gap: 8 }}>
+            {box(c.counts.completed, "lc2TileCompleted")}
+            {box(c.counts.in_progress, "lc2CountInProgress")}
+            {box(c.counts.open, final ? "lc2ChipNotCompleted" : "lc2CountOpen")}
+          </View>
+          {deadline ? (
+            <View testID="lc-campaign-deadline" style={{ flexDirection: row, alignItems: "center", gap: 10, backgroundColor: DARK.deadline, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="caption" style={{ color: DARK.soft, textAlign: align }}>{deadline.label}</AppText>
+                <AppText variant="body" weight="bold" style={{ color: "#FFFFFF", textAlign: align }}>{`${deadline.value} PKT`}</AppText>
+              </View>
+              {deadline.at ? <AppText variant="bodySmall" weight="bold" style={{ color: DARK.urgent }}>{tr("lc2CdLeft", { time: formatLeft(Date.parse(deadline.at) - now, l) })}</AppText> : null}
+            </View>
+          ) : null}
           {c.status === "awaiting_decision" ? (
-            <View testID="lc-campaign-decision" style={{ backgroundColor: d.warnBg, borderColor: d.warnBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
-              <AppText variant="body" weight="semibold" style={{ color: d.warnText, textAlign: align }}>{t("lc2DecisionTitle")}</AppText>
-              <AppText variant="bodySmall" style={{ color: d.warnText, textAlign: align }}>
-                {t("lc2DecisionBody").replace("{left}", c.decisionDueAt ? formatLeft(Date.parse(c.decisionDueAt) - now, l) : "-")}
-              </AppText>
-              <View style={{ flexDirection: row, gap: 8, flexWrap: "wrap" }}>
-                {[1, 2, 3].map((n) => (
-                  <AppButton key={n} testID={`lc-decision-extend-${n}`} label={t("lc2ExtendDays").replace("{n}", String(n))} height={40} isLoading={busy === "extend"} onPress={() => act("extend", { days: n })} />
-                ))}
-                <AppButton testID="lc-decision-unlimited" label={t("lc2MakeUnlimited")} variant="outline" height={40} onPress={() => act("make_unlimited")} />
-                <AppButton testID="lc-decision-adjust" label={t("lc2AdjustUnits")} variant="outline" height={40} onPress={() => setSheet("adjust")} />
-                <AppButton testID="lc-decision-end" label={t("lc2EndCampaign")} variant="outline" height={40} onPress={confirmEnd} />
-              </View>
-            </View>
-          ) : null}
-
-          {/* Unlimited check-in (every 72 hours; a second prompt after 24) */}
-          {c.allowed.checkIn ? (
-            <View testID="lc-campaign-checkin" style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
-              <AppText variant="body" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t(c.checkIn && c.checkIn.prompts >= 2 ? "lc2CampaignCheckinSecond" : "lc2CampaignCheckin")}</AppText>
-              <View style={{ flexDirection: row, gap: 8 }}>
-                <AppButton testID="lc-checkin-yes" label={t("lc2StillNeeded")} height={40} isLoading={busy === "checkin_still_needed"} onPress={() => act("checkin_still_needed")} />
-                <AppButton testID="lc-checkin-no" label={t("lc2NoLongerNeeded")} variant="outline" height={40} onPress={() => act("checkin_no_longer_needed")} />
-              </View>
-            </View>
-          ) : null}
-
-          {/* H.2 Unit tree */}
-          {c.units.map((u) => (
-            <View key={u.id} testID={`lc-unit-${u.number}`} style={{ gap: 6 }}>
-              <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between" }}>
-                <AppText variant="label" weight="semibold" style={{ color: u.state === "filled" ? d.green : u.state === "open" ? d.amber : d.text2 }}>
-                  {`${t("lc2UnitN").replace("{n}", String(u.number))} · ${tr(unitStateKey(u.state))}`}
-                </AppText>
-                {u.attempts.length ? (
-                  <Pressable testID={`lc-unit-history-${u.number}`} onPress={() => setHistoryOf(u)} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }}>
-                    <AppText variant="caption" weight="semibold" style={{ color: d.teal }}>{t("lc2UnitHistory").replace("{n}", String(u.attempts.length))}</AppText>
-                  </Pressable>
-                ) : null}
-              </View>
-              {u.current ? (
-                <LifecycleCardRow card={u.current} onPress={() => router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: u.current!.id } })} />
-              ) : u.state === "open" && !final ? (
-                <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: d.border, borderRadius: 14, padding: 12, gap: 8, backgroundColor: d.surface }}>
-                  <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
-                    {u.offerUntil && Date.parse(u.offerUntil) > now
-                      ? t("lc2UnitOfferLine").replace("{left}", formatLeft(Date.parse(u.offerUntil) - now, l))
-                      : t("lc2UnitNeedsDonor")}
-                  </AppText>
-                  {c.allowed.findAnother ? (
-                    <AppButton testID={`lc-unit-find-${u.number}`} label={t("lc2FindAnotherDonor")} height={40} onPress={() => setFindFor(u)} />
-                  ) : c.allowed.findAnotherReason ? (
-                    <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(errorKey(c.allowed.findAnotherReason))}</AppText>
-                  ) : null}
+            <LifecycleButton testID="lc-campaign-decide" label={t("lc2DecideNow")} onPress={() => setSheet("decide")} />
+          ) : (
+            <>
+              {c.allowed.extend || c.allowed.adjust ? (
+                <View style={{ flexDirection: row, gap: 8 }}>
+                  {c.allowed.extend ? <LifecycleButton testID="lc-campaign-extend" label={t("lc2Extend")} onPress={() => setSheet("extend")} style={{ flex: 1 }} /> : null}
+                  {c.allowed.adjust ? <DarkButton testID="lc-campaign-adjust" label={t("lc2AdjustUnits")} color="#FFFFFF" border={DARK.line} onPress={() => setSheet("adjust")} /> : null}
                 </View>
               ) : null}
+              {c.allowed.end ? <DarkButton testID="lc-campaign-end" label={t("lc2EndCampaign")} color={DARK.urgent} border="#7A4A55" onPress={() => setSheet("end")} /> : null}
+            </>
+          )}
+        </View>
+
+        {/* Unlimited check-in (board 29): every 72 hours; a second prompt after 24 */}
+        {c.allowed.checkIn ? (
+          <View testID="lc-campaign-checkin" style={{ backgroundColor: d.surface, borderColor: d.border, borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
+            {c.checkIn && c.checkIn.prompts >= 2 ? <AppText variant="caption" weight="bold" style={{ color: "#8A2C06", textAlign: align }}>{t("lc2SecondReminder")}</AppText> : null}
+            <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{t("lc2CampaignCheckin")}</AppText>
+            {c.checkIn?.answerBy ? (
+              <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{tr(c.checkIn.prompts >= 2 ? "lc2CheckinSecondBody" : "lc2CheckinAnswerBy", { when: pktLabel(c.checkIn.answerBy, l) })}</AppText>
+            ) : null}
+            <View style={{ flexDirection: row, gap: 8 }}>
+              <LifecycleButton testID="lc-checkin-yes" kind="primary" label={t("lc2StillNeeded")} busy={busy === "checkin_still_needed"} onPress={() => act("checkin_still_needed")} style={{ flex: 1 }} />
+              <LifecycleButton testID="lc-checkin-no" kind="ending" label={t("lc2NoLongerNeeded")} onPress={() => setSheet("end")} style={{ flex: 1 }} />
             </View>
-          ))}
-        </ScrollView>
-      )}
+          </View>
+        ) : null}
 
-      {c ? <ExtendSheet visible={sheet === "extend"} c={c} now={now} busy={busy} onClose={() => setSheet(null)} onExtend={async (n) => (await act("extend", { days: n })) && setSheet(null)} onUnlimited={async () => (await act("make_unlimited")) && setSheet(null)} /> : null}
-      {c ? (
-        <AdjustSheet
-          visible={sheet === "adjust"}
-          c={c}
-          busy={busy === "adjust_units"}
-          onClose={() => setSheet(null)}
-          onSend={async (body) => (await act("adjust_units", body)) && setSheet(null)}
-        />
-      ) : null}
+        {/* Closing and final: why it ended (H.5.5) */}
+        {(c.status === "closing" || final) && c.endedAt ? (
+          <View testID="lc-campaign-ended" style={{ backgroundColor: d.surface, borderColor: d.border, borderWidth: 1, borderRadius: 14, padding: 12 }}>
+            <AppText variant="bodySmall" style={{ color: d.ink, textAlign: align }}>{`${tr(ended)}${c.status === "closing" ? ` ${t("lc2ClosedStillRunning")}` : ""}`}</AppText>
+          </View>
+        ) : null}
 
-      {/* H.4 unit history */}
-      <Modal visible={!!historyOf} transparent animationType="slide" onRequestClose={() => setHistoryOf(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setHistoryOf(null)} />
-        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 10, maxHeight: "70%" }}>
-          <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{historyOf ? t("lc2UnitN").replace("{n}", String(historyOf.number)) : ""}</AppText>
-          <ScrollView contentContainerStyle={{ gap: 8 }}>
-            {historyOf?.attempts.map((a) => (
-              <Pressable
-                key={a.cardId}
-                testID={`lc-attempt-${a.number}`}
-                onPress={() => {
-                  setHistoryOf(null);
-                  router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId: a.cardId } });
-                }}
-                style={{ flexDirection: row, alignItems: "center", gap: 8, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 10, minHeight: 44 }}
-              >
-                <AppText variant="bodySmall" weight="semibold" style={{ color: d.ink }}>{t("lc2Attempt").replace("{n}", String(a.number))}</AppText>
-                <AppText variant="bodySmall" style={{ color: d.muted, flex: 1, textAlign: align }}>
-                  {a.final ? tr(`lc2Final${a.final.status.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join("")}`) : tr(`lc2Stage${(a.stage ?? "pending").split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join("")}`)}
-                </AppText>
-                <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={16} color={d.muted} />
+        {/* H.2 Unit tree: a trunk with one branch per Unit */}
+        <View style={{ gap: 14 }}>
+          <View pointerEvents="none" style={{ position: "absolute", top: -14, bottom: 60, width: 3, borderRadius: 2, backgroundColor: "#9FC3B6", ...(isRTL ? { right: 8 } : { left: 8 }) }} />
+          {c.units.map((u, i) => {
+            const open = u.state === "open";
+            const last = u.attempts[0];
+            const lookOf = u.state === "filled"
+              ? presentCard({ stage: null, final: last?.final } as LcCardState)
+              : u.current ? presentCard(u.current as LcCardState) : null;
+            const color = segmentColor(bar[i].tone);
+            const left = u.offerUntil ? Date.parse(u.offerUntil) - now : 0;
+            return (
+              <View key={u.id} testID={`lc-unit-${u.number}`} style={isRTL ? { paddingRight: 30 } : { paddingLeft: 30 }}>
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute", top: 0, width: 22, height: 24, borderBottomWidth: 3, borderColor: color, borderStyle: open ? "dashed" : "solid",
+                    ...(isRTL ? { right: 8, borderBottomRightRadius: 14 } : { left: 8, borderBottomLeftRadius: 14 }),
+                  }}
+                />
+                <View style={{ borderWidth: open ? 2 : 1.5, borderStyle: open ? "dashed" : "solid", borderColor: open ? "#94A3B8" : `${color}80`, borderRadius: 16, backgroundColor: d.surface, overflow: "hidden" }}>
+                  <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: lookOf?.tint ?? "#F1F4F8", paddingHorizontal: 12, paddingVertical: 8 }}>
+                    <AppText variant="caption" weight="bold" style={{ color: lookOf?.text ?? "#2B3A4E", flexShrink: 1 }}>
+                      {`${tr("lc2UnitN", { n: u.number }).toUpperCase()} · ${tr(open && (final || c.status === "closing") ? "lc2UnitNotFilled" : unitStateKey(u.state))}`}
+                    </AppText>
+                    {u.attempts.length ? (
+                      <Pressable testID={`lc-unit-history-${u.number}`} accessibilityRole="button" hitSlop={12} onPress={() => setHistory({ title: tr("lc2UnitOfN", { n: u.number, total: c.unitsTotal }), attempts: u.attempts })}>
+                        <AppText variant="caption" weight="bold" style={{ color: "#0B5C49", textDecorationLine: "underline" }}>{attemptsText(u.attempts.length, t)}</AppText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  {u.current || last || (open && (c.allowed.findAnother || c.status === "awaiting_decision")) ? (
+                  <View style={{ padding: 12, gap: 8 }}>
+                    {u.current ? (
+                      <>
+                        <LifecycleLiveCard card={u.current} bare linked onCard={load} onReload={load} />
+                        {u.current.stage === "pending" && !c.unlimited && c.status === "active" ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2PendingFollowsCd")}</AppText> : null}
+                      </>
+                    ) : last ? (
+                      <Pressable accessibilityRole="button" onPress={() => openCard(last.cardId)}>
+                        <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>
+                          {u.state === "filled" ? "" : `${t("lc2LastAttempt")} `}
+                          <AppText variant="bodySmall" weight="bold" style={{ color: d.ink }}>{`${last.donorName || t("lc2Donor")} · ${tr(presentCard({ stage: last.stage, final: last.final } as LcCardState).nameKey)}`}</AppText>
+                          {last.final?.at ? ` (${pktLabel(last.final.at, l)})` : ""}
+                        </AppText>
+                      </Pressable>
+                    ) : null}
+                    {open && c.allowed.findAnother ? (
+                      <>
+                        <View style={{ backgroundColor: d.amberTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+                          <AppText variant="bodySmall" style={{ color: d.ink, textAlign: align }}>
+                            {left > 0 ? tr(suggested === 1 ? "lc2OfferReadyOne" : suggested ? "lc2OfferReadyN" : "lc2OfferReady", { n: suggested ?? "", left: formatLeft(left, l) }) : t("lc2UnitNeedsDonor")}
+                          </AppText>
+                        </View>
+                        <LifecycleButton testID={`lc-unit-find-${u.number}`} kind="primary" label={t("lc2FindAnotherDonor")} onPress={() => setSheet({ find: u.id })} />
+                        <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr("lc2SameUnitHint", { n: c.unitsTotal })}</AppText>
+                      </>
+                    ) : open && c.allowed.findAnotherReason && c.status === "awaiting_decision" ? (
+                      <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(errorKey(c.allowed.findAnotherReason))}</AppText>
+                    ) : null}
+                  </View>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        {c.removedUnits?.length ? (
+          <View testID="lc-removed-units" style={{ gap: 6 }}>
+            <AppText variant="label" weight="bold" style={{ color: d.text2, textAlign: align }}>{t("lc2RemovedUnits")}</AppText>
+            {c.removedUnits.map((u) => (
+              <Pressable key={u.id} accessibilityRole="button" onPress={() => setHistory({ title: t("lc2RemovedUnits"), attempts: u.attempts })} style={{ flexDirection: row, justifyContent: "space-between", gap: 8, backgroundColor: d.segment, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 12 }}>
+                <AppText variant="bodySmall" style={{ color: d.ink, flexShrink: 1 }}>{u.attempts[0].donorName || t("lc2Donor")}</AppText>
+                <AppText variant="caption" weight="bold" style={{ color: d.teal }}>{attemptsText(u.attempts.length, t)}</AppText>
               </Pressable>
             ))}
-          </ScrollView>
-        </View>
-      </Modal>
+            <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2RemovedUnitsKeep")}</AppText>
+          </View>
+        ) : null}
 
-      {/* H.4 Find Another Donor for an open Unit: one suggested donor */}
-      <FindSheet unit={findFor} c={c} busy={busy === "find"} onClose={() => setFindFor(null)} onSend={sendFind} />
+        {final ? <LifecycleButton testID="lc-campaign-hide" label={t("lc2HideFromList")} onPress={confirmHide} /> : null}
+
+        <View style={{ backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 16, padding: 12, gap: 4 }}>
+          <AppText variant="caption" weight="bold" style={{ color: d.ink, textAlign: align }}>{t("lc2TreeTitle")}</AppText>
+          <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2TreeBody")}</AppText>
+        </View>
+      </ScrollView>
+
+      <LifecycleCampaignSheets sheet={sheet} c={c} now={now} busy={busy} error={error} onSheet={setSheet} onAct={act} onFind={sendFind} />
+      <LifecycleUnitHistory title={history?.title ?? ""} attempts={history?.attempts ?? null} onClose={() => setHistory(null)} onOpenCard={openCard} />
     </View>
   );
 }
 
-function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
+/** An outlined button on the dark summary. */
+function DarkButton({ label, color, border, onPress, testID }: { label: string; color: string; border: string; onPress: () => void; testID: string }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={onClose} />
-      <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, maxHeight: "80%" }}>
-        <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>{title}</AppText>
-        {children}
-      </View>
-    </Modal>
-  );
-}
-
-// H.5.1 early extension: +1/+2/+3 days from the later of the deadline and now, or Unlimited
-function ExtendSheet({ visible, c, now, busy, onClose, onExtend, onUnlimited }: { visible: boolean; c: LcCampaign; now: number; busy: string | null; onClose: () => void; onExtend: (n: number) => void; onUnlimited: () => void }) {
-  const d = useDesign();
-  const { t, isRTL, language } = useLanguage();
-  const [days, setDays] = useState(1);
-  const p = extendPreview(c.cd, now, days);
-  return (
-    <Sheet visible={visible} onClose={onClose} title={t("lc2Extend")}>
-      {c.allowed.extend ? (
-        <>
-          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8 }}>
-            {[1, 2, 3].map((n) => (
-              <Pressable
-                key={n}
-                testID={`lc-extend-${n}`}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: n === days }}
-                onPress={() => setDays(n)}
-                style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: n === days ? d.teal : d.border, backgroundColor: n === days ? d.tealTint : d.surface }}
-              >
-                <AppText variant="label" weight="semibold" style={{ color: n === days ? d.teal : d.ink }}>{t("lc2ExtendDays").replace("{n}", String(n))}</AppText>
-              </Pressable>
-            ))}
-          </View>
-          <AppText testID="lc-extend-preview" variant="bodySmall" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
-            {t("lc2ExtendPreview").replace("{when}", pktLabel(new Date(p.atMs).toISOString(), lang(language)))}
-          </AppText>
-          <AppButton testID="lc-extend-send" label={t("lc2Extend")} isLoading={busy === "extend"} onPress={() => onExtend(days)} />
-        </>
-      ) : null}
-      {c.allowed.makeUnlimited ? (
-        <>
-          <AppText variant="caption" style={{ color: d.muted, textAlign: isRTL ? "right" : "left" }}>{t("lc2MakeUnlimitedHint")}</AppText>
-          <AppButton testID="lc-extend-unlimited" label={t("lc2MakeUnlimited")} variant="outline" isLoading={busy === "make_unlimited"} onPress={onUnlimited} />
-        </>
-      ) : null}
-    </Sheet>
-  );
-}
-
-// H.6 Adjust Units: add open Units, or remove open / Pending / Accepted Units
-function AdjustSheet({ visible, c, busy, onClose, onSend }: { visible: boolean; c: LcCampaign; busy: boolean; onClose: () => void; onSend: (body: Record<string, unknown>) => void }) {
-  const d = useDesign();
-  const { t, isRTL } = useLanguage();
-  const tr = (k: string) => t(k as TranslationKey);
-  const row = isRTL ? "row-reverse" : "row";
-  const align = isRTL ? "right" : "left";
-  const [add, setAdd] = useState(0);
-  const [remove, setRemove] = useState<string[]>([]);
-  useEffect(() => {
-    if (visible) {
-      setAdd(0);
-      setRemove([]);
-    }
-  }, [visible]);
-  const total = c.unitsTotal + add - remove.length;
-  const b = adjustBounds(total, c.allowed);
-  return (
-    <Sheet visible={visible} onClose={onClose} title={t("lc2AdjustUnits")}>
-      <AppText testID="lc-adjust-total" variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>
-        {t("lc2AdjustTotal").replace("{n}", String(total))}
-      </AppText>
-      <View style={{ flexDirection: row, gap: 8, alignItems: "center" }}>
-        <AppButton testID="lc-adjust-add" label={t("lc2AddUnit")} variant="outline" height={40} disabled={!!remove.length || !b.canAdd} onPress={() => setAdd((n) => n + 1)} />
-        {add ? <AppButton label={t("cancel")} variant="outline" height={40} onPress={() => setAdd(0)} /> : null}
-      </View>
-      {!c.allowed.increase && c.allowed.increaseReason ? (
-        <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(errorKey(c.allowed.increaseReason))}</AppText>
-      ) : null}
-      {c.allowed.decrease ? (
-        <ScrollView contentContainerStyle={{ gap: 6 }} style={{ maxHeight: 260 }}>
-          <AppText variant="label" style={{ color: d.text2, textAlign: align }}>{t("lc2RemoveUnits")}</AppText>
-          {c.units.filter((u) => u.removable).map((u) => {
-            const on = remove.includes(u.id);
-            const blocked = !on && (!!add || !adjustBounds(total, c.allowed).canRemove);
-            return (
-              <Pressable
-                key={u.id}
-                testID={`lc-adjust-remove-${u.number}`}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on, disabled: blocked }}
-                disabled={blocked}
-                onPress={() => setRemove((xs) => (on ? xs.filter((x) => x !== u.id) : [...xs, u.id]))}
-                style={{ flexDirection: row, alignItems: "center", gap: 8, minHeight: 44, borderWidth: 1, borderColor: on ? d.teal : d.border, borderRadius: 12, paddingHorizontal: 10, opacity: blocked ? 0.5 : 1 }}
-              >
-                <Icon name={on ? "checkbox" : "square-outline"} size={20} color={on ? d.teal : d.muted} />
-                <AppText variant="bodySmall" style={{ color: d.ink }}>{`${t("lc2UnitN").replace("{n}", String(u.number))} · ${tr(unitStateKey(u.state))}`}</AppText>
-              </Pressable>
-            );
-          })}
-          {remove.length ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2RemoveUnitsHint")}</AppText> : null}
-        </ScrollView>
-      ) : null}
-      <AppButton
-        testID="lc-adjust-send"
-        label={t("lc2AdjustSave")}
-        disabled={!add && !remove.length}
-        isLoading={busy}
-        onPress={() => onSend(add ? { add } : { remove })}
-      />
-    </Sheet>
-  );
-}
-
-function FindSheet({ unit, c, busy, onClose, onSend }: { unit: LcCampaignUnit | null; c: LcCampaign | null; busy: boolean; onClose: () => void; onSend: (u: LcCampaignUnit, donorId: string) => void }) {
-  const { t } = useLanguage();
-  const [picked, setPicked] = useState<string[]>([]);
-  return (
-    <Sheet visible={!!unit} onClose={onClose} title={unit ? `${t("lc2FindAnotherDonor")} · ${t("lc2UnitN").replace("{n}", String(unit.number))}` : ""}>
-      {unit && c ? (
-        <>
-          <ScrollView style={{ maxHeight: 360 }}>
-            <LifecycleDonorPicker mode="single" count={5} requestId={c.id} onChange={setPicked} />
-          </ScrollView>
-          <AppButton testID="lc-find-send" label={t("lc2Send")} disabled={!picked.length} isLoading={busy} onPress={() => { if (picked[0]) onSend(unit, picked[0]); }} />
-        </>
-      ) : null}
-    </Sheet>
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexGrow: 1, flexBasis: 0, minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: border, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.8 : 1 })}>
+      <AppText variant="label" weight="bold" style={{ color, textAlign: "center" }}>{label}</AppText>
+    </Pressable>
   );
 }
