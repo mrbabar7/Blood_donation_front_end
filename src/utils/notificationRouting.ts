@@ -16,9 +16,8 @@ export const requestsListTarget = (): RouteTarget => ({ pathname: "/(tabs)/reque
 export type TapSource = "push" | "cold-start" | "inbox" | "banner";
 
 // --- Plain links ---------------------------------------------------------------------
-// Organization alerts, ambulance trips, hospital requests, reservations and account news
-// carry a link made by the server. Earlier versions of the reservation alert carried only
-// a type; they open the requester's list.
+// Organization alerts, blood requests, ambulance trips, hospital requests and account news
+// carry a link made by the server.
 export type LinkNotificationTap = {
   kind: "link";
   link: string;
@@ -33,7 +32,6 @@ export function parseLinkPayload(raw: any): Omit<LinkNotificationTap, "kind" | "
   if (!raw || typeof raw !== "object") return null;
   const id = str(raw.notificationId);
   const note = { ...(OBJECT_ID.test(id) ? { notificationId: id } : {}), ...(raw.role ? { role: str(raw.role) } : {}) };
-  if (str(raw.type) === "reservation_update") return { link: "/(tabs)/requests", ...note };
   const link = str(raw.link || raw.url);
   // A call is never opened as a plain page: SocketContext checks that it is still live.
   if (!link || link.startsWith("/call/") || !isKnownRoute(link)) return null;

@@ -156,7 +156,7 @@ export default function NotificationRouter() {
         await open(target, { side: "personal", source: anyTap.source, hint: card.role, replace: onSame });
         return;
       }
-      // A link made by the server: organization alerts, trips, reservations, account news.
+      // A link made by the server: organization alerts, trips, blood requests, account news.
       const { link, params, role: hint, notificationId } = anyTap;
       rememberHandledNotification(notificationId);
       if (notificationId) markRead(notificationId);

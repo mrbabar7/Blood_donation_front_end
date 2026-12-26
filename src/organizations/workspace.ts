@@ -122,7 +122,7 @@ export function daysUntil(iso: string | null | undefined, now: number = Date.now
 
 // ---- dashboard (F3) ---------------------------------------------------------------------
 
-export type AlertAction = "renew" | "openRenewal" | "reservations" | "stock" | "team" | "dispatch" | "fleet" | "drivers" | "careRequests" | "care" | "beds" | null;
+export type AlertAction = "renew" | "openRenewal" | "stock" | "team" | "dispatch" | "fleet" | "drivers" | "careRequests" | "care" | "beds" | null;
 export type AlertView = { textKey: string; vars: Record<string, string | number>; icon: PillIcon | "bloodtype" | "groups"; action: AlertAction };
 
 /** How a dashboard alert reads and what its button does. */
@@ -137,10 +137,6 @@ export function alertView(a: { code: string; data?: Record<string, any> }): Aler
       return { textKey: "alertLicenceExpiring", vars: { n: d.days ?? 0 }, icon: "hourglass", action: d.renewalOpen ? "openRenewal" : "renew" };
     case "RENEWAL_NOT_SENT":
       return { textKey: "alertRenewalNotSent", vars: {}, icon: "editNote", action: "openRenewal" };
-    case "RESERVATIONS_WAITING":
-      return { textKey: "alertReservationsWaiting", vars: { n: d.count ?? 0, h: Math.floor((d.minutes ?? 0) / 60) }, icon: "warning", action: "reservations" };
-    case "RESERVATIONS_PENDING":
-      return { textKey: "alertReservationsPending", vars: { n: d.count ?? 0 }, icon: "hourglass", action: "reservations" };
     case "STOCK_NEVER_SET":
       return { textKey: "alertStockNeverSet", vars: {}, icon: "bloodtype", action: "stock" };
     case "STOCK_STALE":
@@ -208,10 +204,19 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
   const name = a.actorName || "";
   const vars = { name, group: d.bloodGroup ?? "", units: d.units ?? "", number: d.number ?? "", target: d.targetName ?? "", branch: d.name ?? d.toBranch ?? "", plate: d.plate ?? "", driver: d.driverName ?? "", service: d.service ?? d.name ?? "", free: d.free ?? "" };
   const KEYS: Record<string, string> = {
-    reservation_received: "actReservationReceived",
-    reservation_confirmed: "actReservationConfirmed",
-    reservation_declined: "actReservationDeclined",
-    stock_updated: "actStockUpdated",
+    blood_request_received: "actRequestReceived",
+    blood_request_question: "actRequestQuestion",
+    blood_request_answered: "actRequestAnswered",
+    blood_request_held: "actRequestHeld",
+    blood_request_bags_changed: "actRequestBagsChanged",
+    blood_request_extended: "actRequestExtended",
+    blood_request_ready: "actRequestReady",
+    blood_request_collected: "actRequestCollected",
+    blood_request_declined: "actRequestDeclined",
+    blood_request_cancelled: "actRequestCancelled",
+    blood_request_not_answered: "actRequestNotAnswered",
+    blood_request_not_collected: "actRequestNotCollected",
+    blood_request_bank_unavailable: "actRequestBankUnavailable",
     organization_approved: "actOrgApproved",
     organization_suspended: d.reason === "licence_expired" ? "actOrgSuspendedLicence" : "actOrgSuspended",
     organization_reinstated: "actOrgReinstated",
@@ -250,10 +255,6 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     blood_back_to_testing: "actBloodBackToTesting",
     blood_discarded: "actBloodDiscarded",
     blood_transferred: "actBloodTransferred",
-    reservation_fulfilled: "actReservationFulfilled",
-    reservation_no_show: "actReservationNoShow",
-    reservation_cancelled: "actReservationCancelled",
-    reservation_expired: "actReservationExpired",
     vehicle_added: "actVehicleAdded",
     vehicle_updated: "actVehicleUpdated",
     vehicle_status: "actVehicleStatus",
@@ -291,7 +292,7 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
   };
   let key = KEYS[a.type] ?? "actOther";
   // Entries by a member read "Ali confirmed…"; without a name they read without one.
-  if (!name && ["actReservationConfirmed", "actReservationDeclined", "actStockUpdated", "actRenewalStarted", "actRenewalSubmitted", "actTransferStarted"].includes(key)) key += "Anon";
+  if (!name && ["actRenewalStarted", "actRenewalSubmitted", "actTransferStarted"].includes(key)) key += "Anon";
   return { textKey: key, vars };
 }
 
@@ -408,50 +409,4 @@ export function formatClockRange(open: number | null | undefined, close: number 
 /** Today in Pakistan as YYYY-MM-DD (the server's calendar for expiry). */
 export function pktToday(now: number = Date.now()): string {
   return new Date(now + 5 * 3600 * 1000).toISOString().slice(0, 10);
-}
-
-// ---- reservations (F8) -------------------------------------------------------------------
-
-export const HOLD_OPTIONS = [2, 6, 12, 24, 48] as const;
-export const DECLINE_REASON_KEY: Record<string, string> = {
-  no_stock: "declineNoStock",
-  not_reachable: "declineNotReachable",
-  needs_doctor_request: "declineDoctorRequest",
-  outside_hours: "declineOutsideHours",
-  other: "declineOther",
-};
-export const RESERVATION_STATUS_KEY: Record<string, string> = {
-  pending: "resPending",
-  confirmed: "resConfirmed",
-  declined: "resDeclined",
-  cancelled: "resCancelled",
-  fulfilled: "resFulfilled",
-  no_show: "resNoShow",
-  expired: "resExpired",
-};
-
-/** Pill for a reservation's status. */
-export function reservationMeta(status: string): { kind: PillKind; icon: PillIcon; labelKey: string } {
-  const labelKey = RESERVATION_STATUS_KEY[status] ?? "resCancelled";
-  if (status === "pending") return { kind: "warn", icon: "hourglass", labelKey };
-  if (status === "confirmed") return { kind: "ok", icon: "verified", labelKey };
-  if (status === "fulfilled") return { kind: "ok", icon: "checkCircle", labelKey };
-  return { kind: "neutral", icon: "cancel", labelKey };
-}
-
-/** How long a hold has left, or that it ran out. */
-export function holdLeftView(holdUntil: string | null | undefined, now: number = Date.now()): { key: "holdEnded" | "holdMinutesLeft" | "holdHoursLeft"; n: number } | null {
-  if (!holdUntil) return null;
-  const ms = Date.parse(holdUntil) - now;
-  if (Number.isNaN(ms)) return null;
-  if (ms <= 0) return { key: "holdEnded", n: 0 };
-  const mins = Math.ceil(ms / 60000);
-  return mins < 60 ? { key: "holdMinutesLeft", n: mins } : { key: "holdHoursLeft", n: Math.floor(mins / 60) };
-}
-
-/** Text key for an entry in a reservation's history. */
-export function reservationHistoryKey(h: { status: string; by: string; note?: string }): string {
-  if (h.status === "expired") return h.note === "hold_ended" ? "histHoldEnded" : "histNotAnswered";
-  if (h.status === "cancelled") return h.by === "seeker" ? "histCancelledSeeker" : "histCancelledClosed";
-  return ({ pending: "histAsked", confirmed: "histConfirmed", declined: "histDeclined", fulfilled: "histFulfilled", no_show: "histNoShow" } as Record<string, string>)[h.status] ?? "histChanged";
 }

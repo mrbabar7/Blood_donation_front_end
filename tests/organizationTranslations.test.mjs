@@ -32,7 +32,7 @@ test("no Urdu key that English lacks", () => {
 test("text keys built from server values exist (stock, activity, alerts)", () => {
   const ws = fs.readFileSync(new URL("../src/organizations/workspace.ts", import.meta.url), "utf8");
   const stock = fs.readFileSync(new URL("../src/organizations/bloodStock.ts", import.meta.url), "utf8");
-  const maps = ["DISCARD_REASON_KEY", "SOURCE_KEY", "BAG_STATE_KEY", "OPERATION_KEY", "STOCK_LEVEL_KEY", "ROLE_DESC_KEY", "DECLINE_REASON_KEY", "RESERVATION_STATUS_KEY"];
+  const maps = ["DISCARD_REASON_KEY", "SOURCE_KEY", "BAG_STATE_KEY", "OPERATION_KEY", "STOCK_LEVEL_KEY", "ROLE_DESC_KEY"];
   for (const name of maps) {
     const from = ws.includes(`export const ${name}`) ? ws : stock;
     const at = from.indexOf(`export const ${name}`);
@@ -42,14 +42,16 @@ test("text keys built from server values exist (stock, activity, alerts)", () =>
   }
   for (const m of ws.matchAll(/textKey: "([a-zA-Z0-9_]+)"/g)) assert.ok(m[1] in en, m[1]);
   // The stock pages build many keys from server values, so check every text they name.
-  const pages = ["app/organization/stock/[orgId]/index.tsx", "app/organization/stock/[orgId]/add.tsx", "app/organization/stock/[orgId]/[batchId].tsx", "src/organizations/BloodStockParts.tsx"];
+  const pages = ["app/organization/stock/[orgId]/index.tsx", "app/organization/stock/[orgId]/add.tsx", "app/organization/stock/[orgId]/[batchId].tsx", "src/organizations/BloodStockParts.tsx",
+    "app/organization/blood-requests/[orgId]/index.tsx", "app/organization/blood-requests/[orgId]/[requestId].tsx", "app/blood-request/new.tsx", "app/blood-request/[id].tsx",
+    "src/organizations/BloodRequestParts.tsx", "src/components/BloodBankRequests.tsx", "src/organizations/bloodRequests.ts"];
   for (const p of pages) {
     const page = fs.readFileSync(new URL(`../${p.replaceAll("[", "%5B").replaceAll("]", "%5D")}`, import.meta.url), "utf8");
     for (const m of page.matchAll(/\bt\("([a-zA-Z0-9]+)"/g)) assert.ok(m[1] in en, `${p}: ${m[1]}`);
     for (const m of page.matchAll(/(?:button|title|body|free|held|testing|current|all|history): "([a-z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, `${p}: ${m[1]}`);
   }
+  for (const p of pages) for (const m of fs.readFileSync(new URL(`../${p.replaceAll("[", "%5B").replaceAll("]", "%5D")}`, import.meta.url), "utf8").matchAll(/"(br[A-Z][a-zA-Z0-9]+)"/g)) assert.ok(m[1] in en, `${p}: ${m[1]}`);
   for (const m of stock.matchAll(/errors\.\w+ = "([a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
-  for (const k of ["bagsExpired", "bagsExpireToday", "bagsExpireIn", "chooseBranch", "chooseReason", "holdEnded", "holdMinutesLeft", "holdHoursLeft"]) assert.ok(k in en, k);
-  for (const m of ws.matchAll(/"(hist[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
+  for (const k of ["bagsExpired", "bagsExpireToday", "bagsExpireIn", "chooseBranch", "chooseReason"]) assert.ok(k in en, k);
   for (const m of ws.matchAll(/: "(act[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
 });

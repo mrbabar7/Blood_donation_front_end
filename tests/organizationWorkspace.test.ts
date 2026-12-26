@@ -61,7 +61,6 @@ import { activityView, agoView, alertView } from "../src/organizations/workspace
 test("alerts map to text and the right action", () => {
   assert.equal(alertView({ code: "LICENCE_EXPIRING", data: { days: 9, renewalOpen: false } }).action, "renew");
   assert.equal(alertView({ code: "LICENCE_EXPIRING", data: { days: 9, renewalOpen: true } }).action, "openRenewal");
-  assert.deepEqual(alertView({ code: "RESERVATIONS_WAITING", data: { count: 3, minutes: 185 } }).vars, { n: 3, h: 3 });
   assert.equal(alertView({ code: "STOCK_LOW", data: { empty: ["O-"], low: ["B+"] } }).vars.groups, "O-, B+");
   assert.equal(alertView({ code: "SUSPENDED", data: { reason: "owner_left" } }).textKey, "suspendedOwnerLeft");
   assert.equal(alertView({ code: "SUSPENDED", data: { reason: "licence_expired" } }).action, "renew");
@@ -69,8 +68,8 @@ test("alerts map to text and the right action", () => {
 });
 
 test("activity entries read with or without a name", () => {
-  assert.equal(activityView({ type: "reservation_confirmed", actorName: "Ali", data: { bloodGroup: "B+" } }).textKey, "actReservationConfirmed");
-  assert.equal(activityView({ type: "reservation_confirmed", actorName: "", data: {} }).textKey, "actReservationConfirmedAnon");
+  assert.equal(activityView({ type: "blood_request_held", actorName: "Ali", data: { number: "BB-2" } }).vars.number, "BB-2");
+  assert.equal(activityView({ type: "licence_renewal_started", actorName: "", data: {} }).textKey, "actRenewalStartedAnon");
   assert.equal(activityView({ type: "organization_suspended", data: { reason: "licence_expired" } }).textKey, "actOrgSuspendedLicence");
   assert.equal(activityView({ type: "brand_new" }).textKey, "actOther");
 });
@@ -119,23 +118,4 @@ test("Pakistan date, and the stock alert and activity entries", () => {
   const v = activityView({ type: "blood_transferred", actorName: "Ali", data: { bloodGroup: "A+", units: 2, toBranch: "Johar" } });
   assert.equal(v.textKey, "actBloodTransferred");
   assert.equal(v.vars.branch, "Johar");
-});
-
-// @ts-ignore TS5097: node runs the .ts file directly
-import { holdLeftView, reservationHistoryKey, reservationMeta } from "../src/organizations/workspace.ts";
-
-test("reservation pills, hold time left and history lines", () => {
-  assert.equal(reservationMeta("pending").labelKey, "resPending");
-  assert.equal(reservationMeta("confirmed").kind, "ok");
-  assert.equal(reservationMeta("no_show").kind, "neutral");
-  const now = Date.parse("2026-12-22T10:00:00Z");
-  assert.deepEqual(holdLeftView("2026-12-22T10:30:00Z", now), { key: "holdMinutesLeft", n: 30 });
-  assert.deepEqual(holdLeftView("2026-12-22T15:10:00Z", now), { key: "holdHoursLeft", n: 5 });
-  assert.deepEqual(holdLeftView("2026-12-22T09:00:00Z", now), { key: "holdEnded", n: 0 });
-  assert.equal(holdLeftView(null, now), null);
-  assert.equal(reservationHistoryKey({ status: "expired", by: "system", note: "hold_ended" }), "histHoldEnded");
-  assert.equal(reservationHistoryKey({ status: "expired", by: "system", note: "not_answered" }), "histNotAnswered");
-  assert.equal(reservationHistoryKey({ status: "cancelled", by: "seeker" }), "histCancelledSeeker");
-  assert.equal(reservationHistoryKey({ status: "cancelled", by: "system" }), "histCancelledClosed");
-  assert.equal(reservationHistoryKey({ status: "fulfilled", by: "staff" }), "histFulfilled");
 });

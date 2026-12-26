@@ -9,7 +9,7 @@ import { kindKey, previewOf } from "../../chat/conversationModel";
 import { agoView } from "../../organizations/workspace";
 
 const KIND_ICON: Record<string, any> = {
-  bloodbank_reservation: "water-outline",
+  bloodbank_request: "water-outline",
   ambulance_trip: "car-outline",
   hospital_request: "medkit-outline",
 };

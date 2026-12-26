@@ -32,7 +32,7 @@ import {
 import type { LcCardView } from "../utils/lifecycleCardModel";
 import { dayMonth, lang, pktDate, pktKey } from "../utils/lifecycleTime";
 import LifecycleDateRange from "./LifecycleDateRange";
-import BloodBankReservations from "./BloodBankReservations";
+import BloodBankRequests from "./BloodBankRequests";
 import { useRequestUpdates } from "../hooks/useRequestUpdates";
 import CoachMarks from "./CoachMarks";
 import { useCoachScroll } from "../hooks/useCoachScroll";
@@ -354,7 +354,7 @@ export default function LifecycleRequestsView({
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setRefreshes((n) => n + 1); reload(); }} />}
           ListEmptyComponent={empty}
           ListFooterComponent={
-            role === "seeker" ? <BloodBankReservations tab={tab} refreshKey={refreshes} /> : null
+            role === "seeker" ? <BloodBankRequests tab={tab} refreshKey={refreshes} /> : null
           }
         />
       )}

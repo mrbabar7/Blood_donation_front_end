@@ -37,7 +37,8 @@ test("context links map to app screens and reject anything else", () => {
     params: { orgId: id, id: "b".repeat(24) },
   });
   assert.deepEqual(contextRoute(`/hospital-request/${id}`), { pathname: "/hospital-request/[id]", params: { id } });
-  assert.deepEqual(contextRoute("/reservations"), { pathname: "/(tabs)/requests", params: {} });
+  assert.deepEqual(contextRoute(`/blood-request/${id}`), { pathname: "/blood-request/[id]", params: { id } });
+  assert.deepEqual(contextRoute(`/organization/blood-requests/${id}?id=${id}&branchId=${id}`), { pathname: "/organization/blood-requests/[orgId]", params: { orgId: id, id, branchId: id } });
   assert.equal(contextRoute("https://evil.example/x"), null);
   assert.equal(contextRoute("/organization/team/abc"), null);
 });

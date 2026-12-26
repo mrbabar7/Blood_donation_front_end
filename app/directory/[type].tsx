@@ -26,7 +26,6 @@ import RequireAuth from "../../src/components/RequireAuth";
 import { useGuestLayout } from "../../src/components/GuestLayout";
 import { useLanguage } from "../../src/context/LanguageContext";
 import Skeleton from "../../src/components/Skeleton";
-import ReserveBloodModal from "../../src/components/ReserveBloodModal";
 import { useOrgText, OrgTextKey } from "../../src/i18n/organizationTranslations";
 import AmbulanceRequestBanner from "../../src/components/AmbulanceRequestBanner";
 import { LinearGradient } from "expo-linear-gradient";
@@ -485,7 +484,7 @@ const EntryCard = React.memo(function EntryCard({
           </View>
 
           {/* Type-specific actions keep their place under the contact row. */}
-          {type === "bloodbanks" && !isOwner && (
+          {type === "bloodbanks" && !isOwner && !!entry.branchId && (
             <Pressable
               onPress={() => (guest ? onLoginRequired() : onReserve(entry))}
               accessibilityRole="button"
@@ -676,10 +675,6 @@ export function DirectoryListScreen() {
   const epochRef = useRef(0);
   const lastKeyRef = useRef("");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [reserveFor, setReserveFor] = useState<{
-    _id: string;
-    name: string;
-  } | null>(null);
   const [openNow, setOpenNow] = useState(false);
   const [nearest, setNearest] = useState(false);
   const [pos, setPos] = useState<Coords | null>(null);
@@ -942,7 +937,9 @@ export function DirectoryListScreen() {
         router={router}
         t={t}
         isRTL={isRTL}
-        onReserve={(e) => setReserveFor({ _id: e._id, name: e.name })}
+        onReserve={(e) =>
+          router.push({ pathname: "/blood-request/new", params: { branchId: String(e.branchId), bankName: e.name, ...(bloodGroup ? { group: bloodGroup } : {}) } })
+        }
       />
     ),
     [type, expanded, user?.userId, d, router, t, isRTL, guest, requireLogin, myOrgIds, bloodGroup, pos],
@@ -1161,11 +1158,6 @@ export function DirectoryListScreen() {
           }
         />
       )}
-      <ReserveBloodModal
-        bank={reserveFor}
-        initialGroup={bloodGroup}
-        onClose={() => setReserveFor(null)}
-      />
     </View>
   );
 }

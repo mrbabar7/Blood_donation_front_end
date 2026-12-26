@@ -34,9 +34,11 @@ import {
   roleLabelKey,
   standingView,
 } from "../../../src/organizations/workspace";
+import { staffBloodRequestApi, type StaffRequestList } from "../../../src/api/bloodRequests";
+import { GroupLabel, useBloodText } from "../../../src/organizations/BloodRequestParts";
 
 // The provider dashboard of a verified organization (F3): standing, what needs attention,
-// today's reservations, stock, licence, ownership, requests and recent activity. Each
+// today's requests, stock, licence, ownership, requests and recent activity. Each
 // section shows only what the member's role may see; the server enforces the same.
 function DashboardScreen() {
   const d = useDesign();
@@ -46,6 +48,8 @@ function DashboardScreen() {
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [requests, setRequests] = useState<OrganizationRequest[] | null>(null);
+  const [blood, setBlood] = useState<StaffRequestList | null>(null);
+  const bloodText = useBloodText();
   const [branchId, setBranchId] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed" | "gone">("loading");
   const [refreshing, setRefreshing] = useState(false);
@@ -77,6 +81,8 @@ function DashboardScreen() {
         ]);
         setDash(next);
         if (reqs) setRequests(reqs);
+        const seesRequests = next.organization.type === "bloodbank" && can(next.you, "reservations.view");
+        setBlood(seesRequests ? await staffBloodRequestApi.list(String(orgId), { branchId: branch }).catch(() => null) : null);
         setMore(null);
         setState("ready");
       } catch (err) {
@@ -105,8 +111,7 @@ function DashboardScreen() {
 
   const openRequest = (id: string) => router.push({ pathname: "/organization/request/[id]", params: { id } });
   const openTeam = () => router.push({ pathname: "/organization/team/[orgId]", params: { orgId: String(orgId) } });
-  const openReservations = (id?: string) =>
-    router.push({ pathname: "/organization/reservations/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}), ...(id ? { id } : {}) } });
+  const openBloodRequests = () => router.push({ pathname: "/organization/blood-requests/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
   const openFleet = (tab?: "drivers") =>
     router.push({ pathname: "/organization/fleet/[orgId]", params: { orgId: String(orgId), ...(tab ? { tab } : {}) } });
   const openDispatch = () => router.push({ pathname: "/organization/dispatch/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
@@ -212,7 +217,6 @@ function DashboardScreen() {
     const branch = dash.branches.find((b) => b.id === a.branchId) ?? main;
     if (action === "renew") startRenewal(a.branchId); // the licence of the branch the alert is about
     else if (action === "openRenewal" && openRenewal) openRequest(openRenewal.id);
-    else if (action === "reservations") openReservations();
     else if (action === "stock") openStock(branch?.id);
     else if (action === "team") openTeam();
     else if (action === "dispatch") openDispatch();
@@ -222,13 +226,11 @@ function DashboardScreen() {
     else if (action === "care") openCare();
     else if (action === "beds") openCare("beds");
   };
-  // Buttons appear only for actions this member can take today. Stock and reservation
-  // screens still belong to the listing's owner until F6 and F8 move them here.
+  // Buttons appear only for actions this member can take today.
   const actionAllowed = (a: DashboardAlert) => {
     const action = alertView(a).action;
     if (action === "renew") return mayRenew && !openRenewal;
     if (action === "openRenewal") return !!openRenewal;
-    if (action === "reservations") return can(you, "reservations.view");
     if (action === "stock") return can(you, "inventory.view");
     if (action === "team") return can(you, "staff.manage") && !suspended;
     if (action === "dispatch") return can(you, "dispatch.view");
@@ -239,7 +241,7 @@ function DashboardScreen() {
     return false;
   };
   const actionLabel = (a: DashboardAlert) =>
-    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), reservations: t("openReservations"), stock: t("updateStock"), team: t("inviteSomeone"), dispatch: t("openDispatch"), fleet: t("openFleet"), drivers: t("openDrivers"), careRequests: t("openCareRequests"), care: t("openCare"), beds: t("updateBeds") } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
+    ({ renew: t("renewLicence"), openRenewal: t("viewRenewal"), stock: t("updateStock"), team: t("inviteSomeone"), dispatch: t("openDispatch"), fleet: t("openFleet"), drivers: t("openDrivers"), careRequests: t("openCareRequests"), care: t("openCare"), beds: t("updateBeds") } as Record<string, string>)[alertView(a).action ?? ""] ?? "";
 
   const severityColor = (s: DashboardAlert["severity"]) => (s === "critical" ? d.red : s === "warning" ? "#B26A00" : d.muted);
   const levelColor = (level: string) =>
@@ -330,7 +332,7 @@ function DashboardScreen() {
         <View ref={actionsCoachRef} collapsable={false} style={[styles.links, { flexDirection: rowDir }]}>
           <SmallButton label={t("teamTitle")} icon="groups" onPress={openTeam} height={36} />
           <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
-          {can(you, "reservations.view") && <SmallButton label={t("reservationsTitle")} icon="taskAlt" onPress={() => openReservations()} height={36} />}
+          {can(you, "reservations.view") && <SmallButton label={t("brTitle")} icon="taskAlt" onPress={openBloodRequests} height={36} />}
           {can(you, "inventory.view") && <SmallButton label={t("bloodStockTitle")} icon="bloodtype" onPress={() => openStock(branchId)} height={36} />}
           {can(you, "dispatch.view") && <SmallButton label={t("dispatchTitle")} icon="emergency" onPress={openDispatch} height={36} />}
           {can(you, "fleet.view") && <SmallButton label={t("fleetTitle")} icon="listAlt" onPress={() => openFleet()} height={36} />}
@@ -343,8 +345,8 @@ function DashboardScreen() {
         </View>
 
         <View ref={tilesCoachRef} collapsable={false} style={[styles.tiles, { flexDirection: rowDir }]}>
-          {dash.reservations && <Tile label={t("tilePending")} value={dash.reservations.pending} tone={dash.reservations.pending ? d.red : undefined} sub={dash.reservations.oldestPendingAt ? t("oldestTemplate", { ago: ago(dash.reservations.oldestPendingAt) }) : undefined} onPress={() => openReservations()} />}
-          {dash.reservations && <Tile label={t("tileConfirmedToday")} value={dash.reservations.confirmedToday} sub={dash.reservations.declinedToday ? t("declinedTemplate", { n: dash.reservations.declinedToday }) : undefined} />}
+          {!!blood && <Tile label={t("brTileWaiting")} value={blood.counts.waiting} tone={blood.counts.waiting ? d.red : undefined} sub={t("brOpenList")} onPress={openBloodRequests} />}
+          {!!blood && <Tile label={t("brTileHeld")} value={blood.counts.held + blood.counts.ready} sub={t("brReadyCount", { n: blood.counts.ready })} onPress={openBloodRequests} />}
           {shownBranches.some((b) => b.stock) && <Tile label={t("tileLowGroups")} value={lowGroups} tone={lowGroups ? "#B26A00" : undefined} />}
           {dash.trips && <Tile label={t("tileTripsWaiting")} value={dash.trips.waiting} tone={dash.trips.waiting ? d.red : undefined} sub={dash.trips.oldestWaitingAt ? t("oldestTemplate", { ago: ago(dash.trips.oldestWaitingAt) }) : t("openDispatch")} onPress={openDispatch} />}
           {dash.trips && <Tile label={t("tileTripsUnderWay")} value={dash.trips.underWay} sub={t("completedTodayTemplate", { n: dash.trips.completedToday })} onPress={openDispatch} />}
@@ -357,25 +359,22 @@ function DashboardScreen() {
           <Tile label={t("tileTeam")} value={dash.team.total} sub={t("viewTeam")} onPress={openTeam} />
         </View>
 
-        {dash.reservations && dash.reservations.waiting.length > 0 && (
+        {!!blood?.items.length && (
           <>
-            <SectionLabel style={styles.section}>{t("waitingReservations")}</SectionLabel>
+            <SectionLabel style={styles.section}>{t("brWaitingNow")}</SectionLabel>
             <Card style={[styles.card, { paddingVertical: 6 }]}>
-              {dash.reservations.waiting.map((r, i) => (
-                <Pressable key={r.id} onPress={() => openReservations(r.id)} accessibilityRole="button" style={[styles.alertRow, { flexDirection: rowDir, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: d.divider }]}>
-                  <View style={[styles.group, { backgroundColor: d.redTint }]}>
-                    <Text style={[styles.groupText, { color: d.red }]}>{r.bloodGroup}</Text>
-                  </View>
+              {blood.items.slice(0, 5).map((r, i) => (
+                <Pressable key={r.id} onPress={() => router.push({ pathname: "/organization/blood-requests/[orgId]/[requestId]", params: { orgId: String(orgId), requestId: r.id } })} accessibilityRole="button" style={[styles.alertRow, { flexDirection: rowDir, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: d.divider }]}>
+                  <GroupLabel group={r.bloodGroup} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.body, { color: d.ink, marginTop: 0, textAlign: align }]}>{t("unitsFor", { n: r.units, name: r.requesterName || t("someone") })}</Text>
-                    <Text style={[styles.meta, { color: d.muted, marginTop: 2, textAlign: align }]}>
-                      {dash.branches.length > 1 && r.branchId ? `${branchName(r.branchId)} · ` : ""}
-                      {ago(r.createdAt)}
+                    <Text style={[styles.body, { color: d.ink, marginTop: 0, textAlign: align }]}>{bloodText.what(r)}</Text>
+                    <Text style={[styles.meta, { color: r.urgency === "urgent" ? d.red : d.text2, marginTop: 2, textAlign: align }]}>
+                      {[t(r.urgency === "urgent" ? "brUrgent" : "brPlanned"), dash.branches.length > 1 ? branchName(r.branchId) : "", ago(r.sentAt)].filter(Boolean).join(" · ")}
                     </Text>
                   </View>
                 </Pressable>
               ))}
-              <SmallButton label={t("openReservations")} onPress={() => openReservations()} style={{ alignSelf: start, marginVertical: 10 }} />
+              <SmallButton label={t("brOpenList")} onPress={openBloodRequests} style={{ alignSelf: start, marginVertical: 10 }} />
             </Card>
           </>
         )}
@@ -565,7 +564,6 @@ const styles = StyleSheet.create({
   tileWrap: { flexGrow: 1, flexBasis: "45%" },
   tile: { padding: 14, flex: 1 },
   tileValue: { ...textStyle("h2") },
-  group: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   groupText: { ...textStyle("label", "semibold") },
   stockGrid: { flexWrap: "wrap", gap: 8, marginTop: 12 },
   stockCell: { width: "22%", flexGrow: 1, borderRadius: 12, paddingVertical: 10, alignItems: "center" },

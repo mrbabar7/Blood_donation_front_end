@@ -305,13 +305,6 @@ export type Dashboard = {
   you: { role: MemberRole; permissions: string[]; branchIds: string[] };
   branchId: string | null;
   branches: DashboardBranch[];
-  reservations: {
-    pending: number;
-    confirmedToday: number;
-    declinedToday: number;
-    oldestPendingAt: string | null;
-    waiting: { id: string; bloodGroup: string; units: number; requesterName: string; branchId: string | null; createdAt: string }[];
-  } | null;
   fleet?: {
     vehicles: number;
     byStatus: Record<string, number>;
@@ -403,58 +396,6 @@ export type OrgBranch = {
   canClose: boolean;
 };
 
-export type InventoryBranch = {
-  id: string;
-  name: string;
-  isMain: boolean;
-  mode: "units" | "levels";
-  listed: boolean;
-  publicStock: { bloodGroup: string; level: StockLevel }[];
-  stockUpdatedAt: string | null;
-  counts: { bloodGroup: string; byComponent: Record<string, number>; level: StockLevel }[];
-  totalUnits: number;
-  expiringSoon: { units: number; lots: number };
-  lastMovementAt: string | null;
-};
-export type InventorySummary = {
-  components: string[];
-  bloodGroups: string[];
-  levels: { low: number; medium: number; high: number };
-  expiringDays: number;
-  canUpdate: boolean;
-  branches: InventoryBranch[];
-};
-export type StaffReservationStatus = "pending" | "confirmed" | "declined" | "cancelled" | "fulfilled" | "no_show" | "expired";
-export type StaffReservation = {
-  id: string;
-  branchId: string | null;
-  bankName: string;
-  bloodGroup: string;
-  units: number;
-  requesterName: string;
-  requesterPhone: string;
-  neededBy: string;
-  note: string;
-  status: StaffReservationStatus;
-  holdUntil: string | null;
-  declineReason: string;
-  staffNote: string;
-  closedReason: string;
-  issuedUnits: number;
-  history: { status: string; at: string; by: "seeker" | "staff" | "system"; byName: string; note: string }[];
-  revision: number;
-  createdAt: string;
-  respondedAt: string | null;
-};
-export type StaffReservationList = {
-  items: StaffReservation[];
-  hasMore: boolean;
-  canManage: boolean;
-  counts: Partial<Record<"pending" | "confirmed", number>>;
-  limits: { holdHoursDefault: number; holdHoursMax: number };
-  declineReasons: string[];
-};
-
 /** Verified organizations: the workspace, licence renewals and ownership transfers (F2). */
 export const workspaceApi = {
   organizations: () =>
@@ -505,22 +446,6 @@ export const workspaceApi = {
 
   closeBranch: (orgId: string, branchId: string, reason: string) =>
     apiClient.post<{ reservationsClosed: number }>(`${base}/workspace/${orgId}/branches/${branchId}/close`, { reason }).then((r) => r.data),
-
-  inventory: (orgId: string, branchId?: string | null) =>
-    apiClient.get<InventorySummary>(`${base}/workspace/${orgId}/inventory`, { params: branchId ? { branchId } : {} }).then((r) => r.data),
-
-  reservations: (orgId: string, params: { branchId?: string | null; status?: string; before?: string; limit?: number }) =>
-    apiClient
-      .get<StaffReservationList>(`${base}/workspace/${orgId}/reservations`, {
-        params: { ...(params.branchId ? { branchId: params.branchId } : {}), status: params.status ?? "open", ...(params.before ? { before: params.before } : {}), limit: params.limit ?? 30 },
-      })
-      .then((r) => r.data),
-
-  reservation: (orgId: string, id: string) =>
-    apiClient.get<{ reservation: StaffReservation; canManage: boolean; available: number | null }>(`${base}/workspace/${orgId}/reservations/${id}`).then((r) => r.data),
-
-  reservationAction: (orgId: string, id: string, action: "confirm" | "decline" | "fulfil" | "no-show", body: Record<string, unknown> = {}) =>
-    apiClient.post<{ reservation: StaffReservation; available?: number | null }>(`${base}/workspace/${orgId}/reservations/${id}/${action}`, body).then((r) => r.data),
 
   startNewBranch: (orgId: string, body: Record<string, unknown> = {}) =>
     apiClient.post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/new-branch`, body).then((r) => r.data.request),
