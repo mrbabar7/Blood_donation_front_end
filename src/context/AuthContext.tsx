@@ -14,6 +14,7 @@ import {
   getAccessToken,
   getRefreshToken,
   getKeepSignedIn,
+  returnedFromPicker,
   getStoredUser,
   saveTokens,
   saveUser,
@@ -107,7 +108,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             getRefreshToken(),
             getStoredUser<AuthUser>(),
           ]);
-        if (keepFlag === "0") {
+        if (keepFlag === "0" && !(await returnedFromPicker())) {
           // "Keep me signed in" was un-ticked: the login only lasts until the app closes.
           // Whatever was just read is discarded; nothing is restored.
           await clearAllCredentials();

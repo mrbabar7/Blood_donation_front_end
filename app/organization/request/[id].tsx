@@ -10,7 +10,7 @@ import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useAlert } from "../../../src/context/AlertContext";
 import { useOrgText } from "../../../src/i18n/organizationTranslations";
-import { workspaceApi, OrganizationRequest, RequestFileKind, WorkspaceOrganization } from "../../../src/api/organizations";
+import { organizationsApi, workspaceApi, BloodBankOptions, OrganizationRequest, RequestFileKind, WorkspaceOrganization } from "../../../src/api/organizations";
 import {
   displayDateToIso,
   errorCode,
@@ -23,6 +23,8 @@ import {
 import { FILE_LABEL_KEY, can, requestActions, requestMeta, requestTypeKey } from "../../../src/organizations/workspace";
 import { chooseDocument, takeDocumentPhoto } from "../../../src/organizations/pickFile";
 import BranchFields from "../../../src/organizations/BranchFields";
+import { BloodServicesFields, DoctorFields, LicenceKindField, useOptionNames } from "../../../src/organizations/BloodBankFields";
+import { doctorFormFrom, doctorPayload, servicesFormFrom, servicesPayload } from "../../../src/organizations/registration";
 import { BranchForm, branchFormFrom, branchPayload, formatClockRange } from "../../../src/organizations/workspace";
 
 const BRANCH_FIELDS: (keyof BranchForm)[] = ["name", "phone", "province", "city", "fullAddress", "location", "open24h", "opensAt", "closesAt", "operatingDays"];
@@ -47,6 +49,12 @@ function RequestScreen() {
   const [expiryDate, setExpiryDate] = useState("");
   const [dirty, setDirty] = useState(false);
   const [branchForm, setBranchForm] = useState<BranchForm>(branchFormFrom(null));
+  // Blood banks, once the server has the new form on.
+  const [options, setOptions] = useState<BloodBankOptions | null>(null);
+  const [kind, setKind] = useState("");
+  const [doctor, setDoctor] = useState(doctorFormFrom(null));
+  const [services, setServices] = useState(servicesFormFrom(null));
+  const names = useOptionNames();
   // acceptance fields
   const [fullName, setFullName] = useState("");
   const [designation, setDesignation] = useState("");
@@ -65,6 +73,9 @@ function RequestScreen() {
       setIssueDate(isoToDisplayDate(lic.issueDate));
       setExpiryDate(isoToDisplayDate(lic.expiryDate));
       if (r.type === "new_branch") setBranchForm(branchFormFrom(r.data.branch));
+      setKind(lic.kind ?? "");
+      setDoctor(doctorFormFrom(r.data.doctor));
+      setServices(servicesFormFrom(r.data.services));
       setDirty(false);
     }
   }, []);
@@ -74,8 +85,13 @@ function RequestScreen() {
       const r = await workspaceApi.get(String(id));
       adopt(r, true);
       if (!r.youAreNewOwner) {
-        const orgs = await workspaceApi.organizations().catch(() => []);
-        setOrg(orgs.find((o) => o.id === r.organizationId) ?? null);
+        const [orgs, config] = await Promise.all([
+          workspaceApi.organizations().catch(() => []),
+          r.type === "ownership_transfer" ? null : organizationsApi.config().catch(() => null),
+        ]);
+        const mine = orgs.find((o) => o.id === r.organizationId) ?? null;
+        setOrg(mine);
+        setOptions(mine?.type === "bloodbank" ? config?.bloodBank ?? null : null);
       }
       setFailed(false);
     } catch {
@@ -118,7 +134,7 @@ function RequestScreen() {
     if (issue === null) local.issueDate = t("invalidDate");
     if (expiry === null) local.expiryDate = t("invalidDate");
     const licence = { number: number.trim(), issueDate: issue ?? "", expiryDate: expiry ?? "" };
-    let body: Record<string, unknown> = licence;
+    let body: Record<string, unknown> = options ? { ...licence, kind, doctor: doctorPayload(doctor) } : licence;
     if (req.type === "new_branch") {
       const b = branchPayload(branchForm, BRANCH_FIELDS);
       Object.assign(local, b.errors);
@@ -126,6 +142,7 @@ function RequestScreen() {
       const branch = Object.fromEntries(Object.entries(b.payload).filter(([, v]) => v !== "" && v !== null && !(Array.isArray(v) && !v.length)));
       const lic = Object.fromEntries(Object.entries(licence).filter(([, v]) => v !== ""));
       body = { branch, licence: lic };
+      if (options) body = { branch, licence: { ...lic, kind }, services: servicesPayload(services), doctor: doctorPayload(doctor) };
     }
     if (Object.keys(local).length) {
       setErrors(local);
@@ -230,7 +247,7 @@ function RequestScreen() {
           </View>
           <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
             {newBranch
-              ? t(req.status === "draft" ? "newBranchDraftBody" : req.status === "submitted" ? "newBranchSubmittedBody" : req.status === "approved" ? "newBranchApprovedBody" : "requestClosedBody")
+              ? t(req.status === "draft" ? (options ? "newBranchDraftBodyBlood" : "newBranchDraftBody") : req.status === "submitted" ? (options ? "newBranchSubmittedBodyBlood" : "newBranchSubmittedBody") : req.status === "approved" ? "newBranchApprovedBody" : "requestClosedBody")
               : renewal
               ? t(req.status === "draft" ? "renewalDraftBody" : req.status === "submitted" ? "renewalSubmittedBody" : req.status === "approved" ? "renewalApprovedBody" : "requestClosedBody")
               : req.youAreNewOwner
@@ -260,6 +277,24 @@ function RequestScreen() {
           </Card>
         )}
 
+        {newBranch && options && (
+          <Card style={styles.card}>
+            <Text style={[styles.label, { color: d.muted, textAlign: align }]}>{t("servicesSection")}</Text>
+            {actions.edit ? (
+              <BloodServicesFields value={services} onChange={(k, v) => { setServices((s) => ({ ...s, [k]: v })); setDirty(true); }} errors={errors} options={options} />
+            ) : (
+              <>
+                {line(t("bloodComponents"), services.components.map((k) => names.component(k, options)).join(", "))}
+                {line(t("bloodFacilities"), services.facilities.map((k) => names.facility(k, options)).join(", "))}
+                {line(t("parentHospital"), services.parentHospital)}
+                {line(t("secondPhone"), services.secondPhone)}
+                {line(t("publicEmail"), services.email)}
+                {line(t("website"), services.website)}
+              </>
+            )}
+          </Card>
+        )}
+
         {renewal && (
           <Card style={styles.card}>
             <Text style={[styles.label, { color: d.muted, textAlign: align }]}>{newBranch ? t("licenceSection") : t("renewedLicence")}</Text>
@@ -274,6 +309,19 @@ function RequestScreen() {
                     <FormField label={t("expiryDate")} placeholder={t("dateHint")} value={expiryDate} onChangeText={(v) => { setExpiryDate(v); setDirty(true); }} keyboardType="numbers-and-punctuation" maxLength={10} error={errors.expiryDate} />
                   </View>
                 </View>
+                {options && (
+                  <>
+                    <View style={{ height: 14 }} />
+                    <LicenceKindField value={kind} onChange={(v) => { setKind(v); setDirty(true); }} error={errors.kind} options={options} />
+                    <Text style={[styles.label, { color: d.muted, textAlign: align, marginTop: 20, marginBottom: 0 }]}>{t("doctorSection")}</Text>
+                    <DoctorFields
+                      value={doctor}
+                      onChange={(k, v) => { setDoctor((x) => ({ ...x, [k]: v })); setDirty(true); }}
+                      errors={{ doctorName: errors.fullName, pmdcNumber: errors.pmdcNumber }}
+                      hint={t(newBranch ? "doctorHint" : "doctorRenewalHint")}
+                    />
+                  </>
+                )}
                 {dirty && <SmallButton label={t("save")} loading={busy === "save"} onPress={() => { saveRenewal(); }} style={{ marginTop: 12, alignSelf: isRTL ? "flex-end" : "flex-start" }} />}
               </>
             ) : (
@@ -281,6 +329,9 @@ function RequestScreen() {
                 {line(t("licenceNumber"), newBranch ? req.data.licence?.number : req.data.number)}
                 {line(t("issueDate"), isoToDisplayDate(newBranch ? req.data.licence?.issueDate : req.data.issueDate))}
                 {line(t("expiryDate"), isoToDisplayDate(newBranch ? req.data.licence?.expiryDate : req.data.expiryDate))}
+                {options && line(t("licenceKind"), kind ? names.licenceKind(kind, options) : "")}
+                {options && line(t("doctorName"), doctor.doctorName)}
+                {options && line(t("pmdcNumber"), doctor.pmdcNumber)}
               </>
             )}
           </Card>

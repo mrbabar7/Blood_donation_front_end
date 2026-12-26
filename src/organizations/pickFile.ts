@@ -3,16 +3,19 @@
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import type { PickedFile } from "../api/organizations";
+import { whilePicking } from "../services/sessionStorage";
 import { fileProblem, mimeFromName } from "./wizard";
 
 export type PickResult = { file: PickedFile } | { problem: "orgFileTooLarge" | "orgFileWrongType" | "cameraDenied" } | null;
 
 export async function chooseDocument(fallbackName: string): Promise<PickResult> {
-  const res = await DocumentPicker.getDocumentAsync({
-    type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
-    copyToCacheDirectory: true,
-    multiple: false,
-  });
+  const res = await whilePicking(() =>
+    DocumentPicker.getDocumentAsync({
+      type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+      copyToCacheDirectory: true,
+      multiple: false,
+    }),
+  );
   if (res.canceled || !res.assets?.length) return null;
   const a = res.assets[0];
   const name = a.name || `${fallbackName}.pdf`;
@@ -24,7 +27,7 @@ export async function chooseDocument(fallbackName: string): Promise<PickResult> 
 export async function takeDocumentPhoto(fallbackName: string): Promise<PickResult> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();
   if (!perm.granted) return { problem: "cameraDenied" };
-  const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+  const res = await whilePicking(() => ImagePicker.launchCameraAsync({ quality: 0.7 }));
   if (res.canceled || !res.assets?.length) return null;
   const a = res.assets[0];
   const name = a.fileName || `${fallbackName}.jpg`;

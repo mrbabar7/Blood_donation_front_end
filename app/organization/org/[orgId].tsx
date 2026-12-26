@@ -32,7 +32,7 @@ import {
   requestMeta,
   requestTypeKey,
   roleLabelKey,
-  suspensionKey,
+  standingView,
 } from "../../../src/organizations/workspace";
 
 // The provider dashboard of a verified organization (F3): standing, what needs attention,
@@ -117,11 +117,11 @@ function DashboardScreen() {
   const openInventory = (branchId?: string | null) =>
     router.push({ pathname: "/organization/inventory/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
 
-  const startRenewal = async () => {
+  const startRenewal = async (branch?: string | null) => {
     if (!dash || busy) return;
     setBusy("renewal");
     try {
-      const r = await workspaceApi.startRenewal(dash.organization.id);
+      const r = await workspaceApi.startRenewal(dash.organization.id, branch);
       openRequest(r.id);
     } catch (err) {
       alert(t("couldntStartRequest"), errorMessage(err, t("tryAgain")));
@@ -196,6 +196,7 @@ function DashboardScreen() {
   const you = { permissions: dash.you.permissions };
   const isOwner = dash.you.role === "owner";
   const suspended = org.status === "suspended";
+  const stands = standingView(org);
   const branchName = (id?: string | null) => dash.branches.find((b) => b.id === id)?.name ?? "";
   const shownBranches = branchId ? dash.branches.filter((b) => b.id === branchId) : dash.branches;
   const main = dash.branches.find((b) => b.isMain) ?? dash.branches[0];
@@ -209,7 +210,7 @@ function DashboardScreen() {
   const runAction = (a: DashboardAlert) => {
     const action = alertView(a).action;
     const branch = dash.branches.find((b) => b.id === a.branchId) ?? main;
-    if (action === "renew") startRenewal();
+    if (action === "renew") startRenewal(a.branchId); // the licence of the branch the alert is about
     else if (action === "openRenewal" && openRenewal) openRequest(openRenewal.id);
     else if (action === "reservations") openReservations();
     else if (action === "stock") openInventory(branch?.id);
@@ -285,14 +286,14 @@ function DashboardScreen() {
         <Card style={styles.card}>
           <View style={[styles.row, { flexDirection: rowDir }]}>
             <Text style={[styles.cardTitle, { color: d.ink, flex: 1, textAlign: align }]} numberOfLines={2}>{org.legalName}</Text>
-            <StatusPill kind={suspended ? "warn" : "ok"} icon={suspended ? "warning" : "verified"} label={t(suspended ? "orgStatusSuspended" : "orgStatusApproved")} />
+            <StatusPill kind={stands.pillKind} icon={stands.icon} label={t(stands.labelKey)} />
           </View>
-          {suspended && org.suspension ? (
+          {stands.noteKey ? (
             <View style={[styles.banner, { backgroundColor: d.redTint, flexDirection: rowDir }]}>
               <Icon symbol="warning" size={18} color={d.red} />
               <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }, isRTL ? { marginRight: 8 } : { marginLeft: 8 }]}>
-                {t(suspensionKey(org.suspension.code))}
-                {org.suspension.code === "admin" && org.suspension.reason ? ` ${org.suspension.reason}` : ""}
+                {t(stands.noteKey)}
+                {org.suspension?.code === "admin" && org.suspension.reason ? ` ${org.suspension.reason}` : ""}
               </Text>
             </View>
           ) : (
@@ -433,7 +434,7 @@ function DashboardScreen() {
             {b.isMain && (openRenewal ? (
               <SmallButton label={t("viewRenewal")} onPress={() => openRequest(openRenewal.id)} style={{ marginTop: 12, alignSelf: start }} />
             ) : mayRenew ? (
-              <SmallButton label={t("renewLicence")} variant={b.licence.daysLeft <= 60 ? "primary" : "outline"} loading={busy === "renewal"} onPress={startRenewal} style={{ marginTop: 12, alignSelf: start }} />
+              <SmallButton label={t("renewLicence")} variant={b.licence.daysLeft <= 60 ? "primary" : "outline"} loading={busy === "renewal"} onPress={() => startRenewal(b.id)} style={{ marginTop: 12, alignSelf: start }} />
             ) : null)}
           </Card>
         ))}

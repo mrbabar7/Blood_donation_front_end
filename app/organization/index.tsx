@@ -37,9 +37,9 @@ import {
   WorkspaceOrganization,
   OrganizationType,
 } from "../../src/api/organizations";
-import { daysUntil, requestMeta, roleLabelKey, suspensionKey } from "../../src/organizations/workspace";
+import { daysUntil, requestMeta, roleLabelKey, standingView } from "../../src/organizations/workspace";
 import ModeSwitch from "../../src/components/ModeSwitch";
-import { errorMessage, formatWhen, statusMeta } from "../../src/organizations/wizard";
+import { BLOOD_FORM, errorMessage, formatWhen, statusMeta } from "../../src/organizations/wizard";
 
 const MAX_OPEN = 3;
 
@@ -72,6 +72,7 @@ function OtherServicesHome() {
   const listCoachRef = useRef<View>(null);
   const findCoachRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
+  const [bloodForm, setBloodForm] = useState(false); // the server has the new blood bank form on
   const [starting, setStarting] = useState<"" | OrganizationType>("");
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
@@ -79,12 +80,14 @@ function OtherServicesHome() {
   const load = useCallback(async () => {
     try {
       // The workspace and incoming transfers are extras: the page still works without them.
-      const [list, mine, offers, invites] = await Promise.all([
+      const [list, mine, offers, invites, config] = await Promise.all([
         organizationsApi.list(),
         workspaceApi.organizations().catch(() => null),
         workspaceApi.incoming().catch(() => null),
         workspaceApi.myInvitations().catch(() => null),
+        organizationsApi.config().catch(() => null),
       ]);
+      if (config) setBloodForm(!!config.bloodBank);
       if (invites) setInvitations(invites);
       setApps(list);
       if (mine) setOrgs(mine);
@@ -159,6 +162,10 @@ function OtherServicesHome() {
     if (app.status === "in_review")
       return t("inReviewSinceTemplate", { date: formatDay(app.resubmittedAt || app.submittedAt) });
     if (app.status === "changes_requested") return t("changesRequestedSummary");
+    const standing = app.type === "bloodbank" ? app.review?.standing : null;
+    if (app.status === "approved" && standing === "licence_expired") return t("licenceExpiredSummary");
+    if (app.status === "approved" && standing === "paused") return t("pausedSummary");
+    if (app.status === "approved" && app.form === BLOOD_FORM && app.review?.organizationStatus !== "suspended") return t("approvedSummaryBlood");
     if (app.status === "approved")
       return app.review?.organizationStatus === "suspended" ? t("suspendedSummary") : tt("approvedSummary", app.type);
     if (app.status === "rejected") return t("rejectedSummary");
@@ -175,6 +182,7 @@ function OtherServicesHome() {
     t("needCnic"),
     t("needAuthorization"),
     t("needBranch"),
+    ...(chosen === "bloodbank" && bloodForm ? [t("needComponents")] : []),
   ];
 
   return (
@@ -367,7 +375,7 @@ function OtherServicesHome() {
             {orgs.length > 0 && <SectionLabel style={styles.section}>{t("yourOrganizations")}</SectionLabel>}
             {orgs.map((o) => {
               const left = daysUntil(o.mainBranch?.licence.expiryDate);
-              const suspended = o.status === "suspended";
+              const stands = standingView(o);
               return (
                 <Pressable
                   key={o.id}
@@ -383,10 +391,10 @@ function OtherServicesHome() {
                           {tt("orgTypeBloodBank", o.type)} · {t(roleLabelKey(o.role))}
                         </Text>
                       </View>
-                      <StatusPill kind={suspended ? "warn" : "ok"} icon={suspended ? "warning" : "verified"} label={t(suspended ? "orgStatusSuspended" : "orgStatusApproved")} />
+                      <StatusPill kind={stands.pillKind} icon={stands.icon} label={t(stands.labelKey)} />
                     </View>
-                    {suspended && o.suspension ? (
-                      <Text style={[styles.body, { color: d.red, textAlign: align }]}>{t(suspensionKey(o.suspension.code))}</Text>
+                    {stands.noteKey ? (
+                      <Text style={[styles.body, { color: d.red, textAlign: align }]}>{t(stands.noteKey)}</Text>
                     ) : left !== null && left <= 60 ? (
                       <Text style={[styles.body, { color: d.red, textAlign: align }]}>
                         {t("licenceDaysLeft", { n: Math.max(0, left) })}
@@ -398,7 +406,7 @@ function OtherServicesHome() {
             })}
             {(apps ?? []).length > 0 && <SectionLabel style={styles.section}>{t("yourApplications")}</SectionLabel>}
             {(apps ?? []).map((app) => {
-              const meta = statusMeta(app.status, app.review?.organizationStatus);
+              const meta = statusMeta(app.status, app.review?.organizationStatus, app.type === "bloodbank" ? app.review?.standing : null);
               const primary = app.status === "draft" || app.status === "changes_requested";
               const name =
                 app.organization.tradingName ||

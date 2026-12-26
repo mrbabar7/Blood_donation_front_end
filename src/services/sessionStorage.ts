@@ -19,6 +19,8 @@ export const USER_KEY = "blood_donation_user";
 // "0" = the user un-ticked "Keep me signed in": the session lasts until the
 // app is closed, and the stored login is dropped on the next cold start.
 export const KEEP_KEY = "blood_donation_keep_signed_in";
+// When a file picker or the camera was opened. See `whilePicking`.
+export const PICKING_KEY = "blood_donation_picking_since";
 // A Keychain/Keystore read can fail (locked device, corrupted entry, restore
 // onto a new phone). Treat that as "nothing stored" rather than crashing.
 async function safeGet(key: string): Promise<string | null> {
@@ -136,7 +138,34 @@ export async function setKeepSignedIn(keep: boolean) {
 }
 export const clearKeepSignedIn = () => safeDelete(KEEP_KEY);
 
+// ---- leaving the app for a moment to pick a file ----------------------------
+// Android may close this app while the camera or the file picker is in front of
+// it. With "Keep me signed in" off, coming back would then look like a new start
+// and end the session in the middle of a form. The time the picker was opened is
+// kept while it is open, so that one return shortly afterwards is recognised.
+export const PICKING_LIMIT_MS = 10 * 60 * 1000;
+
+export async function whilePicking<T>(open: () => Promise<T>): Promise<T> {
+  if ((await getKeepSignedIn()) !== "0") return open();
+  try {
+    await SecureStore.setItemAsync(PICKING_KEY, String(Date.now()));
+  } catch {} // the picker still opens
+  try {
+    return await open();
+  } finally {
+    await safeDelete(PICKING_KEY);
+  }
+}
+
+/** Whether this start is a return from a picker. True at most once for each time one was opened. */
+export async function returnedFromPicker(now: number = Date.now()): Promise<boolean> {
+  const since = Number(await safeGet(PICKING_KEY));
+  if (!since) return false;
+  await safeDelete(PICKING_KEY);
+  return now >= since && now - since <= PICKING_LIMIT_MS;
+}
+
 // Wipes every stored credential (used when a session ends or can no longer be trusted).
 export async function clearAllCredentials() {
-  await Promise.all([clearTokens(), clearUser()]);
+  await Promise.all([clearTokens(), clearUser(), safeDelete(PICKING_KEY)]);
 }
