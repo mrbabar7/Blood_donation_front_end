@@ -5,7 +5,7 @@ import { useRole } from "../context/RoleContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
 import { useNotificationActions } from "../context/NotificationsContext";
-import { chatApi } from "../api/chat";
+import { chatsApi } from "../api/chats";
 import { apiError } from "../api/client";
 import {
   AnyNotificationTap,
@@ -59,11 +59,16 @@ export default function NotificationRouter() {
       const { chat } = tap;
       rememberHandledNotification(chat.notificationId);
       if (chat.notificationId) markRead(chat.notificationId);
+      const openList = () => {
+        const list = chatsListTarget();
+        live.current.router.navigate({ pathname: list.pathname as any, params: list.params } as any);
+      };
+      if (!chat.key) return openList();
       let status: number | undefined;
       let failure: any = null;
       try {
-        const res = await chatApi.getThreadPage(chat.requestId, { limit: 1 });
-        status = res.status;
+        await chatsApi.get(chat.key);
+        status = 200;
       } catch (err: any) {
         failure = err;
         status = err?.response?.status;
@@ -71,10 +76,10 @@ export default function NotificationRouter() {
       const outcome = chatAccessOutcome(status === undefined ? null : { status });
       const path = pathRef.current || "";
       if (outcome === "open") {
-        const target = chatTarget(chat.requestId);
+        const target = chatTarget(chat.key);
         // Already inside a (different) conversation: swap it instead of
         // stacking chat screens, so Back still returns to where the user was.
-        const inOtherChat = path.startsWith("/chat/") && !path.startsWith("/chat/shared-location");
+        const inOtherChat = (path.startsWith("/chat/") && !path.startsWith("/chat/shared-location")) || path.startsWith("/conversation/");
         if (inOtherChat) live.current.router.replace(target as any);
         else live.current.router.push(target as any);
         return;
@@ -83,10 +88,7 @@ export default function NotificationRouter() {
         t("chatUnavailable"),
         outcome === "unavailable" ? apiError(failure).message : t("requestOpenFailedBody"),
       );
-      if (!path.startsWith("/chats")) {
-        const list = chatsListTarget();
-        live.current.router.navigate({ pathname: list.pathname as any, params: list.params } as any);
-      }
+      if (!path.startsWith("/chats")) openList();
     },
     [alert, markRead, t],
   );

@@ -7,12 +7,13 @@ import { typography, radii, BUTTON_RADIUS } from "../../src/theme/tokens";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useAlert } from "../../src/context/AlertContext";
 import { useSocket } from "../../src/context/SocketContext";
-import { chatApi } from "../../src/api/chat";
+import { chatsApi } from "../../src/api/chats";
+import { endLiveShare } from "../../src/chat/liveShare";
 import { apiError } from "../../src/api/client";
 import { textStyle, textScale, sansWeight } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
 
-// Full-screen viewer for a location shared in chat (app/chat/[requestId].tsx's
+// Full-screen viewer for a location shared in chat (components/chat/MessageBubble.tsx's
 // map-preview bubble navigates here on tap). Two modes depending on the
 // message: a plain one-off dropped pin (isLive param absent/"0"), or an
 // in-progress live share, where this screen subscribes to the same
@@ -30,7 +31,7 @@ export default function SharedLocation() {
     longitude: string;
     label?: string;
     messageId?: string;
-    requestId?: string;
+    chatKey?: string;
     isLive?: string;
     expiresAt?: string;
     mine?: string;
@@ -96,9 +97,10 @@ export default function SharedLocation() {
   }, [socket, params.messageId]);
 
   const stopSharing = async () => {
-    if (!params.requestId || !params.messageId) return;
+    if (!params.chatKey || !params.messageId) return;
+    endLiveShare(params.messageId);
     try {
-      await chatApi.stopLiveLocation(params.requestId, params.messageId);
+      await chatsApi.stopLive(params.chatKey, params.messageId);
       setIsLive(false);
     } catch (err: any) {
       alert(t("couldntShareLocation"), apiError(err).message);

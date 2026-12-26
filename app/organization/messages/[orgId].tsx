@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, SmallButton } from "../../../src/components/DesignKit";
 import Skeleton from "../../../src/components/Skeleton";
-import { ConversationRow } from "../../../src/components/chat/ServiceConversations";
+import StaffConversationRow from "../../../src/components/chat/StaffConversationRow";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useSocket } from "../../../src/context/SocketContext";
@@ -94,7 +94,7 @@ function StaffMessagesScreen() {
           contentContainerStyle={{ padding: 16, flexGrow: 1 }}
           renderItem={({ item }) => (
             <View style={{ backgroundColor: d.surface, borderRadius: 14, overflow: "hidden", marginBottom: 8 }}>
-              <ConversationRow row={item} side="org" onPress={() => router.push({ pathname: "/conversation/[id]", params: { id: item.id, as: "org" } } as any)} />
+              <StaffConversationRow row={item} onPress={() => router.push({ pathname: "/conversation/[id]", params: { id: item.id, as: "org" } } as any)} />
             </View>
           )}
           onEndReached={more}

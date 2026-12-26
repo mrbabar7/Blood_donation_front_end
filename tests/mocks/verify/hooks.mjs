@@ -20,7 +20,8 @@ const virtual = {
   "api-auth": `const v=${g}; export const authApi={verifySession:(...a)=>v.verifySession(...a)};`,
   "api-donor": `const v=${g}; export const donorApi={notifications:()=>v.notifications(), notificationsPage:()=>v.notifications(), markAllNotificationsRead:async()=>({})};`,
   "api-requests": `const v=${g}; export const fetchRequestBadge=(role)=>v.requestBadge(role);`,
-  "api-chat": `const v=${g}; export const chatApi={getConversations:()=>v.conversations()};`,
+  "api-chats": `const v=${g}; export const chatsApi={summary:()=>v.chatSummary()};`,
+  "chat-push": `export const shownChatNotifications=async()=>[]; export const keepChatNotifications=async()=>{};`,
   "config": `export const API_URL="http://test";`,
   "async-storage": `const v=${g}; export default {getItem:async k=>{ if(v.asyncFail) throw new Error("storage unreadable"); return v.async.has(k)?v.async.get(k):null; }, setItem:async(k,x)=>{v.async.set(k,x)}, removeItem:async k=>{v.async.delete(k)}};`,
   "axios": `const v=${g}; export default {get:(...a)=>v.axiosGet(...a)};`,
@@ -37,7 +38,7 @@ const virtual = {
 // path suffix (without extension) -> virtual module name
 const overrides = [
   ["src/api/client", "api-client"], ["src/api/auth", "api-auth"], ["src/api/donor", "api-donor"],
-  ["src/api/requests", "api-requests"], ["src/api/chat", "api-chat"], ["src/config", "config"],
+  ["src/api/requests", "api-requests"], ["src/api/chats", "api-chats"], ["src/services/chatPush", "chat-push"], ["src/config", "config"],
   ["src/store/index", "store"], ["src/store/notificationsSlice", "notif-slice"],
   ["src/context/AuthContext", "auth-ctx"], ["src/context/RoleContext", "role-ctx"],
   ["src/context/SocketContext", "socket-ctx"],

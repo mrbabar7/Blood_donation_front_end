@@ -67,8 +67,12 @@ export function shareRequest<T = any>(key: string, start: () => Promise<T>, opts
 export const DATA_CHANGING_EVENTS = new Set([
   "notifications_read",
   // The conversation list (Chats tab, tab badge, message banner) changes on these.
-  "chat_message",
-  "chat_message_deleted",
+  "chat:message",
+  "chat:updated",
+  "chat:hidden",
+  "chat:state",
+  "chat:cleared",
+  "chat:context",
   "new_notification_received",
 ]);
 

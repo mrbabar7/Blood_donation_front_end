@@ -13,6 +13,7 @@ import {
   peekPendingCallAction,
   handleCallNotifeeEvent,
 } from "../src/services/callPush";
+import { handleChatNotificationTap } from "../src/services/chatPush";
 import {
   parseCallSignal,
   ACTION_ACCEPT,
@@ -29,6 +30,7 @@ async function launchedByCall(): Promise<boolean> {
     const nfe = getCallNotifee();
     if (nfe?.getInitialNotification) {
       const initial = await nfe.getInitialNotification();
+      if (handleChatNotificationTap(initial?.notification, "cold-start")) return false;
       const sig = parseCallSignal(initial?.notification?.data);
       if (sig?.kind === "INCOMING_CALL") {
         const id = String(initial?.pressAction?.id ?? "");

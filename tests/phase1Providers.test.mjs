@@ -23,7 +23,7 @@ function resetWorld() {
     apiGet: async (url) => { globalThis.__v.calls.push(`GET ${url}`); return { data: { user: {} } }; },
     refreshSessionNow: async () => "ok", verifySession: async () => { throw new Error("unset"); },
     notifications: async () => ({ data: { notifications: [] } }), requestBadge: async () => 0,
-    conversations: async () => ({ data: { conversations: [] } }),
+    chatSummary: async () => ({ unreadMessages: 0, unreadChats: 0, unreadKeys: [] }),
     axiosGet: async () => ({ data: { flags: [] } }),
   };
 }
@@ -265,10 +265,10 @@ if (REAL_AUTH) {
   test("TabCounts: a failed refresh keeps the last known counts", async () => {
     resetWorld(); const v = globalThis.__v;
     v.requestBadge = async () => 3;
-    v.conversations = async () => ({ data: { conversations: [{ unreadCount: 2 }, { unreadCount: 1 }] } });
+    v.chatSummary = async () => ({ unreadMessages: 3, unreadChats: 2, unreadKeys: [] });
     const m = await mount(h(TC, { k: 0 })); await settle();
     assert.deepEqual(counts, { requests: 3, chats: 3 });
-    v.requestBadge = async () => { throw new Error("offline"); }; v.conversations = async () => { throw new Error("offline"); };
+    v.requestBadge = async () => { throw new Error("offline"); }; v.chatSummary = async () => { throw new Error("offline"); };
     await m.rerender(h(TC, { k: 1 })); await settle();
     assert.deepEqual(counts, { requests: 3, chats: 3 });
     await m.unmount();
@@ -288,10 +288,10 @@ if (REAL_AUTH) {
     v.socket = fakeSocket();
     const m = await mount(h(TC, { k: 0 })); await settle();
     assert.equal(calls, 1);
-    for (let i = 0; i < 5; i++) v.socket.emit("chat_message", {});
+    for (let i = 0; i < 5; i++) v.socket.emit("chat:message", {});
     await settle(1100);
     assert.equal(calls, 2, "5 events -> 1 extra load");
-    await m.unmount(); assert.equal(v.socket.count("chat_message"), 0);
+    await m.unmount(); assert.equal(v.socket.count("chat:message"), 0);
   });
 
   // ========================== FeatureFlagProvider (real) ==========================

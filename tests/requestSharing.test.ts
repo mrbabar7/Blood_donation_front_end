@@ -52,7 +52,7 @@ test("GET requests do not invalidate; every mutating verb does", () => {
 test("request-related socket events invalidate, unrelated ones do not", () => {
   resetRequestSharing(); const v = getDataVersion();
   onServerEvent("typing"); onServerEvent("call:history:update"); assert.equal(getDataVersion(), v);
-  onServerEvent("chat_message"); assert.equal(getDataVersion(), v + 1, "the conversation list changed");
+  onServerEvent("chat:message"); assert.equal(getDataVersion(), v + 1, "the conversation list changed");
   onServerEvent("new_notification_received"); assert.equal(getDataVersion(), v + 2, "every request change notifies its people");
 });
 

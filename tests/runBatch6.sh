@@ -11,7 +11,7 @@ run() { # name, command...
   echo "$out" | grep -q "# fail 0" || fail=1
 }
 echo "== Batch 6 pagination"
-run "chat messages + conversations (pure)" $N --import ./tests/mocks/chat/register.mjs --test tests/chatPagination.test.ts
+run "chat model, context, notifications" $N --import ./tests/mocks/chat/register.mjs --test tests/chatModel.test.ts tests/chatContext.test.ts tests/chatNotifications.test.ts tests/chatTranslations.test.ts
 run "chat message cache"                    $N --import ./tests/mocks/chat/register.mjs --test tests/chatCache.test.ts
 run "calls + notifications lists (pure)"    $N --import ./tests/mocks/chat/register.mjs --test tests/pagedLists.test.ts
 run "notifications store + unread badge"    $N --import ./tests/mocks/store/register.mjs --test tests/notificationsStore.test.mjs

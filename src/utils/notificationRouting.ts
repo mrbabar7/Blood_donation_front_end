@@ -36,8 +36,8 @@ export function parseReservationPayload(raw: any): { notificationId?: string } |
 // the conversation.
 
 export type ChatRoutingPayload = {
-  requestId: string;
-  peerUserId?: string;
+  /** The conversation ("r_<card>", "s_<id>" or "o_<id>"), or null for the chat list. */
+  key: string | null;
   notificationId?: string;
 };
 
@@ -84,7 +84,7 @@ export const cardTarget = (cardId: string, campaignId?: string): RouteTarget =>
     ? { pathname: "/lifecycle/campaign/[requestId]", params: { requestId: campaignId } }
     : { pathname: "/lifecycle/card/[cardId]", params: { cardId } };
 
-const CHAT_TYPES = new Set(["chat", "chat_message"]);
+const CHAT_KEY = /^[rso]_[a-f0-9]{24}$/;
 
 const parseParams = (raw: any): Record<string, any> => {
   if (!raw) return {};
@@ -101,28 +101,28 @@ const parseParams = (raw: any): Record<string, any> => {
 };
 
 /**
- * Chat push / banner payloads. Accepts the current server shape
- * `{ type: "chat", chatRoomId, senderId, link, params }` and the additive v2
- * shape `{ type: "chat_message", requestId, peerUserId }`.
+ * Chat pushes and banners. New ones name the conversation (`key`). Those from before, which
+ * may still be in the notification area, name the request card or the service conversation.
  */
 export function parseChatNotificationPayload(raw: any): ChatRoutingPayload | null {
   if (!raw || typeof raw !== "object") return null;
-  if (!CHAT_TYPES.has(str(raw.type))) return null;
-  const params = parseParams(raw.params);
-  const requestId = str(raw.requestId || raw.chatRoomId || params.requestId);
-  if (!OBJECT_ID.test(requestId)) return null;
-  const peer = str(raw.peerUserId || raw.senderId);
+  const type = str(raw.type);
   const notificationId = str(raw.notificationId);
-  return {
-    requestId,
-    ...(OBJECT_ID.test(peer) ? { peerUserId: peer } : {}),
-    ...(OBJECT_ID.test(notificationId) ? { notificationId } : {}),
-  };
+  const note = OBJECT_ID.test(notificationId) ? { notificationId } : {};
+  if (type === "chat_list") return { key: null };
+  if (!["chat_v2", "chat", "chat_message", "service_chat"].includes(type)) return null;
+  if (CHAT_KEY.test(str(raw.key))) return { key: str(raw.key), ...note };
+  if (type === "service_chat") {
+    const m = str(raw.link).match(/^\/conversation\/([a-f0-9]{24})(\?as=org)?$/);
+    return m ? { key: `${m[2] ? "o" : "s"}_${m[1]}`, ...note } : null;
+  }
+  const requestId = str(raw.requestId || raw.chatRoomId || parseParams(raw.params).requestId).toLowerCase();
+  return OBJECT_ID.test(requestId) ? { key: `r_${requestId}`, ...note } : null;
 }
 
 export type ChatAccessOutcome = "open" | "unavailable" | "error";
 
-/** What the live access check (GET /chat/:requestId/messages) means for navigation. */
+/** What the live access check (GET /chats/:key) means for navigation. */
 export function chatAccessOutcome(result: { status?: number } | null): ChatAccessOutcome {
   if (!result) return "error";
   const status = result.status ?? 0;
@@ -131,10 +131,10 @@ export function chatAccessOutcome(result: { status?: number } | null): ChatAcces
   return "error";
 }
 
-export const chatTarget = (requestId: string): RouteTarget => ({
-  pathname: "/chat/[requestId]",
-  params: { requestId },
-});
+export const chatTarget = (key: string): RouteTarget =>
+  key[0] === "r"
+    ? { pathname: "/chat/[requestId]", params: { requestId: key.slice(2) } }
+    : { pathname: "/conversation/[id]", params: { id: key.slice(2), ...(key[0] === "o" ? { as: "org" } : {}) } };
 export const chatsListTarget = (): RouteTarget => ({ pathname: "/(tabs)/chats", params: {} });
 
 /**
@@ -154,7 +154,7 @@ const LAST_HANDLED_KEY = "last_handled_notification_id";
 export function enqueueChatTap(raw: any, source: TapSource): boolean {
   const chat = parseChatNotificationPayload(raw);
   if (!chat) return false;
-  const key = chat.notificationId || `chat:${chat.requestId}`;
+  const key = chat.notificationId || `chat:${chat.key}`;
   const now = Date.now();
   const last = recentlySeen.get(key);
   // The same tap can reach us twice (listener + cold-start, expo + FCM).

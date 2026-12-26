@@ -20,6 +20,7 @@ import {
   subscribeForegroundIncoming,
   takeNextCallTap,
 } from "../services/callPush";
+import { handleChatNotifeeEvent, handleChatNotificationTap } from "../services/chatPush";
 import {
   ACTION_ACCEPT,
   ACTION_DECLINE,
@@ -103,12 +104,15 @@ export default function CallNotificationHost() {
     let unFg: (() => void) | undefined;
     if (notifee) {
       unFg = notifee.onForegroundEvent((event: any) => {
+        // Notifee has one foreground listener for the app: chat taps are passed on
+        if (handleChatNotifeeEvent(event)) return;
         handleCallNotifeeEvent(event).then((handled) => handled && refresh());
       });
       // Cold start from a notification: Accept / body tap that launched the app.
       notifee
         .getInitialNotification()
         .then((initial: any) => {
+          if (handleChatNotificationTap(initial?.notification, "cold-start")) return;
           const sig = parseCallSignal(initial?.notification?.data);
           if (!sig || sig.kind !== "INCOMING_CALL") return;
           const id = String(initial?.pressAction?.id ?? "");

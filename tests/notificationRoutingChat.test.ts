@@ -16,24 +16,28 @@ import {
 const RID = "a".repeat(24);
 const PEER = "b".repeat(24);
 
-test("parses the current server chat push and the v2 shape", () => {
-  assert.deepEqual(parseChatNotificationPayload({ type: "chat", chatRoomId: RID, senderId: PEER }), { requestId: RID, peerUserId: PEER });
-  assert.deepEqual(parseChatNotificationPayload({ type: "chat_message", requestId: RID, peerUserId: PEER, notificationId: "c".repeat(24) }), {
-    requestId: RID,
-    peerUserId: PEER,
-    notificationId: "c".repeat(24),
-  });
+test("a push names its conversation", () => {
+  assert.deepEqual(parseChatNotificationPayload({ type: "chat_v2", key: `r_${RID}`, unread: "3" }), { key: `r_${RID}` });
+  assert.deepEqual(parseChatNotificationPayload({ type: "chat_v2", key: `o_${RID}` }), { key: `o_${RID}` });
+  assert.deepEqual(parseChatNotificationPayload({ type: "chat_list" }), { key: null });
+});
+
+test("notifications from earlier versions still open the right conversation", () => {
+  assert.deepEqual(parseChatNotificationPayload({ type: "chat", chatRoomId: RID, senderId: PEER }), { key: `r_${RID}` });
+  assert.deepEqual(parseChatNotificationPayload({ type: "chat_message", requestId: RID, notificationId: "c".repeat(24) }), { key: `r_${RID}`, notificationId: "c".repeat(24) });
   // FCM data values are strings: params arrives JSON-encoded.
-  assert.deepEqual(parseChatNotificationPayload({ type: "chat", params: JSON.stringify({ requestId: RID }) }), { requestId: RID });
+  assert.deepEqual(parseChatNotificationPayload({ type: "chat", params: JSON.stringify({ requestId: RID }) }), { key: `r_${RID}` });
+  assert.deepEqual(parseChatNotificationPayload({ type: "service_chat", link: `/conversation/${RID}` }), { key: `s_${RID}` });
+  assert.deepEqual(parseChatNotificationPayload({ type: "service_chat", link: `/conversation/${RID}?as=org` }), { key: `o_${RID}` });
 });
 
 test("rejects non-chat and malformed payloads", () => {
   assert.equal(parseChatNotificationPayload(null), null);
   assert.equal(parseChatNotificationPayload({ type: "request_received", requestId: RID }), null);
   assert.equal(parseChatNotificationPayload({ type: "chat", chatRoomId: "../../admin" }), null);
+  assert.equal(parseChatNotificationPayload({ type: "chat_v2", key: "r_../../admin" }), null);
+  assert.equal(parseChatNotificationPayload({ type: "service_chat", link: "/conversation/../admin" }), null);
   assert.equal(parseChatNotificationPayload({ type: "chat" }), null);
-  // A malformed sender id is dropped, not trusted.
-  assert.deepEqual(parseChatNotificationPayload({ type: "chat", chatRoomId: RID, senderId: "x" }), { requestId: RID });
 });
 
 test("chat taps are queued (never navigated directly) and de-duplicated across sources", () => {
@@ -43,7 +47,7 @@ test("chat taps are queued (never navigated directly) and de-duplicated across s
   assert.equal(enqueueChatTap({ type: "chat", chatRoomId: RID, senderId: PEER }, "cold-start"), true);
   const tap: any = takeNextNotificationTap();
   assert.equal(tap.kind, "chat");
-  assert.equal(tap.chat.requestId, RID);
+  assert.equal(tap.chat.key, `r_${RID}`);
   assert.equal(takeNextNotificationTap(), undefined);
   // Banner taps are explicit user actions: always queued.
   enqueueChatTap({ type: "chat", requestId: RID }, "banner");
@@ -68,7 +72,9 @@ test("live access check decides whether to open", () => {
   assert.equal(chatAccessOutcome({ status: 404 }), "unavailable");
   assert.equal(chatAccessOutcome({ status: 500 }), "error");
   assert.equal(chatAccessOutcome(null), "error");
-  assert.deepEqual(chatTarget(RID), { pathname: "/chat/[requestId]", params: { requestId: RID } });
+  assert.deepEqual(chatTarget(`r_${RID}`), { pathname: "/chat/[requestId]", params: { requestId: RID } });
+  assert.deepEqual(chatTarget(`s_${RID}`), { pathname: "/conversation/[id]", params: { id: RID } });
+  assert.deepEqual(chatTarget(`o_${RID}`), { pathname: "/conversation/[id]", params: { id: RID, as: "org" } });
 });
 
 test("nothing opens while the launch splash is still on screen", () => {

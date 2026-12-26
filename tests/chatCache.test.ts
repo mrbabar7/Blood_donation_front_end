@@ -15,13 +15,11 @@ import {
 const store: any = AsyncStorage;
 const hex = (n: number) => n.toString(16).padStart(24, "0");
 const msgs = (from: number, to: number) =>
-  Array.from({ length: to - from + 1 }, (_, i) => ({ _id: hex(from + i), createdAt: new Date(1_700_000_000_000 + (from + i) * 1000).toISOString() }));
+  Array.from({ length: to - from + 1 }, (_, i) => ({ id: hex(to - i), createdAt: new Date(1_700_000_000_000 + (to - i) * 1000).toISOString() })) as any[];
 const snap = (messages: any[], extra: Record<string, unknown> = {}) => ({
   messages,
   hasOlder: true,
-  peer: { otherUserId: "peer1", otherName: "Ali", otherPhoto: "" },
-  requestIds: ["r1"],
-  activeRequestId: "r1",
+  conversation: { key: "r1", other: { name: "Ali" } } as any,
   ...extra,
 });
 const settle = (ms = 650) => new Promise((r) => setTimeout(r, ms)); // > WRITE_DELAY_MS + chain
@@ -47,17 +45,18 @@ test("a burst of writes for one conversation costs a single disk write (coalesce
   await settle();
   store.setItem = orig;
   assert.equal(sets, 1);
-  assert.equal(JSON.parse(store.__mem.get("chat_thread_v1:userA:r1")).messages.length, 10);
+  assert.equal(JSON.parse(store.__mem.get("chat_thread_v2:userA:r1")).messages.length, 10);
 });
 
 test("only the newest 30 confirmed messages are stored, never optimistic ones", async () => {
   await clearChatCache();
-  const local = { _id: "local-1", createdAt: new Date().toISOString(), localStatus: "sending" };
-  writeChatCache("userA", "r1", snap([...msgs(1, 80), local]));
+  const local = { id: "local-1", createdAt: new Date().toISOString(), local: "sending" };
+  writeChatCache("userA", "r1", snap([local, ...msgs(1, 80)]));
   const e = peekChatCache("userA", "r1")!;
   assert.equal(e.messages.length, 30);
-  assert.equal(e.messages[0]._id, hex(51));
-  assert.ok(!e.messages.some((m: any) => m._id === "local-1"));
+  assert.equal(e.messages[0].id, hex(80));
+  assert.equal(e.messages[29].id, hex(51));
+  assert.ok(!e.messages.some((m: any) => m.id === "local-1"));
 });
 
 test("another account can never read this account's cache (memory and disk)", async () => {
@@ -67,17 +66,17 @@ test("another account can never read this account's cache (memory and disk)", as
   assert.equal(peekChatCache("userB", "r1"), null);
   assert.equal(await readChatCache("userB", "r1"), null);
   // a copied / tampered entry whose owner field does not match is rejected as well
-  const raw = store.__mem.get("chat_thread_v1:userA:r1");
-  store.__mem.set("chat_thread_v1:userB:r1", raw);
+  const raw = store.__mem.get("chat_thread_v2:userA:r1");
+  store.__mem.set("chat_thread_v2:userB:r1", raw);
   assert.equal(await readChatCache("userB", "r1"), null);
 });
 
 test("two conversations of the same account stay separate (no cross-conversation leak)", async () => {
   await clearChatCache();
   writeChatCache("userA", "r1", snap(msgs(1, 3)));
-  writeChatCache("userA", "r2", snap(msgs(100, 102), { requestIds: ["r2"], activeRequestId: "r2" }));
-  assert.deepEqual(peekChatCache("userA", "r1")!.messages.map((m: any) => m._id), msgs(1, 3).map((m) => m._id));
-  assert.deepEqual(peekChatCache("userA", "r2")!.messages.map((m: any) => m._id), msgs(100, 102).map((m) => m._id));
+  writeChatCache("userA", "r2", snap(msgs(100, 102)));
+  assert.deepEqual(peekChatCache("userA", "r1")!.messages.map((m: any) => m.id), msgs(1, 3).map((m) => m.id));
+  assert.deepEqual(peekChatCache("userA", "r2")!.messages.map((m: any) => m.id), msgs(100, 102).map((m) => m.id));
 });
 
 test("a cold start (empty memory) restores the entry from disk", async () => {
@@ -91,7 +90,7 @@ test("a cold start (empty memory) restores the entry from disk", async () => {
   disk.forEach((v, k) => store.__mem.set(k, v));
   const hit = await readChatCache("userA", "r1");
   assert.equal(hit?.messages.length, 4);
-  assert.equal(hit?.peer.otherName, "Ali");
+  assert.equal(hit?.conversation.other.name, "Ali");
 });
 
 test("entries older than 7 days are ignored and removed", async () => {
@@ -128,7 +127,7 @@ test("removeChatCache forgets a deleted conversation", async () => {
   assert.equal(peekChatCache("userA", "r1"), null);
   assert.equal(await readChatCache("userA", "r1"), null);
   assert.ok(peekChatCache("userA", "r2"));
-  assert.equal(store.__mem.has("chat_thread_v1:userA:r1"), false);
+  assert.equal(store.__mem.has("chat_thread_v2:userA:r1"), false);
 });
 
 test("at most 20 conversations are kept per account (least recently saved evicted)", async () => {
@@ -137,14 +136,14 @@ test("at most 20 conversations are kept per account (least recently saved evicte
     writeChatCache("userA", `r${i}`, snap(msgs(1, 2)), 1_700_000_000_000 + i);
     await settle(560);
   }
-  const keys = [...store.__mem.keys()].filter((k: string) => k.startsWith("chat_thread_v1:userA:"));
+  const keys = [...store.__mem.keys()].filter((k: string) => k.startsWith("chat_thread_v2:userA:"));
   assert.equal(keys.length, 20);
-  assert.ok(!keys.includes("chat_thread_v1:userA:r1"));
-  assert.ok(keys.includes("chat_thread_v1:userA:r23"));
+  assert.ok(!keys.includes("chat_thread_v2:userA:r1"));
+  assert.ok(keys.includes("chat_thread_v2:userA:r23"));
 });
 
 test("corrupted storage behaves like an empty cache", async () => {
   await clearChatCache();
-  store.__mem.set("chat_thread_v1:userA:r9", "{not json");
+  store.__mem.set("chat_thread_v2:userA:r9", "{not json");
   assert.equal(await readChatCache("userA", "r9"), null);
 });

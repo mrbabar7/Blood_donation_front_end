@@ -2,13 +2,15 @@
 //
 // FCM's background message handler and Notifee's background event handler can each have
 // only ONE registration for the whole app, so everything that needs them goes through here.
-// Today that is incoming-call pushes (INCOMING_CALL / CALL_CANCELLED, see callPush.ts).
+// That is incoming-call pushes (INCOMING_CALL / CALL_CANCELLED, see callPush.ts) and chat
+// pushes (chat_v2 / chat_read, see chatPush.ts).
 // Blood-request notifications are ordinary notifications: tapping one is routed by
 // src/utils/notificationRouting.ts to the exact request in the Requests tab.
 //
 // Both native modules are loaded defensively: without them the app still works (the call
 // simply arrives as a normal notification).
 import { handleCallDataMessage, handleCallNotifeeEvent, ensureCallChannels } from "./callPush";
+import { handleChatDataMessage, handleChatNotifeeEvent } from "./chatPush";
 import { callApi } from "../api/call";
 // Imported for its side effect: registers the Notifee foreground-service runner at app start.
 import "./callForegroundService";
@@ -45,15 +47,18 @@ export function registerPushHandlers() {
           callApi.ringAck(String(msg.data.callId), 4000, "woke").catch(() => {});
         }
         // background: true => app is not in the foreground, always raise the ring notification.
+        if (await handleChatDataMessage(msg?.data, { background: true })) return;
         await handleCallDataMessage(msg?.data, { background: true });
       });
       messaging.onMessage(async (msg: any) => {
+        if (await handleChatDataMessage(msg?.data)) return;
         await handleCallDataMessage(msg?.data);
       });
     }
     if (notifee) {
       notifee.onBackgroundEvent(async ({ type, detail }: any) => {
         // Call notifications (Accept / Decline / tap) are handled in callPush.ts.
+        if (handleChatNotifeeEvent({ type, detail })) return;
         await handleCallNotifeeEvent({ type, detail });
       });
     }
