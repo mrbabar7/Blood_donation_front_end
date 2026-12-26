@@ -1,15 +1,18 @@
-// Priority dock + bottom sheet on both Homes (UI/UX F, N-1; boards 04, 05, 10, 11).
-// Shown while the user has an active request.
-// It sits in its own band above the tab bar (never over Home content), never opens
-// by itself, and shows only what the server returns. Tapping a row opens the card.
+// Request status on both Homes (UI/UX F, N-1; boards 04, 05, 10, 11), shown while the user
+// has an active request. Closed it is one compact bar: what is most urgent, with whom, and
+// how long is left. A tap opens the sheet with every active request and its actions.
+// The bar has its own band above the tab bar, clear of its raised button, so it never
+// covers Home content. It never opens by itself and shows only what the server returns.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import AppText from "./AppText";
+import FadeUp from "./FadeUp";
 import LifecycleButton from "./LifecycleButton";
 import Icon from "./Icon";
 import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
+import { cardDepth } from "../theme/depth";
 import { useLanguage } from "../context/LanguageContext";
 import { AlertProvider } from "../context/AlertContext";
 import type { TranslationKey } from "../i18n/translations";
@@ -26,6 +29,7 @@ import { useReduceMotion } from "../hooks/useReduceMotion";
 import { useRequestUpdates } from "../hooks/useRequestUpdates";
 
 const REFRESH_MS = 60 * 1000;
+const DOTS = 4;
 
 export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const d = useDesign();
@@ -102,6 +106,7 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const dockLook = shown && !isCampaignItem(shown) ? presentCard(shown as LcCardState) : null;
   const row = isRTL ? "row-reverse" : "row";
   const narrow = width < 360;
+  const urgent = !!dock.countdown?.urgent;
 
   const section = (titleKey: string, items: LcListItem[], extra?: React.ReactNode, live?: "full" | "compact") =>
     items.length ? (
@@ -125,53 +130,57 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
 
   return (
     <>
-      <View ref={role === "seeker" ? dockCoachTarget : undefined} collapsable={false}>
-      <Pressable
-        testID="lc-dock"
-        accessibilityRole="button"
-        accessibilityLabel={[`${dock.activeCount} ${tr("lc2DockActive")}`, `${dock.needsYouCount} ${tr("lc2DockNeedYou")}`, dock.action, dock.party, dock.countdown?.left].filter(Boolean).join(", ")}
-        accessibilityHint={items.length > 1 ? tr("lc2DockSwipeHint") : undefined}
-        onPress={() => {
-          setTall(false);
-          setOpen(true);
-        }}
-        {...pan.panHandlers}
-        style={{ backgroundColor: "#0F3B32", marginHorizontal: 12, marginBottom: 8, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexDirection: row, alignItems: "center", gap: 10, maxWidth: 560, alignSelf: "center", width: "100%" }}
-      >
-        {dockLook ? (
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: dockLook.text, alignItems: "center", justifyContent: "center" }}>
-            <Icon symbol={dockLook.icon} size={20} color="#fff" />
-          </View>
-        ) : null}
-        <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="caption" weight="semibold" style={{ color: "#BFE8D2", letterSpacing: 0.5 }}>
-            {dock.activeCount} {tr("lc2DockActive")} · {dock.needsYouCount} {tr("lc2DockNeedYou")}
-          </AppText>
-          {!narrow && (dock.action || dock.party) ? (
-            <AppText variant="body" weight="semibold" style={{ color: "#fff" }} numberOfLines={1}>
-              {[dock.action, dock.party].filter(Boolean).join(" · ")}
-            </AppText>
-          ) : null}
-          {dock.countdown ? (
-            <AppText variant="caption" style={{ color: dock.countdown.urgent ? "#FF8A9A" : "#D3DEDA" }}>
-              {tr("lc2DockLeftBy").replace("{left}", dock.countdown.left).replace("{when}", dock.countdown.when)}
-            </AppText>
-          ) : null}
-          {items.length > 1 ? (
-            <View testID="lc-dock-dots" style={{ flexDirection: row, gap: 4, marginTop: 2 }}>
-              {items.map((it, i) => (
-                <View key={it.id} style={{ width: i === at ? 12 : 5, height: 5, borderRadius: 3, backgroundColor: i === at ? "#fff" : "rgba(255,255,255,0.4)" }} />
-              ))}
-            </View>
-          ) : null}
+      {/* 16 on both sides like the cards above it; 20 below keeps clear of the raised tab */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, alignItems: "center" }}>
+        <View ref={role === "seeker" ? dockCoachTarget : undefined} collapsable={false} style={{ width: "100%", maxWidth: 520 }}>
+          <FadeUp>
+            <Pressable
+              testID="lc-dock"
+              accessibilityRole="button"
+              accessibilityLabel={[`${dock.activeCount} ${tr("lc2DockActive")}`, `${dock.needsYouCount} ${tr("lc2DockNeedYou")}`, dock.action, dock.party, dock.countdown?.left].filter(Boolean).join(", ")}
+              accessibilityHint={items.length > 1 ? tr("lc2DockSwipeHint") : undefined}
+              accessibilityState={{ expanded: open }}
+              onPress={() => {
+                setTall(false);
+                setOpen(true);
+              }}
+              {...pan.panHandlers}
+              style={({ pressed }) => [
+                cardDepth(d.dark, 2),
+                { minHeight: 56, flexDirection: row, alignItems: "center", gap: 10, backgroundColor: d.surface, borderWidth: 1, borderColor: urgent ? d.red + "66" : d.border, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 8, opacity: pressed ? 0.9 : 1 },
+              ]}
+            >
+              <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: dockLook ? dockLook.tint : d.tealTint, alignItems: "center", justifyContent: "center" }}>
+                {dockLook ? <Icon symbol={dockLook.icon} size={19} color={dockLook.text} /> : <Icon name="layers-outline" size={19} color={d.teal} />}
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText testID="lc-dock-title" variant="label" weight="bold" numberOfLines={1} style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>
+                  {dock.action ?? (dock.activeCount === 1 ? tr("lc2DockOneActive") : tr("lc2DockNActive").replace("{n}", String(dock.activeCount)))}
+                </AppText>
+                <AppText testID="lc-dock-line" variant="caption" numberOfLines={1} style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
+                  {narrow ? "" : dock.party}
+                  {!narrow && dock.party && dock.countdown ? (isRTL ? "\u200F · \u200F" : " · ") : ""}
+                  {dock.countdown ? (
+                    <AppText variant="caption" weight={urgent ? "bold" : "regular"} style={{ color: urgent ? d.red : d.text2 }}>{tr("lc2DockLeft").replace("{left}", dock.countdown.left)}</AppText>
+                  ) : null}
+                </AppText>
+              </View>
+              {items.length > 1 ? (
+                <View testID="lc-dock-dots" style={{ flexDirection: row, gap: 3 }}>
+                  {items.slice(0, DOTS).map((it, i) => (
+                    <View key={it.id} style={{ width: i === Math.min(at, DOTS - 1) ? 10 : 5, height: 5, borderRadius: 3, backgroundColor: i === Math.min(at, DOTS - 1) ? d.teal : d.dot }} />
+                  ))}
+                </View>
+              ) : null}
+              {dock.needsYouCount ? (
+                <View style={{ backgroundColor: d.red, borderRadius: 11, minWidth: 22, height: 22, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" }}>
+                  <AppText variant="caption" weight="bold" maxFontSizeMultiplier={1.2} style={{ color: "#FFFFFF" }}>{String(dock.needsYouCount)}</AppText>
+                </View>
+              ) : null}
+              <Icon name="chevron-up" size={18} color={d.muted} />
+            </Pressable>
+          </FadeUp>
         </View>
-        {dock.needsYouCount ? (
-          <View style={{ backgroundColor: d.red, borderRadius: 10, minWidth: 20, paddingHorizontal: 6, paddingVertical: 2, alignItems: "center" }}>
-            <AppText variant="caption" weight="semibold" style={{ color: "#fff" }}>{dock.needsYouCount}</AppText>
-          </View>
-        ) : null}
-        <Icon name="chevron-up" size={20} color="#fff" />
-      </Pressable>
       </View>
       {/* Seeker Home step on the dock (J.1), only once a first request exists:
           the dock itself renders only while the seeker has an active card. */}

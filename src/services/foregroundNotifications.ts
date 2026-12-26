@@ -22,11 +22,11 @@ import { isActiveChat, isBannerChannelLive } from "../utils/chatPresence";
 //   chat push, socket is down           -> let the OS show its banner, so a
 //                                          dropped connection never means no
 //                                          alert at all
-//   any other notification type         -> nothing, i.e. unchanged: this app has
-//                                          never presented those in foreground
-//                                          and other code owns their in-app UI.
-//                                          Flip HIDDEN to SHOWN in the last
-//                                          branch if that should change.
+//   request / availability push         -> the same rule, with the notification
+//                                          banner (LifecycleNotificationBanner)
+//                                          driven by "new_notification_received"
+//   any other notification type         -> nothing: it is in the inbox and other
+//                                          code owns its in-app UI.
 //
 // Sound is intentionally never played from here for the suppressed cases: the
 // custom banner is silent, so nothing can double-ring, and the OS-presented
@@ -58,6 +58,7 @@ export function configureForegroundNotifications() {
     Notifications.setNotificationHandler({
       handleNotification: async (notification) => {
         const data: any = notification?.request?.content?.data;
+        if (data?.engine === "v2" || data?.type === "donor_available") return isBannerChannelLive("notice") ? HIDDEN : SHOWN;
         if (data?.type !== "chat") return HIDDEN;
 
         // Chat push payload (backend chatPushService): chatRoomId === requestId.

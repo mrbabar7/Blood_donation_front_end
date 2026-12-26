@@ -32,7 +32,7 @@ test("every chip, sort and date choice has English and Urdu text", () => {
   for (const c of chips) assert.ok(hasBoth(m.chipLabelKey(c)), c);
   for (const s of [...m.SORT_CHOICES, "ended"]) assert.ok(hasBoth(m.sortLabelKey(s)), s);
   for (const c of m.DATE_CHOICES) assert.ok(hasBoth(c.key), c.key);
-  for (const k of ["lc2DockActive", "lc2DockNeedYou", "lc2DockLeftBy", "lc2YourCommitment", "lc2GroupOnHoldCommitted", "lc2ReleaseNote",
+  for (const k of ["lc2DockActive", "lc2DockNeedYou", "lc2DockLeft", "lc2YourCommitment", "lc2GroupOnHoldCommitted", "lc2ReleaseNote",
     "lc2DeleteCommitted", "lc2OpenRequest", "lc2SwitchTitle", "lc2SwitchOffOpenCards", "lc2RequestsForYou", "lc2Close"])
     assert.ok(hasBoth(k), k);
 });
