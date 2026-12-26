@@ -236,7 +236,7 @@ export default function Alerts() {
       // Request notifications: same role-aware path as a push tap (cross-mode
       // prompt, authoritative lookup, exact request). Older notifications without
       // the routing data fall through to the plain link below.
-      if (enqueueNotificationTap({ ...(n.data ?? {}), notificationId: n._id }, "inbox")) return;
+      if (enqueueNotificationTap({ ...(n.data ?? {}), link: n.link || n.data?.link, notificationId: n._id }, "inbox")) return;
       const link = n.link || n.data?.link;
       if (!link) return;
       if (!isKnownRoute(link)) {

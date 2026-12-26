@@ -172,7 +172,7 @@ export default function LifecycleNotificationBannerHost() {
 
   const open = () => {
     hide();
-    if (enqueueNotificationTap({ ...current.event.data, notificationId: current.id }, "banner")) return;
+    if (enqueueNotificationTap({ ...current.event.data, link: current.link, notificationId: current.id }, "banner")) return;
     markRead(current.id);
     if (isKnownRoute(current.link)) router.push(current.link as never);
   };

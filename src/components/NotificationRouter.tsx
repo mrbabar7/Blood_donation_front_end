@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { usePathname, useRouter, useRootNavigationState } from "expo-router";
+import { useNavigationContainerRef, usePathname, useRouter, useRootNavigationState, useSegments } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { useRole } from "../context/RoleContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -9,6 +9,8 @@ import { chatsApi } from "../api/chats";
 import { apiError } from "../api/client";
 import {
   AnyNotificationTap,
+  RouteTarget,
+  TapSource,
   ChatNotificationTap,
   chatAccessOutcome,
   chatTarget,
@@ -17,24 +19,28 @@ import {
   isLaunchSettled,
   clearPendingNotificationTaps,
   rememberHandledNotification,
-  requestsListTarget,
   subscribeNotificationTaps,
   takeNextNotificationTap,
 } from "../utils/notificationRouting";
+import { chatSide, isTab, linkSide, NotificationSide, planOpen } from "../utils/notificationPlan";
+import { closeScreensBelow, hasScreensAbove, resetTo } from "../navigation/stackReset";
+import { signedInStart } from "../navigation/workspaceStore";
 
 export default function NotificationRouter() {
   const router = useRouter();
   const navState = useRootNavigationState();
   const { booting, token, user } = useAuth();
-  const { role, loadingRole, setRole } = useRole();
+  const { role, mode, loadingRole, setMode } = useRole();
+  const navigation = useNavigationContainerRef();
+  const place = String(useSegments()[0] ?? "");
   const { t } = useLanguage();
   const alert = useAlert();
   const { markRead } = useNotificationActions();
 
   const draining = useRef(false);
   // Latest values for use inside async work / alert callbacks.
-  const live = useRef({ role, setRole, router });
-  live.current = { role, setRole, router };
+  const live = useRef({ role, mode, setMode, router, place });
+  live.current = { role, mode, setMode, router, place };
 
   const pathname = usePathname();
   const pathRef = useRef(pathname);
@@ -51,6 +57,45 @@ export default function NotificationRouter() {
     !!navState?.key &&
     isLaunchSettled(pathname);
 
+  /**
+   * Opens a notification's item in the mode it belongs to. A page opens on top of what is
+   * showing, unless the mode has to change or the item is a main tab. Those close other
+   * pages, so the person is asked first when any are open.
+   */
+  const open = useCallback(
+    async (
+      target: string | RouteTarget,
+      o: { side: NotificationSide; source: TapSource; hint?: unknown; replace?: boolean },
+    ) => {
+      const tab = isTab(target);
+      const plan = () =>
+        planOpen({ side: o.side, tab, mode: live.current.mode, role: live.current.role, hint: o.hint, source: o.source, deep: hasScreensAbove(navigation) });
+      const go = async () => {
+        const { router: nav, setMode: change } = live.current;
+        const { mode: next } = plan();
+        if (next) await change(next);
+        const inTabs = live.current.place === "(tabs)";
+        const start = next ? signedInStart(next) : null;
+        if (inTabs && (tab || (start && isTab(start)))) {
+          // The tabs are already showing: use them instead of opening a second copy.
+          closeScreensBelow(navigation);
+          if (tab) nav.navigate(target as any);
+        } else if (tab) resetTo(nav, target);
+        else if (start) resetTo(nav, start);
+        if (tab || target === start) return;
+        if (o.replace && !start) nav.replace(target as any);
+        else nav.push(target as any);
+      };
+      if (!plan().ask) return go();
+      // Not awaited: other notifications must not wait for the answer.
+      alert(t("notifLeaveTitle"), t("notifLeaveBody"), [
+        { text: t("notifLeaveStay"), style: "cancel" },
+        { text: t("notifLeaveOpen"), onPress: () => void go().catch(() => alert(t("errorTitle"), t("somethingWentWrongTryAgain"))) },
+      ]);
+    },
+    [alert, navigation, t],
+  );
+
   // Chat: re-check with the server that this conversation is still open to
   // this user (participant, not blocked, chat readable) before navigating. A
   // read-only conversation still opens; the screen shows it as read-only.
@@ -59,11 +104,11 @@ export default function NotificationRouter() {
       const { chat } = tap;
       rememberHandledNotification(chat.notificationId);
       if (chat.notificationId) markRead(chat.notificationId);
-      const openList = () => {
-        const list = chatsListTarget();
-        live.current.router.navigate({ pathname: list.pathname as any, params: list.params } as any);
-      };
-      if (!chat.key) return openList();
+      const openList = () => open(chatsListTarget(), { side: "personal", source: tap.source });
+      if (!chat.key) {
+        await openList();
+        return;
+      }
       let status: number | undefined;
       let failure: any = null;
       try {
@@ -80,17 +125,17 @@ export default function NotificationRouter() {
         // Already inside a (different) conversation: swap it instead of
         // stacking chat screens, so Back still returns to where the user was.
         const inOtherChat = (path.startsWith("/chat/") && !path.startsWith("/chat/shared-location")) || path.startsWith("/conversation/");
-        if (inOtherChat) live.current.router.replace(target as any);
-        else live.current.router.push(target as any);
+        await open(target, { side: chatSide(chat.key), source: tap.source, replace: inOtherChat });
         return;
       }
       alert(
         t("chatUnavailable"),
         outcome === "unavailable" ? apiError(failure).message : t("requestOpenFailedBody"),
       );
-      if (!path.startsWith("/chats")) openList();
+      // An organization's chats are not in the person's own list.
+      if (!path.startsWith("/chats") && chatSide(chat.key) === "personal" && !hasScreensAbove(navigation)) await openList();
     },
-    [alert, markRead, t],
+    [alert, markRead, t, open, navigation],
   );
 
   const handle = useCallback(
@@ -107,31 +152,18 @@ export default function NotificationRouter() {
         if (card.notificationId) markRead(card.notificationId);
         const target = cardTarget(card.cardId, card.campaignId);
         const path = pathRef.current || "";
-        if (path.startsWith(card.campaignId ? "/lifecycle/campaign/" : "/lifecycle/card/")) live.current.router.replace(target as any);
-        else live.current.router.push(target as any);
+        const onSame = path.startsWith(card.campaignId ? "/lifecycle/campaign/" : "/lifecycle/card/");
+        await open(target, { side: "personal", source: anyTap.source, hint: card.role, replace: onSame });
         return;
       }
-      // Blood bank reservation: the seeker's list. In donor mode, ask before switching.
-      const { notificationId } = anyTap;
+      // A link made by the server: organization alerts, trips, reservations, account news.
+      const { link, params, role: hint, notificationId } = anyTap;
       rememberHandledNotification(notificationId);
       if (notificationId) markRead(notificationId);
-      const openList = () => {
-        const list = requestsListTarget();
-        live.current.router.navigate({ pathname: list.pathname as any, params: list.params } as any);
-      };
-      if (live.current.role === "seeker") return openList();
-      const switchAndOpen = async () => {
-        await live.current.setRole("seeker");
-        // Let the tabs re-render for the new mode before navigating.
-        setTimeout(openList, 0);
-      };
-      if (live.current.role === null) return switchAndOpen();
-      alert(t("notifSwitchModeTitle"), t("notifSwitchToSeekerBody"), [
-        { text: t("cancel"), style: "cancel" },
-        { text: t("notifYesSwitch"), onPress: () => void switchAndOpen() },
-      ]);
+      const extra = link === "/(tabs)/requests" ? { ...params, n: String(Date.now()) } : params; // `n` re-opens the list
+      await open(extra ? { pathname: link, params: extra } : link, { side: linkSide(link, hint), source: anyTap.source, hint });
     },
-    [alert, markRead, t, handleChat],
+    [markRead, handleChat, open],
   );
 
   const drain = useCallback(async () => {

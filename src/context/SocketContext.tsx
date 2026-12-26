@@ -737,10 +737,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       data: any,
       source: "push" | "cold-start" = "push",
     ) => {
-      // Request notifications (type + role + requestId ...) go through the
-      // central, role-aware NotificationRouter, which waits for auth / mode /
-      // navigation readiness and de-duplicates. Everything else (chat, calls,
-      // plain-link notifications) keeps the handling below.
+      // Request cards, chats and plain links go through the central
+      // NotificationRouter, which waits for auth / mode / navigation readiness,
+      // de-duplicates and opens the item in the mode it belongs to. Only call
+      // links keep the handling below.
       // Call notifications (MISSED_CALL -> Call History, never the call screen;
       // INCOMING_CALL taps -> re-validated with the server first) are queued for
       // <CallNotificationHost/>, which waits for auth + navigator readiness.
