@@ -131,3 +131,49 @@ test("getAccessTokenFresh bypasses and re-syncs the cache", { skip: !HAS_CACHE }
   assert.equal(await m.getAccessTokenFresh(), "Y");
   assert.equal(await m.getAccessToken(), "Y");
 });
+
+// ---- "Keep me signed in" off, and a camera or file picker in front of the app ----------------
+
+test("a new start while a picker is open is recognised, once and only for a short time", async () => {
+  reset();
+  const m = await freshModule();
+  await m.setKeepSignedIn(false);
+  await m.saveTokens({ access: "a", refresh: "r" });
+  let closePicker!: () => void;
+  const picked = m.whilePicking(() => new Promise<void>((r) => (closePicker = r)));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.ok(ctl.store.has(m.PICKING_KEY));
+
+  const relaunched = await freshModule(); // Android closed the app behind the camera
+  assert.equal(await relaunched.returnedFromPicker(), true);
+  assert.equal(await relaunched.returnedFromPicker(), false, "the next start ends the session as before");
+
+  ctl.store.set(m.PICKING_KEY, String(Date.now() - m.PICKING_LIMIT_MS - 1));
+  assert.equal(await relaunched.returnedFromPicker(), false, "too long ago");
+  ctl.store.set(m.PICKING_KEY, String(Date.now() + 60_000));
+  assert.equal(await relaunched.returnedFromPicker(), false, "a clock set back doesn't extend it");
+  closePicker();
+  await picked;
+});
+
+test("the mark goes when the picker closes, fails, or the person signs out", async () => {
+  reset();
+  const m = await freshModule();
+  await m.setKeepSignedIn(false);
+  assert.equal(await m.whilePicking(async () => "file"), "file");
+  assert.equal(ctl.store.has(m.PICKING_KEY), false);
+  await assert.rejects(m.whilePicking(async () => { throw new Error("no camera"); }), /no camera/);
+  assert.equal(ctl.store.has(m.PICKING_KEY), false);
+  ctl.store.set(m.PICKING_KEY, String(Date.now()));
+  await m.clearAllCredentials();
+  assert.equal(await m.returnedFromPicker(), false);
+});
+
+test("nothing is marked for someone who stays signed in", async () => {
+  reset();
+  const m = await freshModule();
+  await m.setKeepSignedIn(true);
+  let during = true;
+  await m.whilePicking(async () => { during = ctl.store.has(m.PICKING_KEY); });
+  assert.equal(during, false);
+});

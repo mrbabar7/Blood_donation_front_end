@@ -17,6 +17,7 @@ export function useDesign() {
       canvasAlt: theme.surfaceAlt,
       teal: theme.primary,
       tealTint: theme.primary + "1A",
+      garnet: "#8A1C3B", garnetInk: "#F2AFC0", garnetTint: "#8A1C3B4D",
       redTint: theme.accent + "26",
       red: theme.accent,
       indigo: theme.secondary,
@@ -45,6 +46,8 @@ export function useDesign() {
     canvasAlt: "#F1FAF7",
     teal: "#0A7A66",
     tealTint: "#E3F5F0",
+    // Blood Bank: the garnet of a blood bag. `garnetInk` is for text and lines on a surface.
+    garnet: "#8A1C3B", garnetInk: "#8A1C3B", garnetTint: "#F9EBEF",
     redTint: "#FDECEF",
     red: "#D12B45",
     indigo: "#4A57C9",

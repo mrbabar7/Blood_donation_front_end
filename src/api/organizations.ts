@@ -23,7 +23,27 @@ export type OrganizationConfig = {
   legalForms: { key: string; label: string; registrationRequired: boolean }[];
   documentKinds: DocumentKind[];
   maxOpenApplications: number;
+  /** The new blood bank form, or null (or absent) while the server keeps it off. */
+  bloodBank?: BloodBankOptions | null;
 };
+
+export type Option = { key: string; label: string };
+export type BloodBankOptions = { form: number; components: Option[]; facilities: Option[]; licenceKinds: Option[] };
+
+/** What a blood bank offers and how to reach it (new form only). */
+export type BloodServices = {
+  components?: string[];
+  facilities?: string[];
+  hospitalBased?: boolean | null;
+  parentHospital?: string;
+  email?: string;
+  website?: string;
+  secondPhone?: string;
+};
+export type ResponsibleDoctor = { fullName?: string; pmdcNumber?: string };
+
+/** Where an organization stands. An expired licence or a pause is not a suspension. */
+export type Standing = "active" | "paused" | "licence_expired" | "suspended" | string;
 
 export type ApplicationDocument = {
   id: string;
@@ -67,6 +87,8 @@ export type LicenceSection = {
   issueDate?: string;
   expiryDate?: string;
   authority?: { code: string; name: string } | null;
+  /** New blood bank form only: regular or provisional. */
+  kind?: string;
 };
 
 // What the applicant is told about the review (feature F2). Reviewer notes and the
@@ -85,15 +107,20 @@ export type ApplicantReview = {
   rejection: { reasons: string[]; note: string } | null;
   decidedAt: string | null;
   organizationStatus: string | null;
+  standing?: Standing | null;
   suspension: { reason: string; at?: string | null } | null;
 };
 
-export type SectionName = "organization" | "branch" | "representative" | "licence";
+export type SectionName = "organization" | "branch" | "representative" | "licence" | "services" | "doctor";
 
 export type OrganizationApplication = {
   id: string;
   type: OrganizationType;
   status: ApplicationStatus;
+  /** 2: the new blood bank form. */
+  form?: number;
+  services?: BloodServices;
+  doctor?: ResponsibleDoctor;
   revision: number;
   organization: OrganizationSection;
   branch: BranchSection;
@@ -123,6 +150,7 @@ export type WorkspaceOrganization = {
   name: string;
   legalName: string;
   status: "verified" | "suspended" | "under_review" | "closed" | string;
+  standing?: Standing | null;
   suspension: { reason: string; code: "admin" | "licence_expired" | "owner_left" | string; at: string | null } | null;
   role: MemberRole;
   branchIds: string[];
@@ -149,8 +177,9 @@ export type OrganizationRequest = {
   youStartedIt: boolean;
   data: {
     branch?: { name?: string; phone?: string; province?: string; city?: string; fullAddress?: string; location?: { latitude: number; longitude: number } | null; open24h?: boolean; openMinutes?: number | null; closeMinutes?: number | null; operatingDays?: string[] };
-    licence?: { number?: string; issueDate?: string; expiryDate?: string };
-    number?: string; issueDate?: string; expiryDate?: string;
+    licence?: { number?: string; issueDate?: string; expiryDate?: string; kind?: string };
+    number?: string; issueDate?: string; expiryDate?: string; kind?: string;
+    services?: BloodServices; doctor?: ResponsibleDoctor;
     note?: string; formerOwnerStays?: boolean;
     newOwner?: { fullName?: string; designation?: string; cnic?: string };
   };
@@ -272,7 +301,7 @@ export type DashboardBranch = {
   expiringUnits: number | null;
 };
 export type Dashboard = {
-  organization: { id: string; type: OrganizationType; name: string; legalName: string; status: string; suspension: WorkspaceOrganization["suspension"]; verifiedAt: string | null };
+  organization: { id: string; type: OrganizationType; name: string; legalName: string; status: string; standing?: Standing | null; suspension: WorkspaceOrganization["suspension"]; verifiedAt: string | null };
   you: { role: MemberRole; permissions: string[]; branchIds: string[] };
   branchId: string | null;
   branches: DashboardBranch[];
@@ -546,9 +575,9 @@ export const workspaceApi = {
       .get<{ requests: OrganizationRequest[] }>(`${base}/workspace/${orgId}/requests`)
       .then((r) => r.data.requests ?? []),
 
-  startRenewal: (orgId: string) =>
+  startRenewal: (orgId: string, branchId?: string | null) =>
     apiClient
-      .post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/licence-renewal`, {})
+      .post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/licence-renewal`, branchId ? { branchId } : {})
       .then((r) => r.data.request),
 
   startTransfer: (orgId: string, body: { contact: string; note: string; formerOwnerStays: boolean }) =>

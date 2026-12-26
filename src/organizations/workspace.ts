@@ -94,6 +94,24 @@ export function requestActions(
   };
 }
 
+/**
+ * How an organization's standing is shown. For a blood bank an expired licence and a pause
+ * read differently from a suspension; other organizations have only the last.
+ */
+export function standingView(o: { type: string; status: string; standing?: string | null; suspension?: { code?: string | null } | null }): {
+  ok: boolean;
+  pillKind: PillKind;
+  icon: PillIcon;
+  labelKey: "orgStatusApproved" | "orgStatusSuspended" | "orgStatusLicenceExpired" | "orgStatusPaused";
+  noteKey: "standingLicenceExpired" | "standingPaused" | "suspendedLicence" | "suspendedOwnerLeft" | "suspendedByTeam" | null;
+} {
+  const warn = { ok: false, pillKind: "warn", icon: "warning" } as const;
+  if (o.type === "bloodbank" && o.standing === "licence_expired") return { ...warn, labelKey: "orgStatusLicenceExpired", noteKey: "standingLicenceExpired" };
+  if (o.type === "bloodbank" && o.standing === "paused") return { ...warn, labelKey: "orgStatusPaused", noteKey: "standingPaused" };
+  if (o.status === "suspended") return { ...warn, labelKey: "orgStatusSuspended", noteKey: o.suspension ? suspensionKey(o.suspension.code) : null };
+  return { ok: true, pillKind: "ok", icon: "verified", labelKey: "orgStatusApproved", noteKey: null };
+}
+
 /** Days until an ISO date (YYYY-MM-DD), counted in whole days; negative once past. */
 export function daysUntil(iso: string | null | undefined, now: number = Date.now()): number | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
@@ -224,6 +242,9 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     new_branch_cancelled: "actNewBranchCancelled",
     branch_updated: "actBranchUpdated",
     branch_closed: "actBranchClosed",
+    branch_paused: d.side === "owner" ? "actBranchPaused" : "actBranchPausedByTeam",
+    branch_resumed: d.side === "owner" ? "actBranchResumed" : "actBranchResumedByTeam",
+    branch_licence_expired: "actBranchLicenceExpired",
     inventory_received: "actInventoryReceived",
     inventory_issued: "actInventoryIssued",
     inventory_discarded: "actInventoryDiscarded",

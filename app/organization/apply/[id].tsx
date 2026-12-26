@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -11,8 +11,6 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as DocumentPicker from "expo-document-picker";
-import * as ImagePicker from "expo-image-picker";
 import * as WebBrowser from "expo-web-browser";
 import RequireAuth from "../../../src/components/RequireAuth";
 import {
@@ -40,21 +38,31 @@ import {
   PickedFile,
   SectionName,
 } from "../../../src/api/organizations";
+import { chooseDocument, takeDocumentPhoto, type PickResult } from "../../../src/organizations/pickFile";
+import { BankLabel, BloodServicesFields, DoctorFields, LicenceKindField, Lock, useOptionNames } from "../../../src/organizations/BloodBankFields";
 import {
+  errorsForForm,
+  mergeSaved,
+  registrationFormFrom,
+  sectionOf,
+  sectionPayload,
+  sectionsOfStep,
+  type RegistrationForm as Form,
+} from "../../../src/organizations/registration";
+import {
+  BLOOD_FORM,
   DAYS,
   Day,
-  DOCUMENT_ORDER,
   DocumentKind,
+  MissingItem,
   WizardStep,
   correctionLabelKey,
   correctionSteps,
-  displayDateToIso,
   documentOpen,
-  documentRequired,
+  documentsOnStep,
   errorCode,
   errorMessage,
   fieldErrors,
-  fileProblem,
   firstIncompleteStep,
   formatBytes,
   formatClock,
@@ -62,10 +70,9 @@ import {
   formFieldOpen,
   isEditableStatus,
   isoToDisplayDate,
-  mimeFromName,
+  missingTextKey,
   missingByStep,
-  parseClock,
-  stepForSection,
+  stepForItem,
 } from "../../../src/organizations/wizard";
 
 const STEP_TITLE: Record<WizardStep, OrgTextKey> = {
@@ -73,16 +80,9 @@ const STEP_TITLE: Record<WizardStep, OrgTextKey> = {
   branch: "stepBranch",
   representative: "stepRepresentative",
   documents: "stepDocuments",
+  licence: "stepLicenceDoctor",
+  services: "stepServices",
   review: "stepReview",
-};
-
-// The section each step saves. The documents step saves the licence details; the
-// files themselves upload one by one as they are picked.
-const STEP_SECTION: Partial<Record<WizardStep, SectionName>> = {
-  organization: "organization",
-  branch: "branch",
-  representative: "representative",
-  documents: "licence",
 };
 
 const DOC_TEXT: Record<DocumentKind, { title: OrgTextKey; hint: OrgTextKey }> = {
@@ -105,70 +105,6 @@ const DAY_TEXT: Record<Day, OrgTextKey> = {
 
 const placeFields = ["province", "city", "fullAddress", "location"] as const;
 
-type Form = {
-  legalName: string;
-  tradingName: string;
-  legalForm: string;
-  registrationNumber: string;
-  registrationAuthority: string;
-  branchName: string;
-  phone: string;
-  province: string;
-  city: string;
-  fullAddress: string;
-  location: { latitude: number; longitude: number } | null;
-  open24h: boolean;
-  opensAt: string;
-  closesAt: string;
-  operatingDays: Day[];
-  fullName: string;
-  designation: string;
-  cnic: string;
-  isOwner: boolean | null;
-  licenceNumber: string;
-  issueDate: string;
-  expiryDate: string;
-};
-
-function formFrom(app: OrganizationApplication): Form {
-  const o = app.organization ?? {};
-  const b = app.branch ?? {};
-  const r = app.representative ?? {};
-  const l = app.licence ?? {};
-  return {
-    legalName: o.legalName ?? "",
-    tradingName: o.tradingName ?? "",
-    legalForm: o.legalForm ?? "",
-    registrationNumber: o.registrationNumber ?? "",
-    registrationAuthority: o.registrationAuthority ?? "",
-    branchName: b.name ?? "",
-    phone: b.phone ?? "",
-    province: b.province ?? "",
-    city: b.city ?? "",
-    fullAddress: b.fullAddress ?? "",
-    location: b.location ?? null,
-    open24h: b.open24h === true,
-    opensAt: formatClock(b.openMinutes),
-    closesAt: formatClock(b.closeMinutes),
-    operatingDays: (b.operatingDays ?? []) as Day[],
-    fullName: r.fullName ?? "",
-    designation: r.designation ?? "",
-    cnic: r.cnic ?? "",
-    isOwner: typeof r.isOwner === "boolean" ? r.isOwner : null,
-    licenceNumber: l.number ?? "",
-    issueDate: isoToDisplayDate(l.issueDate),
-    expiryDate: isoToDisplayDate(l.expiryDate),
-  };
-}
-
-// Server field names → this form's field names, for showing errors under inputs.
-const SERVER_FIELD: Record<SectionName, Record<string, keyof Form>> = {
-  organization: {},
-  branch: { name: "branchName", openMinutes: "opensAt", closeMinutes: "closesAt", hours: "opensAt" },
-  representative: {},
-  licence: { number: "licenceNumber" },
-};
-
 function ApplicationWizard() {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
@@ -180,8 +116,9 @@ function ApplicationWizard() {
   const [config, setConfig] = useState<OrganizationConfig | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const [step, setStep] = useState<WizardStep>("organization");
+  // The sections with something typed that isn't saved yet.
+  const dirty = useRef(new Set<SectionName>());
+  const [chosenStep, setStep] = useState<WizardStep>("organization");
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<Partial<Record<DocumentKind, boolean>>>({});
@@ -193,13 +130,7 @@ function ApplicationWizard() {
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
 
-  const adopt = useCallback((next: OrganizationApplication, resetForm: boolean) => {
-    setApp(next);
-    if (resetForm) {
-      setForm(formFrom(next));
-      setDirty(false);
-    }
-  }, []);
+  const optionNames = useOptionNames();
 
   const goStatus = useCallback(
     () => router.replace({ pathname: "/organization/application/[id]", params: { id: String(id) } }),
@@ -216,17 +147,20 @@ function ApplicationWizard() {
         goStatus();
         return;
       }
-      adopt(a, true);
+      setApp(a);
+      setForm(registrationFormFrom(a));
+      dirty.current.clear();
       setConfig(c);
       // While corrections are requested, start on the first step with something to change.
-      const first = firstIncompleteStep(a.missing);
-      const allowed = correctionSteps(a.editableItems);
-      setStep(allowed.includes(first) ? first : allowed[0]);
+      const first = firstIncompleteStep(a.missing, a.form);
+      const allowed = correctionSteps(a.editableItems, a.form);
+      // Nothing is missing from what was sent back, so "review" alone would skip the changes.
+      setStep(allowed.includes(first) && !(a.editableItems && first === "review") ? first : allowed[0]);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
     }
-  }, [id, adopt, goStatus]);
+  }, [id, goStatus]);
 
   useEffect(() => {
     load();
@@ -234,13 +168,13 @@ function ApplicationWizard() {
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => (f ? { ...f, [key]: value } : f));
-    setDirty(true);
+    dirty.current.add(sectionOf(key));
     setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
   };
 
   const setPlace = ({ province, city, fullAddress, location }: OrgPlace) => {
     setForm((f) => (f ? { ...f, province, city, fullAddress, location } : f));
-    setDirty(true);
+    dirty.current.add("branch");
     setErrors((e) => ({ ...e, province: undefined, city: undefined, fullAddress: undefined, location: undefined }));
   };
   const { regions } = useRegions();
@@ -251,87 +185,47 @@ function ApplicationWizard() {
     .filter((p) => p.enabled)
     .map((p) => p.name);
   const authority = app?.licence?.authority ?? null;
-  const missing = useMemo(() => missingByStep(app?.missing), [app?.missing]);
+  // Blood banks have their own form once the server has it on.
+  const blood = app?.form === BLOOD_FORM;
+  const bloodOptions = config?.bloodBank ?? null;
+  const missing = useMemo(() => missingByStep(app?.missing, app?.form), [app?.missing, app?.form]);
+  const missingText = (m: MissingItem) => {
+    const key = blood ? missingTextKey(m) : null;
+    return key ? t(key as OrgTextKey) : m.message;
+  };
   // In a draft every step is open; while corrections are requested only the steps
   // with something sent back (and the review step) are shown.
   const correcting = app?.status === "changes_requested";
   const editableItems = app?.editableItems ?? null;
-  const steps = useMemo(() => correctionSteps(app?.editableItems), [app?.editableItems]);
+  const steps = useMemo(() => correctionSteps(app?.editableItems, app?.form), [app?.editableItems, app?.form]);
+  const step = steps.includes(chosenStep) ? chosenStep : steps[0];
   const stepIndex = Math.max(steps.indexOf(step), 0);
   const fieldOpen = (field: keyof Form) => formFieldOpen(editableItems, field);
 
-  // Builds the payload for the current step, or the local errors that stop it.
-  const payloadFor = (s: WizardStep, f: Form): { data?: object; local: Partial<Record<keyof Form, string>> } => {
-    const local: Partial<Record<keyof Form, string>> = {};
-    if (s === "organization")
-      return {
-        local,
-        data: {
-          legalName: f.legalName,
-          tradingName: f.tradingName,
-          legalForm: f.legalForm,
-          registrationNumber: f.registrationNumber,
-          registrationAuthority: f.registrationAuthority,
-        },
-      };
-    if (s === "branch") {
-      const open = f.opensAt.trim() ? parseClock(f.opensAt) : null;
-      const close = f.closesAt.trim() ? parseClock(f.closesAt) : null;
-      if (!f.open24h && f.opensAt.trim() && open === null) local.opensAt = t("invalidTime");
-      if (!f.open24h && f.closesAt.trim() && close === null) local.closesAt = t("invalidTime");
-      return {
-        local,
-        data: {
-          name: f.branchName,
-          phone: f.phone,
-          province: f.province,
-          city: f.city,
-          fullAddress: f.fullAddress,
-          location: f.location,
-          open24h: f.open24h,
-          openMinutes: f.open24h ? null : open,
-          closeMinutes: f.open24h ? null : close,
-          operatingDays: f.operatingDays,
-        },
-      };
-    }
-    if (s === "representative")
-      return {
-        local,
-        data: {
-          fullName: f.fullName,
-          designation: f.designation,
-          cnic: f.cnic,
-          isOwner: f.isOwner,
-        },
-      };
-    if (s === "documents") {
-      const issue = displayDateToIso(f.issueDate);
-      const expiry = displayDateToIso(f.expiryDate);
-      if (issue === null) local.issueDate = t("invalidDate");
-      if (expiry === null) local.expiryDate = t("invalidDate");
-      return {
-        local,
-        data: { number: f.licenceNumber, issueDate: issue ?? "", expiryDate: expiry ?? "" },
-      };
-    }
-    return { local };
-  };
-
-  /** Saves the current step. Resolves true when it is safe to move on. */
+  /** Saves what changed on the current step. Resolves true when it is safe to move on. */
   const saveStep = async (): Promise<boolean> => {
-    const section = STEP_SECTION[step];
-    if (!section || !form || !app) return true;
-    const { data, local } = payloadFor(step, form);
-    if (Object.keys(local).length) {
-      setErrors(local);
+    if (!form || !app) return true;
+    const parts = sectionsOfStep(step, app.form).map((section) => ({ section, ...sectionPayload(section, form, app.form) }));
+    const unreadable = Object.entries(Object.assign({}, ...parts.map((p) => p.local)) as Record<string, "invalidTime" | "invalidDate">);
+    if (unreadable.length) {
+      setErrors(Object.fromEntries(unreadable.map(([k, key]) => [k, t(key)])));
       return false;
     }
-    if (!dirty) return true;
+    const changed = parts.filter((p) => dirty.current.has(p.section));
+    if (!changed.length) return true;
     setSaving(true);
+    let section = changed[0].section;
     try {
-      const next = await organizationsApi.saveSection(app.id, section, data!, app.revision);
-      adopt(next, true);
+      let revision = app.revision;
+      for (const part of changed) {
+        section = part.section;
+        const next = await organizationsApi.saveSection(app.id, section, part.data, revision);
+        revision = next.revision;
+        dirty.current.delete(section);
+        setApp(next);
+        // Only this section is taken from the answer; the rest may not be saved yet.
+        setForm((f) => (f ? mergeSaved(f, next, part.section) : f));
+      }
       setErrors({});
       return true;
     } catch (err) {
@@ -347,12 +241,7 @@ function ApplicationWizard() {
       }
       const fe = fieldErrors(err);
       if (Object.keys(fe).length) {
-        const mapped: Partial<Record<keyof Form, string>> = {};
-        for (const [k, msg] of Object.entries(fe)) {
-          const key = (SERVER_FIELD[section][k] ?? k) as keyof Form;
-          mapped[key] = String(msg);
-        }
-        setErrors(mapped);
+        setErrors(errorsForForm(section, fe));
         alert(t("couldntSave"), t("fixHighlighted"));
       } else {
         alert(t("couldntSave"), errorMessage(err, t("tryAgain")));
@@ -392,9 +281,9 @@ function ApplicationWizard() {
     setUploading((u) => ({ ...u, [kind]: true }));
     setFailedUploads((f) => ({ ...f, [kind]: undefined }));
     try {
-      // Unsaved licence details are saved first, so the upload's answer can't overwrite them.
-      if (step === "documents" && dirty && !(await saveStep())) return;
-      adopt(await organizationsApi.uploadDocument(app.id, kind, file), false);
+      // Unsaved details of this step are saved first, so nothing typed is lost.
+      if (!(await saveStep())) return;
+      setApp(await organizationsApi.uploadDocument(app.id, kind, file));
     } catch (err) {
       setFailedUploads((f) => ({
         ...f,
@@ -405,48 +294,16 @@ function ApplicationWizard() {
     }
   };
 
-  const checkAndUpload = (kind: DocumentKind, file: PickedFile & { size?: number | null }) => {
-    const problem = fileProblem(file);
-    if (problem) {
-      alert(t(DOC_TEXT[kind].title), t(problem));
-      return;
-    }
-    upload(kind, { uri: file.uri, name: file.name, mimeType: file.mimeType });
+  const pick = async (kind: DocumentKind, open: (name: string) => Promise<PickResult>) => {
+    // Saved before the camera or the picker opens: the phone may close the app behind it.
+    if (!(await saveStep())) return;
+    const picked = await open(kind);
+    if (!picked) return;
+    if ("problem" in picked) alert(t(DOC_TEXT[kind].title), t(picked.problem));
+    else await upload(kind, picked.file);
   };
-
-  const chooseFile = async (kind: DocumentKind) => {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    if (res.canceled || !res.assets?.length) return;
-    const a = res.assets[0];
-    checkAndUpload(kind, {
-      uri: a.uri,
-      name: a.name || `${kind}.pdf`,
-      mimeType: a.mimeType || mimeFromName(a.name) || "",
-      size: a.size,
-    });
-  };
-
-  const takePhoto = async (kind: DocumentKind) => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      alert(t(DOC_TEXT[kind].title), t("cameraDenied"));
-      return;
-    }
-    const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
-    if (res.canceled || !res.assets?.length) return;
-    const a = res.assets[0];
-    const name = a.fileName || `${kind}.jpg`;
-    checkAndUpload(kind, {
-      uri: a.uri,
-      name,
-      mimeType: a.mimeType || mimeFromName(name) || "image/jpeg",
-      size: a.fileSize,
-    });
-  };
+  const chooseFile = (kind: DocumentKind) => pick(kind, chooseDocument);
+  const takePhoto = (kind: DocumentKind) => pick(kind, takeDocumentPhoto);
 
   const viewDocument = async (documentId: string) => {
     if (!app) return;
@@ -467,7 +324,7 @@ function ApplicationWizard() {
         style: "destructive",
         onPress: async () => {
           try {
-            adopt(await organizationsApi.removeDocument(app.id, documentId), false);
+            setApp(await organizationsApi.removeDocument(app.id, documentId));
           } catch (err) {
             alert(t("couldntSave"), errorMessage(err, t("tryAgain")));
           }
@@ -510,6 +367,153 @@ function ApplicationWizard() {
   const cities = regions.cities[form.province] ?? [];
 
   // ---- step bodies ------------------------------------------------------------
+
+  const documentCard = (kind: DocumentKind) => {
+    const doc = app.documents.find((x) => x.kind === kind);
+    const busy = !!uploading[kind];
+    const failed = failedUploads[kind];
+    const missingHere = (app.missing ?? []).some((m) => m.section === "documents" && m.field === kind);
+    const canChange = documentOpen(editableItems, kind);
+    return (
+      <Card key={kind} tone={missingHere && !doc ? "danger" : "default"} style={styles.docCard}>
+        <View style={[{ flexDirection: rowDir, alignItems: "center" }]}>
+          <Icon
+            symbol={doc ? "checkCircle" : failed ? "error" : "download"}
+            size="medium"
+            color={doc ? d.okIcon : failed ? d.red : d.muted}
+          />
+          <View style={[{ flex: 1 }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
+            <Text style={[styles.docTitle, { color: d.ink, textAlign: align }]}>{t(DOC_TEXT[kind].title)}</Text>
+            <Text style={[styles.hint, { color: d.text2, textAlign: align, marginTop: 2 }]}>
+              {busy
+                ? t("uploading")
+                : failed
+                  ? failed.message
+                  : doc
+                    ? `${doc.originalName || t(DOC_TEXT[kind].title)} · ${formatBytes(doc.bytes)}`
+                    : t(DOC_TEXT[kind].hint)}
+            </Text>
+          </View>
+          {busy && <ActivityIndicator color={d.teal} />}
+        </View>
+        {!busy && (
+          <View style={[styles.docActions, { flexDirection: rowDir }]}>
+            {doc ? (
+              <>
+                <SmallButton label={t("viewLabel")} icon="visibility" onPress={() => viewDocument(doc.id)} height={34} />
+                {canChange && (
+                  <SmallButton
+                    label={t("replace")}
+                    variant={correcting ? "primary" : undefined}
+                    onPress={() => chooseFile(kind)}
+                    height={34}
+                  />
+                )}
+                {canChange && !correcting && (
+                  <SmallButton label={t("remove")} variant="dangerOutline" onPress={() => removeDocument(doc.id)} height={34} />
+                )}
+              </>
+            ) : failed ? (
+              <SmallButton label={t("tryAgain")} variant="primary" onPress={() => upload(kind, failed.file)} height={34} />
+            ) : (
+              <>
+                <SmallButton label={t("chooseFile")} variant="primary" onPress={() => chooseFile(kind)} height={34} />
+                <SmallButton label={t("takePhoto")} onPress={() => takePhoto(kind)} height={34} />
+              </>
+            )}
+          </View>
+        )}
+      </Card>
+    );
+  };
+
+  const privacyNote = (
+    <View style={[styles.privacy, { flexDirection: rowDir, backgroundColor: d.surface, borderColor: d.borderSoft }]}>
+      <Icon symbol="lock" size="small" color={d.indigo} />
+      <Text style={[styles.hint, { color: d.text2, flex: 1, marginTop: 0, textAlign: align }, isRTL ? { marginRight: 8 } : { marginLeft: 8 }]}>
+        {t("documentsPrivate")} {t("fileRules")}.
+      </Text>
+    </View>
+  );
+
+  /** On the new form: the documents asked for beside the facts of this step. */
+  const stepDocuments = (s: WizardStep) => {
+    const kinds = blood ? documentsOnStep(s, app.form, form.isOwner) : [];
+    return kinds.length ? (
+      <>
+        <SectionLabel style={{ marginTop: 24 }}>{t("documentsSection")}</SectionLabel>
+        {privacyNote}
+        {kinds.map(documentCard)}
+      </>
+    ) : null;
+  };
+
+  const hoursFields = (
+    <>
+      <Lock open={fieldOpen("open24h")}>
+      <View style={[styles.toggleRow, { flexDirection: rowDir }]}>
+        <Text style={[styles.label, { color: d.ink, flex: 1, textAlign: align }]}>{t("open24h")}</Text>
+        <Toggle value={form.open24h} onChange={(v) => set("open24h", v)} />
+      </View>
+      {!form.open24h && (
+        <View style={[{ flexDirection: rowDir, gap: 12, marginTop: 12 }]}>
+          <View style={{ flex: 1 }}>
+            <FormField
+              label={t("opensAt")}
+              placeholder="09:00"
+              value={form.opensAt}
+              onChangeText={(v) => set("opensAt", v)}
+              error={err("opensAt")}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <FormField
+              label={t("closesAt")}
+              placeholder="21:00"
+              value={form.closesAt}
+              onChangeText={(v) => set("closesAt", v)}
+              error={err("closesAt")}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+            />
+          </View>
+        </View>
+      )}
+      {!form.open24h && <Text style={[styles.hint, { color: d.muted, textAlign: align }]}>{t("timeHint")}</Text>}
+      </Lock>
+      <Gap />
+      <Lock open={fieldOpen("operatingDays")}>
+      <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("openingDays")}</Text>
+      <View style={[styles.days, { flexDirection: rowDir }]}>
+        {DAYS.map((day) => {
+          const on = form.operatingDays.includes(day);
+          return (
+            <Pressable
+              key={day}
+              onPress={() =>
+                set(
+                  "operatingDays",
+                  on ? form.operatingDays.filter((x) => x !== day) : DAYS.filter((x) => x === day || form.operatingDays.includes(x)),
+                )
+              }
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              style={[
+                styles.day,
+                { borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : d.surface },
+              ]}
+            >
+              <Text style={[styles.dayText, { color: on ? d.teal : d.text2 }]}>{t(DAY_TEXT[day])}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      </Lock>
+      <FieldError text={err("operatingDays")} />
+    </>
+  );
 
   const organizationStep = (
     <>
@@ -573,6 +577,7 @@ function ApplicationWizard() {
           </Lock>
         </>
       )}
+      {stepDocuments("organization")}
     </>
   );
 
@@ -661,69 +666,12 @@ function ApplicationWizard() {
           <FieldError text={err("location")} />
         </>
       )}
-      <Gap />
-      <Lock open={fieldOpen("open24h")}>
-      <View style={[styles.toggleRow, { flexDirection: rowDir }]}>
-        <Text style={[styles.label, { color: d.ink, flex: 1, textAlign: align }]}>{t("open24h")}</Text>
-        <Toggle value={form.open24h} onChange={(v) => set("open24h", v)} />
-      </View>
-      {!form.open24h && (
-        <View style={[{ flexDirection: rowDir, gap: 12, marginTop: 12 }]}>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label={t("opensAt")}
-              placeholder="09:00"
-              value={form.opensAt}
-              onChangeText={(v) => set("opensAt", v)}
-              error={err("opensAt")}
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label={t("closesAt")}
-              placeholder="21:00"
-              value={form.closesAt}
-              onChangeText={(v) => set("closesAt", v)}
-              error={err("closesAt")}
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-            />
-          </View>
-        </View>
+      {!blood && (
+        <>
+          <Gap />
+          {hoursFields}
+        </>
       )}
-      {!form.open24h && <Text style={[styles.hint, { color: d.muted, textAlign: align }]}>{t("timeHint")}</Text>}
-      </Lock>
-      <Gap />
-      <Lock open={fieldOpen("operatingDays")}>
-      <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("openingDays")}</Text>
-      <View style={[styles.days, { flexDirection: rowDir }]}>
-        {DAYS.map((day) => {
-          const on = form.operatingDays.includes(day);
-          return (
-            <Pressable
-              key={day}
-              onPress={() =>
-                set(
-                  "operatingDays",
-                  on ? form.operatingDays.filter((x) => x !== day) : DAYS.filter((x) => x === day || form.operatingDays.includes(x)),
-                )
-              }
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              style={[
-                styles.day,
-                { borderColor: on ? d.teal : d.border, backgroundColor: on ? d.tealTint : d.surface },
-              ]}
-            >
-              <Text style={[styles.dayText, { color: on ? d.teal : d.text2 }]}>{t(DAY_TEXT[day])}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      </Lock>
-      <FieldError text={err("operatingDays")} />
     </>
   );
 
@@ -781,69 +729,11 @@ function ApplicationWizard() {
       </Lock>
       <FieldError text={err("isOwner")} />
       {form.isOwner === false && <Note text={t("authorizationNeeded")} />}
+      {stepDocuments("representative")}
     </>
   );
 
-  const documentCard = (kind: DocumentKind) => {
-    const doc = app.documents.find((x) => x.kind === kind);
-    const busy = !!uploading[kind];
-    const failed = failedUploads[kind];
-    const missingHere = (missing.documents ?? []).some((m) => m.section === "documents" && m.field === kind);
-    const canChange = documentOpen(editableItems, kind);
-    return (
-      <Card key={kind} tone={missingHere && !doc ? "danger" : "default"} style={styles.docCard}>
-        <View style={[{ flexDirection: rowDir, alignItems: "center" }]}>
-          <Icon
-            symbol={doc ? "checkCircle" : failed ? "error" : "download"}
-            size="medium"
-            color={doc ? d.okIcon : failed ? d.red : d.muted}
-          />
-          <View style={[{ flex: 1 }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
-            <Text style={[styles.docTitle, { color: d.ink, textAlign: align }]}>{t(DOC_TEXT[kind].title)}</Text>
-            <Text style={[styles.hint, { color: d.text2, textAlign: align, marginTop: 2 }]}>
-              {busy
-                ? t("uploading")
-                : failed
-                  ? failed.message
-                  : doc
-                    ? `${doc.originalName || t(DOC_TEXT[kind].title)} · ${formatBytes(doc.bytes)}`
-                    : t(DOC_TEXT[kind].hint)}
-            </Text>
-          </View>
-          {busy && <ActivityIndicator color={d.teal} />}
-        </View>
-        {!busy && (
-          <View style={[styles.docActions, { flexDirection: rowDir }]}>
-            {doc ? (
-              <>
-                <SmallButton label={t("viewLabel")} icon="visibility" onPress={() => viewDocument(doc.id)} height={34} />
-                {canChange && (
-                  <SmallButton
-                    label={t("replace")}
-                    variant={correcting ? "primary" : undefined}
-                    onPress={() => chooseFile(kind)}
-                    height={34}
-                  />
-                )}
-                {canChange && !correcting && (
-                  <SmallButton label={t("remove")} variant="dangerOutline" onPress={() => removeDocument(doc.id)} height={34} />
-                )}
-              </>
-            ) : failed ? (
-              <SmallButton label={t("tryAgain")} variant="primary" onPress={() => upload(kind, failed.file)} height={34} />
-            ) : (
-              <>
-                <SmallButton label={t("chooseFile")} variant="primary" onPress={() => chooseFile(kind)} height={34} />
-                <SmallButton label={t("takePhoto")} onPress={() => takePhoto(kind)} height={34} />
-              </>
-            )}
-          </View>
-        )}
-      </Card>
-    );
-  };
-
-  const documentsStep = (
+  const licenceFields = (
     <>
       <SectionLabel>{t("licenceSection")}</SectionLabel>
       <Card style={[styles.authority, { marginTop: 10 }]}>
@@ -888,14 +778,34 @@ function ApplicationWizard() {
         </Lock>
       </View>
       <FieldError text={err("authorityCode" as keyof Form)} />
+    </>
+  );
+
+  const documentsStep = (
+    <>
+      {licenceFields}
       <SectionLabel style={{ marginTop: 24 }}>{t("documentsSection")}</SectionLabel>
-      <View style={[styles.privacy, { flexDirection: rowDir, backgroundColor: d.surface, borderColor: d.borderSoft }]}>
-        <Icon symbol="lock" size="small" color={d.indigo} />
-        <Text style={[styles.hint, { color: d.text2, flex: 1, marginTop: 0, textAlign: align }, isRTL ? { marginRight: 8 } : { marginLeft: 8 }]}>
-          {t("documentsPrivate")} {t("fileRules")}.
-        </Text>
-      </View>
-      {DOCUMENT_ORDER.filter((k) => documentRequired(k, app.representative?.isOwner)).map(documentCard)}
+      {privacyNote}
+      {documentsOnStep("documents", app.form, app.representative?.isOwner).map(documentCard)}
+    </>
+  );
+
+  const licenceStep = (
+    <>
+      {licenceFields}
+      <Gap />
+      <LicenceKindField value={form.licenceKind} onChange={(v) => set("licenceKind", v)} error={err("licenceKind")} options={bloodOptions} open={fieldOpen("licenceKind")} />
+      {stepDocuments("licence")}
+      <SectionLabel style={{ marginTop: 24 }}>{t("doctorSection")}</SectionLabel>
+      <DoctorFields value={form} onChange={(k, v) => set(k, v)} errors={errors} hint={t("doctorHint")} locked={(f) => !fieldOpen(f)} />
+    </>
+  );
+
+  const servicesStep = (
+    <>
+      <BloodServicesFields value={form} onChange={(k, v) => set(k, v as never)} errors={errors} options={bloodOptions} locked={(f) => !fieldOpen(f)} />
+      <SectionLabel style={{ marginTop: 24, marginBottom: 12 }}>{t("openingHours")}</SectionLabel>
+      {hoursFields}
     </>
   );
 
@@ -927,9 +837,35 @@ function ApplicationWizard() {
       ? `${formatClock(b.openMinutes)} to ${formatClock(b.closeMinutes)}`
       : "";
   const allMissing = app.missing ?? [];
+  const hoursLines = (
+    <>
+      {line("openingDays", (b.operatingDays ?? []).map((x) => t(DAY_TEXT[x as Day])).join(", "))}
+      {line("openingHours", hours)}
+    </>
+  );
+  const licenceLines = (
+    <>
+      {line("licenceNumber", app.licence.number)}
+      {line("issueDate", isoToDisplayDate(app.licence.issueDate))}
+      {line("expiryDate", isoToDisplayDate(app.licence.expiryDate))}
+    </>
+  );
+  const documentLines = (s: WizardStep) =>
+    documentsOnStep(s, app.form, app.representative?.isOwner).map((k) => (
+      <React.Fragment key={k}>{line(DOC_TEXT[k].title, app.documents.some((x) => x.kind === k) ? "✓" : "")}</React.Fragment>
+    ));
+  const services = app.services ?? {};
 
   const reviewStep = (
     <>
+      {blood && (
+        <BankLabel
+          name={app.organization.tradingName || app.organization.legalName || t("untitledBloodBank")}
+          city={b.city}
+          licenceNumber={app.licence.number}
+          expiry={isoToDisplayDate(app.licence.expiryDate)}
+        />
+      )}
       <Card tone={allMissing.length ? "danger" : "default"} style={styles.reviewCard}>
         <Text style={[styles.docTitle, { color: d.ink, textAlign: align }]}>
           {allMissing.length ? t("stillNeeded") : t("allComplete")}
@@ -938,9 +874,9 @@ function ApplicationWizard() {
           <View key={`${m.section}.${m.field}`} style={[styles.missingRow, { flexDirection: rowDir }]}>
             <Icon symbol="priorityHigh" size={16} color={d.red} />
             <Text style={[styles.hint, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }, isRTL ? { marginRight: 6 } : { marginLeft: 6 }]}>
-              {m.message}
+              {missingText(m)}
             </Text>
-            <Pressable onPress={() => goTo(stepForSection(m.section))} accessibilityRole="button" hitSlop={8}>
+            <Pressable onPress={() => goTo(stepForItem(m, app.form))} accessibilityRole="button" hitSlop={8}>
               <Text style={[styles.fix, { color: d.teal }]}>{t("fix")}</Text>
             </Pressable>
           </View>
@@ -954,6 +890,7 @@ function ApplicationWizard() {
           {line("legalForm", legalForms.find((f) => f.key === app.organization.legalForm)?.label)}
           {line("registrationNumber", app.organization.registrationNumber)}
           {line("registrationAuthority", app.organization.registrationAuthority)}
+          {blood && documentLines("organization")}
         </>,
       )}
       {reviewBlock(
@@ -963,10 +900,21 @@ function ApplicationWizard() {
           {line("branchPhone", b.phone)}
           {line("address", [b.fullAddress, b.city, b.province].filter(Boolean).join(", "))}
           {line("mapPin", b.location ? `${b.location.latitude}, ${b.location.longitude}` : "")}
-          {line("openingDays", (b.operatingDays ?? []).map((x) => t(DAY_TEXT[x as Day])).join(", "))}
-          {line("opensAt", hours)}
+          {!blood && hoursLines}
         </>,
       )}
+      {blood &&
+        reviewBlock(
+          "licence",
+          <>
+            {line("issuedBy", authority ? authority.code : "")}
+            {licenceLines}
+            {line("licenceKind", app.licence.kind ? optionNames.licenceKind(app.licence.kind, bloodOptions) : "")}
+            {line("doctorName", app.doctor?.fullName)}
+            {line("pmdcNumber", app.doctor?.pmdcNumber)}
+            {documentLines("licence")}
+          </>,
+        )}
       {reviewBlock(
         "representative",
         <>
@@ -977,22 +925,34 @@ function ApplicationWizard() {
             "areYouOwner",
             app.representative.isOwner === true ? t("ownerYes") : app.representative.isOwner === false ? t("ownerNo") : "",
           )}
+          {blood && documentLines("representative")}
         </>,
       )}
-      {reviewBlock(
-        "documents",
-        <>
-          {line("issuedBy", authority ? authority.code : "")}
-          {line("licenceNumber", app.licence.number)}
-          {line("issueDate", isoToDisplayDate(app.licence.issueDate))}
-          {line("expiryDate", isoToDisplayDate(app.licence.expiryDate))}
-          {DOCUMENT_ORDER.filter((k) => documentRequired(k, app.representative?.isOwner)).map((k) => (
-            <React.Fragment key={k}>
-              {line(DOC_TEXT[k].title, app.documents.some((x) => x.kind === k) ? "✓" : "")}
-            </React.Fragment>
-          ))}
-        </>,
-      )}
+      {!blood &&
+        reviewBlock(
+          "documents",
+          <>
+            {line("issuedBy", authority ? authority.code : "")}
+            {licenceLines}
+            {documentLines("documents")}
+          </>,
+        )}
+      {blood &&
+        reviewBlock(
+          "services",
+          <>
+            {line("bloodComponents", (services.components ?? []).map((k) => optionNames.component(k, bloodOptions)).join(", "))}
+            {line("bloodFacilities", (services.facilities ?? []).map((k) => optionNames.facility(k, bloodOptions)).join(", "))}
+            {line(
+              "hospitalBased",
+              services.hospitalBased === true ? services.parentHospital || t("yes") : services.hospitalBased === false ? t("no") : "",
+            )}
+            {line("secondPhone", services.secondPhone)}
+            {line("publicEmail", services.email)}
+            {line("website", services.website)}
+            {hoursLines}
+          </>,
+        )}
       <Pressable
         onPress={() => setDeclared((v) => !v)}
         accessibilityRole="checkbox"
@@ -1019,6 +979,8 @@ function ApplicationWizard() {
     branch: branchStep,
     representative: representativeStep,
     documents: documentsStep,
+    licence: licenceStep,
+    services: servicesStep,
     review: reviewStep,
   };
 
@@ -1052,7 +1014,7 @@ function ApplicationWizard() {
           {correcting && <CorrectionsBanner app={app} step={step} />}
           {step !== "review" && (missing[step]?.length ?? 0) > 0 && (
             <Text style={[styles.hint, { color: d.text2, textAlign: align, marginTop: 0, marginBottom: 12 }]}>
-              {t("stillNeeded")}: {missing[step]!.map((m) => m.message).join(", ")}
+              {t("stillNeeded")}: {missing[step]!.map(missingText).join(", ")}
             </Text>
           )}
           {body[step]}
@@ -1079,27 +1041,13 @@ function ApplicationWizard() {
   );
 }
 
-/** Dims and blocks a field that can't change while corrections are requested. */
-function Lock({ open, style, children }: { open: boolean; style?: object; children: React.ReactNode }) {
-  if (open) return style ? <View style={style}>{children}</View> : <>{children}</>;
-  return (
-    <View
-      pointerEvents="none"
-      accessibilityState={{ disabled: true }}
-      style={[{ opacity: 0.45 }, style]}
-    >
-      {children}
-    </View>
-  );
-}
-
 /** What the reviewer sent back for this step (all of it on the review step). */
 function CorrectionsBanner({ app, step }: { app: OrganizationApplication; step: WizardStep }) {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
   const align = isRTL ? "right" : "left";
-  const items = (app.review?.corrections ?? []).filter((c) => step === "review" || stepForSection(c.section) === step);
-  const message = step === "review" || step === correctionSteps(app.editableItems)[0] ? app.review?.correctionMessage : "";
+  const items = (app.review?.corrections ?? []).filter((c) => step === "review" || stepForItem(c, app.form) === step);
+  const message = step === "review" || step === correctionSteps(app.editableItems, app.form)[0] ? app.review?.correctionMessage : "";
   if (!items.length && !message) return null;
   return (
     <Card tone="soft" style={{ padding: 14, marginBottom: 16 }}>

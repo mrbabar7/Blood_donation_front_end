@@ -7,6 +7,9 @@ export type WizardStep =
   | "branch"
   | "representative"
   | "documents"
+  // Only on the new blood bank form.
+  | "licence"
+  | "services"
   | "review";
 
 export const WIZARD_STEPS: WizardStep[] = [
@@ -16,6 +19,13 @@ export const WIZARD_STEPS: WizardStep[] = [
   "documents",
   "review",
 ];
+
+/** The steps of the new blood bank form: each document is asked for beside the facts it proves. */
+export const BLOOD_STEPS: WizardStep[] = ["organization", "branch", "licence", "representative", "services", "review"];
+/** The version of the new blood bank form, as the server numbers it. */
+export const BLOOD_FORM = 2;
+
+export const stepsOf = (form?: number | null): WizardStep[] => (form === BLOOD_FORM ? BLOOD_STEPS : WIZARD_STEPS);
 
 export type MissingItem = { section: string; field: string; message: string };
 
@@ -55,22 +65,47 @@ export function stepForSection(section: string): WizardStep {
   return "review";
 }
 
+const BLOOD_DOCUMENT_STEP: Record<string, WizardStep> = {
+  licence: "licence",
+  legal_registration: "organization",
+  cnic_front: "representative",
+  cnic_back: "representative",
+  authorization_letter: "representative",
+};
+
+/** Which step one item is fixed on, on either form. */
+export function stepForItem(item: { section: string; field: string }, form?: number | null): WizardStep {
+  if (form !== BLOOD_FORM) return stepForSection(item.section);
+  if (item.section === "documents") return BLOOD_DOCUMENT_STEP[item.field] ?? "review";
+  if (item.section === "branch") return ["hours", "operatingDays"].includes(item.field) ? "services" : "branch";
+  if (item.section === "licence" || item.section === "doctor") return "licence";
+  if (item.section === "services") return "services";
+  return stepForSection(item.section);
+}
+
+/** The documents asked for on a step. */
+export function documentsOnStep(step: WizardStep, form: number | null | undefined, isOwner: boolean | null | undefined): DocumentKind[] {
+  const here = form === BLOOD_FORM ? DOCUMENT_ORDER.filter((k) => BLOOD_DOCUMENT_STEP[k] === step) : step === "documents" ? DOCUMENT_ORDER : [];
+  return here.filter((k) => documentRequired(k, isOwner));
+}
+
 /** Missing items grouped by step, keeping wizard order. */
 export function missingByStep(
   missing: MissingItem[] | undefined,
+  form?: number | null,
 ): Partial<Record<WizardStep, MissingItem[]>> {
   const out: Partial<Record<WizardStep, MissingItem[]>> = {};
   for (const item of missing ?? []) {
-    const step = stepForSection(item.section);
+    const step = stepForItem(item, form);
     (out[step] ??= []).push(item);
   }
   return out;
 }
 
 /** The first step that still has something missing, or "review" when nothing is. */
-export function firstIncompleteStep(missing: MissingItem[] | undefined): WizardStep {
-  const grouped = missingByStep(missing);
-  return WIZARD_STEPS.find((s) => (grouped[s]?.length ?? 0) > 0) ?? "review";
+export function firstIncompleteStep(missing: MissingItem[] | undefined, form?: number | null): WizardStep {
+  const grouped = missingByStep(missing, form);
+  return stepsOf(form).find((s) => (grouped[s]?.length ?? 0) > 0) ?? "review";
 }
 
 // ---- time of day ----------------------------------------------------------------
@@ -142,6 +177,8 @@ export type StatusLabelKey =
   | "orgStatusApproved"
   | "orgStatusRejected"
   | "orgStatusSuspended"
+  | "orgStatusLicenceExpired"
+  | "orgStatusPaused"
   | "orgStatusWithdrawn";
 
 export type StatusMeta = {
@@ -154,8 +191,14 @@ export type StatusMeta = {
 /**
  * How an application's status is shown. An approved application whose blood bank was
  * later suspended (for example, an expired licence) shows as suspended.
+ * `standing` is given for blood banks, where an expired licence and a pause are shown
+ * apart from a suspension.
  */
-export function statusMeta(status: string, organizationStatus?: string | null): StatusMeta {
+export function statusMeta(status: string, organizationStatus?: string | null, standing?: string | null): StatusMeta {
+  if (status === "approved" && standing === "licence_expired")
+    return { kind: "warn", icon: "warning", labelKey: "orgStatusLicenceExpired" };
+  if (status === "approved" && standing === "paused")
+    return { kind: "warn", icon: "warning", labelKey: "orgStatusPaused" };
   if (status === "approved" && organizationStatus === "suspended")
     return { kind: "warn", icon: "warning", labelKey: "orgStatusSuspended" };
   switch (status) {
@@ -210,6 +253,17 @@ export const FORM_FIELD_ITEM: Record<string, EditableItem> = {
   licenceNumber: { section: "licence", field: "number" },
   issueDate: { section: "licence", field: "issueDate" },
   expiryDate: { section: "licence", field: "expiryDate" },
+  licenceKind: { section: "licence", field: "kind" },
+  doctorName: { section: "doctor", field: "fullName" },
+  pmdcNumber: { section: "doctor", field: "pmdcNumber" },
+  components: { section: "services", field: "components" },
+  facilities: { section: "services", field: "facilities" },
+  // Whether it belongs to a hospital is sent back together with the hospital's name.
+  hospitalBased: { section: "services", field: "parentHospital" },
+  parentHospital: { section: "services", field: "parentHospital" },
+  email: { section: "services", field: "email" },
+  website: { section: "services", field: "website" },
+  secondPhone: { section: "services", field: "secondPhone" },
 };
 
 /**
@@ -219,7 +273,9 @@ export const FORM_FIELD_ITEM: Record<string, EditableItem> = {
 export function formFieldOpen(items: EditableItem[] | null | undefined, formField: string): boolean {
   if (!items) return true;
   const item = FORM_FIELD_ITEM[formField];
-  return !!item && items.some((i) => i.section === item.section && i.field === item.field);
+  if (!item) return false;
+  // The doctor's name and number go together, so sending back one opens both.
+  return items.some((i) => i.section === item.section && (i.section === "doctor" || i.field === item.field));
 }
 
 /** Whether a document may be replaced. */
@@ -229,10 +285,10 @@ export function documentOpen(items: EditableItem[] | null | undefined, kind: str
 }
 
 /** The wizard steps that have something to correct, in order, then the review step. */
-export function correctionSteps(items: EditableItem[] | null | undefined): WizardStep[] {
-  if (!items) return WIZARD_STEPS;
-  const needed = new Set(items.map((i) => stepForSection(i.section)));
-  return WIZARD_STEPS.filter((s) => s === "review" || needed.has(s));
+export function correctionSteps(items: EditableItem[] | null | undefined, form?: number | null): WizardStep[] {
+  if (!items) return stepsOf(form);
+  const needed = new Set(items.map((i) => stepForItem(i, form)));
+  return stepsOf(form).filter((s) => s === "review" || needed.has(s));
 }
 
 const ITEM_LABEL: Record<string, string> = {
@@ -256,6 +312,15 @@ const ITEM_LABEL: Record<string, string> = {
   "licence.number": "licenceNumber",
   "licence.issueDate": "issueDate",
   "licence.expiryDate": "expiryDate",
+  "licence.kind": "licenceKind",
+  "doctor.fullName": "doctorName",
+  "doctor.pmdcNumber": "pmdcNumber",
+  "services.components": "bloodComponents",
+  "services.facilities": "bloodFacilities",
+  "services.parentHospital": "parentHospital",
+  "services.email": "publicEmail",
+  "services.website": "website",
+  "services.secondPhone": "secondPhone",
   "documents.licence": "docLicence",
   "documents.legal_registration": "docLegalRegistration",
   "documents.cnic_front": "docCnicFront",
@@ -266,6 +331,15 @@ const ITEM_LABEL: Record<string, string> = {
 /** The translation key that names a sent-back item, or null for an unknown one. */
 export function correctionLabelKey(item: EditableItem): string | null {
   return ITEM_LABEL[`${item.section}.${item.field}`] ?? null;
+}
+
+/** The text key for something still missing. Null: show the server's own words. */
+export function missingTextKey(item: MissingItem): string | null {
+  const id = `${item.section}.${item.field}`;
+  // The same field can be empty or wrong; the server says which in its message.
+  if (id === "licence.expiryDate" && /expired/i.test(item.message)) return "missingLicenceExpired";
+  if (id === "branch.hours" && /differ/i.test(item.message)) return "missingHoursSame";
+  return ITEM_LABEL[id] ?? null;
 }
 
 /** A date and time in the phone's own time zone: "23/12/2026, 15:00". */
