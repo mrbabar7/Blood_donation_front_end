@@ -1,18 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Modal, Pressable, StyleSheet, ScrollView, PanResponder, LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Location from "expo-location";
 import { bloodGroups, BUTTON_RADIUS } from "../theme/tokens";
 import { DonorSortBy, singleGroupList, toggleSingleGroup, buildNearbyParams } from "../store/donorSearchLogic";
 import { seekerApi } from "../api/seeker";
 import { useDesign } from "../theme/redesign";
 import Dropdown from "./Dropdown";
 import { SectionLabel, Toggle } from "./DesignKit";
-import { miscApi } from "../api/misc";
-import { pakistanLocations as fallbackLocations, provinces as fallbackProvinces } from "../data/pakistanLocations";
-import { resolveAreaFromCoords } from "../utils/geo";
+import { useRegions } from "../hooks/useRegions";
+import { useLocationProblem } from "../hooks/useLocationProblem";
+import { areaOf, locateDevice } from "../location/device";
 import { useLanguage } from "../context/LanguageContext";
-import { useAlert } from "../context/AlertContext";
 import { textStyle } from "../theme/typography";
 import Icon from "./Icon";
 import CoachMarks from "./CoachMarks";
@@ -136,7 +134,7 @@ export default function FilterSheet({
   const d = useDesign();
   const insets = useSafeAreaInsets();
   const { t, isRTL } = useLanguage();
-  const alert = useAlert();
+  const explain = useLocationProblem();
   const [groups, setGroups] = useState<string[]>(singleGroupList(initial.bloodGroups));
   const [availableOnly, setAvailableOnly] = useState(initial.availableOnly);
   const [province, setProvince] = useState<string | null>(initial.province ?? null);
@@ -157,36 +155,7 @@ export default function FilterSheet({
   const radiusCoachRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
 
-  // Real backend-driven region list, same source as guided-search.tsx — falls
-  // back to the bundled static list if the network call fails so the dropdowns
-  // are never left empty.
-  const [locations, setLocations] = useState<Record<string, string[]>>(fallbackLocations);
-  const [provinceList, setProvinceList] = useState<string[]>(fallbackProvinces);
-  const [provinceLabels, setProvinceLabels] = useState<Record<string, string>>({});
-  const [cityLabels, setCityLabels] = useState<Record<string, string>>({});
-  const label = (name: string, map: Record<string, string>) => (isRTL && map[name] ? map[name] : name);
-
-  useEffect(() => {
-    miscApi.getRegions().then((res) => {
-      const regions = res.data.regions ?? [];
-      if (regions.length > 0) {
-        setLocations(Object.fromEntries(regions.map((r: any) => [r.province, r.cities])));
-        setProvinceList(regions.map((r: any) => r.province));
-        const pLabels: Record<string, string> = {};
-        const cLabels: Record<string, string> = {};
-        regions.forEach((r: any) => {
-          if (r.provinceUr) pLabels[r.province] = r.provinceUr;
-          (r.cities || []).forEach((c: string, i: number) => {
-            if (r.citiesUr?.[i]) cLabels[c] = r.citiesUr[i];
-          });
-        });
-        setProvinceLabels(pLabels);
-        setCityLabels(cLabels);
-      }
-    }).catch(() => {
-      // Backend unreachable or no regions seeded yet — keep the bundled fallback list.
-    });
-  }, []);
+  const { regions, provinceLabel, cityLabel } = useRegions();
 
   // This sheet is mounted once and only toggled via the `visible` prop (see
   // SeekerDashboard), so its local state does NOT reset on its own between
@@ -194,7 +163,10 @@ export default function FilterSheet({
   // dashboard's own startup location grab) would silently appear "off" the
   // first time this sheet is opened, and applying would wipe it out. Re-sync
   // every field from `initial` each time the sheet becomes visible.
+  const locateRun = useRef(0);
   useEffect(() => {
+    locateRun.current += 1; // a position asked for before the sheet was closed is dropped
+    setLocating(false);
     if (!visible) return;
     setGroups(singleGroupList(initial.bloodGroups));
     setAvailableOnly(initial.availableOnly);
@@ -261,6 +233,8 @@ export default function FilterSheet({
   const toggleGroup = (g: string) => setGroups((prev) => toggleSingleGroup(prev, g));
 
   const reset = () => {
+    locateRun.current += 1;
+    setLocating(false);
     setGroups([]);
     setAvailableOnly(false);
     setIncludeCompensation(false);
@@ -276,34 +250,32 @@ export default function FilterSheet({
   };
 
   const enableDistance = async () => {
+    const mine = ++locateRun.current;
     setLocating(true);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        alert(t("permissionNeededTitle"), t("locationPermissionBody"));
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({});
-      const { latitude, longitude } = pos.coords;
-      setUserLocation({ latitude, longitude });
-      setDistanceOn(true);
-      setProvince(null);
-      setCity(null);
-
-      // Reverse-geocode is best-effort and must never block turning distance
-      // filtering on — run it after the coordinates are already saved, and
-      // swallow any failure inside resolveAreaFromCoords itself.
-      const area = await resolveAreaFromCoords(latitude, longitude, provinceList, locations);
-      setGeoProvince(area.province);
-      setGeoCity(area.city);
-    } catch {
-      // getCurrentPositionAsync can reject (GPS off, timeout, emulator with no
-      // fix) — this previously went unhandled, so the button silently reverted
-      // with no feedback at all, looking like "distance filtering doesn't work".
-      alert(t("couldntGetLocationTitle"), t("couldntGetLocationBody"));
-    } finally {
-      setLocating(false);
-    }
+    const here = await locateDevice();
+    if (mine !== locateRun.current) return; // closed, reset, or a city was chosen meanwhile
+    setLocating(false);
+    if (!here.ok) return explain(here.problem);
+    const { latitude, longitude } = here.fix;
+    // The nearest listed city also finds donors who have no position of their own
+    const area = areaOf(here.fix, regions);
+    setUserLocation({ latitude, longitude });
+    setGeoProvince(area?.province ?? null);
+    setGeoCity(area?.city ?? null);
+    setDistanceOn(true);
+    setProvince(null);
+    setCity(null);
+  };
+  /** A province or city chosen by hand takes the place of the live location. */
+  const byArea = (p: string | null, c: string | null) => {
+    locateRun.current += 1;
+    setLocating(false);
+    setProvince(p);
+    setCity(c);
+    setDistanceOn(false);
+    setUserLocation(null);
+    setGeoProvince(null);
+    setGeoCity(null);
   };
 
   const rowDir = isRTL ? "row-reverse" : "row";
@@ -378,17 +350,10 @@ export default function FilterSheet({
               <Dropdown
                 compact
                 label={t("provinceLabel")}
-                value={province ? label(province, provinceLabels) : null}
-                options={provinceList.map((p) => label(p, provinceLabels))}
-                onSelect={(v) => {
-                  const match = provinceList.find((p) => label(p, provinceLabels) === v) ?? v;
-                  setProvince(match);
-                  setCity(null);
-                  setDistanceOn(false);
-                  setUserLocation(null);
-                  setGeoProvince(null);
-                  setGeoCity(null);
-                }}
+                value={province}
+                options={regions.provinces}
+                optionLabel={provinceLabel}
+                onSelect={(v) => v !== province && byArea(v, null)}
               />
               {!!province && (
                 <Pressable
@@ -404,16 +369,10 @@ export default function FilterSheet({
               <Dropdown
                 compact
                 label={t("cityLabel")}
-                value={city ? label(city, cityLabels) : null}
-                options={(province ? locations[province] ?? [] : []).map((c) => label(c, cityLabels))}
-                onSelect={(v) => {
-                  const match = (locations[province ?? ""] ?? []).find((c) => label(c, cityLabels) === v) ?? v;
-                  setCity(match);
-                  setDistanceOn(false);
-                  setUserLocation(null);
-                  setGeoProvince(null);
-                  setGeoCity(null);
-                }}
+                value={city}
+                options={province ? regions.cities[province] ?? [] : []}
+                optionLabel={(c) => cityLabel(province ?? "", c)}
+                onSelect={(v) => byArea(province, v)}
                 disabled={!province}
               />
               {!!city && (
@@ -435,21 +394,15 @@ export default function FilterSheet({
 
           <Pressable
             onPress={() => {
-              if (distanceOn) {
-                setDistanceOn(false);
-                setUserLocation(null);
-                setGeoProvince(null);
-                setGeoCity(null);
-              } else if (!locating) {
-                enableDistance();
-              }
+              if (distanceOn) byArea(province, city);
+              else if (!locating) enableDistance();
             }}
             accessibilityRole="button"
             style={[styles.locBtn, { borderColor: distanceOn ? d.teal : d.border, flexDirection: rowDir }]}
           >
             <Icon name={distanceOn ? "checkmark-circle-outline" : "locate-outline"} size="medium" tone="active" />
             <Text style={[styles.locText, { color: d.teal }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
-              {locating ? t("gettingLocation") : distanceOn ? t("fsUsingCurrent") : t("fsUseCurrent")}
+              {locating ? t("gettingLocation") : distanceOn ? [t("fsUsingCurrent"), geoCity ? cityLabel(geoProvince ?? "", geoCity) : ""].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ") : t("fsUseCurrent")}
             </Text>
           </Pressable>
           </View>

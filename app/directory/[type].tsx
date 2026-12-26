@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
+import { knownPosition, locateDevice } from "../../src/location/device";
 import { directoryApi, OrgType } from "../../src/api/directory";
 import { workspaceApi } from "../../src/api/organizations";
 
@@ -720,22 +721,10 @@ export function DirectoryListScreen() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      try {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (!perm.granted) return;
-        const p =
-          (await Location.getLastKnownPositionAsync()) ??
-          (await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          }));
-        if (alive && p)
-          setPos({
-            latitude: p.coords.latitude,
-            longitude: p.coords.longitude,
-          });
-      } catch {
-        // no position — distances stay hidden
-      }
+      const known = await knownPosition();
+      const here = known ? null : await locateDevice({ ask: "permission" });
+      const at = known ?? (here?.ok ? here.fix : null);
+      if (alive && at) setPos({ latitude: at.latitude, longitude: at.longitude }); // without one, distances stay hidden
     })();
     return () => {
       alive = false;

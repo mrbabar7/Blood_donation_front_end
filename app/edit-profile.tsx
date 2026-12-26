@@ -2,13 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
-  Pressable,
   ActivityIndicator,
   StyleSheet,
   Animated,
 } from "react-native";
 import { useRouter } from "expo-router";
-import * as Location from "expo-location";
 import { useDesign } from "../src/theme/redesign";
 import Dropdown from "../src/components/Dropdown";
 import BloodDrop from "../src/components/BloodDrop";
@@ -22,14 +20,11 @@ import {
 import KeyboardFormView from "../src/components/KeyboardFormView";
 import { donorApi } from "../src/api/donor";
 import { apiError } from "../src/api/client";
-import {
-  pakistanLocations as fallbackLocations,
-  provinces as fallbackProvinces,
-} from "../src/data/pakistanLocations";
-import { miscApi } from "../src/api/misc";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
-import { resolveAreaFromCoords } from "../src/utils/geo";
+import LocationFields from "../src/components/location/LocationFields";
+import { useLocationForm } from "../src/hooks/useLocationForm";
+import { placeErrors } from "../src/location/form";
 import ScreenLoader from "../src/components/ScreenLoader";
 import { textStyle } from "../src/theme/typography";
 import RequireAuth from "../src/components/RequireAuth";
@@ -49,12 +44,11 @@ function EditProfileScreen() {
     fullName: "",
     mobileNumber: "",
     bloodType: "",
-    province: "",
-    district: "",
   });
-  const [locations, setLocations] =
-    useState<Record<string, string[]>>(fallbackLocations);
-  const [provinceList, setProvinceList] = useState<string[]>(fallbackProvinces);
+  const place = useLocationForm({ withLine: false });
+  const [savedPlace, setSavedPlace] = useState<{ province: string; city: string } | null>(null);
+  const [placeChecked, setPlaceChecked] = useState(false);
+  const placeProblems = placeErrors(place.value, place.regions, { saved: savedPlace });
   const [loading, setLoading] = useState(true);
   const [registered, setRegistered] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,12 +57,6 @@ function EditProfileScreen() {
     compensationRange: null,
   });
   const [deleting, setDeleting] = useState(false);
-  const [coords, setCoords] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [areaAutoFilled, setAreaAutoFilled] = useState(false);
 
   // Staggered section entrance: restrained motion, with native-driver transforms only.
   const intro = useRef(new Animated.Value(0)).current;
@@ -111,9 +99,13 @@ function EditProfileScreen() {
             fullName: donorData.fullName ?? "",
             mobileNumber: donorData.mobileNumber ?? "",
             bloodType: donorData.bloodType ?? "",
-            province: donorData.province ?? "",
-            district: donorData.district ?? "",
           });
+          const at = donorData.location;
+          const coords = typeof at?.latitude === "number" && typeof at?.longitude === "number" ? { latitude: at.latitude, longitude: at.longitude } : null;
+          const saved = { province: donorData.province ?? "", city: donorData.district ?? "" };
+          setSavedPlace(saved);
+          // A donor only has a position when it was taken from their phone
+          place.reset({ ...saved, addressLine: "", coords, source: coords ? "live" : null });
           setDonorKind({
             donorType:
               donorData.donorType === "COMPENSATION"
@@ -121,93 +113,25 @@ function EditProfileScreen() {
                 : "VOLUNTARY",
             compensationRange: donorData.compensationRange ?? null,
           });
-          if (
-            typeof donorData.location?.latitude === "number" &&
-            typeof donorData.location?.longitude === "number"
-          ) {
-            setCoords({
-              latitude: donorData.location.latitude,
-              longitude: donorData.location.longitude,
-            });
-          }
         }
       })
       .catch(() => setRegistered(false))
       .finally(() => setLoading(false));
-
-    miscApi
-      .getRegions()
-      .then((res) => {
-        const regions = res.data.regions ?? [];
-        if (regions.length > 0) {
-          setLocations(
-            Object.fromEntries(regions.map((r: any) => [r.province, r.cities])),
-          );
-          setProvinceList(regions.map((r: any) => r.province));
-        }
-      })
-      .catch(() => {});
   }, []);
 
-  const captureLocation = async () => {
-    setLocating(true);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        alert(t("permissionNeededTitle"), t("locationAccessDistanceDesc"));
-        return;
-      }
-      const pos = await Promise.race([
-        Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () =>
-              reject(
-                new Error(
-                  "Location request timed out. Move to an open area and try again.",
-                ),
-              ),
-            12000,
-          ),
-        ),
-      ]);
-      const nextCoords = {
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-      };
-      setCoords(nextCoords);
-      const area = await resolveAreaFromCoords(
-        nextCoords.latitude,
-        nextCoords.longitude,
-        provinceList,
-        locations,
-      );
-      if (area.province) {
-        setForm((prev) => ({
-          ...prev,
-          province: area.province as string,
-          district: area.city ?? "",
-        }));
-        setAreaAutoFilled(true);
-      } else {
-        setAreaAutoFilled(false);
-        alert(t("couldntDetectAreaTitle"), t("couldntDetectAreaBody"));
-      }
-    } catch (err: any) {
-      alert(t("couldntGetLocation"), apiError(err).message);
-    } finally {
-      setLocating(false);
-    }
-  };
-
   const save = async () => {
+    if (Object.keys(placeProblems).length) {
+      setPlaceChecked(true);
+      return alert(t("missingLocationTitle"), t("selectProvinceCity"));
+    }
     setSaving(true);
     try {
       await donorApi.updateProfile({
         ...form,
-        location: coords ?? undefined,
+        province: place.value.province,
+        district: place.value.city,
+        // Without a position the old one is cleared: it belongs to the place before
+        location: place.value.coords ?? { latitude: null, longitude: null },
         donorType: donorKind.donorType,
         compensationRange:
           donorKind.donorType === "COMPENSATION"
@@ -419,7 +343,7 @@ function EditProfileScreen() {
               <Text
                 style={{ ...textStyle("caption", "medium"), color: d.muted }}
               >
-                {t("provinceLabel")}: {form.province || "—"}
+                {place.value.province ? `${place.cityLabel(place.value.province, place.value.city)}, ${place.provinceLabel(place.value.province)}` : "—"}
               </Text>
             </View>
           </View>
@@ -485,151 +409,7 @@ function EditProfileScreen() {
             )}
           </View>
           <Card premium style={styles.premiumCard}>
-            <View style={[styles.locationIntro, { flexDirection: rowDir }]}>
-              <View style={styles.locationIcon}>
-                <Icon symbol="myLocation" size="medium" color="#0D9488" />
-              </View>
-              <Text
-                style={{
-                  flex: 1,
-                  ...textStyle("bodySmall"),
-                  color: d.text2,
-                  lineHeight: 20,
-                  marginHorizontal: 10,
-                  textAlign: align,
-                }}
-              >
-                {t("liveLocationUpdateDesc")}
-              </Text>
-            </View>
-            {coords ? (
-              <View
-                style={[
-                  styles.locBox,
-                  {
-                    flexDirection: rowDir,
-                    borderColor: d.okBorder,
-                    backgroundColor: d.okBg,
-                  },
-                ]}
-              >
-                <View style={styles.locationCheck}>
-                  <Icon symbol="checkCircle" size="medium" color={d.okText} />
-                </View>
-                <View style={{ flex: 1, marginHorizontal: 10 }}>
-                  <Text
-                    style={{
-                      ...textStyle("label", "semibold"),
-                      color: d.okText,
-                      textAlign: align,
-                    }}
-                  >
-                    {areaAutoFilled
-                      ? t("areaAutoFilledFromLocation")
-                      : t("locationCapturedTapRefresh")}
-                  </Text>
-                  <Text
-                    style={{
-                      ...textStyle("caption", "regular", "mono"),
-                      color: d.okText,
-                      marginTop: 4,
-                      textAlign: align,
-                    }}
-                  >
-                    {coords.latitude.toFixed(5)}, {coords.longitude.toFixed(5)}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={captureLocation}
-                  disabled={locating}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.refreshButton,
-                    { opacity: locating ? 0.5 : pressed ? 0.7 : 1 },
-                  ]}
-                >
-                  {locating ? (
-                    <ActivityIndicator color={d.teal} size="small" />
-                  ) : (
-                    <Icon symbol="refresh" size="medium" color={d.teal} />
-                  )}
-                </Pressable>
-              </View>
-            ) : (
-              <LargeButton
-                premium
-                variant="outline"
-                height={58}
-                label={
-                  locating
-                    ? t("gettingLocation")
-                    : t("useMyCurrentLocationRecommended")
-                }
-                onPress={captureLocation}
-                disabled={locating}
-                icon={
-                  locating ? (
-                    <ActivityIndicator color={d.ink} />
-                  ) : (
-                    <Icon symbol="myLocation" size="medium" color="#C62835" />
-                  )
-                }
-                style={styles.locationButton}
-              />
-            )}
-            <View style={styles.orDivider}>
-              <View
-                style={[styles.orLine, { backgroundColor: d.borderSoft }]}
-              />
-              <Text
-                style={{
-                  ...textStyle("caption", "semibold"),
-                  color: d.muted,
-                  marginHorizontal: 12,
-                }}
-              >
-                {t("orDividerLabel")}
-              </Text>
-              <View
-                style={[styles.orLine, { backgroundColor: d.borderSoft }]}
-              />
-            </View>
-            <View style={styles.field}>
-              {pickerLabel(t("provinceLabel"))}
-              <View style={styles.dropdownShell}>
-                <Dropdown
-                  premium
-                  compact
-                  label={t("provinceLabel")}
-                  value={form.province || null}
-                  options={provinceList}
-                  onSelect={(v) => {
-                    setAreaAutoFilled(false);
-                    setForm({ ...form, province: v, district: "" });
-                  }}
-                />
-              </View>
-            </View>
-            <View>
-              {pickerLabel(t("districtCityLabel"))}
-              <View style={styles.dropdownShell}>
-                <Dropdown
-                  premium
-                  compact
-                  label={t("districtCityLabel")}
-                  value={form.district || null}
-                  options={
-                    form.province ? (locations[form.province] ?? []) : []
-                  }
-                  onSelect={(v) => {
-                    setAreaAutoFilled(false);
-                    setForm({ ...form, district: v });
-                  }}
-                  disabled={!form.province}
-                />
-              </View>
-            </View>
+            <LocationFields form={place} errors={placeChecked ? placeProblems : undefined} title={null} />
           </Card>
         </Animated.View>
 
@@ -639,7 +419,7 @@ function EditProfileScreen() {
               premium
               label={t("saveChanges")}
               onPress={save}
-              disabled={saving || deleting}
+              disabled={saving || deleting || place.busy}
               icon={
                 saving ? (
                   <ActivityIndicator color="#FFFFFF" />
@@ -809,41 +589,6 @@ const styles = StyleSheet.create({
   },
   field: { marginBottom: 17 },
   dropdownShell: { borderRadius: 28, overflow: "hidden" },
-  locationIntro: { alignItems: "center", marginBottom: 13 },
-  locationIcon: {
-    width: 39,
-    height: 39,
-    borderRadius: 13,
-    backgroundColor: "#E7F5F2",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  locBox: {
-    alignItems: "center",
-    borderWidth: 1,
-    borderRadius: 17,
-    paddingHorizontal: 11,
-    paddingVertical: 11,
-  },
-  locationCheck: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "#FFFFFFAA",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  refreshButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  locationButton: { borderRadius: 30 },
-  orDivider: { flexDirection: "row", alignItems: "center", marginVertical: 17 },
-  orLine: { flex: 1, height: 1 },
   actions: { marginTop: 22, gap: 11 },
   saveButton: {
     borderRadius: 30,

@@ -4,11 +4,10 @@
 // Appointment the units are set here too, with one donor chosen for each, all at once if
 // wanted; nothing is sent before the review. Starting a request directly is the job of Seeker Home.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, FlatList, Linking, Pressable, ScrollView, View } from "react-native";
+import { BackHandler, FlatList, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import * as Location from "expo-location";
 import AppText from "../src/components/AppText";
 import BloodGroupPicker from "../src/components/BloodGroupPicker";
 import CoachMarks from "../src/components/CoachMarks";
@@ -34,10 +33,13 @@ import { useFeatureFlag } from "../src/context/FeatureFlagContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import type { TranslationKey } from "../src/i18n/translations";
 import { apiError } from "../src/api/client";
-import { miscApi } from "../src/api/misc";
 import { getDataVersion } from "../src/api/requestSharing";
 import { seekerApi } from "../src/api/seeker";
-import { pakistanLocations as fallbackLocations, provinces as fallbackProvinces } from "../src/data/pakistanLocations";
+import { useCityOf } from "../src/hooks/useCityHere";
+import { useRegions } from "../src/hooks/useRegions";
+import { locateDevice, settingsFor } from "../src/location/device";
+import type { LocateProblem } from "../src/location/form";
+import { PROBLEM_TEXT, problemBody } from "../src/location/problems";
 import { useDesign } from "../src/theme/redesign";
 import { DONOR_PAGE } from "../src/utils/donorPager";
 import type { PickedDonor } from "../src/utils/donorSelection";
@@ -45,11 +47,10 @@ import { MAX_UNITS, MIN_UNITS } from "../src/utils/lifecycleCampaignModel";
 import { lifecycleCardState } from "../src/utils/lifecycleListModel";
 import { isStartMethod, METHOD_LOOK, START_METHODS, type StartMethod } from "../src/utils/lifecycleStartMethod";
 
-type Region = { province: string; provinceUr?: string; cities: string[]; citiesUr?: string[] };
 type SearchParams = Parameters<typeof seekerApi.nearbyDonors>[0];
 type Where = "near" | "area";
 /** What the search screen shows; null while the seeker is still choosing. */
-type Phase = null | "locating" | "denied" | "no_position" | "donors";
+type Phase = null | "locating" | "unlocated" | "donors";
 const NEAR_KM = 30;
 /** Standing still, within about 100 m, is the same search. */
 const round = (x: number) => Math.round(x * 1000) / 1000;
@@ -83,34 +84,13 @@ export default function GuidedSearch() {
   // Compensation-based donors stay hidden unless the seeker switches this on (the backend enforces it).
   const [includeComp, setIncludeComp] = useState(false);
 
-  // Regions from the admin dashboard; the bundled list only when they can't be loaded.
   // Donor records hold the English names, so those are searched for; Urdu names are shown.
-  const [locations, setLocations] = useState<Record<string, string[]>>(fallbackLocations);
-  const [provinceList, setProvinceList] = useState<string[]>(fallbackProvinces);
-  const [urduNames, setUrduNames] = useState<Record<string, string>>({});
-  const named = (name: string) => (isRTL && urduNames[name]) || name;
-  useEffect(() => {
-    miscApi
-      .getRegions()
-      .then((res) => {
-        const regions: Region[] = res.data.regions ?? [];
-        if (!regions.length) return;
-        setLocations(Object.fromEntries(regions.map((r) => [r.province, r.cities])));
-        setProvinceList(regions.map((r) => r.province));
-        const names: Record<string, string> = {};
-        for (const r of regions) {
-          if (r.provinceUr) names[r.province] = r.provinceUr;
-          (r.cities || []).forEach((c, i) => {
-            if (r.citiesUr?.[i]) names[c] = r.citiesUr[i];
-          });
-        }
-        setUrduNames(names);
-      })
-      .catch(() => {});
-  }, []);
+  const { regions, provinceLabel, cityLabel } = useRegions();
 
   // ---------------------------------------------------------------- the search
   const [phase, setPhase] = useState<Phase>(null);
+  /** Why the seeker's position is not known (phase "unlocated"). */
+  const [problem, setProblem] = useState<LocateProblem>("no_position");
   /** What the donors on screen were searched for. Another search starts another list. */
   const [params, setParams] = useState<SearchParams | null>(null);
   const list = useDonorPages<DonorRowData>(params && JSON.stringify(params), async (cursor, signal) => {
@@ -133,18 +113,14 @@ export default function GuidedSearch() {
     if (at === "area") next = { ...next, province: province!, district: city! };
     else {
       setPhase("locating");
-      try {
-        const { status: allowed } = await Location.requestForegroundPermissionsAsync();
-        if (!current()) return;
-        if (allowed !== "granted") return setPhase("denied");
-        const pos = await Location.getCurrentPositionAsync({});
-        // Only donors with a known position inside the radius
-        next = { ...next, userLat: round(pos.coords.latitude), userLng: round(pos.coords.longitude), maxDistanceKm: NEAR_KM };
-      } catch {
-        if (current()) setPhase("no_position");
-        return;
-      }
+      const here = await locateDevice();
       if (!current()) return;
+      if (!here.ok) {
+        setProblem(here.problem);
+        return setPhase("unlocated");
+      }
+      // Only donors with a known position inside the radius
+      next = { ...next, userLat: round(here.fix.latitude), userLng: round(here.fix.longitude), maxDistanceKm: NEAR_KM };
     }
     readAt.current = getDataVersion();
     // The same search again keeps the donors chosen; another one starts without any
@@ -233,7 +209,9 @@ export default function GuidedSearch() {
   const goOn = () =>
     router.push({ pathname: "/lifecycle/new", params: { method, bloodGroup: group!, units: String(units ?? 1), donors: JSON.stringify(picked), ...(searchedCity ? { city: searchedCity } : {}) } } as any);
 
-  const placeName = where === "near" ? t("gsNearPlace") : city ? named(city) : "";
+  // Where "near me" is: the nearest city on the list
+  const cityHere = useCityOf(phase === "donors" && where === "near" && params?.userLat != null && params.userLng != null ? { latitude: params.userLat, longitude: params.userLng } : null);
+  const placeName = where === "near" ? [cityHere, t("gsNearPlace")].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ") : city ? cityLabel(province ?? "", city) : "";
   const bar = { borderTopWidth: 1, borderTopColor: d.divider, backgroundColor: d.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 8 } as const;
 
   // ================================================================ the donors
@@ -245,10 +223,8 @@ export default function GuidedSearch() {
     const searching = phase === "locating" || (phase === "donors" && status === "loading");
     const ready = phase === "donors" && donors.length > 0;
     const state =
-      phase === "denied" ? (
-        <LifecycleMessage testID="gs-denied" symbol="locationOn" title={t("gsDeniedTitle")} body={t("gsDeniedBody")} action={{ label: t("permOpenSettings"), onPress: () => Linking.openSettings().catch(() => {}) }} />
-      ) : phase === "no_position" ? (
-        <LifecycleMessage testID="gs-no-position" symbol="locationOn" title={t("couldntGetLocationTitle")} body={t("gsNoPositionBody")} action={{ label: t("retryLabel"), onPress: () => search() }} />
+      phase === "unlocated" ? (
+        <LifecycleMessage testID={`gs-${problem}`} symbol="locationOn" title={t(PROBLEM_TEXT[problem])} body={t(problemBody(problem))} action={{ label: t("retryLabel"), onPress: () => search() }} />
       ) : status === "error" ? (
         <LifecycleMessage testID="gs-error" symbol="error" title={t("gsSearchFailedTitle")} body={apiError(list.error).message} action={{ label: t("retryLabel"), onPress: list.retry }} />
       ) : (
@@ -311,7 +287,7 @@ export default function GuidedSearch() {
             <FadeUp delay={index < DONOR_PAGE ? index * 30 : 0}>
               <DonorRow
                 donor={item}
-                districtLabel={named(item.district)}
+                districtLabel={cityLabel(where === "area" ? province ?? "" : "", item.district)}
                 onPress={lifecycleButtons.onViewProfile}
                 onToggleAvailabilityNotify={availability.toggle}
                 availabilityBusy={!!availability.busy[item._id]}
@@ -341,6 +317,7 @@ export default function GuidedSearch() {
             ) : (
               <View style={{ gap: 4 }}>
                 {state}
+                {phase === "unlocated" && settingsFor(problem) ? <LifecycleButton testID="gs-settings" label={t("locOpenSettings")} onPress={settingsFor(problem)!} style={{ alignSelf: "center", paddingHorizontal: 24 }} /> : null}
                 {where === "near" ? <LifecycleButton testID="gs-to-area" label={t("gsSearchArea")} onPress={toArea} style={{ alignSelf: "center", paddingHorizontal: 24 }} /> : null}
               </View>
             )
@@ -372,7 +349,6 @@ export default function GuidedSearch() {
     </View>
   );
   const box = { backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 18, padding: 14, gap: 12 } as const;
-  const cities = province ? locations[province] ?? [] : [];
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
@@ -434,12 +410,12 @@ export default function GuidedSearch() {
                 <Dropdown
                   compact
                   label={t("gsProvince")}
-                  value={province ? named(province) : null}
-                  options={provinceList.map(named)}
+                  value={province}
+                  options={regions.provinces}
+                  optionLabel={provinceLabel}
                   onSelect={(v) => {
-                    const match = provinceList.find((p) => named(p) === v) ?? v;
-                    if (match === province) return;
-                    setProvince(match);
+                    if (v === province) return;
+                    setProvince(v);
                     setCity(null); // a city belongs to one province
                   }}
                 />
@@ -447,9 +423,10 @@ export default function GuidedSearch() {
                   compact
                   disabled={!province}
                   label={province ? t("gsCity") : t("gsSelectProvinceFirst")}
-                  value={city ? named(city) : null}
-                  options={cities.map(named)}
-                  onSelect={(v) => setCity(cities.find((c) => named(c) === v) ?? v)}
+                  value={city}
+                  options={province ? regions.cities[province] ?? [] : []}
+                  optionLabel={(c) => cityLabel(province ?? "", c)}
+                  onSelect={setCity}
                 />
               </FadeUp>
             )}

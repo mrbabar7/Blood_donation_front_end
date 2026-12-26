@@ -13,7 +13,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import * as Location from "expo-location";
 import * as WebBrowser from "expo-web-browser";
 import RequireAuth from "../../../src/components/RequireAuth";
 import {
@@ -31,7 +30,8 @@ import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useAlert } from "../../../src/context/AlertContext";
-import { pakistanLocations } from "../../../src/data/pakistanLocations";
+import OrgLocationFields, { PinSet, useBranchPin, type OrgPlace } from "../../../src/organizations/OrgLocationFields";
+import { useRegions } from "../../../src/hooks/useRegions";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import {
   organizationsApi,
@@ -102,6 +102,8 @@ const DAY_TEXT: Record<Day, OrgTextKey> = {
   Sat: "daySat",
   Sun: "daySun",
 };
+
+const placeFields = ["province", "city", "fullAddress", "location"] as const;
 
 type Form = {
   legalName: string;
@@ -182,7 +184,6 @@ function ApplicationWizard() {
   const [step, setStep] = useState<WizardStep>("organization");
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [saving, setSaving] = useState(false);
-  const [locating, setLocating] = useState(false);
   const [uploading, setUploading] = useState<Partial<Record<DocumentKind, boolean>>>({});
   const [failedUploads, setFailedUploads] = useState<
     Partial<Record<DocumentKind, { file: PickedFile; message: string }>>
@@ -236,6 +237,13 @@ function ApplicationWizard() {
     setDirty(true);
     setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
   };
+
+  const setPlace = ({ province, city, fullAddress, location }: OrgPlace) => {
+    setForm((f) => (f ? { ...f, province, city, fullAddress, location } : f));
+    setDirty(true);
+    setErrors((e) => ({ ...e, province: undefined, city: undefined, fullAddress: undefined, location: undefined }));
+  };
+  const { regions } = useRegions();
 
   const legalForms = config?.legalForms ?? [];
   const legalForm = legalForms.find((f) => f.key === form?.legalForm);
@@ -375,26 +383,7 @@ function ApplicationWizard() {
 
   // ---- map pin ----------------------------------------------------------------
 
-  const pinFromCurrentLocation = async () => {
-    if (locating) return;
-    setLocating(true);
-    try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== "granted") {
-        alert(t("mapPin"), t("locationDenied"));
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      set("location", {
-        latitude: Number(pos.coords.latitude.toFixed(6)),
-        longitude: Number(pos.coords.longitude.toFixed(6)),
-      });
-    } catch {
-      alert(t("mapPin"), t("locationFailed"));
-    } finally {
-      setLocating(false);
-    }
-  };
+  const { pin: pinFromCurrentLocation, locating } = useBranchPin((at) => set("location", at));
 
   // ---- documents --------------------------------------------------------------
 
@@ -518,7 +507,7 @@ function ApplicationWizard() {
   if (!app || !form) return <ScreenLoader />;
 
   const err = (k: keyof Form) => errors[k];
-  const cities = pakistanLocations[form.province] ?? [];
+  const cities = regions.cities[form.province] ?? [];
 
   // ---- step bodies ------------------------------------------------------------
 
@@ -610,63 +599,68 @@ function ApplicationWizard() {
       />
       </Lock>
       <Gap />
-      <Lock open={fieldOpen("province")}>
-      <Dropdown
-        label={t("province")}
-        value={form.province || null}
-        options={provinces}
-        onSelect={(v) => {
-          set("province", v);
-          if (v !== form.province) set("city", "");
-        }}
-      />
-      </Lock>
-      <FieldError text={err("province")} />
-      <Note text={t("punjabOnlyNote")} />
-      <Gap />
-      <Lock open={fieldOpen("city")}>
-      <Dropdown
-        label={t("city")}
-        placeholder={t("chooseCity")}
-        value={form.city || null}
-        options={cities}
-        onSelect={(v) => set("city", v)}
-        disabled={!form.province}
-        searchable
-      />
-      </Lock>
-      <FieldError text={err("city")} />
-      <Gap />
-      <Lock open={fieldOpen("fullAddress")}>
-      <FormField
-        label={t("address")}
-        value={form.fullAddress}
-        onChangeText={(v) => set("fullAddress", v)}
-        error={err("fullAddress")}
-        maxLength={300}
-      />
-      </Lock>
-      <Gap />
-      <Lock open={fieldOpen("location")}>
-      <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("mapPin")}</Text>
-      <Text style={[styles.hint, { color: d.text2, textAlign: align }]}>{t("pinHint")}</Text>
-      {form.location && (
-        <View style={[styles.pinRow, { flexDirection: rowDir }]}>
-          <Icon symbol="locationOn" size={18} tone="active" />
-          <Text style={[styles.hint, { color: d.ink, marginTop: 0 }, isRTL ? { marginRight: 6 } : { marginLeft: 6 }]}>
-            {t("pinSetTemplate", { lat: form.location.latitude, lng: form.location.longitude })}
-          </Text>
-        </View>
+      {placeFields.every(fieldOpen) ? (
+        <>
+          <Note text={t("punjabOnlyNote")} />
+          <OrgLocationFields value={form} onChange={setPlace} errors={errors as Record<string, string>} provinces={provinces} />
+        </>
+      ) : (
+        // Corrections: only what the reviewer sent back can change
+        <>
+          <Lock open={fieldOpen("province")}>
+          <Dropdown
+            label={t("province")}
+            value={form.province || null}
+            options={provinces}
+            onSelect={(v) => {
+              set("province", v);
+              if (v !== form.province) set("city", "");
+            }}
+          />
+          </Lock>
+          <FieldError text={err("province")} />
+          <Note text={t("punjabOnlyNote")} />
+          <Gap />
+          <Lock open={fieldOpen("city")}>
+          <Dropdown
+            label={t("city")}
+            placeholder={t("chooseCity")}
+            value={form.city || null}
+            options={cities}
+            onSelect={(v) => set("city", v)}
+            disabled={!form.province}
+            searchable
+          />
+          </Lock>
+          <FieldError text={err("city")} />
+          <Gap />
+          <Lock open={fieldOpen("fullAddress")}>
+          <FormField
+            label={t("address")}
+            value={form.fullAddress}
+            onChangeText={(v) => set("fullAddress", v)}
+            error={err("fullAddress")}
+            maxLength={300}
+          />
+          </Lock>
+          <Gap />
+          <Lock open={fieldOpen("location")}>
+          <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("mapPin")}</Text>
+          <Text style={[styles.hint, { color: d.text2, textAlign: align }]}>{t("pinHint")}</Text>
+          {form.location && (
+            <PinSet />
+          )}
+          <SmallButton
+            label={t(form.location ? "pinMoveHere" : "pinSetHere")}
+            icon="locationOn"
+            onPress={pinFromCurrentLocation}
+            loading={locating}
+            style={{ marginTop: 10, alignSelf: isRTL ? "flex-end" : "flex-start" }}
+          />
+          </Lock>
+          <FieldError text={err("location")} />
+        </>
       )}
-      <SmallButton
-        label={t("useCurrentLocation")}
-        icon="locationOn"
-        onPress={pinFromCurrentLocation}
-        loading={locating}
-        style={{ marginTop: 10, alignSelf: isRTL ? "flex-end" : "flex-start" }}
-      />
-      </Lock>
-      <FieldError text={err("location")} />
       <Gap />
       <Lock open={fieldOpen("open24h")}>
       <View style={[styles.toggleRow, { flexDirection: rowDir }]}>
@@ -1166,7 +1160,6 @@ const styles = StyleSheet.create({
   h: { ...textStyle("h3") },
   label: { ...textStyle("label", "semibold") },
   hint: { ...textStyle("bodySmall"), marginTop: 4 },
-  pinRow: { alignItems: "center", marginTop: 8 },
   toggleRow: { alignItems: "center" },
   days: { flexWrap: "wrap", gap: 8, marginTop: 8 },
   day: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 },

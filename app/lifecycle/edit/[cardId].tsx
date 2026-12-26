@@ -3,12 +3,15 @@
 // and everything else stay as sent (Q-DISC-4). The change applies to the whole
 // request and reaches its open cards; it is sent with the request version the
 // seeker saw, so an edit made on another device is never overwritten.
-import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, TextInput, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import AppText from "../../../src/components/AppText";
 import AppButton from "../../../src/components/AppButton";
+import LifecycleButton from "../../../src/components/LifecycleButton";
+import AddressCard, { AddressCardSkeleton } from "../../../src/components/location/AddressCard";
+import AddressPreview from "../../../src/components/location/AddressPreview";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
@@ -17,6 +20,7 @@ import type { TranslationKey } from "../../../src/i18n/translations";
 import { addressApi, type Address } from "../../../src/api/address";
 import { apiError } from "../../../src/api/client";
 import { lifecycleRefusal, requestsV2Api } from "../../../src/api/requests";
+import { useRegions } from "../../../src/hooks/useRegions";
 import { canEditRequest, editRequestBody, errorKey, type LcCardView } from "../../../src/utils/lifecycleCardModel";
 
 export default function EditLifecycleRequest() {
@@ -27,23 +31,24 @@ export default function EditLifecycleRequest() {
   const tr = (k: string) => t(k as TranslationKey);
   const alert = useAlert();
   const align = isRTL ? "right" : "left";
-  const row = isRTL ? "row-reverse" : "row";
+  const names = useRegions();
 
   const [card, setCard] = useState<LcCardView | null>(null);
   const [loading, setLoading] = useState(true);
-  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addresses, setAddresses] = useState<Address[] | null>(null);
+  const [addressFailed, setAddressFailed] = useState(false);
+  const known = useRef<Set<string> | null>(null);
   const [addressId, setAddressId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [c, a] = await Promise.all([requestsV2Api.getCard(String(cardId)), addressApi.list().catch(() => null)]);
+      const c = await requestsV2Api.getCard(String(cardId));
       const live = c.data.card;
       setCard(live);
       setNotes(live.notes ?? "");
       setAddressId(live.requestEdit?.addressId ?? null);
-      setAddresses(a?.data?.data ?? []);
     } catch (err: any) {
       alert(t("errorTitle"), apiError(err).message);
     } finally {
@@ -55,6 +60,22 @@ export default function EditLifecycleRequest() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Read again on focus: an address added from here is chosen on the way back
+  const loadAddresses = useCallback(() => {
+    setAddressFailed(false);
+    addressApi
+      .list()
+      .then((res) => {
+        const list = res.data.data ?? [];
+        const added = known.current && list.find((a) => !known.current!.has(a._id));
+        known.current = new Set(list.map((a) => a._id));
+        setAddresses(list);
+        if (added) setAddressId(added._id);
+      })
+      .catch(() => setAddressFailed(true));
+  }, []);
+  useFocusEffect(loadAddresses);
 
   const body = card ? editRequestBody(card, { notes, addressId }) : null;
 
@@ -99,32 +120,23 @@ export default function EditLifecycleRequest() {
 
           <View style={{ gap: 8 }}>
             <AppText variant="label" weight="semibold" style={{ color: d.text2, textAlign: align }}>{t("lc2Location")}</AppText>
-            {addresses.map((a) => {
-              const on = a._id === addressId;
-              return (
-                <Pressable
-                  key={a._id}
-                  testID={`lc-edit-address-${a._id}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setAddressId(a._id)}
-                  style={{ borderWidth: on ? 2 : 1, borderColor: on ? d.teal : d.border, backgroundColor: d.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44, flexDirection: row, gap: 10, alignItems: "center" }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{`${a.city}, ${a.province}`}</AppText>
-                    {a.addressLine ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{a.addressLine}</AppText> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-            {!addresses.length ? (
-              <AppButton label={t("lc2ErrAddressRequired")} variant="outline" height={46} onPress={() => router.push("/manage-addresses")} />
+            {/* Where the request is now, when that is not one of the saved addresses */}
+            {addresses && !addresses.some((a) => a._id === addressId) ? (
+              <AddressPreview city={names.cityLabel(card.location.province ?? "", card.location.city)} province={names.provinceLabel(card.location.province ?? "")} addressLine={card.location.addressLine ?? undefined} />
             ) : null}
-            {!addressId ? (
-              <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>
-                {`${card.location.city}${card.location.province ? `, ${card.location.province}` : ""}`}
-              </AppText>
-            ) : null}
+            {addresses?.map((a) => (
+              <AddressCard key={a._id} address={a} names={names} selected={a._id === addressId} onSelect={() => setAddressId(a._id)} />
+            ))}
+            {addresses ? (
+              <LifecycleButton testID="lc-edit-address-add" label={t("lc2AddAddress")} onPress={() => router.push({ pathname: "/manage-addresses", params: { openForm: "1", back: "1" } })} style={{ minHeight: 46 }} />
+            ) : addressFailed ? (
+              <>
+                <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("newAddressFailed")}</AppText>
+                <LifecycleButton testID="lc-edit-address-retry" label={t("retryLabel")} onPress={loadAddresses} />
+              </>
+            ) : (
+              <AddressCardSkeleton actions={false} />
+            )}
           </View>
 
           <View style={{ gap: 8 }}>

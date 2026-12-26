@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useFocusRefresh } from "../../src/hooks/useFocusRefresh";
-import * as Location from "expo-location";
 import { useAppTheme } from "../../src/theme/ThemeContext";
 import { typography, BUTTON_RADIUS } from "../../src/theme/tokens";
 import Card from "../../src/components/Card";
@@ -42,11 +41,9 @@ import DonorTypePicker, {
 import { authApi } from "../../src/api/auth";
 import { miscApi } from "../../src/api/misc";
 import { apiError } from "../../src/api/client";
-import {
-  pakistanLocations as fallbackLocations,
-  provinces as fallbackProvinces,
-} from "../../src/data/pakistanLocations";
-import { resolveAreaFromCoords } from "../../src/utils/geo";
+import LocationFields from "../../src/components/location/LocationFields";
+import { useLocationForm } from "../../src/hooks/useLocationForm";
+import { placeErrors } from "../../src/location/form";
 import { textStyle } from "../../src/theme/typography";
 import Icon from "../../src/components/Icon";
 import CoachMarks from "../../src/components/CoachMarks";
@@ -330,49 +327,17 @@ export default function Profile() {
     gender: "",
     bloodType: "",
     mobileNumber: "",
-    province: "",
-    district: "",
   });
+  const place = useLocationForm({ withLine: false });
+  const [placeChecked, setPlaceChecked] = useState(false);
+  const placeProblems = placeErrors(place.value, place.regions);
   // Voluntary (فی سبیل اللہ) vs Compensation (معاوضہ / سفری خرچ) — see components/DonorTypePicker.
   const [donorKind, setDonorKind] = useState<DonorTypeValue>({
     donorType: "VOLUNTARY",
     compensationRange: null,
   });
-  const [locations, setLocations] =
-    useState<Record<string, string[]>>(fallbackLocations);
-  const [provinceList, setProvinceList] = useState<string[]>(fallbackProvinces);
-
-  // The region lists only feed the donor-registration form, which exists for an unregistered
-  // user. Everyone else (registered donors, plain seekers) never needs them, so they are not
-  // requested at all. getRegions() is itself cached/shared across screens.
-  useEffect(() => {
-    if (registered !== false) return;
-    miscApi
-      .getRegions()
-      .then((res) => {
-        const regions = res.data.regions ?? [];
-        if (regions.length > 0) {
-          setLocations(
-            Object.fromEntries(regions.map((r: any) => [r.province, r.cities])),
-          );
-          setProvinceList(regions.map((r: any) => r.province));
-        }
-      })
-      .catch(() => {
-        // Backend has no regions seeded yet, or is unreachable — bundled fallback list stays in place.
-      });
-  }, [registered]);
-  const [coords, setCoords] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
-  const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  // Tracks whether the last captured GPS fix was successfully matched to one
-  // of our known province/city values, purely to decide which confirmation
-  // message to show — the fields themselves stay editable either way.
-  const [areaAutoFilled, setAreaAutoFilled] = useState(false);
 
   // Tab screens in expo-router stay mounted in the background when you
   // switch tabs, so a plain useEffect never re-ran after deleting (or
@@ -426,8 +391,10 @@ export default function Profile() {
       return alert(t("missingBloodGroupTitle"), t("selectYourBloodGroup"));
     if (!form.mobileNumber.trim())
       return alert(t("missingPhoneTitle"), t("enterMobileNumber"));
-    if (!form.province || !form.district)
+    if (Object.keys(placeProblems).length) {
+      setPlaceChecked(true);
       return alert(t("missingLocationTitle"), t("selectProvinceCity"));
+    }
 
     setSaving(true);
     try {
@@ -437,9 +404,9 @@ export default function Profile() {
         gender: form.gender,
         bloodType: form.bloodType,
         mobileNumber: form.mobileNumber.trim(),
-        province: form.province,
-        district: form.district,
-        location: coords ?? undefined,
+        province: place.value.province,
+        district: place.value.city,
+        location: place.value.coords ?? undefined,
         donorType: donorKind.donorType,
         compensationRange:
           donorKind.donorType === "COMPENSATION"
@@ -462,74 +429,6 @@ export default function Profile() {
       alert(t("couldntSave"), apiError(err).message);
     } finally {
       setSaving(false);
-    }
-  };
-
-  // Previously this only captured lat/lng — province and district (both
-  // required by the Donor model) were left completely empty, so a donor who
-  // used live location instead of the manual dropdowns would fail the
-  // "missing location" check below, or reach the backend with no province/
-  // district at all. Now the GPS fix is reverse-geocoded into one of our
-  // known province/city values (same resolveAreaFromCoords helper the
-  // seeker-side "search near me" flow already relies on) and the dropdowns
-  // are auto-filled from it, so live location alone is enough to register.
-  const captureLocation = async () => {
-    setLocating(true);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        alert(t("permissionNeededTitle"), t("locationAccessDistanceDesc"));
-        return;
-      }
-      const pos = await Promise.race([
-        Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () =>
-              reject(
-                new Error(
-                  "Location request timed out. Move to an open area and try again.",
-                ),
-              ),
-            12000,
-          ),
-        ),
-      ]);
-      const newCoords = {
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-      };
-      setCoords(newCoords);
-
-      const area = await resolveAreaFromCoords(
-        newCoords.latitude,
-        newCoords.longitude,
-        provinceList,
-        locations,
-      );
-      if (area.province) {
-        // A fresh capture reflects the user's actual, current position, so it
-        // overwrites whatever was picked manually before — not just fills blanks.
-        setForm((prev) => ({
-          ...prev,
-          province: area.province as string,
-          district: area.city ?? "",
-        }));
-        setAreaAutoFilled(true);
-      } else {
-        // Best-effort only: the OS geocoder didn't return anything we could
-        // match to our province/city list. Coords are still saved (and still
-        // useful for real-distance search), the user just needs to pick the
-        // dropdowns themselves this time.
-        setAreaAutoFilled(false);
-        alert(t("couldntDetectAreaTitle"), t("couldntDetectAreaBody"));
-      }
-    } catch (err: any) {
-      alert(t("couldntGetLocation"), apiError(err).message);
-    } finally {
-      setLocating(false);
     }
   };
 
@@ -1035,114 +934,8 @@ export default function Profile() {
                   }}
                 >
                   <DSectionLabel>{t("regWhereDonate")}</DSectionLabel>
-                  {coords ? (
-                    <View
-                      style={{
-                        marginTop: 10,
-                        flexDirection: roleRowDir,
-                        alignItems: "center",
-                        backgroundColor: d.tealTint,
-                        borderColor: d.teal,
-                        borderWidth: 1,
-                        borderRadius: 10,
-                        padding: 11,
-                      }}
-                    >
-                      <Icon symbol="locationOn" size="small" tone="active" />
-                      <View
-                        style={[
-                          { flex: 1 },
-                          isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            ...textStyle("label", "semibold"),
-                            color: d.teal,
-                            textAlign: isRTL ? "right" : "left",
-                          }}
-                        >
-                          {areaAutoFilled
-                            ? t("areaAutoFilledFromLocation")
-                            : t("locationCapturedTapRefresh")}
-                        </Text>
-                      </View>
-                      <Pressable
-                        onPress={captureLocation}
-                        disabled={locating}
-                        hitSlop={8}
-                      >
-                        <Text
-                          style={{
-                            ...textStyle("bodySmall", "semibold"),
-                            color: d.teal,
-                          }}
-                        >
-                          {t("recaptureLocation")}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <Pressable
-                      onPress={captureLocation}
-                      disabled={locating}
-                      accessibilityRole="button"
-                      style={{
-                        marginTop: 10,
-                        height: 54,
-                        borderRadius: 16,
-                        borderWidth: 1,
-                        borderColor: d.teal,
-                        backgroundColor: d.tealTint,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        opacity: locating ? 0.6 : 1,
-                      }}
-                    >
-                      <Icon symbol="locationOn" size="small" tone="active" />
-                      <Text
-                        style={{
-                          ...textStyle("body", "semibold"),
-                          color: d.teal,
-                          marginLeft: 9,
-                        }}
-                      >
-                        {locating ? t("gettingLocation") : t("regUseLocation")}
-                      </Text>
-                    </Pressable>
-                  )}
-                  <View style={{ flexDirection: roleRowDir, marginTop: 14 }}>
-                    <View
-                      style={{
-                        flex: 1,
-                        [isRTL ? "marginLeft" : "marginRight"]: 9,
-                      }}
-                    >
-                      <Dropdown
-                        label={t("provinceLabel")}
-                        value={form.province || null}
-                        options={provinceList}
-                        onSelect={(v) => {
-                          setAreaAutoFilled(false);
-                          setForm((f) => ({ ...f, province: v, district: "" }));
-                        }}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Dropdown
-                        label={t("districtCityLabel")}
-                        value={form.district || null}
-                        options={
-                          form.province ? (locations[form.province] ?? []) : []
-                        }
-                        onSelect={(v) => {
-                          setAreaAutoFilled(false);
-                          setForm((f) => ({ ...f, district: v }));
-                        }}
-                        disabled={!form.province}
-                      />
-                    </View>
+                  <View style={{ marginTop: 10 }}>
+                    <LocationFields form={place} errors={placeChecked ? placeProblems : undefined} title={null} />
                   </View>
                 </DCard>
 
@@ -1165,7 +958,7 @@ export default function Profile() {
 
                 <Pressable
                   onPress={registerDonor}
-                  disabled={saving}
+                  disabled={saving || place.busy}
                   accessibilityRole="button"
                   style={({ pressed }) => ({
                     marginTop: 15,

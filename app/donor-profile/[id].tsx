@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
-import * as Location from "expo-location";
+import { knownPosition } from "../../src/location/device";
 import {
   Avatar,
   BloodTag,
@@ -108,20 +108,8 @@ export default function DonorProfile() {
   const load = useCallback(async () => {
     // Position is used only for the distance line. Never prompts: if location
     // permission isn't already granted the distance is simply not shown.
-    let coords: { userLat: number; userLng: number } | undefined;
-    try {
-      const perm = await Location.getForegroundPermissionsAsync();
-      if (perm.granted) {
-        const last = await Location.getLastKnownPositionAsync();
-        if (last)
-          coords = {
-            userLat: last.coords.latitude,
-            userLng: last.coords.longitude,
-          };
-      }
-    } catch {
-      // distance is optional
-    }
+    const at = await knownPosition();
+    const coords = at ? { userLat: at.latitude, userLng: at.longitude } : undefined;
     try {
       const res = await seekerApi.getDonorDetails(id, coords);
       const fresh: Donor = res.data.donor;

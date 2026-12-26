@@ -16,6 +16,8 @@ import AppText from "../../src/components/AppText";
 import FadeUp from "../../src/components/FadeUp";
 import Icon from "../../src/components/Icon";
 import InitialsAvatar from "../../src/components/InitialsAvatar";
+import AddressCard from "../../src/components/location/AddressCard";
+import AddressPreview from "../../src/components/location/AddressPreview";
 import LifecycleAppointmentCalendar from "../../src/components/LifecycleAppointmentCalendar";
 import { AppointmentKeyTimes } from "../../src/components/LifecycleAppointmentTimes";
 import LifecycleButton from "../../src/components/LifecycleButton";
@@ -33,6 +35,7 @@ import { addressApi, type Address } from "../../src/api/address";
 import { apiError } from "../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../src/api/requests";
 import { useNearEndScope } from "../../src/hooks/useNearEnd";
+import { useRegions } from "../../src/hooks/useRegions";
 import { useSendLimit } from "../../src/hooks/useSendLimit";
 import { askDonors } from "../../src/utils/askDonors";
 import { parsePicked, type PickedDonor } from "../../src/utils/donorSelection";
@@ -87,6 +90,8 @@ export default function NewLifecycleRequest() {
   const [addresses, setAddresses] = useState<Address[] | null>(null);
   const [addressFailed, setAddressFailed] = useState(false);
   const [addressId, setAddressId] = useState<string | null>(null);
+  const known = useRef<Set<string> | null>(null);
+  const names = useRegions();
   const [changingAddress, setChangingAddress] = useState(false);
   const [notes, setNotes] = useState("");
   const [sending, setSending] = useState(false);
@@ -106,6 +111,9 @@ export default function NewLifecycleRequest() {
         const list = res.data.data ?? [];
         setAddresses(list);
         // Each request has its own location, defaulting to the primary address (Q-DISC-3)
+        const added = known.current && list.find((a) => !known.current!.has(a._id)); // from here: the one to use
+        known.current = new Set(list.map((a) => a._id));
+        if (added) return setAddressId(added._id);
         setAddressId((cur) => (cur && list.some((a) => a._id === cur) ? cur : (list.find((a) => a.isPrimary) ?? list[0])?._id ?? null));
       })
       .catch(() => setAddressFailed(true));
@@ -212,7 +220,7 @@ export default function NewLifecycleRequest() {
   const title = (text: string) => <AppText variant="body" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{text}</AppText>;
   const validityLabel = (c: (typeof VALIDITY_CHOICES)[number]) => (c.hours === 24 ? t("lc2Validity24h") : tr("lc2ValidityDays", { n: (c.hours ?? 0) / 24 }));
   const unitsText = (n: number) => (n === 1 ? t("lc2OneUnit") : tr("lc2UnitsCount", { n }));
-  const cityOf = (a: Address) => [a.city, a.province].filter(Boolean).join(", ");
+  const cityOf = (a: Address) => [names.cityLabel(a.province, a.city), names.provinceLabel(a.province)].filter(Boolean).join(isRTL ? "، " : ", ");
 
   // ---------------------------------------------------------------- the type (from a donor's card only)
   if (!method)
@@ -276,22 +284,18 @@ export default function NewLifecycleRequest() {
         ) : !address ? (
           <View testID="lc-no-address" style={{ gap: 10 }}>
             <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("newNoAddress")}</AppText>
-            <LifecycleButton testID="lc-address-add" kind="primary" label={t("lc2AddAddress")} onPress={() => router.push("/manage-addresses")} />
+            <LifecycleButton testID="lc-address-add" kind="primary" label={t("lc2AddAddress")} onPress={() => router.push({ pathname: "/manage-addresses", params: { openForm: "1", back: "1" } })} />
           </View>
         ) : changingAddress ? (
           <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
             {addresses.map((a) => (
-              <Choice key={a._id} testID={`lc-address-${a._id}`} label={`${cityOf(a)}${a.isPrimary ? ` · ${t("lc2PrimaryAddress")}` : ""}`} desc={a.addressLine} selected={a._id === addressId} onPress={() => pickAddress(a._id)} />
+              <AddressCard key={a._id} address={a} names={names} selected={a._id === addressId} onSelect={() => pickAddress(a._id)} />
             ))}
-            <LifecycleButton label={t("lc2AddAddress")} onPress={() => router.push("/manage-addresses")} />
+            <LifecycleButton label={t("lc2AddAddress")} onPress={() => router.push({ pathname: "/manage-addresses", params: { openForm: "1", back: "1" } })} />
           </View>
         ) : (
-          <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-            <Icon symbol="locationOn" size={22} color={d.teal} />
-            <View style={{ flex: 1 }}>
-              <AppText testID="lc-address" variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{cityOf(address)}</AppText>
-              {hint(address.addressLine)}
-            </View>
+          <View testID="lc-address" style={{ gap: 10 }}>
+            <AddressPreview city={names.cityLabel(address.province, address.city)} province={names.provinceLabel(address.province)} addressLine={address.addressLine} />
             <LifecycleButton testID="lc-address-change" label={t("lc2ChangeLocation")} onPress={() => setChangingAddress(true)} />
           </View>
         )}
@@ -515,27 +519,6 @@ function Pill({ label, selected, onPress, testID }: { label: string; selected: b
       style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: selected ? d.teal : d.border, backgroundColor: selected ? d.teal : d.surface }}
     >
       <AppText variant="label" weight="bold" style={{ color: selected ? d.onTeal : d.ink }}>{label}</AppText>
-    </Pressable>
-  );
-}
-
-function Choice({ label, desc, selected, onPress, testID }: { label: string; desc?: string; selected: boolean; onPress: () => void; testID: string }) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  const align = isRTL ? "right" : "left";
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="radio"
-      accessibilityState={{ selected, checked: selected }}
-      onPress={onPress}
-      style={{ borderWidth: selected ? 2 : 1, borderColor: selected ? d.teal : d.border, backgroundColor: selected ? d.tealTint : d.surface, borderRadius: 14, padding: 12, minHeight: 44, flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12 }}
-    >
-      <Icon name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={selected ? d.teal : d.dot} />
-      <View style={{ flex: 1 }}>
-        <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{label}</AppText>
-        {desc ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{desc}</AppText> : null}
-      </View>
     </Pressable>
   );
 }
