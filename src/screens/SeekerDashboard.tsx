@@ -1073,6 +1073,7 @@ export default function SeekerDashboard() {
               />
             </View>
           </View>
+          <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginTop: 10 }}>{t("homeGuidedHint")}</Text>
         </View>
 
         {/* Status tiles — active / fulfilled / donors shown (design: three separate tiles). */}

@@ -186,6 +186,8 @@ export type LcSuggestedDonor = {
   bloodType: string;
   district: string;
   province: string;
+  /** From the request's location; a band when the donor hides the exact distance. */
+  distance?: { km: number | null; band: string | null } | null;
   lifecycle: { openCardId: null; rejectionBlockUntil: null; pending: number; accepted: number; open: number; seekability: number | null };
 };
 export type CreateStreakBody = { method: "streak"; bloodGroup: string; units: number; date?: string | null; donorIds: string[]; notes?: string; addressId?: string };
@@ -234,10 +236,9 @@ export const requestsV2Api = {
     apiClient.post<CampaignAnswer>(`/v2/campaigns/${requestId}/actions/${action}`, body, keyed(key)),
   findAnotherDonor: (requestId: string, unitId: string, donorId: string, key: string) =>
     apiClient.post<CardAnswer>(`/v2/campaigns/${requestId}/units/${unitId}/donor`, { donorId }, keyed(key)),
-  suggestions: (q: { requestId?: string; bloodGroup?: string; city?: string; count: number; skip?: number; exclude?: string[] }) =>
-    apiClient.get<{ success: boolean; donors: LcSuggestedDonor[]; total: number; nextSkip: number | null }>("/v2/suggestions", {
-      params: { ...q, exclude: q.exclude && q.exclude.length ? q.exclude.join(",") : undefined },
-    }),
+  /** Donors who can take this request now: `requestId` for a request that exists, the blood group and saved address for a new one. */
+  suggestions: (q: { requestId?: string; bloodGroup?: string; addressId?: string; count: number; skip?: number }) =>
+    apiClient.get<{ success: boolean; donors: LcSuggestedDonor[]; total: number; nextSkip: number | null }>("/v2/suggestions", { params: q }),
   /** Donors this user can still contact this hour, for a send to `donors` of them. */
   sendLimit: (donors: number) => apiClient.get<{ success: boolean; sendLimit: LcSendLimit }>("/v2/send-limit", { params: { donors } }),
   listCards: (q: LcListQuery) => apiClient.get<LcListPage>("/v2/cards", { params: listParams(q) }),

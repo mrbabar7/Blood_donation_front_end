@@ -14,6 +14,7 @@ import { useCoachScroll } from "../../../src/hooks/useCoachScroll";
 import LifecycleButton from "../../../src/components/LifecycleButton";
 import LifecycleCampaignSheets, { type CampaignSheet } from "../../../src/components/LifecycleCampaignSheets";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
+import LifecycleSentBanner from "../../../src/components/LifecycleSentBanner";
 import LifecycleMessage from "../../../src/components/LifecycleMessage";
 import LifecycleUnitHistory, { attemptsText } from "../../../src/components/LifecycleUnitHistory";
 import { useNow } from "../../../src/hooks/useNow";
@@ -33,7 +34,9 @@ import { lang, pktLabel } from "../../../src/utils/lifecycleTime";
 const DARK = { ground: "#0F3B32", box: "#1D5A4C", deadline: "#174A3F", soft: "#BFE6D8", urgent: "#FFD5DC", line: "#5E8C80" };
 
 export default function CampaignScreen() {
-  const { requestId } = useLocalSearchParams<{ requestId: string }>();
+  // `asked` / `skipped`: this request was just sent
+  const { requestId, asked, skipped } = useLocalSearchParams<{ requestId: string; asked?: string; skipped?: string }>();
+  const [sent, setSent] = useState(!!asked);
   const router = useRouter();
   const { markReadByRequest } = useNotificationActions();
   const d = useDesign();
@@ -228,6 +231,16 @@ export default function CampaignScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
       >
+        {sent ? (
+          <LifecycleSentBanner
+            method="streak"
+            asked={Number(asked) || 1}
+            name={c.units.find((u) => u.current)?.current?.donor.name}
+            skipped={Number(skipped) || 0}
+            open={c.counts.open}
+            onClose={() => setSent(false)}
+          />
+        ) : null}
         <AppText variant="caption" weight="bold" style={{ color: d.muted, textAlign: align }}>{t("lc2ParentCampaign")}</AppText>
 
         {/* H.1 summary */}
@@ -391,7 +404,7 @@ export default function CampaignScreen() {
       </ScrollView>
 
       <CoachMarks
-        active={!final && !sheet && !history}
+        active={!final && !sheet && !history && !sent}
         screen="lc-campaign"
         scroller={coachScroll.scroller}
         steps={[

@@ -30,6 +30,7 @@ import {
   leftText,
   nextLineText,
   chooseNotOpen,
+  showsExactPlace,
   splitLead,
   type LcCardView,
 } from "../utils/lifecycleCardModel";
@@ -58,10 +59,14 @@ type Props = {
   onOpen?: () => void;
   /** Footer links (UI/UX G.5): Help on every card, Report a Problem from Accepted onward. */
   onHelp?: () => void;
+  /** Opens the card of another donor of the same Unit. */
+  onOpenCard?: (cardId: string) => void;
+  /** Work that opens inside the card, under its buttons (Add Another Donor). */
+  children?: React.ReactNode;
   onReportProblem?: () => void;
 };
 
-export default function LifecycleRequestCard({ card, compact = false, bare = false, busyAction = null, onAction, onChat, extras = [], onOpen, onHelp, onReportProblem }: Props) {
+export default function LifecycleRequestCard({ card, compact = false, bare = false, busyAction = null, onAction, onChat, extras = [], onOpen, onHelp, onOpenCard, onReportProblem, children }: Props) {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const l = lang(language);
@@ -210,22 +215,11 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
       </Pressable>
 
       <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14, gap: 10 }}>
-        {/* Phone and exact place: from Arrangement Confirmed only (Q-DISC-2) */}
-        {card.contactShared && other.phone ? (
-          <View style={{ backgroundColor: d.tealTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, gap: 4 }} testID="lc-contact">
-            <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
-              <Icon name="call-outline" size={15} color={d.teal} />
-              <AppText variant="label" style={{ color: d.ink, flex: 1, textAlign: align }}>
-                <AppText variant="label" weight="bold" style={{ color: d.ink }} selectable>{`\u200E${other.phone}\u200E`}</AppText>
-                {` · ${t("lc2SharedAtConfirmed")}`}
-              </AppText>
-            </View>
-            {card.location.addressLine ? (
-              <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
-                <Icon name="location-outline" size={15} color={d.teal} />
-                <AppText variant="label" style={{ color: d.ink, flex: 1, textAlign: align }}>{[card.location.addressLine, card.location.city].filter(Boolean).join(", ")}</AppText>
-              </View>
-            ) : null}
+        {/* The exact place: from Arrangement Confirmed only (Q-DISC-2) */}
+        {showsExactPlace(card) ? (
+          <View style={{ flexDirection: row, alignItems: "center", gap: 8, backgroundColor: d.tealTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 }} testID="lc-place">
+            <Icon name="location-outline" size={15} color={d.teal} />
+            <AppText variant="label" style={{ color: d.ink, flex: 1, textAlign: align }}>{[card.location.addressLine, card.location.city].filter(Boolean).join(", ")}</AppText>
           </View>
         ) : null}
 
@@ -296,11 +290,43 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
           </View>
         ) : null}
 
-        {!card.contactShared && !finalCard && card.stage !== "pending" ? (
-          <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2PhoneAfterConfirm")}</AppText>
+        {card.role === "donor" && !finalCard && ["accepted", "seeker_selected"].includes(card.stage ?? "") ? (
+          <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2AddressAfterConfirm")}</AppText>
+        ) : null}
+
+        {/* Every donor asked for this Unit, with their own status */}
+        {(card.unitDonors?.length ?? 0) > 1 ? (
+          <View testID="lc-unit-donors" style={{ borderWidth: 1, borderColor: d.border, borderRadius: 14, overflow: "hidden" }}>
+            <AppText variant="caption" weight="bold" style={{ color: d.text2, textAlign: align, backgroundColor: d.segment, paddingHorizontal: 12, paddingVertical: 8 }}>
+              {t("unitDonorsTitle").replace("{n}", String(card.unitDonors!.length))}
+            </AppText>
+            {card.unitDonors!.map((x) => {
+              const here = x.cardId === card.id;
+              const state = presentCard(x as unknown as LcCardState);
+              return (
+                <Pressable
+                  key={x.cardId}
+                  testID={`lc-unit-donor-${x.cardId}`}
+                  accessibilityRole={here ? "text" : "button"}
+                  disabled={here || !onOpenCard}
+                  onPress={() => onOpenCard?.(x.cardId)}
+                  style={{ flexDirection: row, alignItems: "center", gap: 8, minHeight: 44, borderTopWidth: 1, borderTopColor: d.divider, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: here ? d.tealTint : d.surface }}
+                >
+                  <AppText variant="label" weight={here ? "bold" : "semibold"} numberOfLines={1} style={{ color: d.ink, flex: 1, textAlign: align }}>
+                    {`${x.donorName || t("lc2Donor")}${here ? ` · ${t("unitDonorHere")}` : ""}`}
+                  </AppText>
+                  <View style={{ backgroundColor: state.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, maxWidth: "55%" }}>
+                    <AppText variant="caption" weight="semibold" style={{ color: state.text }}>{`${state.held ? `${tr("lc2TileOnHold")} · ` : ""}${tr(state.nameKey)}`}</AppText>
+                  </View>
+                  {here ? null : <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={16} color={d.muted} />}
+                </Pressable>
+              );
+            })}
+          </View>
         ) : null}
 
         {actions}
+        {children}
       </View>
 
       {/* Footer: Help, Report a Problem (from Accepted onward), Chat state */}

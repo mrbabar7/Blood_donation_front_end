@@ -1,581 +1,533 @@
-// New request: method and details (board 07), opened from a donor card or profile.
-// Simple asks one donor; Streak opens a campaign of 2-20 Units with the profile donor first and
-// suggested donors for the rest (C2 p.20). Appointment sets a date with one or more
-// Units (board 20, UI/UX I.1). Simple and a single-unit Appointment may ask more donors
-// for the same unit: each gets their own card.
-import React, { useCallback, useRef, useState } from "react";
-import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, TextInput, View } from "react-native";
+// A new request, one workflow per type (boards 07, 20; UI/UX D, I.1): details, donors,
+// review and send. The type comes from where the seeker started (Seeker Home, Guided
+// Search) and is never asked again; only a request started from a donor's card, where no
+// type was chosen yet, begins with that choice. Donors and the blood group found in
+// Guided Search or on a donor's card are carried over.
+//   Simple        one unit; one or more donors asked for it, valid 24 hours to 7 days
+//   Streak        a campaign of 2 to 20 Units, one donor per Unit
+//   Appointment   a set date, with one or more Units
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthHeader } from "../../src/components/AuthKit";
 import AppText from "../../src/components/AppText";
-import LifecycleButton from "../../src/components/LifecycleButton";
+import FadeUp from "../../src/components/FadeUp";
 import Icon from "../../src/components/Icon";
-import { getInitials } from "../../src/utils/initials";
+import InitialsAvatar from "../../src/components/InitialsAvatar";
+import LifecycleAppointmentCalendar from "../../src/components/LifecycleAppointmentCalendar";
+import { AppointmentKeyTimes } from "../../src/components/LifecycleAppointmentTimes";
+import LifecycleButton from "../../src/components/LifecycleButton";
+import LifecycleDonorSelect from "../../src/components/LifecycleDonorSelect";
+import LifecycleMethodCard from "../../src/components/LifecycleMethodCard";
+import LifecycleMonth from "../../src/components/LifecycleMonth";
+import LifecycleSendLimit from "../../src/components/LifecycleSendLimit";
+import BloodGroupPicker from "../../src/components/BloodGroupPicker";
+import Skeleton from "../../src/components/Skeleton";
 import { useDesign } from "../../src/theme/redesign";
 import { useLanguage } from "../../src/context/LanguageContext";
-import { useAlert } from "../../src/context/AlertContext";
 import type { TranslationKey } from "../../src/i18n/translations";
 import { addressApi, type Address } from "../../src/api/address";
 import { apiError } from "../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../src/api/requests";
-import { errorKey, VALIDITY_CHOICES } from "../../src/utils/lifecycleCardModel";
-import { clearAddTarget } from "../../src/utils/lifecycleAddTarget";
-import { clearStartMethod } from "../../src/utils/lifecycleStartMethod";
-import { campaignDateChoices, MAX_UNITS, MIN_UNITS } from "../../src/utils/lifecycleCampaignModel";
-import LifecycleDonorPicker from "../../src/components/LifecycleDonorPicker";
-import LifecycleSendLimit from "../../src/components/LifecycleSendLimit";
-import LifecycleMonth from "../../src/components/LifecycleMonth";
-import LifecycleAppointmentCalendar from "../../src/components/LifecycleAppointmentCalendar";
-import { AppointmentKeyTimes } from "../../src/components/LifecycleAppointmentTimes";
-import { firstOpenDay } from "../../src/utils/lifecycleAppointmentModel";
-import { lang, pktKey, shortDay } from "../../src/utils/lifecycleTime";
 import { useSendLimit } from "../../src/hooks/useSendLimit";
+import { askDonors } from "../../src/utils/askDonors";
+import { parsePicked, type PickedDonor } from "../../src/utils/donorSelection";
+import { errorKey, VALIDITY_CHOICES } from "../../src/utils/lifecycleCardModel";
+import { campaignDateChoices, MAX_UNITS, MIN_UNITS } from "../../src/utils/lifecycleCampaignModel";
+import { firstOpenDay } from "../../src/utils/lifecycleAppointmentModel";
+import { afterDetails, detailsGap, unitsOf, type RequestStep } from "../../src/utils/newRequestFlow";
+import { isStartMethod, METHOD_LOOK, START_METHODS, type StartMethod } from "../../src/utils/lifecycleStartMethod";
+import { lang, pktKey, shortDay } from "../../src/utils/lifecycleTime";
 import { limitRefusal } from "../../src/utils/sendLimitModel";
 
-type Chosen = { id: string; name: string };
-const STEPS = ["lc2StepMethod", "lc2StepDetails", "lc2StepDonors", "lc2StepReview"];
+const STEPS: { key: RequestStep; label: string }[] = [
+  { key: "details", label: "lc2StepDetails" },
+  { key: "donors", label: "lc2StepDonors" },
+  { key: "review", label: "lc2StepReview" },
+];
 
 export default function NewLifecycleRequest() {
-  const params = useLocalSearchParams<{ donorId: string; donorName?: string; bloodGroup: string; requestId?: string; method?: string }>();
+  // `donors`: chosen before this screen, as JSON [{ id, name }]
+  const params = useLocalSearchParams<{ method?: string; bloodGroup?: string; donors?: string; city?: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const l = lang(language);
-  const tr = (k: string) => t(k as TranslationKey);
-  const alert = useAlert();
+  const tr = (k: string, vars: Record<string, string | number> = {}) =>
+    Object.entries(vars).reduce((s, [name, v]) => s.split(`{${name}}`).join(String(v)), t(k as TranslationKey));
   const align = isRTL ? "right" : "left";
   const row = isRTL ? "row-reverse" : "row";
 
-  const [method, setMethod] = useState<"simple" | "streak" | "appointment">(
-    params.method === "streak" ? "streak" : params.method === "appointment" ? "appointment" : "simple",
-  );
-  // Appointment: the date (PKT) and the Units (1 or more)
-  const [apptDate, setApptDate] = useState<string | null>(() => firstOpenDay(Date.now()));
-  const [apptUnits, setApptUnits] = useState(1);
+  const carried = useMemo(() => parsePicked(params.donors), [params.donors]);
+  const [method, setMethod] = useState<StartMethod | null>(isStartMethod(params.method) ? params.method : null);
+  const [step, setStep] = useState<RequestStep>("details");
+  const [bloodGroup, setBloodGroup] = useState<string | null>(params.bloodGroup || null);
+  const [chosen, setChosen] = useState<PickedDonor[]>(carried);
+  // Donors found for this blood group keep it; without them it can be chosen again
+  const groupFixed = !!params.bloodGroup && carried.some((x) => chosen.some((y) => y.id === x.id));
+  // Simple: how long donors have to respond
   const [validity, setValidity] = useState(VALIDITY_CHOICES[0]);
-  // Streak: number of Units, Campaign Deadline date (null = 24 hours) and the other donors
-  const [units, setUnits] = useState(MIN_UNITS);
+  // Streak: Units and the Campaign Deadline date (null = 24 hours)
+  const [units, setUnits] = useState(() => Math.min(MAX_UNITS, Math.max(MIN_UNITS, carried.length)));
   const [date, setDate] = useState<string | null>(null);
   // The first date a campaign may end on: its end is at least 24 hours away (Q-STK-15)
   const firstDate = campaignDateChoices(Date.now(), 1)[0];
-  const [others, setOthers] = useState<string[]>([]);
-  const [addresses, setAddresses] = useState<Address[]>([]);
+  // Appointment: the date (PKT) and the Units (1 or more)
+  const [apptDate, setApptDate] = useState<string | null>(() => firstOpenDay(Date.now()));
+  const [apptUnits, setApptUnits] = useState(1);
+  const [addresses, setAddresses] = useState<Address[] | null>(null);
+  const [addressFailed, setAddressFailed] = useState(false);
   const [addressId, setAddressId] = useState<string | null>(null);
+  const [changingAddress, setChangingAddress] = useState(false);
   const [notes, setNotes] = useState("");
   const [sending, setSending] = useState(false);
-  const [changingAddress, setChangingAddress] = useState(false);
-  const first: Chosen = { id: String(params.donorId), name: String(params.donorName ?? "") };
-  // The donors asked for this one unit, the first from the donor's card or profile
-  const [chosen, setChosen] = useState<Chosen[]>([first]);
-  const [adding, setAdding] = useState(false);
-  // Why the server refused; nothing was sent
-  const [refusal, setRefusal] = useState<string | null>(null);
-  // Steps (board 07): each fills once its part of the page has been reached
-  const [reached, setReached] = useState(2);
-  const tops = useRef<number[]>([]);
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
-    const seen = contentOffset.y + layoutMeasurement.height * 0.7;
-    const atEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 24;
-    const n = atEnd ? 4 : tops.current[2] && seen > tops.current[2] ? 3 : 2;
-    setReached((cur) => Math.max(cur, n));
-  };
+  /** Why nothing was sent. `donors`: another choice of donors can help. */
+  const [refusal, setRefusal] = useState<{ text: string; donors: boolean } | null>(null);
+  const [reloadDonors, setReloadDonors] = useState(0);
   const key = useRef<string | null>(null);
-  // Add / Find Another Donor: the card joins the seeker's existing request (same Unit).
-  const [addTo, setAddTo] = useState<string | null>(params.requestId ? String(params.requestId) : null);
+  const scroll = useRef<ScrollView>(null);
 
   // Read again on focus, so an address added from here is ready to use on the way back.
+  const loadAddresses = useCallback(() => {
+    setAddressFailed(false);
+    addressApi
+      .list()
+      .then((res) => {
+        const list = res.data.data ?? [];
+        setAddresses(list);
+        // Each request has its own location, defaulting to the primary address (Q-DISC-3)
+        setAddressId((cur) => (cur && list.some((a) => a._id === cur) ? cur : (list.find((a) => a.isPrimary) ?? list[0])?._id ?? null));
+      })
+      .catch(() => setAddressFailed(true));
+  }, []);
+  useFocusEffect(loadAddresses);
+
+  const address = addresses?.find((a) => a._id === addressId);
+  // Units with one donor each, or null when several donors are asked for the one Unit
+  const slots = method ? unitsOf(method, units, apptUnits) : null;
+  const { limit, setLimit } = useSendLimit(chosen.length);
+  const gap = method ? detailsGap({ method, bloodGroup, addressId, apptDate }) : null;
+
+  const goTo = (next: RequestStep) => {
+    // Fewer Units than donors: the last ones have no Unit
+    if (next !== "details" && slots) setChosen((cur) => (cur.length > slots ? cur.slice(0, slots) : cur));
+    setRefusal(null);
+    setStep(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  const back = useCallback(() => {
+    if (sending) return;
+    if (step === "review") goTo("donors");
+    else if (step === "donors") goTo("details");
+    else if (method && !isStartMethod(params.method)) setMethod(null);
+    else if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/home");
+  }, [step, method, sending, params.method, router, slots]);
   useFocusEffect(
     useCallback(() => {
-      addressApi
-        .list()
-        .then((res) => {
-          const list = res.data.data ?? [];
-          setAddresses(list);
-          // Each request has its own location, defaulting to the primary address (Q-DISC-3)
-          setAddressId((cur) => (cur && list.some((a) => a._id === cur) ? cur : (list.find((a) => a.isPrimary) ?? list[0])?._id ?? null));
-        })
-        .catch(() => {});
-    }, []),
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        back();
+        return true;
+      });
+      return () => sub.remove();
+    }, [back]),
   );
 
-  const single = !addTo && (method === "simple" || (method === "appointment" && apptUnits === 1));
-  // How many donors this Send contacts: each one counts toward the hourly limit
-  const contacts = addTo ? 1 : single ? chosen.length : Math.min(method === "streak" ? units : apptUnits, 1 + others.length);
-  const { limit, setLimit } = useSendLimit(contacts);
+  const pickGroup = (g: string) => {
+    if (g !== bloodGroup) setChosen([]); // chosen for the other blood group
+    setBloodGroup(g);
+  };
+  const pickAddress = (id: string) => {
+    if (id !== addressId && !carried.length) setChosen([]); // chosen around the other address
+    setAddressId(id);
+    setChangingAddress(false);
+  };
 
-  const validityLabel = (c: (typeof VALIDITY_CHOICES)[number]) =>
-    c.unlimited ? t("lc2ValidityUnlimited") : c.hours === 24 ? t("lc2Validity24h") : t("lc2ValidityDays").replace("{n}", String((c.hours ?? 0) / 24));
-
+  // ---------------------------------------------------------------- send
   const refused = (err: any) => {
-    if (!err?.response?.status) {
-      alert(t("errorTitle"), apiError(err).message); // offline: the same key is reused on retry
-      return;
-    }
+    if (!err?.response?.status) return setRefusal({ text: apiError(err).message, donors: false }); // offline: the same key is reused on retry
     key.current = null;
     const limited = limitRefusal(err);
     // The limit card above the button shows the numbers and the time to try again
     if (limited) return setLimit(limited.sendLimit);
     const code = lifecycleRefusal(err).code;
-    if (code === "RATE_LIMITED") return alert(t("errorTitle"), t("lc2ErrRateLimited"));
-    setRefusal(tr(errorKey(code)));
-  };
-
-  /** Asks the other chosen donors for the same unit. Returns how many could not be asked. */
-  const askOthers = async (requestId: string) => {
-    let skipped = 0;
-    for (const x of chosen.slice(1)) {
-      try {
-        await requestsV2Api.addDonor(requestId, x.id, newIdempotencyKey());
-      } catch {
-        skipped += 1;
-      }
-    }
-    return skipped;
-  };
-  const tellSkipped = (n: number) => {
-    if (n) alert(t("lc2StreakSkippedTitle"), t("lc2UnitDonorsSkipped").replace("{n}", String(n)));
-  };
-
-  const submitAdd = async (requestId: string) => {
-    if (!key.current) key.current = newIdempotencyKey();
-    setSending(true);
-    try {
-      const res = await requestsV2Api.addDonor(requestId, String(params.donorId), key.current);
-      key.current = null;
-      clearAddTarget();
-      router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
-    } catch (err: any) {
-      refused(err);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const submitStreak = async () => {
-    if (!key.current) key.current = newIdempotencyKey();
-    setSending(true);
-    try {
-      const res = await requestsV2Api.createStreak(
-        {
-          method: "streak",
-          bloodGroup: String(params.bloodGroup),
-          units,
-          date,
-          donorIds: [String(params.donorId), ...others].slice(0, units),
-          notes: notes.trim(),
-          addressId: addressId ?? undefined,
-        },
-        key.current,
-      );
-      key.current = null;
-      clearStartMethod();
-      const requestId = res.data.request.id;
-      router.replace({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId } });
-      // Some chosen donors could not be asked (e.g. they just took another request)
-      if (res.data.skipped?.length) alert(t("lc2StreakSkippedTitle"), t("lc2StreakSkippedBody").replace("{n}", String(res.data.skipped.length)));
-    } catch (err: any) {
-      refused(err);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const submitAppointment = async () => {
-    if (!apptDate) return;
-    if (!key.current) key.current = newIdempotencyKey();
-    setSending(true);
-    try {
-      const res = await requestsV2Api.createAppointment(
-        {
-          method: "appointment",
-          bloodGroup: String(params.bloodGroup),
-          date: apptDate,
-          units: apptUnits,
-          donorIds: apptUnits > 1 ? [String(params.donorId), ...others].slice(0, apptUnits) : [chosen[0].id],
-          notes: notes.trim(),
-          addressId: addressId ?? undefined,
-        },
-        key.current,
-      );
-      key.current = null;
-      clearStartMethod();
-      const skipped = apptUnits > 1 ? 0 : await askOthers(res.data.request.id);
-      if (apptUnits > 1) router.replace({ pathname: "/lifecycle/appointment/[requestId]", params: { requestId: res.data.request.id } } as any);
-      else router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
-      if (res.data.skipped?.length) alert(t("lc2StreakSkippedTitle"), t("lc2ApptSkippedBody").replace("{n}", String(res.data.skipped.length)));
-      tellSkipped(skipped);
-    } catch (err: any) {
-      refused(err);
-    } finally {
-      setSending(false);
-    }
+    if (code === "RATE_LIMITED") return setRefusal({ text: t("lc2ErrRateLimited"), donors: false });
+    setRefusal({ text: tr(errorKey(code)), donors: true });
   };
 
   const submit = async () => {
+    if (!method || gap || !bloodGroup || !addressId || !chosen.length || sending) return;
     setRefusal(null);
-    if (addTo) return submitAdd(addTo);
-    if (!addressId) {
-      alert(t("lc2ErrAddressRequired"));
-      return;
-    }
-    if (single && !chosen.length) {
-      setAdding(true);
-      alert(t("lc2ErrDonorRequired"));
-      return;
-    }
-    if (method === "streak") return submitStreak();
-    if (method === "appointment") return submitAppointment();
-    if (!key.current) key.current = newIdempotencyKey();
     setSending(true);
+    if (!key.current) key.current = newIdempotencyKey();
+    const common = { bloodGroup, notes: notes.trim(), addressId };
+    const ids = chosen.map((x) => x.id);
     try {
-      const res = await requestsV2Api.createRequest(
-        {
-          method: "simple",
-          donorId: chosen[0].id,
-          bloodGroup: String(params.bloodGroup),
-          validity: { hours: validity.hours, unlimited: validity.unlimited },
-          notes: notes.trim(),
-          addressId,
-        },
-        key.current,
-      );
+      if (method === "streak") {
+        const { data } = await requestsV2Api.createStreak({ method, ...common, units, date, donorIds: ids }, key.current);
+        router.replace({ pathname: "/lifecycle/campaign/[requestId]", params: { requestId: data.request.id, asked: String(data.sent.length), skipped: String(data.skipped.length) } } as any);
+      } else if (method === "appointment" && slots) {
+        const { data } = await requestsV2Api.createAppointment({ method, ...common, date: apptDate!, units: apptUnits, donorIds: ids }, key.current);
+        router.replace({ pathname: "/lifecycle/appointment/[requestId]", params: { requestId: data.request.id, asked: String(data.sent.length), skipped: String(data.skipped.length) } } as any);
+      } else {
+        // One Unit: the first donor opens the request, the others join it, one card each
+        const { data } =
+          method === "appointment"
+            ? await requestsV2Api.createAppointment({ method, ...common, date: apptDate!, units: 1, donorIds: [ids[0]] }, key.current)
+            : await requestsV2Api.createRequest({ method: "simple", ...common, donorId: ids[0], validity: { hours: validity.hours, unlimited: validity.unlimited } }, key.current);
+        const others = await askDonors(ids.slice(1), (id, k) => requestsV2Api.addDonor(data.request.id, id, k), newIdempotencyKey);
+        router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: data.card.id, asked: String(1 + others.sent.length), skipped: String(others.failed.length) } } as any);
+      }
       key.current = null;
-      clearStartMethod();
-      const skipped = await askOthers(res.data.request.id);
-      router.replace({ pathname: "/lifecycle/card/[cardId]", params: { cardId: res.data.card.id } });
-      tellSkipped(skipped);
     } catch (err: any) {
       refused(err);
     } finally {
       setSending(false);
     }
   };
+  // Anything the seeker changes is a new request: it must not reuse the last tap's key
+  useEffect(() => {
+    key.current = null;
+  }, [method, bloodGroup, addressId, chosen, units, date, apptDate, apptUnits, validity, notes]);
 
-  // The donor who can't be asked leaves the list; another can be picked in the same place
-  const showOthers = () => {
-    if (!single) return router.back();
-    setChosen((cur) => cur.slice(1));
-    setRefusal(null);
-    setAdding(true);
+  const otherDonors = () => {
+    setChosen((cur) => (slots ? [] : cur.slice(1)));
+    setReloadDonors((n) => n + 1);
+    goTo("donors");
   };
-  const address = addresses.find((a) => a._id === addressId);
-  const need = method === "streak" ? units - 1 : apptUnits - 1;
-  const place = (i: number) => (e: LayoutChangeEvent) => {
-    tops.current[i] = e.nativeEvent.layout.y;
-  };
-  const card = { backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 18, padding: 14 } as const;
-  const hint = (k: string) => <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr(k)}</AppText>;
-  const donorRow = (x: Chosen) => (
-    <View key={x.id} style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: d.tealTint, alignItems: "center", justifyContent: "center" }}>
-        <AppText variant="label" weight="bold" style={{ color: d.ink }}>{getInitials(x.name)}</AppText>
+
+  // ---------------------------------------------------------------- parts
+  const card = { backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 18, padding: 14, gap: 12 } as const;
+  const hint = (text: string) => <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{text}</AppText>;
+  const title = (text: string) => <AppText variant="body" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{text}</AppText>;
+  const validityLabel = (c: (typeof VALIDITY_CHOICES)[number]) => (c.hours === 24 ? t("lc2Validity24h") : tr("lc2ValidityDays", { n: (c.hours ?? 0) / 24 }));
+  const unitsText = (n: number) => (n === 1 ? t("lc2OneUnit") : tr("lc2UnitsCount", { n }));
+  const cityOf = (a: Address) => [a.city, a.province].filter(Boolean).join(", ");
+
+  // ---------------------------------------------------------------- the type (from a donor's card only)
+  if (!method)
+    return (
+      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+        <AuthHeader title={t("lc2NewTitle")} onBack={back} />
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + insets.bottom, gap: 12 }}>
+          <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{t("lc2NewMethod")}</AppText>
+          {carried[0]?.name ? hint(tr("newForDonor", { name: carried[0].name })) : null}
+          <View testID="lc-method-step" style={{ gap: 10 }}>
+            {START_METHODS.map((m) => <LifecycleMethodCard key={m} method={m} testID={`lc-method-${m}`} onPress={() => setMethod(m)} />)}
+          </View>
+        </ScrollView>
       </View>
-      <View style={{ flex: 1 }}>
-        <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{x.name || tr("lc2Donor")}</AppText>
-        <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{String(params.bloodGroup)}</AppText>
+    );
+
+  const at = STEPS.findIndex((x) => x.key === step);
+  const next = step === "details"
+    ? { label: t(afterDetails({ slots, chosen: chosen.length, carried: carried.length }) === "review" ? "newToReview" : "newToDonors"), why: gap ? t(gap as TranslationKey) : null, go: () => goTo(afterDetails({ slots, chosen: chosen.length, carried: carried.length })) }
+    : { label: t("newToReview"), why: chosen.length ? null : t("lc2ErrDonorRequired"), go: () => goTo("review") };
+  const over = !!limit && chosen.length > limit.remaining;
+
+  const details = (
+    <>
+      <View style={card}>
+        {title(t("lc2BloodGroup"))}
+        {groupFixed ? (
+          <View testID="lc-group-fixed" style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
+            <AppText variant="h2" weight="bold" style={{ color: d.red }}>{`\u200E${bloodGroup}\u200E`}</AppText>
+            <View style={{ flex: 1 }}>{hint(t("newGroupFromDonors"))}</View>
+          </View>
+        ) : (
+          <>
+            <BloodGroupPicker value={bloodGroup} onChange={pickGroup} />
+            {hint(t("lc2GroupLocked"))}
+          </>
+        )}
       </View>
-      {single && chosen.length > 1 ? (
-        <LifecycleButton testID={`lc-remove-${x.id}`} label={tr("lc2RemoveDonor")} onPress={() => setChosen((cur) => cur.filter((y) => y.id !== x.id))} />
+
+      <View style={card}>
+        {title(t("lc2RequestLocation"))}
+        {addresses === null ? (
+          addressFailed ? (
+            <View style={{ gap: 10 }}>
+              <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("newAddressFailed")}</AppText>
+              <LifecycleButton testID="lc-address-retry" label={t("retryLabel")} onPress={loadAddresses} />
+            </View>
+          ) : (
+            <View style={{ gap: 8 }}>
+              <Skeleton width="65%" height={16} />
+              <Skeleton width="90%" height={12} />
+            </View>
+          )
+        ) : !address ? (
+          <View testID="lc-no-address" style={{ gap: 10 }}>
+            <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("newNoAddress")}</AppText>
+            <LifecycleButton testID="lc-address-add" kind="primary" label={t("lc2AddAddress")} onPress={() => router.push("/manage-addresses")} />
+          </View>
+        ) : changingAddress ? (
+          <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+            {addresses.map((a) => (
+              <Choice key={a._id} testID={`lc-address-${a._id}`} label={`${cityOf(a)}${a.isPrimary ? ` · ${t("lc2PrimaryAddress")}` : ""}`} desc={a.addressLine} selected={a._id === addressId} onPress={() => pickAddress(a._id)} />
+            ))}
+            <LifecycleButton label={t("lc2AddAddress")} onPress={() => router.push("/manage-addresses")} />
+          </View>
+        ) : (
+          <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
+            <Icon symbol="locationOn" size={22} color={d.teal} />
+            <View style={{ flex: 1 }}>
+              <AppText testID="lc-address" variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{cityOf(address)}</AppText>
+              {hint(address.addressLine)}
+            </View>
+            <LifecycleButton testID="lc-address-change" label={t("lc2ChangeLocation")} onPress={() => setChangingAddress(true)} />
+          </View>
+        )}
+        {address && params.city && params.city.trim().toLowerCase() !== address.city.trim().toLowerCase() ? (
+          <AppText testID="lc-other-city" variant="bodySmall" style={{ color: d.warnText, backgroundColor: d.warnBg, borderRadius: 10, padding: 10, textAlign: align }}>{tr("newOtherCity", { searched: params.city, city: address.city })}</AppText>
+        ) : null}
+        {hint(t("lc2LocationHint"))}
+      </View>
+
+      {method === "simple" ? (
+        <View style={card}>
+          {title(t("lc2Validity"))}
+          <View accessibilityRole="radiogroup" style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
+            {VALIDITY_CHOICES.map((c) => <Pill key={c.key} testID={`lc-validity-${c.key}`} label={validityLabel(c)} selected={c.key === validity.key} onPress={() => setValidity(c)} />)}
+          </View>
+          {hint(t("lc2ValidityHint"))}
+        </View>
       ) : null}
+
+      {method === "streak" ? (
+        <>
+          <View style={card}>
+            {title(t("newUnitsQuestion"))}
+            <Counter id="lc-units" value={units} text={unitsText(units)} min={MIN_UNITS} max={MAX_UNITS} onChange={setUnits} />
+            {hint(t("lc2UnitsHint"))}
+          </View>
+          <View style={card}>
+            {title(t("lc2CampaignDate"))}
+            <View accessibilityRole="radiogroup" style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
+              <Pill testID="lc-date-none" label={t("lc2CampaignNoDate")} selected={!date} onPress={() => setDate(null)} />
+              <Pill testID="lc-date-pick" label={date ? shortDay(date, l) : t("lc2PickDate")} selected={!!date} onPress={() => setDate((k) => k ?? firstDate)} />
+            </View>
+            {date ? (
+              <LifecycleMonth
+                testID="lc-campaign-calendar"
+                dayTestID="lc-campaign-day"
+                start={date}
+                minMonth={firstDate.slice(0, 7)}
+                dayLook={(k) => ({ selected: k === date, disabled: k < firstDate, crossed: k < pktKey(Date.now()), note: k < firstDate ? t(k < pktKey(Date.now()) ? "lc2CalPast" : "lc2CalNotYet") : undefined })}
+                onDay={setDate}
+              />
+            ) : null}
+            {hint(t("lc2CampaignDateHint"))}
+          </View>
+        </>
+      ) : null}
+
+      {method === "appointment" ? (
+        <>
+          <View style={card}>
+            {title(t("lc2ApptWhen"))}
+            <LifecycleAppointmentCalendar value={apptDate} onChange={setApptDate} onUseSimple={() => setMethod("simple")} />
+            {hint(t("lc2ApptNoSlot"))}
+            {apptDate ? <AppointmentKeyTimes date={apptDate} /> : null}
+          </View>
+          <View style={card}>
+            {title(t("newUnitsQuestion"))}
+            {/* One or more Units: the approved specification sets no maximum */}
+            <Counter id="lc-appt-units" value={apptUnits} text={unitsText(apptUnits)} min={1} onChange={setApptUnits} />
+            {hint(t("lc2ApptUnitsHint"))}
+          </View>
+        </>
+      ) : null}
+
+      <View style={card}>
+        {title(t("lc2NotesLabel"))}
+        <TextInput
+          value={notes}
+          onChangeText={setNotes}
+          maxLength={1000}
+          multiline
+          accessibilityLabel={t("lc2NotesLabel")}
+          placeholder={t("lc2NotesPlaceholder")}
+          placeholderTextColor={d.muted}
+          style={{ minHeight: 80, borderWidth: 1, borderColor: d.border, borderRadius: 14, padding: 12, color: d.ink, backgroundColor: d.segment, textAlign: align, textAlignVertical: "top" }}
+        />
+      </View>
+    </>
+  );
+
+  const donors = (
+    <>
+      <View style={{ gap: 4 }}>
+        <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{t(slots ? "newDonorsUnits" : "newDonorsOne")}</AppText>
+        {hint(t(slots ? "newDonorsUnitsHint" : "lc2UnitDonorsHint"))}
+      </View>
+      <LifecycleDonorSelect
+        mode={slots ? "units" : "candidates"}
+        units={slots ?? 1}
+        bloodGroup={bloodGroup ?? undefined}
+        addressId={addressId ?? undefined}
+        value={chosen}
+        onChange={setChosen}
+        limitLeft={limit?.remaining ?? null}
+        reloadKey={reloadDonors}
+      />
+    </>
+  );
+
+  const fact = (icon: any, label: string, value: string, id?: string) => (
+    <View style={{ flexDirection: row, alignItems: "flex-start", gap: 10 }}>
+      <Icon name={icon} size={18} color={d.teal} style={{ marginTop: 2 }} />
+      <AppText variant="bodySmall" style={{ color: d.muted, textAlign: align, width: "34%" }}>{label}</AppText>
+      <AppText testID={id} variant="bodySmall" weight="semibold" style={{ color: d.ink, textAlign: align, flex: 1 }}>{value}</AppText>
     </View>
+  );
+  const link = (label: string, onPress: () => void, id: string) => (
+    <Pressable testID={id} accessibilityRole="button" hitSlop={14} onPress={onPress}>
+      <AppText variant="label" weight="bold" style={{ color: d.teal }}>{label}</AppText>
+    </Pressable>
+  );
+  const openUnits = slots ? slots - chosen.length : 0;
+  const review = (
+    <>
+      <View testID="lc-review" style={card}>
+        <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1 }}>{title(t("newReviewRequest"))}</View>
+          {link(t("newEdit"), () => goTo("details"), "lc-review-edit")}
+        </View>
+        {fact(METHOD_LOOK[method].icon, t("newType"), tr(METHOD_LOOK[method].name), "lc-review-type")}
+        {fact("water-outline", t("lc2BloodGroup"), `\u200E${bloodGroup}\u200E · ${unitsText(method === "simple" ? 1 : method === "streak" ? units : apptUnits)}`)}
+        {address ? fact("location-outline", t("lc2RequestLocation"), `${cityOf(address)}\n${address.addressLine}`) : null}
+        {method === "simple"
+          ? fact("time-outline", t("newOpenFor"), validityLabel(validity))
+          : fact("calendar-outline", t(method === "streak" ? "lc2CampaignDeadline" : "newDate"), method === "streak" ? (date ? shortDay(date, l) : t("lc2CampaignNoDate")) : apptDate ? shortDay(apptDate, l) : "")}
+        {notes.trim() ? fact("document-text-outline", t("lc2NotesLabel"), notes.trim()) : null}
+      </View>
+
+      <View testID="lc-review-donors" style={card}>
+        <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1 }}>{title(slots ? tr("selCount", { n: chosen.length, units: slots }) : t("lc2DonorsForUnit"))}</View>
+          {link(t(slots || chosen.length > 1 ? "newChangeDonors" : "newAddDonors"), () => goTo("donors"), "lc-review-change-donors")}
+        </View>
+        {chosen.map((x, i) => (
+          <View key={x.id} style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
+            <InitialsAvatar name={x.name} size={36} />
+            <AppText variant="body" weight="semibold" numberOfLines={1} style={{ color: d.ink, flex: 1, textAlign: align }}>{x.name || t("lc2Donor")}</AppText>
+            {slots ? <AppText variant="caption" weight="bold" style={{ color: d.muted }}>{tr("lc2UnitN", { n: i + 1 })}</AppText> : null}
+          </View>
+        ))}
+        {openUnits > 0 ? (
+          <AppText testID="lc-review-open" variant="bodySmall" style={{ color: d.warnText, backgroundColor: d.warnBg, borderRadius: 10, padding: 10, textAlign: align }}>{openUnits === 1 ? t("newOpenUnit") : tr("newOpenUnits", { n: openUnits })}</AppText>
+        ) : null}
+        {!slots && chosen.length > 1 ? hint(t("lc2UnitDonorsHint")) : null}
+      </View>
+
+      <View style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 }}>
+        <AppText variant="label" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t("lc2WhatNext")}</AppText>
+        {["lc2WhatNext1", "lc2WhatNext2", "lc2WhatNext3"].map((k, i) => (
+          <AppText key={k} variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>{`${i + 1}. ${tr(k)}`}</AppText>
+        ))}
+      </View>
+      {refusal ? (
+        <View testID="lc-refusal" accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ flexDirection: row, gap: 10, backgroundColor: "#2B1B1E", borderRadius: 14, padding: 14 }}>
+          <Icon symbol="error" size={20} color="#FFB4C0" />
+          <View style={{ flex: 1, gap: 6 }}>
+            <AppText variant="bodySmall" weight="bold" style={{ color: "#FFFFFF", textAlign: align }}>{t("lc2NothingSent")}</AppText>
+            <AppText variant="bodySmall" style={{ color: "#FFFFFF", textAlign: align }}>{refusal.text}</AppText>
+            {refusal.donors ? (
+              <Pressable testID="lc-other-donors" accessibilityRole="button" hitSlop={10} onPress={otherDonors}>
+                <AppText variant="label" weight="bold" style={{ color: "#BFE6D8", textAlign: align }}>{t("lc2ShowOtherDonors")}</AppText>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+      <LifecycleSendLimit limit={limit} needed={chosen.length} />
+    </>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <AuthHeader title={t("lc2NewTitle")} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 18 }} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={100}>
-        {addTo ? (
-          <View style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
-            <AppText variant="body" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t("lc2AddingToRequest")}</AppText>
-            <LifecycleButton
-              testID="lc-add-instead-new"
-              label={t("lc2SendAsNew")}
-              onPress={() => {
-                clearAddTarget();
-                setAddTo(null);
-              }}
-            />
-          </View>
-        ) : (
-          <>
-            <View accessible accessibilityLabel={tr("lc2StepOf").replace("{n}", String(reached)).replace("{name}", tr(STEPS[reached - 1]))} style={{ flexDirection: row, gap: 6 }}>
-              {STEPS.map((k, i) => (
-                <View key={k} style={{ flex: 1, gap: 4 }}>
-                  <View style={{ height: 5, borderRadius: 3, backgroundColor: i < reached ? d.teal : d.track }} />
-                  <AppText variant="caption" weight="bold" style={{ color: i < reached ? d.teal : d.muted, textAlign: "center" }}>{tr(k)}</AppText>
-                </View>
-              ))}
-            </View>
-
-            <Section title={`1 · ${t("lc2NewMethod")}`}>
-              <Choice testID="lc-method-simple" label={t("lc2MethodSimple")} desc={t("lc2MethodSimpleDesc")} selected={method === "simple"} onPress={() => setMethod("simple")} />
-              <Choice testID="lc-method-streak" label={t("lc2MethodStreak")} desc={t("lc2MethodStreakDesc")} selected={method === "streak"} onPress={() => setMethod("streak")} />
-              <Choice testID="lc-method-appointment" label={t("lc2MethodAppointment")} desc={t("lc2MethodAppointmentDesc")} selected={method === "appointment"} onPress={() => setMethod("appointment")} />
-            </Section>
-
-            <Section title={`2 · ${t("lc2StepDetails")}`}>
-              <View style={{ ...card, gap: 14 }}>
-                <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    {hint("lc2BloodGroup")}
-                    <AppText variant="h3" weight="bold" style={{ color: d.red, textAlign: align }}>{String(params.bloodGroup)}</AppText>
-                  </View>
-                  <AppText variant="caption" style={{ color: d.muted, maxWidth: 150, textAlign: isRTL ? "left" : "right" }}>{tr("lc2GroupLocked")}</AppText>
-                </View>
-
-                <Part>
-                  <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                      {hint("lc2RequestLocation")}
-                      <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>
-                        {address ? `${address.city}, ${address.province}${address.isPrimary ? ` · ${tr("lc2PrimaryAddress")}` : ""}` : tr("lc2ErrAddressRequired")}
-                      </AppText>
-                      {address ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{address.addressLine}</AppText> : null}
-                    </View>
-                    <LifecycleButton
-                      testID="lc-address-change"
-                      label={tr(address ? "lc2ChangeLocation" : "lc2AddAddress")}
-                      onPress={() => (address ? setChangingAddress((x) => !x) : router.push("/manage-addresses"))}
-                    />
-                  </View>
-                  {changingAddress ? (
-                    <View style={{ gap: 8 }}>
-                      {addresses.map((a) => (
-                        <Choice
-                          key={a._id}
-                          testID={`lc-address-${a._id}`}
-                          label={`${a.city}, ${a.province}`}
-                          desc={a.addressLine}
-                          selected={a._id === addressId}
-                          onPress={() => {
-                            setAddressId(a._id);
-                            setChangingAddress(false);
-                          }}
-                        />
-                      ))}
-                      <LifecycleButton label={tr("lc2AddAddress")} onPress={() => router.push("/manage-addresses")} />
-                    </View>
-                  ) : null}
-                  {hint("lc2LocationHint")}
-                </Part>
-
-                {method === "simple" ? (
-                  <Part>
-                    {hint("lc2Validity")}
-                    <View accessibilityRole="radiogroup" style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
-                      {VALIDITY_CHOICES.map((c) => {
-                        const on = c.key === validity.key;
-                        return (
-                          <Pressable
-                            key={c.key}
-                            testID={`lc-validity-${c.key}`}
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected: on }}
-                            onPress={() => setValidity(c)}
-                            style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? d.teal : d.border, backgroundColor: on ? d.teal : d.surface }}
-                          >
-                            <AppText variant="label" weight="bold" style={{ color: on ? d.onTeal : d.ink }}>{validityLabel(c)}</AppText>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                    {hint("lc2ValidityHint")}
-                  </Part>
-                ) : null}
-
-                {method === "streak" ? (
-                  <Part>
-                    <Sub title={t("lc2Units")}>
-                      <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
-                        <Stepper testID="lc-units-minus" icon="-" disabled={units <= MIN_UNITS} onPress={() => setUnits((n) => Math.max(MIN_UNITS, n - 1))} />
-                        <AppText testID="lc-units" variant="h3" weight="semibold" style={{ color: d.ink, minWidth: 32, textAlign: "center" }}>{String(units)}</AppText>
-                        <Stepper testID="lc-units-plus" icon="+" disabled={units >= MAX_UNITS} onPress={() => setUnits((n) => Math.min(MAX_UNITS, n + 1))} />
-                      </View>
-                      <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2UnitsHint")}</AppText>
-                    </Sub>
-                    <Sub title={t("lc2CampaignDate")}>
-                      <View accessibilityRole="radiogroup" style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
-                        <LifecycleButton testID="lc-date-none" label={t("lc2CampaignNoDate")} kind={date ? "outline" : "primary"} onPress={() => setDate(null)} />
-                        <LifecycleButton testID="lc-date-pick" label={date ? shortDay(date, l) : t("lc2PickDate")} kind={date ? "primary" : "outline"} onPress={() => setDate((k) => k ?? firstDate)} />
-                      </View>
-                      {date ? (
-                        <LifecycleMonth
-                          testID="lc-campaign-calendar"
-                          dayTestID="lc-campaign-day"
-                          start={date}
-                          minMonth={firstDate.slice(0, 7)}
-                          dayLook={(k) => ({ selected: k === date, disabled: k < firstDate, crossed: k < pktKey(Date.now()), note: k < firstDate ? t(k < pktKey(Date.now()) ? "lc2CalPast" : "lc2CalNotYet") : undefined })}
-                          onDay={setDate}
-                        />
-                      ) : null}
-                      <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("lc2CampaignDateHint")}</AppText>
-                    </Sub>
-                  </Part>
-                ) : null}
-
-                {method === "appointment" ? (
-                  <>
-                    <Part>
-                      <Sub title={t("lc2ApptWhen")}>
-                        <LifecycleAppointmentCalendar value={apptDate} onChange={setApptDate} onUseSimple={() => setMethod("simple")} />
-                        {hint("lc2ApptNoSlot")}
-                      </Sub>
-                    </Part>
-                    <Part>
-                      <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-                        <View style={{ flex: 1 }}>
-                          {hint("lc2Units")}
-                          <AppText testID="lc-appt-units" variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>
-                            {apptUnits === 1 ? t("lc2OneUnit") : t("lc2UnitsCount").replace("{n}", String(apptUnits))}
-                          </AppText>
-                        </View>
-                        <Stepper testID="lc-appt-units-minus" icon="-" disabled={apptUnits <= 1} onPress={() => setApptUnits((n) => Math.max(1, n - 1))} />
-                        {/* One or more Units: the approved specification sets no maximum */}
-                        <Stepper testID="lc-appt-units-plus" icon="+" disabled={false} onPress={() => setApptUnits((n) => n + 1)} />
-                      </View>
-                      {hint("lc2ApptUnitsHint")}
-                    </Part>
-                    {apptDate ? (
-                      <Part>
-                        <AppointmentKeyTimes date={apptDate} />
-                        {hint("lc2ApptChangeDateHint")}
-                      </Part>
-                    ) : null}
-                  </>
-                ) : null}
-
-                <Part>
-                  {hint("lc2NotesLabel")}
-                  <TextInput
-                    value={notes}
-                    onChangeText={setNotes}
-                    maxLength={1000}
-                    multiline
-                    accessibilityLabel={t("lc2NotesLabel")}
-                    placeholder={t("lc2NotesPlaceholder")}
-                    placeholderTextColor={d.muted}
-                    style={{ minHeight: 80, borderWidth: 1, borderColor: d.border, borderRadius: 14, padding: 12, color: d.ink, backgroundColor: d.surface, textAlign: align, textAlignVertical: "top" }}
-                  />
-                </Part>
+      <AuthHeader title={tr(METHOD_LOOK[method].name)} onBack={back} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <View testID={`lc-step-${step}`} accessible accessibilityLabel={tr("newStepOf", { n: at + 1, name: tr(STEPS[at].label) })} style={{ flexDirection: row, gap: 6 }}>
+            {STEPS.map((x, i) => (
+              <View key={x.key} style={{ flex: 1, gap: 4 }}>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: i <= at ? d.teal : d.track }} />
+                <AppText variant="caption" weight="bold" style={{ color: i <= at ? d.teal : d.muted, textAlign: "center" }}>{tr(x.label)}</AppText>
               </View>
-            </Section>
-          </>
-        )}
-
-        <View onLayout={place(2)}>
-          <Section title={addTo ? t("lc2Donor") : `3 · ${tr(single ? "lc2DonorsForUnit" : "lc2StepDonors")}`}>
-            <View style={{ ...card, gap: 12 }}>
-              {(single ? chosen : [first]).map(donorRow)}
-              {single ? (
-                <>
-                  {adding ? (
-                    <LifecycleDonorPicker
-                      mode="single"
-                      count={5}
-                      bloodGroup={String(params.bloodGroup)}
-                      city={address?.city}
-                      exclude={chosen.map((x) => x.id)}
-                      onChange={(_ids, picked) => {
-                        if (!picked.length) return;
-                        setChosen((cur) => [...cur, { id: picked[0]._id, name: picked[0].fullName }]);
-                        setAdding(false);
-                        setRefusal(null);
-                      }}
-                    />
-                  ) : null}
-                  <LifecycleButton testID="lc-add-unit-donor" label={adding ? tr("cancel") : `+ ${tr("lc2AddAnotherDonor")}`} onPress={() => setAdding((x) => !x)} style={adding ? undefined : { borderStyle: "dashed" }} />
-                  {hint("lc2UnitDonorsHint")}
-                </>
-              ) : null}
-              {!addTo && !single ? (
-                <>
-                  <AppText variant="label" weight="bold" style={{ color: d.text2, textAlign: align }}>{t("lc2OtherDonors").replace("{n}", String(need))}</AppText>
-                  <LifecycleDonorPicker mode="multi" count={need} bloodGroup={String(params.bloodGroup)} city={address?.city} exclude={[String(params.donorId)]} onChange={setOthers} />
-                  {hint("lc2OtherDonorsHint")}
-                </>
-              ) : null}
-            </View>
-          </Section>
-        </View>
-
-        <View style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 }}>
-          <AppText variant="label" weight="semibold" style={{ color: d.infoText, textAlign: align }}>{t("lc2WhatNext")}</AppText>
-          {["lc2WhatNext1", "lc2WhatNext2", "lc2WhatNext3"].map((k, i) => (
-            <AppText key={k} variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>{`${i + 1}. ${tr(k)}`}</AppText>
-          ))}
-        </View>
-
-        {refusal ? (
-          <View testID="lc-refusal" accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ flexDirection: row, gap: 10, backgroundColor: "#2B1B1E", borderRadius: 14, padding: 14 }}>
-            <Icon symbol="error" size={20} color="#FFB4C0" />
-            <View style={{ flex: 1, gap: 6 }}>
-              <AppText variant="bodySmall" weight="bold" style={{ color: "#FFFFFF", textAlign: align }}>{t("lc2ErrRequestChanged")}</AppText>
-              <AppText variant="bodySmall" style={{ color: "#FFFFFF", textAlign: align }}>
-                {`${refusal === t("lc2ErrRequestChanged") ? "" : `${refusal} `}${tr("lc2NothingSent")}`}
-              </AppText>
-              <Pressable testID="lc-other-donors" accessibilityRole="button" hitSlop={10} onPress={showOthers}>
-                <AppText variant="label" weight="bold" style={{ color: "#BFE6D8", textAlign: align }}>{tr("lc2ShowOtherDonors")}</AppText>
-              </Pressable>
-            </View>
+            ))}
           </View>
-        ) : null}
-
-        <LifecycleSendLimit limit={limit} needed={contacts} />
-        <LifecycleButton testID="lc-send" kind="primary" label={t(sending ? "lc2Sending" : "lc2Send")} busy={sending} disabled={!!limit && contacts > limit.remaining} onPress={submit} />
-      </ScrollView>
+          <FadeUp key={step} style={{ gap: 14 }}>{step === "details" ? details : step === "donors" ? donors : review}</FadeUp>
+        </ScrollView>
+        <View style={{ borderTopWidth: 1, borderTopColor: d.divider, backgroundColor: d.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 6 }}>
+          {step === "review" ? (
+            <LifecycleButton
+              testID="lc-send"
+              kind="primary"
+              label={chosen.length === 1 ? tr("lc2SendTo", { name: chosen[0].name || t("lc2Donor") }) : tr("newSendToN", { n: chosen.length })}
+              busy={sending}
+              disabled={over || !chosen.length}
+              onPress={submit}
+              style={{ minHeight: 50 }}
+            />
+          ) : (
+            <>
+              {next.why ? <AppText testID="lc-next-why" variant="caption" style={{ color: d.muted, textAlign: "center" }}>{next.why}</AppText> : null}
+              <LifecycleButton testID="lc-next-step" kind="primary" label={next.label} disabled={!!next.why} onPress={next.go} style={{ minHeight: 50 }} />
+            </>
+          )}
+        </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 // Defined outside the screen so their identity is stable across renders (the notes
 // TextInput must not remount on each keystroke).
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  return (
-    <View style={{ gap: 8 }}>
-      <AppText variant="label" weight="semibold" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>{title}</AppText>
-      {children}
-    </View>
-  );
-}
-
-/** One part of the details card, under a thin line. */
-function Part({ children }: { children: React.ReactNode }) {
-  const d = useDesign();
-  return <View style={{ borderTopWidth: 1, borderTopColor: d.divider, paddingTop: 12, gap: 10 }}>{children}</View>;
-}
-
-/** A titled group inside the details card. */
-function Sub({ title, children }: { title: string; children: React.ReactNode }) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  return (
-    <View style={{ gap: 8 }}>
-      <AppText variant="caption" weight="semibold" style={{ color: d.muted, textAlign: isRTL ? "right" : "left" }}>{title}</AppText>
-      {children}
-    </View>
-  );
-}
-
-function Stepper({ icon, disabled, onPress, testID }: { icon: string; disabled: boolean; onPress: () => void; testID: string }) {
+function Pill({ label, selected, onPress, testID }: { label: string; selected: boolean; onPress: () => void; testID: string }) {
   const d = useDesign();
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
-      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: d.border, alignItems: "center", justifyContent: "center", backgroundColor: disabled ? d.segment : d.surface, opacity: disabled ? 0.5 : 1 }}
+      style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: selected ? d.teal : d.border, backgroundColor: selected ? d.teal : d.surface }}
     >
-      <AppText variant="h3" weight="semibold" style={{ color: d.ink }}>{icon}</AppText>
+      <AppText variant="label" weight="bold" style={{ color: selected ? d.onTeal : d.ink }}>{label}</AppText>
     </Pressable>
   );
 }
 
-function Choice({ label, desc, selected, disabled, onPress, testID }: { label: string; desc?: string; selected: boolean; disabled?: boolean; onPress?: () => void; testID?: string }) {
+function Counter({ id, value, text, min, max = Infinity, onChange }: { id: string; value: number; text: string; min: number; max?: number; onChange: (n: number) => void }) {
+  const d = useDesign();
+  const { t, isRTL } = useLanguage();
+  const button = (symbol: "remove" | "add", off: boolean, to: number, label: string) => (
+    <Pressable
+      testID={`${id}-${symbol === "add" ? "plus" : "minus"}`}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: off }}
+      disabled={off}
+      onPress={() => onChange(to)}
+      style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: off ? d.border : d.teal, alignItems: "center", justifyContent: "center", backgroundColor: off ? d.segment : d.tealTint, opacity: off ? 0.5 : pressed ? 0.8 : 1 })}
+    >
+      <Icon symbol={symbol} size={22} color={off ? d.muted : d.teal} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      {button("remove", value <= min, value - 1, t("newFewerUnits"))}
+      <AppText testID={id} accessibilityLiveRegion="polite" variant="h2" weight="bold" style={{ color: d.ink, textAlign: "center", flex: 1 }}>{text}</AppText>
+      {button("add", value >= max, value + 1, t("newMoreUnits"))}
+    </View>
+  );
+}
+
+function Choice({ label, desc, selected, onPress, testID }: { label: string; desc?: string; selected: boolean; onPress: () => void; testID: string }) {
   const d = useDesign();
   const { isRTL } = useLanguage();
   const align = isRTL ? "right" : "left";
@@ -583,25 +535,14 @@ function Choice({ label, desc, selected, disabled, onPress, testID }: { label: s
     <Pressable
       testID={testID}
       accessibilityRole="radio"
-      accessibilityState={{ selected, disabled: !!disabled }}
-      disabled={disabled}
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
-      style={{
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? d.teal : d.border,
-        backgroundColor: disabled ? d.segment : d.surface,
-        borderRadius: 14,
-        padding: 14,
-        minHeight: 44,
-        flexDirection: isRTL ? "row-reverse" : "row",
-        gap: 12,
-        opacity: disabled ? 0.6 : 1,
-      }}
+      style={{ borderWidth: selected ? 2 : 1, borderColor: selected ? d.teal : d.border, backgroundColor: selected ? d.tealTint : d.surface, borderRadius: 14, padding: 12, minHeight: 44, flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12 }}
     >
-      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: selected ? 7 : 2, borderColor: selected ? d.teal : d.dot, marginTop: 2 }} />
-      <View style={{ flex: 1, gap: 2 }}>
-      <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{label}</AppText>
-      {desc ? <AppText variant="bodySmall" style={{ color: d.muted, textAlign: align }}>{desc}</AppText> : null}
+      <Icon name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={selected ? d.teal : d.dot} />
+      <View style={{ flex: 1 }}>
+        <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: align }}>{label}</AppText>
+        {desc ? <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{desc}</AppText> : null}
       </View>
     </Pressable>
   );

@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SmallButton } from "./DesignKit";
+import LifecycleButton from "./LifecycleButton";
 import { cardDepth } from "../theme/depth";
 import InitialsAvatar from "./InitialsAvatar";
 import { useDesign } from "../theme/redesign";
@@ -63,6 +64,7 @@ const DonorRow = React.memo(function DonorRow({
   onToggleAvailabilityNotify,
   availabilityBusy = false,
   lifecycle,
+  select,
 }: {
   donor: DonorRowData;
   /** Makes the whole card open the donor's profile (Guided Search list). */
@@ -74,6 +76,8 @@ const DonorRow = React.memo(function DonorRow({
   /** This donor's subscribe/unsubscribe call is in flight. */
   availabilityBusy?: boolean;
   lifecycle: DonorRowLifecycle;
+  /** Several donors can be chosen (Streak in Guided Search): choosing replaces Send request. */
+  select?: { on: boolean; toggle: (donor: DonorRowData) => void };
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -108,8 +112,8 @@ const DonorRow = React.memo(function DonorRow({
         cardDepth(d.dark, 1),
         {
           backgroundColor: d.surface,
-          borderColor: d.dark ? d.border : "#E3EEEA",
-          borderWidth: 1,
+          borderColor: select?.on ? d.teal : d.dark ? d.border : "#E3EEEA",
+          borderWidth: select?.on ? 2 : 1,
           borderRadius: 22,
           marginBottom: 12,
         },
@@ -233,13 +237,13 @@ const DonorRow = React.memo(function DonorRow({
           </View>
         </View>
       ) : null}
-      <LifecycleActions donor={donor} state={lcState} handlers={lifecycle} />
+      <LifecycleActions donor={donor} state={lcState} handlers={lifecycle} select={select} />
     </Inner>
   );
 });
 
 // View profile + Send request / Open request / disabled Send request with its reason (UI/UX D).
-function LifecycleActions({ donor, state, handlers }: { donor: DonorRowData; state: "open" | "blocked" | "resting" | "send"; handlers: DonorRowLifecycle }) {
+function LifecycleActions({ donor, state, handlers, select }: { donor: DonorRowData; state: "open" | "blocked" | "resting" | "send"; handlers: DonorRowLifecycle; select?: { on: boolean; toggle: (donor: DonorRowData) => void } }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const first = (donor.fullName || "").trim().split(/\s+/)[0] || donor.fullName;
@@ -257,6 +261,8 @@ function LifecycleActions({ donor, state, handlers }: { donor: DonorRowData; sta
         <SmallButton label={t("lc2ViewProfile")} variant="outline" height={40} flex onPress={() => handlers.onViewProfile(donor)} />
         {state === "open" ? (
           <SmallButton label={t("lc2OpenRequest")} variant="outline" height={40} flex onPress={() => donor.lifecycle?.openCardId && handlers.onOpenCard(donor.lifecycle.openCardId)} />
+        ) : select && state === "send" ? (
+          <LifecycleButton testID={`donor-select-${donor._id}`} label={t(select.on ? "gsChosen" : "gsChoose")} kind={select.on ? "outline" : "primary"} onPress={() => select.toggle(donor)} style={{ flex: 1, minHeight: 40, ...(select.on ? { borderColor: d.teal, backgroundColor: d.tealTint } : {}) }} />
         ) : state === "send" || state === "blocked" ? (
           <SmallButton label={t("lc2SendRequest")} variant="primary" height={40} flex disabled={state === "blocked"} onPress={() => handlers.onSend(donor)} />
         ) : null}

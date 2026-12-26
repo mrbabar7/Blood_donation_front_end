@@ -1,31 +1,23 @@
-// Discovery card buttons (UI/UX D): View profile, Send request / Open request.
+// Discovery card buttons (UI/UX D): View profile, Send request / Open request. `method`:
+// the request type chosen in Guided Search. It travels with the donor, also through the
+// donor's profile, so the request opens in that type; without one the request asks.
 import { useMemo } from "react";
 import { useRouter } from "expo-router";
-import { getAddTarget } from "../utils/lifecycleAddTarget";
-import { getStartMethod } from "../utils/lifecycleStartMethod";
 import type { DonorRowLifecycle } from "../components/DonorRow";
+import type { StartMethod } from "../utils/lifecycleStartMethod";
 
-export function useLifecycleDiscovery(): DonorRowLifecycle {
+export function useLifecycleDiscovery(method?: StartMethod | null, city?: string | null): DonorRowLifecycle {
   const router = useRouter();
-  return useMemo(
-    () => ({
-      onViewProfile: (donor) => router.push({ pathname: "/donor-profile/[id]", params: { id: donor._id } }),
-      onSend: (donor) => {
-        const target = getAddTarget(donor.bloodType);
-        const method = target ? null : getStartMethod();
+  return useMemo(() => {
+    const kept = { ...(method ? { method } : {}), ...(city ? { city } : {}) };
+    return {
+      onViewProfile: (donor) => router.push({ pathname: "/donor-profile/[id]", params: { id: donor._id, ...kept } }),
+      onSend: (donor) =>
         router.push({
           pathname: "/lifecycle/new",
-          params: {
-            donorId: donor._id,
-            donorName: donor.fullName ?? "",
-            bloodGroup: donor.bloodType ?? "",
-            ...(target ? { requestId: target.requestId } : {}),
-            ...(method ? { method } : {}),
-          },
-        });
-      },
+          params: { bloodGroup: donor.bloodType ?? "", donors: JSON.stringify([{ id: donor._id, name: donor.fullName ?? "" }]), ...kept },
+        }),
       onOpenCard: (cardId) => router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId } }),
-    }),
-    [router],
-  );
+    };
+  }, [router, method, city]);
 }

@@ -34,6 +34,8 @@ export type LcCardView = {
   validity: { hours: number | null; unlimited: boolean } | null;
   allowedActions: LcAction[];
   chatState: "open" | "read_only" | "none";
+  /** Who an in-app call from this card rings; null while calls are closed. */
+  callUserId?: string | null;
   version: number;
   t3ExtensionsLeft?: number;
   needsAttentionAt?: string | null;
@@ -41,7 +43,6 @@ export type LcCardView = {
   checkIn?: { promptedAt: string; prompts: number } | null;
   createdAt: string | null;
   acceptedAt: string | null;
-  contactShared: boolean;
   /** Report a Problem is offered from Accepted onward (RL-95). */
   canReportProblem?: boolean;
   notes?: string;
@@ -55,9 +56,11 @@ export type LcCardView = {
   campaign?: LcCardCampaign | null;
   /** Appointment: the date and its fixed PKT times (I.1 to I.4); "Unit n of N" when multi-unit. */
   appointment?: LcCardAppointment | null;
-  seeker: { id: string; name: string; phone: string };
+  seeker: { id: string; name: string };
   location: { province: string; city: string; addressLine: string };
-  donor: { id: string; name?: string; bloodType?: string; area?: string; phone?: string };
+  donor: { id: string; name?: string; bloodType?: string; area?: string };
+  /** Seeker: every donor asked for this Unit, oldest first; null with one card per Unit. */
+  unitDonors?: LcUnitDonor[] | null;
   /** Between the donor and the request, on a live card; a band when the donor hides the exact distance. */
   distance?: { km: number | null; band: string | null } | null;
   /** Declined: from when the seeker can ask this donor again (K.3). */
@@ -67,6 +70,8 @@ export type LcCardView = {
   /** The seeker's rating of a completed donation; `stars` is null until given. */
   rating?: { stars: number | null } | null;
 };
+
+export type LcUnitDonor = { cardId: string; donorName: string; stage: string | null; holdReasons: string[]; final: { status: string } | null };
 
 export type LcCardAppointment = {
   date: string;
@@ -465,6 +470,18 @@ export function editRequestBody(
   if (draft.addressId && draft.addressId !== card.requestEdit.addressId) body.addressId = draft.addressId;
   return body.notes === undefined && body.addressId === undefined ? null : body;
 }
+
+const ARRANGED = ["seeker_selected", "arrangement_confirmed", "donation_started", "needs_attention"];
+/** One donor of this Unit is already being arranged, so a new one starts On Hold (FD 9). */
+export const unitInProgress = (card: Pick<LcCardView, "holdReasons" | "unitDonors">) =>
+  card.holdReasons.includes("unit_being_arranged") || (card.unitDonors ?? []).some((x) => !x.final && ARRANGED.includes(x.stage ?? ""));
+
+/**
+ * The exact place, shown on the card once the arrangement is confirmed (Q-DISC-2). The
+ * server sends it to the donor only from then on; the seeker always has their own address.
+ */
+export const showsExactPlace = (card: Pick<LcCardView, "role" | "stage" | "location">) =>
+  !!card.location.addressLine && (card.role === "donor" || ["arrangement_confirmed", "donation_started", "needs_attention"].includes(card.stage ?? ""));
 
 /** "Find Another Donor" (final, Unit may be open) or "Add Another Donor for This Unit" (live). */
 export function addDonorOffer(card: LcCardView): "find" | "add" | null {
