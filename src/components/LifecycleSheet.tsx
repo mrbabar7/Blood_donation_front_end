@@ -7,6 +7,7 @@ import AppText from "./AppText";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import { useReduceMotion } from "../hooks/useReduceMotion";
+import { useNearEndScope } from "../hooks/useNearEnd";
 
 export default function LifecycleSheet({ visible, onClose, error, children, testID }: {
   visible: boolean; onClose: () => void; error?: string | null; children: React.ReactNode; testID: string;
@@ -14,18 +15,19 @@ export default function LifecycleSheet({ visible, onClose, error, children, test
   const d = useDesign();
   const { isRTL } = useLanguage();
   const still = useReduceMotion();
+  const { NearEndScope, scrollProps } = useNearEndScope();
   return (
     <Modal visible={visible} transparent animationType={still ? "none" : "slide"} onRequestClose={onClose}>
       <Pressable testID={`${testID}-scrim`} style={{ flex: 1, minHeight: 60, backgroundColor: d.scrim }} onPress={onClose} />
       <View style={{ backgroundColor: d.canvasAlt, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "88%" }}>
         <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: d.dot, marginTop: 10 }} />
-        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 30, gap: 12 }}>
+        <ScrollView {...scrollProps} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 30, gap: 12 }}>
           {error ? (
             <View testID={`${testID}-error`} accessibilityRole="alert" style={{ backgroundColor: "#2B1B1E", borderRadius: 14, padding: 12 }}>
               <AppText variant="bodySmall" style={{ color: "#FFFFFF", textAlign: isRTL ? "right" : "left" }}>{error}</AppText>
             </View>
           ) : null}
-          {children}
+          <NearEndScope>{children}</NearEndScope>
         </ScrollView>
       </View>
     </Modal>

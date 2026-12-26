@@ -1,8 +1,9 @@
 // A new request, one workflow per type (boards 07, 20; UI/UX D, I.1): details, donors,
 // review and send. The type comes from where the seeker started (Seeker Home, Guided
 // Search) and is never asked again; only a request started from a donor's card, where no
-// type was chosen yet, begins with that choice. Donors and the blood group found in
-// Guided Search or on a donor's card are carried over.
+// type was chosen yet, begins with that choice, with Simple already selected on Seeker
+// Home. Donors, units and the blood group found in Guided Search or on a donor's card are
+// carried over.
 //   Simple        one unit; one or more donors asked for it, valid 24 hours to 7 days
 //   Streak        a campaign of 2 to 20 Units, one donor per Unit
 //   Appointment   a set date, with one or more Units
@@ -22,6 +23,7 @@ import LifecycleDonorSelect from "../../src/components/LifecycleDonorSelect";
 import LifecycleMethodCard from "../../src/components/LifecycleMethodCard";
 import LifecycleMonth from "../../src/components/LifecycleMonth";
 import LifecycleSendLimit from "../../src/components/LifecycleSendLimit";
+import UnitCounter from "../../src/components/UnitCounter";
 import BloodGroupPicker from "../../src/components/BloodGroupPicker";
 import Skeleton from "../../src/components/Skeleton";
 import { useDesign } from "../../src/theme/redesign";
@@ -30,6 +32,7 @@ import type { TranslationKey } from "../../src/i18n/translations";
 import { addressApi, type Address } from "../../src/api/address";
 import { apiError } from "../../src/api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../../src/api/requests";
+import { useNearEndScope } from "../../src/hooks/useNearEnd";
 import { useSendLimit } from "../../src/hooks/useSendLimit";
 import { askDonors } from "../../src/utils/askDonors";
 import { parsePicked, type PickedDonor } from "../../src/utils/donorSelection";
@@ -48,8 +51,9 @@ const STEPS: { key: RequestStep; label: string }[] = [
 ];
 
 export default function NewLifecycleRequest() {
-  // `donors`: chosen before this screen, as JSON [{ id, name }]
-  const params = useLocalSearchParams<{ method?: string; bloodGroup?: string; donors?: string; city?: string }>();
+  // `donors`: chosen before this screen, as JSON [{ id, name }]; `units`: how many the
+  // seeker asked for there; `preselect`: the type shown selected when none was chosen yet
+  const params = useLocalSearchParams<{ method?: string; bloodGroup?: string; donors?: string; city?: string; units?: string; preselect?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const d = useDesign();
@@ -61,7 +65,10 @@ export default function NewLifecycleRequest() {
   const row = isRTL ? "row-reverse" : "row";
 
   const carried = useMemo(() => parsePicked(params.donors), [params.donors]);
+  const unitsAsked = parseInt(params.units ?? "", 10) || 1;
   const [method, setMethod] = useState<StartMethod | null>(isStartMethod(params.method) ? params.method : null);
+  /** The type marked in the choice of types, before Continue. Null: a tap goes straight on. */
+  const [marked, setMarked] = useState<StartMethod | null>(isStartMethod(params.preselect) ? params.preselect : null);
   const [step, setStep] = useState<RequestStep>("details");
   const [bloodGroup, setBloodGroup] = useState<string | null>(params.bloodGroup || null);
   const [chosen, setChosen] = useState<PickedDonor[]>(carried);
@@ -70,13 +77,13 @@ export default function NewLifecycleRequest() {
   // Simple: how long donors have to respond
   const [validity, setValidity] = useState(VALIDITY_CHOICES[0]);
   // Streak: Units and the Campaign Deadline date (null = 24 hours)
-  const [units, setUnits] = useState(() => Math.min(MAX_UNITS, Math.max(MIN_UNITS, carried.length)));
+  const [units, setUnits] = useState(() => Math.min(MAX_UNITS, Math.max(MIN_UNITS, unitsAsked, carried.length)));
   const [date, setDate] = useState<string | null>(null);
   // The first date a campaign may end on: its end is at least 24 hours away (Q-STK-15)
   const firstDate = campaignDateChoices(Date.now(), 1)[0];
   // Appointment: the date (PKT) and the Units (1 or more)
   const [apptDate, setApptDate] = useState<string | null>(() => firstOpenDay(Date.now()));
-  const [apptUnits, setApptUnits] = useState(1);
+  const [apptUnits, setApptUnits] = useState(Math.max(1, unitsAsked));
   const [addresses, setAddresses] = useState<Address[] | null>(null);
   const [addressFailed, setAddressFailed] = useState(false);
   const [addressId, setAddressId] = useState<string | null>(null);
@@ -88,6 +95,7 @@ export default function NewLifecycleRequest() {
   const [reloadDonors, setReloadDonors] = useState(0);
   const key = useRef<string | null>(null);
   const scroll = useRef<ScrollView>(null);
+  const { NearEndScope, scrollProps } = useNearEndScope();
 
   // Read again on focus, so an address added from here is ready to use on the way back.
   const loadAddresses = useCallback(() => {
@@ -214,10 +222,17 @@ export default function NewLifecycleRequest() {
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + insets.bottom, gap: 12 }}>
           <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{t("lc2NewMethod")}</AppText>
           {carried[0]?.name ? hint(tr("newForDonor", { name: carried[0].name })) : null}
-          <View testID="lc-method-step" style={{ gap: 10 }}>
-            {START_METHODS.map((m) => <LifecycleMethodCard key={m} method={m} testID={`lc-method-${m}`} onPress={() => setMethod(m)} />)}
+          <View testID="lc-method-step" accessibilityRole={marked ? "radiogroup" : undefined} style={{ gap: 10 }}>
+            {START_METHODS.map((m) => (
+              <LifecycleMethodCard key={m} method={m} selected={marked ? m === marked : undefined} testID={`lc-method-${m}`} onPress={() => (marked ? setMarked(m) : setMethod(m))} />
+            ))}
           </View>
         </ScrollView>
+        {marked ? (
+          <View style={{ borderTopWidth: 1, borderTopColor: d.divider, backgroundColor: d.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom }}>
+            <LifecycleButton testID="lc-method-continue" kind="primary" label={tr("newContinueWith", { type: tr(METHOD_LOOK[marked].name) })} onPress={() => setMethod(marked)} style={{ minHeight: 50 }} />
+          </View>
+        ) : null}
       </View>
     );
 
@@ -300,7 +315,7 @@ export default function NewLifecycleRequest() {
         <>
           <View style={card}>
             {title(t("newUnitsQuestion"))}
-            <Counter id="lc-units" value={units} text={unitsText(units)} min={MIN_UNITS} max={MAX_UNITS} onChange={setUnits} />
+            <UnitCounter id="lc-units" value={units} min={MIN_UNITS} max={MAX_UNITS} onChange={setUnits} />
             {hint(t("lc2UnitsHint"))}
           </View>
           <View style={card}>
@@ -335,7 +350,7 @@ export default function NewLifecycleRequest() {
           <View style={card}>
             {title(t("newUnitsQuestion"))}
             {/* One or more Units: the approved specification sets no maximum */}
-            <Counter id="lc-appt-units" value={apptUnits} text={unitsText(apptUnits)} min={1} onChange={setApptUnits} />
+            <UnitCounter id="lc-appt-units" value={apptUnits} min={1} onChange={setApptUnits} />
             {hint(t("lc2ApptUnitsHint"))}
           </View>
         </>
@@ -451,7 +466,7 @@ export default function NewLifecycleRequest() {
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <AuthHeader title={tr(METHOD_LOOK[method].name)} onBack={back} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} {...scrollProps} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
           <View testID={`lc-step-${step}`} accessible accessibilityLabel={tr("newStepOf", { n: at + 1, name: tr(STEPS[at].label) })} style={{ flexDirection: row, gap: 6 }}>
             {STEPS.map((x, i) => (
               <View key={x.key} style={{ flex: 1, gap: 4 }}>
@@ -460,7 +475,9 @@ export default function NewLifecycleRequest() {
               </View>
             ))}
           </View>
-          <FadeUp key={step} style={{ gap: 14 }}>{step === "details" ? details : step === "donors" ? donors : review}</FadeUp>
+          <NearEndScope>
+            <FadeUp key={step} style={{ gap: 14 }}>{step === "details" ? details : step === "donors" ? donors : review}</FadeUp>
+          </NearEndScope>
         </ScrollView>
         <View style={{ borderTopWidth: 1, borderTopColor: d.divider, backgroundColor: d.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 6 }}>
           {step === "review" ? (
@@ -499,31 +516,6 @@ function Pill({ label, selected, onPress, testID }: { label: string; selected: b
     >
       <AppText variant="label" weight="bold" style={{ color: selected ? d.onTeal : d.ink }}>{label}</AppText>
     </Pressable>
-  );
-}
-
-function Counter({ id, value, text, min, max = Infinity, onChange }: { id: string; value: number; text: string; min: number; max?: number; onChange: (n: number) => void }) {
-  const d = useDesign();
-  const { t, isRTL } = useLanguage();
-  const button = (symbol: "remove" | "add", off: boolean, to: number, label: string) => (
-    <Pressable
-      testID={`${id}-${symbol === "add" ? "plus" : "minus"}`}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: off }}
-      disabled={off}
-      onPress={() => onChange(to)}
-      style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: off ? d.border : d.teal, alignItems: "center", justifyContent: "center", backgroundColor: off ? d.segment : d.tealTint, opacity: off ? 0.5 : pressed ? 0.8 : 1 })}
-    >
-      <Icon symbol={symbol} size={22} color={off ? d.muted : d.teal} />
-    </Pressable>
-  );
-  return (
-    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-      {button("remove", value <= min, value - 1, t("newFewerUnits"))}
-      <AppText testID={id} accessibilityLiveRegion="polite" variant="h2" weight="bold" style={{ color: d.ink, textAlign: "center", flex: 1 }}>{text}</AppText>
-      {button("add", value >= max, value + 1, t("newMoreUnits"))}
-    </View>
   );
 }
 

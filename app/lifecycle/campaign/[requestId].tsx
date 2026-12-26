@@ -139,8 +139,10 @@ export default function CampaignScreen() {
     try {
       const res = await requestsV2Api.campaignAction(c.id, action, { version: c.version, ...body }, keyFor(`${action}:${JSON.stringify(body)}`));
       pending.current = null;
-      setC(res.data.campaign);
-      setSheet(null);
+      const next = res.data.campaign;
+      setC(next);
+      // Units were added: their donors come next
+      setSheet(action === "adjust_units" && body.add && next.allowed.findAnother && next.units.some((u) => u.state === "open") ? "fill" : null);
     } catch (err) {
       refused(err, !!sheet);
     } finally {
@@ -204,6 +206,7 @@ export default function CampaignScreen() {
   const final = isFinalCampaign(c.status);
   // The guidance points at an open Unit when there is one (board 22)
   const coachUnit = c.units.find((u) => u.state === "open") ?? c.units[0];
+  const openUnits = c.units.filter((u) => u.state === "open").length;
   const look = campaignLook(c.status);
   const bar = segments(c.units);
   const group = `\u200E${c.bloodGroup}\u200E`;
@@ -314,6 +317,10 @@ export default function CampaignScreen() {
           </View>
         ) : null}
 
+        {c.allowed.findAnother && openUnits > 1 ? (
+          <LifecycleButton testID="lc-campaign-fill" kind="primary" label={tr("fillOpenUnits", { n: openUnits })} onPress={() => setSheet("fill")} />
+        ) : null}
+
         {/* H.2 Unit tree: a trunk with one branch per Unit */}
         <View style={{ gap: 14 }}>
           <View pointerEvents="none" style={{ position: "absolute", top: -14, bottom: 60, width: 3, borderRadius: 2, backgroundColor: "#9FC3B6", ...(isRTL ? { right: 8 } : { left: 8 }) }} />
@@ -412,7 +419,7 @@ export default function CampaignScreen() {
           { title: t("lc2CoachCdTitle"), description: t("lc2CoachCdBody"), target: deadlineCoachRef },
         ]}
       />
-      <LifecycleCampaignSheets sheet={sheet} c={c} now={now} busy={busy} error={error} onSheet={setSheet} onAct={act} onFind={sendFind} />
+      <LifecycleCampaignSheets sheet={sheet} c={c} now={now} busy={busy} error={error} onSheet={setSheet} onAct={act} onFind={sendFind} onFill={(unitId, donorId, key) => requestsV2Api.findAnotherDonor(c.id, unitId, donorId, key)} onReload={load} />
       <LifecycleUnitHistory title={history?.title ?? ""} attempts={history?.attempts ?? null} onClose={() => setHistory(null)} onOpenCard={openCard} />
     </View>
   );

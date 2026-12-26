@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parsePicked, selectAll, selectionCap, selectionStatus, tapDonor } from "../src/utils/donorSelection.ts";
-import { askDonors } from "../src/utils/askDonors.ts";
+import { askDonors, fillUnits } from "../src/utils/askDonors.ts";
 import { translations } from "../src/i18n/translations.ts";
 
 const D = (id) => ({ id, name: `Donor ${id}` });
@@ -77,6 +77,17 @@ test("asking donors: one key each; a lost answer is retried with the same key", 
   assert.deepEqual(r.sent, [{ id: "a", card: "A" }, { id: "c", card: "C" }]);
   assert.deepEqual(r.failed, [{ id: "b", code: "ALREADY_REQUESTED" }]);
   assert.equal(r.limited, null);
+});
+
+test("filling open Units: one donor for each Unit, never more donors than Units, none twice", async () => {
+  const sent = [];
+  let n = 0;
+  const r = await fillUnits(["u1", "u2", "u3"], ["a", "b", "a", "c", "d"], async (unit, donor, key) => {
+    sent.push(`${unit}:${donor}:${key}`);
+    if (donor === "b") throw refusal("DONOR_COMMITTED");
+  }, () => `k${++n}`);
+  assert.deepEqual(sent, ["u1:a:k1", "u2:b:k2", "u3:c:k3"]);
+  assert.deepEqual(r.failed, [{ id: "b", code: "DONOR_COMMITTED" }]);
 });
 
 test("asking donors stops at the hourly limit", async () => {

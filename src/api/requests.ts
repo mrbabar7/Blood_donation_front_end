@@ -237,8 +237,8 @@ export const requestsV2Api = {
   findAnotherDonor: (requestId: string, unitId: string, donorId: string, key: string) =>
     apiClient.post<CardAnswer>(`/v2/campaigns/${requestId}/units/${unitId}/donor`, { donorId }, keyed(key)),
   /** Donors who can take this request now: `requestId` for a request that exists, the blood group and saved address for a new one. */
-  suggestions: (q: { requestId?: string; bloodGroup?: string; addressId?: string; count: number; skip?: number }) =>
-    apiClient.get<{ success: boolean; donors: LcSuggestedDonor[]; total: number; nextSkip: number | null }>("/v2/suggestions", { params: q }),
+  suggestions: (q: { requestId?: string; bloodGroup?: string; addressId?: string; count: number; cursor?: string }, signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; donors: LcSuggestedDonor[]; total: number | null; nextCursor: string | null }>("/v2/suggestions", { params: q, signal }),
   /** Donors this user can still contact this hour, for a send to `donors` of them. */
   sendLimit: (donors: number) => apiClient.get<{ success: boolean; sendLimit: LcSendLimit }>("/v2/send-limit", { params: { donors } }),
   listCards: (q: LcListQuery) => apiClient.get<LcListPage>("/v2/cards", { params: listParams(q) }),

@@ -1,8 +1,9 @@
 // Guided Search: a guided way to discover donors. The seeker compares the request types,
 // chooses a blood group and where to look, and sees who can help. A donor chosen here
-// opens a request of that type with everything already filled in; for a Streak several
-// donors can be chosen at once. Starting a request directly is the job of Seeker Home.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+// opens a request of that type with everything already filled in. For a Streak or an
+// Appointment the units are set here too, with one donor chosen for each, all at once if
+// wanted; nothing is sent before the review. Starting a request directly is the job of Seeker Home.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, FlatList, Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -19,9 +20,14 @@ import Icon from "../src/components/Icon";
 import LifecycleButton from "../src/components/LifecycleButton";
 import LifecycleMessage from "../src/components/LifecycleMessage";
 import LifecycleMethodCard from "../src/components/LifecycleMethodCard";
+import LifecycleMoreDonors from "../src/components/LifecycleMoreDonors";
+import LifecycleUnitSlots, { UnitProgress } from "../src/components/LifecycleUnitSlots";
 import Skeleton from "../src/components/Skeleton";
+import UnitCounter from "../src/components/UnitCounter";
 import { useAvailabilityNotify, type AvailabilityPatch } from "../src/hooks/useAvailabilityNotify";
 import { useCoachScroll } from "../src/hooks/useCoachScroll";
+import { useDonorPages } from "../src/hooks/useDonorPages";
+import { useDonorPicking } from "../src/hooks/useDonorPicking";
 import { useLifecycleDiscovery } from "../src/hooks/useLifecycleDiscovery";
 import { useSendLimit } from "../src/hooks/useSendLimit";
 import { useFeatureFlag } from "../src/context/FeatureFlagContext";
@@ -33,18 +39,20 @@ import { getDataVersion } from "../src/api/requestSharing";
 import { seekerApi } from "../src/api/seeker";
 import { pakistanLocations as fallbackLocations, provinces as fallbackProvinces } from "../src/data/pakistanLocations";
 import { useDesign } from "../src/theme/redesign";
-import { selectAll, selectionCap, tapDonor, type PickedDonor } from "../src/utils/donorSelection";
-import { MAX_UNITS } from "../src/utils/lifecycleCampaignModel";
+import { DONOR_PAGE } from "../src/utils/donorPager";
+import type { PickedDonor } from "../src/utils/donorSelection";
+import { MAX_UNITS, MIN_UNITS } from "../src/utils/lifecycleCampaignModel";
 import { lifecycleCardState } from "../src/utils/lifecycleListModel";
 import { isStartMethod, METHOD_LOOK, START_METHODS, type StartMethod } from "../src/utils/lifecycleStartMethod";
 
 type Region = { province: string; provinceUr?: string; cities: string[]; citiesUr?: string[] };
-type SearchParams = Parameters<typeof seekerApi.searchDonors>[0];
+type SearchParams = Parameters<typeof seekerApi.nearbyDonors>[0];
 type Where = "near" | "area";
 /** What the search screen shows; null while the seeker is still choosing. */
-type Phase = null | "searching" | "results" | "error" | "denied" | "no_position";
+type Phase = null | "locating" | "denied" | "no_position" | "donors";
 const NEAR_KM = 30;
-const DONORS_AT_ONCE = 30;
+/** Standing still, within about 100 m, is the same search. */
+const round = (x: number) => Math.round(x * 1000) / 1000;
 
 export default function GuidedSearch() {
   const d = useDesign();
@@ -65,6 +73,8 @@ export default function GuidedSearch() {
   const coachScroll = useCoachScroll();
 
   const [method, setMethod] = useState<StartMethod>(isStartMethod(methodParam) ? methodParam : "simple");
+  const [streakUnits, setStreakUnits] = useState(MIN_UNITS);
+  const [apptUnits, setApptUnits] = useState(1);
   const [group, setGroup] = useState<string | null>(preBlood ?? null);
   const [whereChoice, setWhere] = useState<Where>(preProvince ? "area" : "near");
   const where: Where = liveLocationEnabled ? whereChoice : "area";
@@ -101,50 +111,49 @@ export default function GuidedSearch() {
 
   // ---------------------------------------------------------------- the search
   const [phase, setPhase] = useState<Phase>(null);
-  const [donors, setDonors] = useState<DonorRowData[]>([]);
-  const [failure, setFailure] = useState("");
-  /** The donors chosen for a Streak. */
+  /** What the donors on screen were searched for. Another search starts another list. */
+  const [params, setParams] = useState<SearchParams | null>(null);
+  const list = useDonorPages<DonorRowData>(params && JSON.stringify(params), async (cursor, signal) => {
+    const { data } = await seekerApi.nearbyDonors({ ...params!, limit: DONOR_PAGE, cursor: cursor ?? undefined }, signal);
+    return { donors: data.donors ?? [], nextCursor: data.pagination?.nextCursor ?? null };
+  });
+  const { donors, status, refresh, patch } = list;
+  /** One donor per unit, for a Streak and an Appointment. */
   const [picked, setPicked] = useState<PickedDonor[]>([]);
-  // Only the newest search may write results: a slow earlier answer, or one that comes
-  // after the seeker went back, is dropped.
+  // Only the newest search may go on: a position that comes after the seeker went back,
+  // or searched for something else, is dropped.
   const seq = useRef(0);
-  const last = useRef<{ params: SearchParams; version: number } | null>(null);
+  const readAt = useRef(0);
 
   const search = async (at: Where = where) => {
     if (!group || (at === "area" && (!province || !city))) return;
     const mine = ++seq.current;
     const current = () => mine === seq.current;
-    setPicked([]);
-    setDonors([]);
-    setPhase("searching");
-    try {
-      let params: SearchParams = { bloodType: group, limit: DONORS_AT_ONCE, includeCompensation: includeComp || undefined };
-      if (at === "area") params = { ...params, province: province!, district: city! };
-      else {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+    let next: SearchParams = { bloodType: group, includeCompensation: includeComp || undefined };
+    if (at === "area") next = { ...next, province: province!, district: city! };
+    else {
+      setPhase("locating");
+      try {
+        const { status: allowed } = await Location.requestForegroundPermissionsAsync();
         if (!current()) return;
-        if (status !== "granted") return setPhase("denied");
-        let pos: Location.LocationObject;
-        try {
-          pos = await Location.getCurrentPositionAsync({});
-        } catch {
-          if (current()) setPhase("no_position");
-          return;
-        }
+        if (allowed !== "granted") return setPhase("denied");
+        const pos = await Location.getCurrentPositionAsync({});
         // Only donors with a known position inside the radius
-        params = { ...params, userLat: pos.coords.latitude, userLng: pos.coords.longitude, maxDistanceKm: NEAR_KM };
+        next = { ...next, userLat: round(pos.coords.latitude), userLng: round(pos.coords.longitude), maxDistanceKm: NEAR_KM };
+      } catch {
+        if (current()) setPhase("no_position");
+        return;
       }
       if (!current()) return;
-      const res = await seekerApi.searchDonors(params);
-      if (!current()) return;
-      last.current = { params, version: getDataVersion() };
-      setDonors(res.data.donors ?? []);
-      setPhase("results");
-    } catch (err) {
-      if (!current()) return;
-      setFailure(apiError(err).message);
-      setPhase("error");
     }
+    readAt.current = getDataVersion();
+    // The same search again keeps the donors chosen; another one starts without any
+    if (JSON.stringify(next) === JSON.stringify(params)) refresh();
+    else {
+      setPicked([]);
+      setParams(next);
+    }
+    setPhase("donors");
   };
   const searchedAtOnce = useRef(false);
   useEffect(() => {
@@ -156,26 +165,20 @@ export default function GuidedSearch() {
   // Back from a profile or a sent request: the donors' buttons may have changed.
   useFocusEffect(
     useCallback(() => {
-      const x = last.current;
-      if (phase !== "results" || !x || x.version === getDataVersion()) return;
-      const mine = seq.current;
-      x.version = getDataVersion();
-      seekerApi
-        .searchDonors(x.params)
-        .then((res) => {
-          if (mine !== seq.current) return;
-          const fresh: DonorRowData[] = res.data.donors ?? [];
-          setDonors(fresh);
-          setPicked((cur) => cur.filter((p) => fresh.some((y) => y._id === p.id && canAsk(y))));
-        })
-        .catch(() => {});
-    }, [phase]),
+      if (phase !== "donors" || readAt.current === getDataVersion()) return;
+      readAt.current = getDataVersion();
+      refresh();
+    }, [phase, refresh]),
   );
+  // A chosen donor who can't be asked any more leaves the selection
+  useEffect(() => {
+    const gone = new Set(donors.filter((x) => !canAsk(x)).map((x) => x._id));
+    setPicked((cur) => (cur.some((p) => gone.has(p.id)) ? cur.filter((p) => !gone.has(p.id)) : cur));
+  }, [donors]);
 
   const change = useCallback(() => {
     seq.current += 1;
     setPhase(null);
-    setPicked([]);
   }, []);
   const leave = useCallback(() => {
     seq.current += 1;
@@ -194,26 +197,41 @@ export default function GuidedSearch() {
   );
 
   // "Notify me when available" on resting donors
-  const patchAvailability = useCallback((id: string, patch: AvailabilityPatch) => setDonors((cur) => cur.map((x) => (x._id === id ? { ...x, ...patch } : x))), []);
+  const patchAvailability = useCallback((id: string, change: AvailabilityPatch) => patch(id, change), [patch]);
   const availability = useAvailabilityNotify(patchAvailability);
 
-  // ---------------------------------------------------------------- choosing donors for a Streak
+  // ---------------------------------------------------------------- choosing donors for the units
   const searchedCity = where === "area" ? city : null;
   const lifecycleButtons = useLifecycleDiscovery(method, searchedCity);
-  const { limit } = useSendLimit(picked.length);
-  const cap = selectionCap(MAX_UNITS, limit?.remaining ?? null);
-  const eligible = donors.filter(canAsk).map((x) => ({ id: x._id, name: x.fullName }));
-  const many = method === "streak";
-  const full = picked.length >= cap;
-  const [capNote, setCapNote] = useState(false);
-  const toggle = (x: DonorRowData) => {
-    const r = tapDonor(picked, { id: x._id, name: x.fullName }, cap);
-    setCapNote(r.full);
-    setPicked(r.list);
+  /** Null for a Simple Request: it goes to one donor, who can be asked at once. */
+  const units = method === "streak" ? streakUnits : method === "appointment" ? apptUnits : null;
+  const setUnits = (n: number) => {
+    (method === "streak" ? setStreakUnits : setApptUnits)(n);
+    setPicked((cur) => (cur.length > n ? cur.slice(0, n) : cur)); // the last donors have no unit
   };
-  const allPicked = eligible.length > 0 && (full || eligible.every((x) => picked.some((p) => p.id === x.id)));
+  const pickMethod = (m: StartMethod) => {
+    setMethod(m);
+    const n = m === "streak" ? streakUnits : m === "appointment" ? apptUnits : 0;
+    setPicked((cur) => (cur.length > n ? cur.slice(0, n) : cur));
+  };
+  const { limit } = useSendLimit(picked.length);
+  const eligible = useMemo(() => donors.filter(canAsk).map((x) => ({ id: x._id, name: x.fullName })), [donors]);
+  const chosenIds = useMemo(() => new Set(picked.map((x) => x.id)), [picked]);
+  const free = eligible.filter((x) => !chosenIds.has(x.id)).length;
+  const picking = useDonorPicking({
+    units,
+    limitLeft: limit?.remaining ?? null,
+    value: picked,
+    onChange: setPicked,
+    known: status === "ready" && !list.hasMore ? free : null,
+    eligible,
+    // Donors who are resting or already asked are in the list too, so it reads until enough can be asked
+    fill: async (count) => ((await list.fill((pool) => pool.filter((x) => canAsk(x) && !chosenIds.has(x._id)).length >= count - picked.length)) ?? []).filter(canAsk).map((x) => ({ id: x._id, name: x.fullName })),
+  });
+  const { tap } = picking;
+  const pick = useCallback((x: DonorRowData) => tap({ id: x._id, name: x.fullName }), [tap]);
   const goOn = () =>
-    router.push({ pathname: "/lifecycle/new", params: { method, bloodGroup: group!, donors: JSON.stringify(picked), ...(searchedCity ? { city: searchedCity } : {}) } } as any);
+    router.push({ pathname: "/lifecycle/new", params: { method, bloodGroup: group!, units: String(units ?? 1), donors: JSON.stringify(picked), ...(searchedCity ? { city: searchedCity } : {}) } } as any);
 
   const placeName = where === "near" ? t("gsNearPlace") : city ? named(city) : "";
   const bar = { borderTopWidth: 1, borderTopColor: d.divider, backgroundColor: d.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 8 } as const;
@@ -224,69 +242,88 @@ export default function GuidedSearch() {
       setWhere("area");
       change();
     };
+    const searching = phase === "locating" || (phase === "donors" && status === "loading");
+    const ready = phase === "donors" && donors.length > 0;
     const state =
-      phase === "error" ? (
-        <LifecycleMessage testID="gs-error" symbol="error" title={t("gsSearchFailedTitle")} body={failure} action={{ label: t("retryLabel"), onPress: () => search() }} />
-      ) : phase === "denied" ? (
+      phase === "denied" ? (
         <LifecycleMessage testID="gs-denied" symbol="locationOn" title={t("gsDeniedTitle")} body={t("gsDeniedBody")} action={{ label: t("permOpenSettings"), onPress: () => Linking.openSettings().catch(() => {}) }} />
       ) : phase === "no_position" ? (
         <LifecycleMessage testID="gs-no-position" symbol="locationOn" title={t("couldntGetLocationTitle")} body={t("gsNoPositionBody")} action={{ label: t("retryLabel"), onPress: () => search() }} />
-      ) : phase === "results" && !donors.length ? (
+      ) : status === "error" ? (
+        <LifecycleMessage testID="gs-error" symbol="error" title={t("gsSearchFailedTitle")} body={apiError(list.error).message} action={{ label: t("retryLabel"), onPress: list.retry }} />
+      ) : (
         <LifecycleMessage testID="gs-empty" symbol="search" title={tr("gsEmptyTitle", { group: `\u200E${group}\u200E` })} body={t(where === "near" ? "gsEmptyNear" : "gsEmptyArea")} action={{ label: t("gsChangeSearch"), onPress: change }} />
-      ) : null;
+      );
+    const found = donors.length === 1 && !list.hasMore ? t("gsFoundOne") : tr("gsFoundN", { n: `\u200E${donors.length}${list.hasMore ? "+" : ""}\u200E` });
+    // The one line above Continue, always on screen while the list is scrolled
+    const { target, fullNote, status: chosen } = picking;
+    const line = target
+      ? tr("gsReplacing", { name: target.name })
+      : fullNote
+        ? chosen.open ? tr("selLimit", { n: picking.cap }) : t("gsUnitsFull")
+        : units === null
+          ? ""
+          : [tr("selCount", { n: picked.length, units }), chosen.open === 0 ? "" : tr("gsMoreNeeded", { n: chosen.open })].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ");
     return (
       <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
         <DetailHeader title={t("gsResultsTitle")} onBack={change} />
         <FlatList
-          data={phase === "results" ? donors : []}
+          testID="gs-donors"
+          data={ready ? donors : []}
           extraData={[picked, availability.busy]}
           keyExtractor={(x) => x._id}
           contentContainerStyle={{ padding: 16, paddingBottom: 24 + insets.bottom }}
+          onEndReached={list.nearEnd}
+          onEndReachedThreshold={0.6}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={9}
           ListHeaderComponent={
             <View style={{ gap: 12, marginBottom: 14 }}>
-              {/* What was searched for, and the way to change it */}
+              {/* What was searched for, the approach, and the way to change them */}
               <View testID="gs-summary" style={{ flexDirection: row, alignItems: "center", gap: 12, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 18, padding: 14 }}>
                 <View style={{ minWidth: 48, height: 48, borderRadius: 16, paddingHorizontal: 8, backgroundColor: d.redTint, alignItems: "center", justifyContent: "center" }}>
                   <AppText mono variant="body" weight="bold" style={{ color: d.red }}>{`\u200E${group}\u200E`}</AppText>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{placeName}</AppText>
+                  <AppText testID="gs-approach" variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{tr(METHOD_LOOK[method].name)}</AppText>
                   <AppText testID="gs-count" accessibilityLiveRegion="polite" variant="caption" style={{ color: d.text2, textAlign: align }}>
-                    {[tr(METHOD_LOOK[method].name), phase === "searching" ? t("searchingDonors") : phase === "results" ? (donors.length === 1 ? t("gsFoundOne") : tr("gsFoundN", { n: donors.length })) : ""].filter(Boolean).join(" · ")}
+                    {[placeName, searching ? t("searchingDonors") : ready ? found : ""].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ")}
                   </AppText>
                 </View>
                 <LifecycleButton testID="gs-change" label={t("lc2ChangeLocation")} onPress={change} />
               </View>
-              {phase === "results" && donors.length ? (
-                <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
-                  <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align, flex: 1 }}>{t(many ? "gsPickMany" : "gsPickOne")}</AppText>
-                  {many && eligible.length ? (
-                    <LifecycleButton
-                      testID={allPicked ? "gs-clear-all" : "gs-select-all"}
-                      label={t(allPicked ? "selClear" : "selAll")}
-                      disabled={!allPicked && !cap}
-                      onPress={() => { setCapNote(false); setPicked(allPicked ? [] : selectAll(picked, eligible, cap)); }}
-                    />
-                  ) : null}
-                </View>
+              {ready && units !== null ? (
+                <>
+                  <View testID="gs-units" style={{ gap: 10, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 18, padding: 14 }}>
+                    <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{t("newUnitsQuestion")}</AppText>
+                    <UnitCounter id="gs-units-count" value={units} min={method === "streak" ? MIN_UNITS : 1} max={method === "streak" ? MAX_UNITS : undefined} onChange={setUnits} />
+                    <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{method === "streak" ? tr("gsStreakUnits", { min: MIN_UNITS, max: MAX_UNITS }) : t(units === 1 ? "gsApptOneUnit" : "gsPickMany")}</AppText>
+                  </View>
+                  <LifecycleUnitSlots units={units} value={picked} picking={picking} canSelectAll={free > 0 || list.hasMore} />
+                </>
+              ) : ready ? (
+                <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("gsPickOne")}</AppText>
               ) : null}
             </View>
           }
           renderItem={({ item, index }) => (
-            <FadeUp delay={Math.min(index, 8) * 45}>
+            <FadeUp delay={index < DONOR_PAGE ? index * 30 : 0}>
               <DonorRow
                 donor={item}
                 districtLabel={named(item.district)}
-                onPress={() => lifecycleButtons.onViewProfile(item)}
+                onPress={lifecycleButtons.onViewProfile}
                 onToggleAvailabilityNotify={availability.toggle}
                 availabilityBusy={!!availability.busy[item._id]}
                 lifecycle={lifecycleButtons}
-                select={many ? { on: picked.some((x) => x.id === item._id), toggle } : undefined}
+                selected={chosenIds.has(item._id)}
+                onSelect={units === null ? undefined : pick}
               />
             </FadeUp>
           )}
+          ListFooterComponent={ready ? <LifecycleMoreDonors more={list.more} hasMore={list.hasMore} shown={donors.length} onMore={list.showMore} /> : null}
           ListEmptyComponent={
-            phase === "searching" ? (
+            searching ? (
               <View testID="gs-searching" accessible accessibilityLabel={t("searchingDonors")} style={{ gap: 12 }}>
                 {[0, 1, 2, 3].map((i) => (
                   <View key={i} style={{ backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 22, padding: 14, gap: 14 }}>
@@ -309,12 +346,11 @@ export default function GuidedSearch() {
             )
           }
         />
-        {many && phase === "results" && eligible.length ? (
+        {ready && units !== null ? (
           <View testID="gs-picked-bar" style={bar}>
-            <AppText testID="gs-picked-count" accessibilityLiveRegion="polite" variant="label" weight="semibold" style={{ color: capNote ? d.warnText : d.ink, textAlign: "center" }}>
-              {capNote ? (cap < MAX_UNITS ? tr("selLimit", { n: cap }) : tr("gsMaxDonors", { n: MAX_UNITS })) : picked.length === 0 ? t("gsPickedNone") : picked.length === 1 ? t("gsPickedOne") : tr("gsPickedN", { n: picked.length })}
-            </AppText>
-            <LifecycleButton testID="gs-continue" kind="primary" label={t("gsContinue")} disabled={!picked.length} onPress={goOn} style={{ minHeight: 50 }} />
+            <AppText testID="gs-picked-count" accessibilityLiveRegion="polite" variant="label" weight="semibold" style={{ color: fullNote ? d.warnText : d.ink, textAlign: "center" }}>{line}</AppText>
+            <UnitProgress chosen={picked.length} units={units} percent={chosen.percent} />
+            <LifecycleButton testID="gs-continue" kind="primary" label={picked.length ? tr("gsReviewN", { n: picked.length }) : t("gsContinue")} disabled={!picked.length} onPress={goOn} style={{ minHeight: 50 }} />
           </View>
         ) : null}
         {availability.ui}
@@ -356,7 +392,7 @@ export default function GuidedSearch() {
         <View ref={typeCoachRef} collapsable={false} testID="gs-method-step" style={{ gap: 12 }}>
           {heading(1, t("gsTypeTitle"), t("gsTypeHint"))}
           <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-            {START_METHODS.map((m) => <LifecycleMethodCard key={m} method={m} selected={m === method} testID={`gs-method-${m}`} onPress={() => setMethod(m)} />)}
+            {START_METHODS.map((m) => <LifecycleMethodCard key={m} method={m} selected={m === method} testID={`gs-method-${m}`} onPress={() => pickMethod(m)} />)}
           </View>
         </View>
 
