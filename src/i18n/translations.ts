@@ -752,10 +752,10 @@ export const translations = {
       "This section is only available in Donor mode. Switch modes to continue — your account and requests stay as they are.",
     switchToDonorModeCta: "Switch to Donor mode",
     goBackLabel: "Go back",
-    notifSwitchModeTitle: "Switch mode?",
-    notifSwitchToSeekerBody:
-      "This notification is for Seeker mode. Switch to Seeker mode and open it?",
-    notifYesSwitch: "Yes, switch",
+    notifLeaveTitle: "Leave this page?",
+    notifLeaveBody: "This notification opens in another part of the app. Anything you haven't sent or saved on this page will be lost.",
+    notifLeaveStay: "Stay here",
+    notifLeaveOpen: "Open it",
     requestUnavailableBody:
       "This request was deleted or you no longer have access to it. Here are your requests.",
     requestOpenFailedBody:
@@ -2912,10 +2912,10 @@ export const translations = {
       "یہ حصہ صرف عطیہ دہندہ موڈ میں دستیاب ہے۔ جاری رکھنے کے لیے موڈ تبدیل کریں — آپ کا اکاؤنٹ اور درخواستیں جوں کی توں رہیں گی۔",
     switchToDonorModeCta: "عطیہ دہندہ موڈ میں تبدیل کریں",
     goBackLabel: "واپس جائیں",
-    notifSwitchModeTitle: "موڈ تبدیل کریں؟",
-    notifSwitchToSeekerBody:
-      "یہ اطلاع طلب گار موڈ کے لیے ہے۔ طلب گار موڈ میں جا کر اسے کھولیں؟",
-    notifYesSwitch: "ہاں، تبدیل کریں",
+    notifLeaveTitle: "یہ صفحہ چھوڑیں؟",
+    notifLeaveBody: "یہ اطلاع ایپ کے دوسرے حصے میں کھلے گی۔ اس صفحے پر جو کچھ آپ نے بھیجا یا محفوظ نہیں کیا وہ ضائع ہو جائے گا۔",
+    notifLeaveStay: "یہیں رہیں",
+    notifLeaveOpen: "کھولیں",
     requestUnavailableBody:
       "یہ درخواست حذف ہو چکی ہے یا آپ کو اس تک رسائی نہیں رہی۔ یہ آپ کی درخواستیں ہیں۔",
     requestOpenFailedBody:

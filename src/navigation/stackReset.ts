@@ -29,6 +29,16 @@ export function goToLogin(router: StackRouter): void {
 type StackState = { type?: string; key: string; index?: number; routes: { name: string; state?: any }[] };
 type NavigationRef = { getRootState: () => any; dispatch: (action: any) => void };
 
+/** True when pages are open above the first screen. */
+export function hasScreensAbove(navigation: Pick<NavigationRef, "getRootState">): boolean {
+  let state: StackState | undefined = navigation.getRootState();
+  while (state) {
+    if (state.type === "stack" && state.routes.length > 1) return true;
+    state = state.routes[state.index ?? 0]?.state;
+  }
+  return false;
+}
+
 /** Closes the screens behind the current one and keeps the current one as it is. */
 export function closeScreensBelow(navigation: NavigationRef): void {
   let state: StackState | undefined = navigation.getRootState();

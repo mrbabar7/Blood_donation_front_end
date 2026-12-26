@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { isKnownRoute } from "./notificationLinks";
 
 export type NotificationRole = "donor" | "seeker";
 
@@ -14,18 +15,30 @@ export const requestsListTarget = (): RouteTarget => ({ pathname: "/(tabs)/reque
 
 export type TapSource = "push" | "cold-start" | "inbox" | "banner";
 
-// --- Blood bank reservations -----------------------------------------------------
-// Reservations are not donation requests: they are listed on the seeker's Requests tab.
-export type ReservationNotificationTap = {
-  kind: "reservation";
+// --- Plain links ---------------------------------------------------------------------
+// Organization alerts, ambulance trips, hospital requests, reservations and account news
+// carry a link made by the server. Earlier versions of the reservation alert carried only
+// a type; they open the requester's list.
+export type LinkNotificationTap = {
+  kind: "link";
+  link: string;
+  params?: Record<string, string>;
+  /** Who the server says it is for, when it says so. */
+  role?: string;
   notificationId?: string;
   source: TapSource;
 };
 
-export function parseReservationPayload(raw: any): { notificationId?: string } | null {
-  if (!raw || typeof raw !== "object" || str(raw.type) !== "reservation_update") return null;
-  const notificationId = str(raw.notificationId);
-  return OBJECT_ID.test(notificationId) ? { notificationId } : {};
+export function parseLinkPayload(raw: any): Omit<LinkNotificationTap, "kind" | "source"> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const id = str(raw.notificationId);
+  const note = { ...(OBJECT_ID.test(id) ? { notificationId: id } : {}), ...(raw.role ? { role: str(raw.role) } : {}) };
+  if (str(raw.type) === "reservation_update") return { link: "/(tabs)/requests", ...note };
+  const link = str(raw.link || raw.url);
+  // A call is never opened as a plain page: SocketContext checks that it is still live.
+  if (!link || link.startsWith("/call/") || !isKnownRoute(link)) return null;
+  const params = parseParams(raw.params);
+  return { link, ...(Object.keys(params).length ? { params } : {}), ...note };
 }
 
 // --- Chat notifications --------------------------------------------------------
@@ -53,7 +66,7 @@ export type ChatNotificationTap = {
 // decides which side the user is on.
 
 // A Streak campaign notification (screen "Campaign") opens the campaign instead.
-export type CardRoutingPayload = { cardId: string; notificationId?: string; campaignId?: string };
+export type CardRoutingPayload = { cardId: string; notificationId?: string; campaignId?: string; role?: string };
 
 export type CardNotificationTap = {
   kind: "card";
@@ -61,22 +74,23 @@ export type CardNotificationTap = {
   source: TapSource;
 };
 
-export type AnyNotificationTap = ReservationNotificationTap | ChatNotificationTap | CardNotificationTap;
+export type AnyNotificationTap = LinkNotificationTap | ChatNotificationTap | CardNotificationTap;
 
 export function parseCardNotificationPayload(raw: any): CardRoutingPayload | null {
   if (!raw || typeof raw !== "object") return null;
   const params = parseParams(raw.params);
   const notificationId = str(raw.notificationId);
   const note = OBJECT_ID.test(notificationId) ? { notificationId } : {};
+  const hint = raw.role === "donor" || raw.role === "seeker" ? { role: raw.role as string } : {};
   if (str(raw.engine) !== "v2") return null;
   if (str(raw.screen) === "Campaign") {
     const campaignId = str(raw.requestId || params.requestId);
     if (!OBJECT_ID.test(campaignId)) return null;
-    return { cardId: "", campaignId, ...note };
+    return { cardId: "", campaignId, ...note, ...hint };
   }
   const cardId = str(raw.cardId || params.cardId);
   if (!OBJECT_ID.test(cardId)) return null;
-  return { cardId, ...note };
+  return { cardId, ...note, ...hint };
 }
 
 export const cardTarget = (cardId: string, campaignId?: string): RouteTarget =>
@@ -178,23 +192,23 @@ export function enqueueCardTap(raw: any, source: TapSource): boolean {
   return true;
 }
 
-export function enqueueNotificationTap(
-  raw: any,
-  source: TapSource,
-): boolean {
+/** Request cards and plain links. False when there is nothing the app can open. */
+export function enqueueNotificationTap(raw: any, source: TapSource): boolean {
   if (enqueueCardTap(raw, source)) return true;
-  const reservation = parseReservationPayload(raw);
-  if (!reservation) return false;
+  // Chat keeps its own path, with the access check.
+  if (parseChatNotificationPayload(raw)) return enqueueChatTap(raw, source);
+  const target = parseLinkPayload(raw);
+  if (!target) return false;
 
-  const { notificationId } = reservation;
-  const key = notificationId || "reservation_update";
+  const { notificationId } = target;
+  const key = notificationId || `link:${target.link}|${JSON.stringify(target.params ?? {})}`;
   const now = Date.now();
   const last = recentlySeen.get(key);
   if (last !== undefined && now - last < DUPLICATE_WINDOW_MS) return true;
   recentlySeen.set(key, now);
 
   const push = () => {
-    pending.push({ kind: "reservation", notificationId, source });
+    pending.push({ kind: "link", ...target, source });
     listeners.forEach((l) => l());
   };
 
