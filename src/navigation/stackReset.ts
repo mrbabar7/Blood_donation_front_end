@@ -1,5 +1,3 @@
-import { isServicesMode } from "../organizations/appMode";
-
 // Signed-in and signed-out screens never share one back stack. Every move between the
 // two sides (and every change of mode) goes through these helpers, which close all open
 // screens first. A plain router.replace only swaps the top screen, so Android Back from
@@ -28,8 +26,14 @@ export function goToLogin(router: StackRouter): void {
   router.push("/login");
 }
 
-/** Where a signed-in person starts: their services workspace, the mode choice, or Home. */
-export async function signedInStart(role: string | null): Promise<string> {
-  if (await isServicesMode()) return "/organization";
-  return role ? "/(tabs)/home" : "/role-select";
+type StackState = { type?: string; key: string; index?: number; routes: { name: string; state?: any }[] };
+type NavigationRef = { getRootState: () => any; dispatch: (action: any) => void };
+
+/** Closes the screens behind the current one and keeps the current one as it is. */
+export function closeScreensBelow(navigation: NavigationRef): void {
+  let state: StackState | undefined = navigation.getRootState();
+  while (state && !(state.type === "stack" && state.routes.length > 1)) state = state.routes[state.index ?? 0]?.state;
+  if (!state) return;
+  const top = state.routes[state.index ?? state.routes.length - 1];
+  navigation.dispatch({ type: "RESET", target: state.key, payload: { ...state, index: 0, routes: [top] } });
 }

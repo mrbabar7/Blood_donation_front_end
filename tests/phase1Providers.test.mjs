@@ -350,6 +350,24 @@ if (REAL_AUTH) {
     await m.unmount();
   });
 
+  test("Role: signing in and out swaps to that person's own mode, never a leftover", { skip: !REAL_ROLE }, async () => {
+    resetWorld(); const v = globalThis.__v; const tree = () => h(RoleProvider, null, h(RoleProbe));
+    v.async.set("blood_donation_workspace:a", JSON.stringify({ role: "seeker", services: true }));
+    const m = await mount(tree()); await settle();
+    assert.equal(roleCtx.mode, null);
+    v.auth = { token: "t", user: { userId: "a" } }; await m.rerender(tree()); await settle();
+    assert.equal(roleCtx.mode, "services"); assert.equal(roleCtx.role, "seeker"); assert.equal(roleCtx.loadingRole, false);
+    await React.act(async () => { await roleCtx.setMode("donor"); });
+    assert.equal(roleCtx.mode, "donor");
+    v.auth = { token: null, user: null }; await m.rerender(tree()); await settle();
+    assert.equal(roleCtx.mode, null);
+    v.auth = { token: "t", user: { userId: "b" } }; await m.rerender(tree()); await settle();
+    assert.equal(roleCtx.mode, null);
+    v.auth = { token: "t", user: { userId: "a" } }; await m.rerender(tree()); await settle();
+    assert.equal(roleCtx.mode, "donor");
+    await m.unmount();
+  });
+
   test("Role: unreadable storage must not leave the splash waiting forever", { skip: !REAL_ROLE }, async () => {
     resetWorld(); globalThis.__v.asyncFail = true;
     const m = await mount(h(RoleProvider, null, h(RoleProbe))); await settle();

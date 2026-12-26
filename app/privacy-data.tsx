@@ -22,6 +22,7 @@ import { useDesign } from "../src/theme/redesign";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 import { resetTo } from "../src/navigation/stackReset";
+import { forgetWorkspace } from "../src/navigation/workspaceStore";
 
 type Visibility = "nearby" | "city" | "hidden";
 
@@ -36,7 +37,7 @@ export default function PrivacyData() {
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const [visibility, setVisibility] = useState<Visibility>("nearby");
   const [exactDistance, setExactDistance] = useState(true);
   const [blockedCount, setBlockedCount] = useState(0);
@@ -113,6 +114,7 @@ export default function PrivacyData() {
     try {
       await donorApi.deleteAccount();
       setDeleteModalVisible(false);
+      await forgetWorkspace(user?.userId);
       await signOut();
       resetTo(router, "/guest-home");
     } catch (err: any) {

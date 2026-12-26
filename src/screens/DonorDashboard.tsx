@@ -311,7 +311,7 @@ export default function DonorDashboard() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <HomeHeader compact />
-      <ModeSwitch />
+      <ModeSwitch style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
       <ScrollView
         {...coachScroll.props}
         style={{ flex: 1 }}

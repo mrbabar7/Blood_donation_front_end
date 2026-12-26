@@ -38,9 +38,8 @@ import {
   OrganizationType,
 } from "../../src/api/organizations";
 import { daysUntil, requestMeta, roleLabelKey, suspensionKey } from "../../src/organizations/workspace";
-import { leaveServicesMode } from "../../src/organizations/appMode";
+import ModeSwitch from "../../src/components/ModeSwitch";
 import { errorMessage, formatWhen, statusMeta } from "../../src/organizations/wizard";
-import { resetTo } from "../../src/navigation/stackReset";
 
 const MAX_OPEN = 3;
 
@@ -59,7 +58,6 @@ function OtherServicesHome() {
   const router = useRouter();
   const alert = useAlert();
   const insets = useSafeAreaInsets();
-  const { role } = useRole();
   // Admins can pause new registrations; drafts and organizations already here stay usable.
   const registrationOpen = useFeatureFlag("directory_registration");
   const [apps, setApps] = useState<OrganizationApplication[] | null>(null);
@@ -107,11 +105,6 @@ function OtherServicesHome() {
     setRefreshing(true);
     await load();
     setRefreshing(false);
-  };
-
-  const switchToDonorSeeker = async () => {
-    await leaveServicesMode();
-    resetTo(router, role ? "/(tabs)/home" : "/role-select");
   };
 
   const start = async (type: OrganizationType) => {
@@ -205,14 +198,9 @@ function OtherServicesHome() {
             {t("servicesModeSubtitle")}
           </Text>
         </View>
-        <View ref={switchCoachRef} collapsable={false}>
-          <SmallButton
-            label={t("switchToDonorSeeker")}
-            icon="swapHoriz"
-            onPress={switchToDonorSeeker}
-            height={36}
-          />
-        </View>
+      </View>
+      <View ref={switchCoachRef} collapsable={false} style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 }}>
+        <ModeSwitch />
       </View>
 
       <ScrollView

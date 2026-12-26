@@ -20,7 +20,7 @@ import {
   ACTION_DECLINE,
 } from "../src/services/callNotificationLogic";
 import { hideNativeSplash } from "../src/services/splashService";
-import { signedInStart } from "../src/navigation/stackReset";
+import { signedInStart } from "../src/navigation/workspaceStore";
 
 const ONBOARDED_KEY = "blood_donation_onboarded";
 
@@ -55,15 +55,15 @@ async function launchedByCall(): Promise<boolean> {
 export default function Splash() {
   const router = useRouter();
   const { booting, token } = useAuth();
-  const { role, loadingRole } = useRole();
+  const { mode, loadingRole } = useRole();
   const { t } = useLanguage();
   const [animationDone, setAnimationDone] = useState(false);
   const [callCheckDone, setCallCheckDone] = useState(false);
   const handleAnimationComplete = useCallback(() => {
     setAnimationDone(true);
   }, []);
-  const latest = useRef({ token, role });
-  latest.current = { token, role };
+  const latest = useRef({ token, mode });
+  latest.current = { token, mode };
   const navigatedRef = useRef(false);
   const fastRef = useRef(false);
 
@@ -94,9 +94,9 @@ export default function Splash() {
       return;
     }
 
-    const { token: currentToken, role: currentRole } = latest.current;
+    const { token: currentToken, mode: currentMode } = latest.current;
     if (!currentToken) router.replace("/guest-home");
-    else router.replace((await signedInStart(currentRole)) as any);
+    else router.replace(signedInStart(currentMode) as any);
   }, [router]);
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export default function Splash() {
     booting,
     loadingRole,
     token,
-    role,
+    mode,
     navigateNext,
     router,
   ]);

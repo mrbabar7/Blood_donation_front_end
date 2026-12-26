@@ -1,6 +1,7 @@
 import React from "react";
 import { Tabs } from "expo-router";
 
+import RequireAuth from "../../src/components/RequireAuth";
 import AppTabBar from "../../src/components/AppTabBar";
 import WhatsNewModal from "../../src/components/WhatsNewModal";
 import AnnouncementModal from "../../src/components/AnnouncementModal";
@@ -18,7 +19,7 @@ function CustomTabBar({ state, navigation }: any) {
 
 export default function TabsLayout() {
   return (
-    <>
+    <RequireAuth>
       <AnnouncementModal />
       <WhatsNewModal />
 
@@ -48,6 +49,6 @@ export default function TabsLayout() {
         {/* Keep alerts registered for existing notification navigation. */}
         <Tabs.Screen name="alerts" />
       </Tabs>
-    </>
+    </RequireAuth>
   );
 }

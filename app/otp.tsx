@@ -11,6 +11,7 @@ import { AuthHeader, AuthTitle, AuthSubtitle, Mono, OtpBoxes, Banner, PrimaryBut
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 import { resetTo } from "../src/navigation/stackReset";
+import { loginStart } from "../src/navigation/workspaceStore";
 
 const LENGTH = 6; // backend generates a 6-digit OTP (controllers/authController/signUp.js) — this must match
 
@@ -53,11 +54,12 @@ export default function Otp() {
       const res = await authApi.verifyOtp(email, otp);
       if (res.data.success) {
         setVerified(true);
+        const start = await loginStart(res.data.user?.userId);
         await signIn(res.data.token, res.data.user, true, {
           refreshToken: res.data.refreshToken,
           sessionExpiresAt: res.data.sessionExpiresAt,
         });
-        setTimeout(() => resetTo(router, "/role-select"), 900);
+        setTimeout(() => resetTo(router, start), 900);
         return;
       }
       setLoading(false);

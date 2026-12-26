@@ -40,6 +40,7 @@ import Icon from "../src/components/Icon";
 
 import UserAvatar from "../src/components/UserAvatar";
 import { resetTo } from "../src/navigation/stackReset";
+import { forgetWorkspace } from "../src/navigation/workspaceStore";
 
 export default function AccountSettings() {
   const d = useDesign();
@@ -417,6 +418,8 @@ export default function AccountSettings() {
       await donorApi.deleteAccount();
 
       setDeleteModalVisible(false);
+
+      await forgetWorkspace(authUser?.userId);
 
       await signOut();
 

@@ -12,8 +12,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { cardDepth } from "../src/theme/depth";
 import AppButton from "../src/components/AppButton";
 import { useOrgText } from "../src/i18n/organizationTranslations";
-import { enterServicesMode, leaveServicesMode } from "../src/organizations/appMode";
 import { resetTo } from "../src/navigation/stackReset";
+import { signedInStart } from "../src/navigation/workspaceStore";
 
 // Role select — measured from the redesign PDF (screen 04).
 export default function RoleSelect() {
@@ -21,10 +21,12 @@ export default function RoleSelect() {
   const { t, isRTL } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { setRole, role } = useRole();
+  const { setMode, mode } = useRole();
   const alert = useAlert();
   const { t: orgT } = useOrgText();
-  const [selected, setSelected] = React.useState<"donor" | "seeker" | "services" | null>(role);
+  // Starts on the saved mode, which can finish loading after this page has opened.
+  const [picked, setSelected] = React.useState<"donor" | "seeker" | "services" | null>(null);
+  const selected = picked ?? mode;
   const [submitting, setSubmitting] = React.useState(false);
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
@@ -35,14 +37,8 @@ export default function RoleSelect() {
     try {
       // "Other Services" is a third mode beside Donor and Seeker: it keeps any saved
       // Donor/Seeker role so switching back returns there.
-      if (selected === "services") {
-        await enterServicesMode();
-        resetTo(router, "/organization");
-      } else {
-        await leaveServicesMode();
-        await setRole(selected);
-        resetTo(router, "/(tabs)/home");
-      }
+      await setMode(selected);
+      resetTo(router, signedInStart(selected));
     } catch (err: any) {
       // Persisting the role failed — stay on this screen so the user can retry.
       alert(t("errorTitle"), err?.message || t("somethingWentWrongTryAgain"));

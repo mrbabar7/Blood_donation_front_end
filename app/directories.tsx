@@ -22,14 +22,13 @@ import {
   useDirectorySearch,
 } from "../src/hooks/useDirectoryOverview";
 import { addressApi } from "../src/api/address";
-import { enterServicesMode } from "../src/organizations/appMode";
+import { useModeSwitch } from "../src/navigation/useModeSwitch";
 import { useAuth } from "../src/context/AuthContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useDesign } from "../src/theme/redesign";
 import { textStyle, inputStyle } from "../src/theme/typography";
 import GradientTile from "../src/components/GradientTile";
 import Icon from "../src/components/Icon";
-import { resetTo } from "../src/navigation/stackReset";
 
 const types: OrgType[] = ["bloodbanks", "hospitals", "ambulances"];
 
@@ -68,10 +67,8 @@ function DirectoriesScreen() {
   }, [token]);
 
   // Registering and managing an organization happens in the Other Services workspace.
-  const openOtherServices = async () => {
-    await enterServicesMode();
-    resetTo(router, "/organization");
-  };
+  const { switchTo } = useModeSwitch();
+  const openOtherServices = () => switchTo("services");
 
   const orgLabel = (type: OrgType): string =>
     ({

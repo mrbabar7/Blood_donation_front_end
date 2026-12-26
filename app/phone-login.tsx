@@ -29,6 +29,7 @@ import {
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 import { resetTo } from "../src/navigation/stackReset";
+import { loginStart } from "../src/navigation/workspaceStore";
 import { useSignedOutOnly } from "../src/navigation/useSignedOutOnly";
 
 const CODE_LENGTH = 6;
@@ -207,12 +208,13 @@ export default function PhoneLogin() {
         return;
       }
 
+      const start = await loginStart(response.data.user?.userId);
       await signIn(response.data.token, response.data.user, true, {
         refreshToken: response.data.refreshToken,
         sessionExpiresAt: response.data.sessionExpiresAt,
       });
 
-      resetTo(router, "/role-select");
+      resetTo(router, start);
     } catch (error: any) {
       const serverMessage =
         typeof error?.response?.data?.message === "string"

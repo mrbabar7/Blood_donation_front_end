@@ -17,10 +17,10 @@ export default function EmailRequestLinkRouter() {
   const navState = useRootNavigationState();
   const pathname = usePathname();
   const { booting, token, user } = useAuth();
-  const { role, loadingRole } = useRole();
+  const { mode, loadingRole } = useRole();
   const { markReadByRequest } = useNotificationActions();
   const running = useRef(false);
-  const ready = !booting && !!token && !!user && !loadingRole && !!navState?.key && !!role && pathname !== "/" && pathname !== "/role-select" && !["/login", "/otp", "/phone-login"].includes(pathname) && !pathname.startsWith("/requests/");
+  const ready = !booting && !!token && !!user && !loadingRole && !!navState?.key && !!mode && pathname !== "/" && pathname !== "/role-select" && !["/login", "/otp", "/phone-login"].includes(pathname) && !pathname.startsWith("/requests/");
 
   const processPending = useCallback(async () => {
     if (!ready || running.current) return;
