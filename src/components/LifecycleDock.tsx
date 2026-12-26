@@ -107,6 +107,8 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const row = isRTL ? "row-reverse" : "row";
   const narrow = width < 360;
   const urgent = !!dock.countdown?.urgent;
+  // A button name alone ("Accept") doesn't say whose turn it is; a campaign's line does
+  const title = dock.action && dockLook ? tr("lc2DockYourMove").replace("{action}", dock.action) : dock.action;
 
   const section = (titleKey: string, items: LcListItem[], extra?: React.ReactNode, live?: "full" | "compact") =>
     items.length ? (
@@ -155,15 +157,16 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText testID="lc-dock-title" variant="label" weight="bold" numberOfLines={1} style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>
-                  {dock.action ?? (dock.activeCount === 1 ? tr("lc2DockOneActive") : tr("lc2DockNActive").replace("{n}", String(dock.activeCount)))}
+                  {title ?? (dock.activeCount === 1 ? tr("lc2DockOneActive") : tr("lc2DockNActive").replace("{n}", String(dock.activeCount)))}
                 </AppText>
-                <AppText testID="lc-dock-line" variant="caption" numberOfLines={1} style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
-                  {narrow ? "" : dock.party}
-                  {!narrow && dock.party && dock.countdown ? (isRTL ? "\u200F · \u200F" : " · ") : ""}
+                {/* Separate texts: a Latin name and an Urdu time in one line would swap places */}
+                <View testID="lc-dock-line" style={{ flexDirection: row, alignItems: "center", gap: 5 }}>
+                  {!narrow && dock.party ? <AppText variant="caption" numberOfLines={1} style={{ color: d.text2, flexShrink: 1 }}>{dock.party}</AppText> : null}
+                  {!narrow && dock.party && dock.countdown ? <AppText variant="caption" style={{ color: d.muted }}>·</AppText> : null}
                   {dock.countdown ? (
-                    <AppText variant="caption" weight={urgent ? "bold" : "regular"} style={{ color: urgent ? d.red : d.text2 }}>{tr("lc2DockLeft").replace("{left}", dock.countdown.left)}</AppText>
+                    <AppText variant="caption" numberOfLines={1} weight={urgent ? "bold" : "regular"} style={{ color: urgent ? d.red : d.text2, flexShrink: narrow ? 1 : 0 }}>{tr("lc2DockLeft").replace("{left}", dock.countdown.left)}</AppText>
                   ) : null}
-                </AppText>
+                </View>
               </View>
               {items.length > 1 ? (
                 <View testID="lc-dock-dots" style={{ flexDirection: row, gap: 3 }}>

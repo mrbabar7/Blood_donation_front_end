@@ -153,6 +153,7 @@ const DonorRow = React.memo(function DonorRow({
             style={{
               flexDirection: rowDir,
               alignItems: "center",
+              gap: 5,
               marginTop: 2,
             }}
           >
@@ -162,7 +163,7 @@ const DonorRow = React.memo(function DonorRow({
             <Text
               numberOfLines={1}
               style={[styles.donorDistance, { color: d.text2, flexShrink: 1 }]}
-            >{` · ${distance}`}</Text>
+            >{isRTL ? `${distance} ·` : `· ${distance}`}</Text>
           </View>
           <View
             style={{
@@ -250,12 +251,12 @@ function LifecycleActions({ donor, state, handlers, selected, onSelect }: { dono
   const { t, isRTL } = useLanguage();
   const first = (donor.fullName || "").trim().split(/\s+/)[0] || donor.fullName;
   let line: string | null = null;
-  if (state === "open") line = t("lc2OpenRequestLine").replace("{name}", first);
+  if (state === "open") line = t("lc2OpenRequestLine").replace("{name}", isRTL ? `\u200F${first}\u200F` : first);
   if (state === "blocked" && donor.lifecycle?.rejectionBlockUntil) {
     const until = Date.parse(donor.lifecycle.rejectionBlockUntil);
     const sameDay = pktKey(until) === pktKey(Date.now());
     const time = pktClock(until);
-    line = t(sameDay ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow").replace("{name}", first).replace("{time}", time);
+    line = t(sameDay ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow").replace("{name}", isRTL ? `\u200F${first}\u200F` : first).replace("{time}", time);
   }
   return (
     <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 8 }}>

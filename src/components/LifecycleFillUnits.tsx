@@ -8,6 +8,7 @@ import AppText from "./AppText";
 import LifecycleButton from "./LifecycleButton";
 import LifecycleDonorSelect from "./LifecycleDonorSelect";
 import LifecycleSendLimit from "./LifecycleSendLimit";
+import StickyFooter from "./StickyFooter";
 import { SheetTitle } from "./LifecycleSheet";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -62,22 +63,24 @@ export default function LifecycleFillUnits({ requestId, unitIds, send, onSent, o
     <View testID="lc-fill-units" style={{ gap: 12 }}>
       <SheetTitle>{tr("fillTitle", { n: unitIds.length })}</SheetTitle>
       <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{t("newDonorsUnitsHint")}</AppText>
-      {problems.length ? (
-        <View testID="lc-fill-failed" accessibilityRole="alert" style={{ gap: 4, backgroundColor: d.warnBg, borderWidth: 1, borderColor: d.warnBorder, borderRadius: 14, padding: 12 }}>
-          {problems.map((p) => <AppText key={p} variant="bodySmall" style={{ color: d.warnText, textAlign: align }}>{p}</AppText>)}
-        </View>
-      ) : null}
       <LifecycleDonorSelect mode="units" units={unitIds.length} requestId={requestId} value={chosen} onChange={setValue} limitLeft={limit?.remaining ?? null} reloadKey={sends} />
       <LifecycleSendLimit limit={limit} needed={Math.max(1, chosen.length)} />
-      <LifecycleButton
-        testID="lc-fill-send"
-        kind="primary"
-        label={chosen.length === 1 ? tr("lc2SendTo", { name: chosen[0].name || t("lc2Donor") }) : chosen.length ? tr("newSendToN", { n: chosen.length }) : t("lc2Send")}
-        disabled={!chosen.length || (!!limit && chosen.length > limit.remaining)}
-        busy={busy}
-        onPress={submit}
-        style={{ minHeight: 50 }}
-      />
+      <StickyFooter>
+        {problems.length ? (
+          <View testID="lc-fill-failed" accessibilityRole="alert" style={{ gap: 4, backgroundColor: d.warnBg, borderWidth: 1, borderColor: d.warnBorder, borderRadius: 14, padding: 12, marginBottom: 10 }}>
+            {problems.map((p) => <AppText key={p} variant="bodySmall" style={{ color: d.warnText, textAlign: align }}>{p}</AppText>)}
+          </View>
+        ) : null}
+        <LifecycleButton
+          testID="lc-fill-send"
+          kind="primary"
+          label={chosen.length === 1 ? tr("lc2SendTo", { name: chosen[0].name || t("lc2Donor") }) : chosen.length ? tr("newSendToN", { n: chosen.length }) : t("lc2Send")}
+          disabled={!chosen.length || (!!limit && chosen.length > limit.remaining)}
+          busy={busy}
+          onPress={submit}
+          style={{ minHeight: 50 }}
+        />
+      </StickyFooter>
     </View>
   );
 }

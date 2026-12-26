@@ -1,12 +1,13 @@
-// Donor Home requests (UI/UX E, board 10): four tiles that
+// Donor Home requests (UI/UX E, board 10): the active commitment first, four numbers that
 // open the Requests screen filtered, "Needs your reply" (nearest deadline first),
 // "Waiting on the seeker", and the completed summary. Everything comes from the
 // Home summary the dock already loaded.
 import React from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import AppText from "./AppText";
-import Icon from "./Icon";
+import { HomePanel, HomeRow, HomeTitle } from "./HomeKit";
+import Skeleton from "./Skeleton";
 import LifecycleMessage from "./LifecycleMessage";
 import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
@@ -35,7 +36,11 @@ export default function LifecycleDonorHome() {
     return failed ? (
       <LifecycleMessage testID="lc-donor-home-failed" symbol="error" title={tr("lc2HomeFailed")} action={{ label: tr("retryLabel"), onPress: reloadHome }} />
     ) : (
-      <ActivityIndicator testID="lc-donor-home-loading" color={d.teal} style={{ marginVertical: 24 }} />
+      <View testID="lc-donor-home-loading" style={{ gap: 10 }}>
+        <Skeleton width="45%" height={18} />
+        <Skeleton width="100%" height={84} radius={18} />
+        <Skeleton width="100%" height={96} radius={18} />
+      </View>
     );
   }
   const row = isRTL ? "row-reverse" : "row";
@@ -49,7 +54,7 @@ export default function LifecycleDonorHome() {
 
   const section = (titleKey: string, items: LcListItem[], testID: string) =>
     items.length ? (
-      <View style={{ gap: 8, marginTop: 14 }} testID={testID}>
+      <View style={{ gap: 8 }} testID={testID}>
         <AppText variant="label" weight="semibold" style={{ color: d.text2, textAlign: align }}>
           {tr(titleKey)} · {items.length}
         </AppText>
@@ -64,41 +69,58 @@ export default function LifecycleDonorHome() {
       </View>
     ) : null;
 
+  const commitment = summary.commitment;
+  const quiet = !commitment && !needs.length && !waiting.length;
+
   return (
-    <View style={{ marginBottom: 14 }} testID="lc-donor-home">
-      <View style={{ flexDirection: row, gap: 8, marginTop: 10 }}>
-        {TILES.map((x) => (
-          <Pressable
-            key={x.key}
-            testID={`lc-tile-${x.key}`}
-            accessibilityRole="button"
-            accessibilityLabel={`${tr(x.labelKey)} ${summary.tiles![x.key]}`}
-            onPress={() => go(x.tab, x.chip)}
-            style={{ flex: 1, backgroundColor: d.surface, borderRadius: 16, borderWidth: 1, borderColor: x.key === "needs_reply" && summary.tiles![x.key] ? d.red + "66" : d.border, paddingHorizontal: 7, paddingVertical: 10, gap: 2 }}
-          >
-            <AppText variant="h3" weight="bold" style={{ color: x.key === "needs_reply" && summary.tiles![x.key] ? d.red : d.ink, textAlign: align }}>
-              {summary.tiles![x.key]}
-            </AppText>
-            <AppText variant="caption" style={{ color: d.text2, textAlign: align }} numberOfLines={2} maxFontSizeMultiplier={1.15}>{tr(x.labelKey)}</AppText>
-          </Pressable>
-        ))}
+    <View style={{ gap: 14 }} testID="lc-donor-home">
+      {commitment ? (
+        <View testID="lc-home-commitment">
+          <HomeTitle title={tr("lc2YourCommitment")} />
+          <LifecycleItemRow item={commitment} live="compact" onCard={reloadHome} onReload={reloadHome} />
+        </View>
+      ) : null}
+      <View>
+        <HomeTitle title={tr("homeDonorRequests")} />
+        <HomePanel style={{ flexDirection: row, paddingVertical: 4 }}>
+          {TILES.map((x, i) => {
+            const n = summary.tiles![x.key];
+            const hot = x.key === "needs_reply" && n > 0;
+            return (
+              <Pressable
+                key={x.key}
+                testID={`lc-tile-${x.key}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${tr(x.labelKey)} ${n}`}
+                onPress={() => go(x.tab, x.chip)}
+                style={({ pressed }) => ({ flex: 1, alignItems: "center", paddingHorizontal: 4, paddingVertical: 10, gap: 2, opacity: pressed ? 0.6 : 1, [isRTL ? "borderRightWidth" : "borderLeftWidth"]: i ? 1 : 0, borderColor: d.divider })}
+              >
+                <AppText variant="h3" weight="bold" style={{ color: hot ? d.red : d.ink }}>{n}</AppText>
+                <AppText variant="caption" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ color: d.text2, textAlign: "center" }}>{tr(x.labelKey)}</AppText>
+              </Pressable>
+            );
+          })}
+        </HomePanel>
       </View>
+      {quiet ? (
+        <HomePanel testID="lc-home-quiet">
+          <HomeRow icon={{ symbol: "taskAlt" }} title={tr("homeDonorQuietTitle")} line={tr("homeDonorQuietBody")} />
+        </HomePanel>
+      ) : null}
       {section("lc2SectionNeedsReply", needs, "lc-needs-reply")}
       {section("lc2SectionWaitingOnSeeker", waiting, "lc-waiting-seeker")}
       {summary.tiles.completed ? (
-        <View style={{ gap: 8, marginTop: 14 }}>
-          <AppText variant="label" weight="bold" style={{ color: d.text2, textAlign: align }}>{tr("lc2TileCompleted")}</AppText>
-          <Pressable accessibilityRole="button" onPress={() => go("history", "completed")} style={{ flexDirection: row, alignItems: "center", gap: 10, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
-            <Icon symbol="taskAlt" size={22} color={d.green} />
-            <View style={{ flex: 1 }}>
-              <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{tr("lc2CompletedSummary").replace("{n}", String(summary.tiles.completed))}</AppText>
-              {summary.eligibility?.lastDonationDate ? (
-                <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{tr("lc2LatestDonation").replace("{date}", pktDate(summary.eligibility.lastDonationDate, lang(language)))}</AppText>
-              ) : null}
-            </View>
-            <AppText variant="label" weight="bold" style={{ color: d.teal }}>{tr("lc2TabHistory")}</AppText>
-          </Pressable>
-        </View>
+        <HomePanel>
+          <HomeRow
+            testID="lc-home-completed"
+            icon={{ symbol: "volunteerActivismBold" }}
+            bg={d.redTint}
+            fg={d.red}
+            title={tr("lc2CompletedSummary").replace("{n}", String(summary.tiles.completed))}
+            line={summary.eligibility?.lastDonationDate ? tr("lc2LatestDonation").replace("{date}", pktDate(summary.eligibility.lastDonationDate, lang(language))) : undefined}
+            onPress={() => go("history", "completed")}
+          />
+        </HomePanel>
       ) : null}
     </View>
   );

@@ -75,7 +75,7 @@ test("How requests work: 8 screens, 1-6 seekers and 7-8 donors, each side can st
 test("new screen keys exist in English and Urdu", () => {
   for (const k of [
     "lc2ViewProfile", "lc2SendRequest", "lc2OpenRequestLine", "lc2RejectBlockLine", "lc2RejectBlockLineTomorrow", "lc2CountsLine",
-    "lc2HeroCanRequest", "lc2StatActiveRequests", "lc2DockSwipeHint", "lc2TileNeedsReply", "lc2TileWaitingOnSeeker", "lc2TileOnHold",
+    "lc2StatActiveRequests", "lc2DockSwipeHint", "lc2TileNeedsReply", "lc2TileWaitingOnSeeker", "lc2TileOnHold",
     "lc2TileCompleted", "lc2SectionNeedsReply", "lc2SectionWaitingOnSeeker", "lc2SearchPlaceholder", "lc2DatePick", "lc2MethodLabel",
     "lc2EligReady", "lc2EligResting", "lc2EligCommitted", "lc2EligSwitchOff", "lc2EligRestricted",
     "lc2CoachDockTitle", "lc2CoachDockBody", "lc2CoachRequestsTitle", "lc2CoachRequestsBody", "lc2CoachAcceptTitle", "lc2CoachAcceptBody",

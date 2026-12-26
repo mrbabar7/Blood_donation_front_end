@@ -14,13 +14,11 @@ import RescueEmergency from "../components/RescueEmergency";
 import CoachMarks from "../components/CoachMarks";
 import { useCoachScroll } from "../hooks/useCoachScroll";
 import DirectoryGrid from "../components/DirectoryGrid";
-import { MaterialSymbolName } from "../theme/materialSymbolPaths";
 import {
   Card as DCard,
   HomeHeader,
   LargeButton,
   SectionLabel,
-  SmallButton,
 } from "../components/DesignKit";
 import { useDesign } from "../theme/redesign";
 import { donorApi } from "../api/donor";
@@ -28,67 +26,11 @@ import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { textStyle } from "../theme/typography";
 import Icon from "../components/Icon";
-import GlowBackground from "../components/GlowBackground";
-import { LinearGradient } from "expo-linear-gradient";
-import { cardDepth } from "../theme/depth";
-import GradientTile from "../components/GradientTile";
+import AppText from "../components/AppText";
+import { HOME_GAP, HomeDivider, HomeGroup, HomeNotice, HomePanel, HomeRow, HomeTitle } from "../components/HomeKit";
 import ModeSwitch from "../components/ModeSwitch";
 import LifecycleAvailabilitySwitch from "../components/LifecycleAvailabilitySwitch";
 import LifecycleDonorHome from "../components/LifecycleDonorHome";
-import Svg, {
-  Path,
-  Defs,
-  LinearGradient as SvgGradient,
-  Stop,
-} from "react-native-svg";
-
-// New design: big red blood drop with the blood group inside (replaces the square tag).
-function BloodDrop({ label }: { label: string }) {
-  return (
-    <View
-      style={{
-        width: 78,
-        height: 102,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Svg
-        width={98}
-        height={110}
-        viewBox="0 0 78 92"
-        style={{ position: "absolute" }}
-      >
-        <Defs>
-          <SvgGradient id="drop" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#F75D73" />
-            <Stop offset="1" stopColor="#D2405D" />
-          </SvgGradient>
-        </Defs>
-        <Path
-          d="M39 4 C39 4 8 38 8 58 a31 31 0 0 0 62 0 C70 38 39 4 39 4 Z"
-          fill="url(#drop)"
-        />
-        <Path
-          d="M22 52 C22 42 28 34 33 28"
-          stroke="rgba(255,255,255,0.45)"
-          strokeWidth={4}
-          strokeLinecap="round"
-          fill="none"
-        />
-      </Svg>
-      <Text
-        style={{
-          ...textStyle("h3", "bold", "mono"),
-          color: "#FFFFFF",
-          marginTop: 20,
-        }}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
 
 type DonorProfile = {
   fullName: string;
@@ -102,104 +44,20 @@ type DonorProfile = {
   livesSaved?: number;
 };
 
-// One entry in the 2x2 quick-action grid: icon + label on a single row.
-function QuickAction({
-  icon,
-  label,
-  color,
-  kind = "teal",
-  ionIcon,
-  onPress,
-}: {
-  ionIcon?: React.ComponentProps<typeof Icon>["name"];
-  icon: MaterialSymbolName;
-  label: string;
-  color: string;
-  kind?: "teal" | "red" | "amber" | "indigo";
-  onPress: () => void;
-}) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
+// Same shape as the welcome and status card, so nothing jumps when the real data
+// replaces it. Says nothing about eligibility until the status request has resolved.
+function StatusSkeleton({ rowDir }: { rowDir: "row" | "row-reverse" }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={styles.actionWrap}
-    >
-      {({ pressed }) => (
-        <DCard
-          style={[
-            styles.actionTile,
-            {
-              flexDirection: isRTL ? "row-reverse" : "row",
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <GradientTile kind={kind} size={40}>
-            {ionIcon ? (
-              <Icon name={ionIcon} size="medium" color="#FFFFFF" />
-            ) : (
-              <Icon symbol={icon} size="medium" color="#FFFFFF" />
-            )}
-          </GradientTile>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.actionLabel,
-              { color: d.ink },
-              isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-            ]}
-          >
-            {label}
-          </Text>
-        </DCard>
-      )}
-    </Pressable>
-  );
-}
-
-// Same shape as the status card (blood tag + name/meta, then the eligibility
-// band) so nothing jumps when the real data replaces it. Deliberately says
-// nothing about eligibility until the status request has actually resolved.
-function ProfileCardSkeleton({ rowDir }: { rowDir: "row" | "row-reverse" }) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  return (
-    <DCard style={{ overflow: "hidden" }}>
-      <View style={[styles.profileTop, { flexDirection: rowDir }]}>
-        <Skeleton width={48} height={48} radius={11} />
-        <View
-          style={[
-            { flex: 1 },
-            isRTL ? { marginRight: 14 } : { marginLeft: 14 },
-          ]}
-        >
-          <Skeleton width="55%" height={16} style={{ marginBottom: 8 }} />
-          <Skeleton width="75%" height={12} />
+    <View style={{ gap: 16 }}>
+      <View style={{ flexDirection: rowDir, alignItems: "center", gap: 14 }}>
+        <Skeleton width={56} height={56} radius={16} />
+        <View style={{ flex: 1, gap: 8 }}>
+          <Skeleton width="60%" height={18} />
+          <Skeleton width="40%" height={12} />
         </View>
       </View>
-      <View
-        style={[
-          styles.band,
-          {
-            flexDirection: rowDir,
-            backgroundColor: d.surface,
-          },
-        ]}
-      >
-        <Skeleton width={28} height={28} radius={14} />
-        <View
-          style={[
-            { flex: 1 },
-            isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-          ]}
-        >
-          <Skeleton width="50%" height={14} style={{ marginBottom: 6 }} />
-          <Skeleton width="70%" height={11} />
-        </View>
-      </View>
-    </DCard>
+      <Skeleton width="100%" height={130} radius={18} />
+    </View>
   );
 }
 
@@ -452,221 +310,78 @@ export default function DonorDashboard() {
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <GlowBackground color={d.teal} dark={d.dark} />
       <HomeHeader compact />
       <ModeSwitch />
       <ScrollView
         {...coachScroll.props}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32, gap: HOME_GAP }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* Status band — blood group, name and eligibility sit where a
-            returning user looks first. */}
+        {/* Who I am, whether I can donate, and whether I take new requests */}
         <View ref={statusCoachRef} collapsable={false}>
-        {statusState === "loading" ? (
-          <ProfileCardSkeleton rowDir={rowDir} />
-        ) : statusState === "error" ? (
-          <DCard style={{ padding: 16, alignItems: "center" }}>
-            <Icon
-              name="cloud-offline-outline"
-              size={30}
-              tone="secondary"
-              style={{ marginBottom: 10 }}
+          {statusState === "loading" ? (
+            <StatusSkeleton rowDir={rowDir} />
+          ) : statusState === "error" ? (
+            <HomeNotice
+              testID="donor-home-error"
+              icon={{ name: "cloud-offline-outline" }}
+              title={t("homeLoadErrorTitle")}
+              body={t("donorsLoadErrorBody")}
+              actions={[{ label: t("retryLabel"), onPress: retryStatus }]}
             />
-            <Text
-              style={{
-                ...textStyle("button"),
-                color: d.ink,
-                marginBottom: 4,
-                textAlign: "center",
-              }}
-            >
-              {t("homeLoadErrorTitle")}
-            </Text>
-            <Text
-              style={{
-                ...textStyle("body"),
-                color: d.text2,
-                textAlign: "center",
-                marginBottom: 14,
-              }}
-            >
-              {t("donorsLoadErrorBody")}
-            </Text>
-            <SmallButton
-              label={t("retryLabel")}
-              variant="outline"
-              ink
-              height={40}
-              onPress={retryStatus}
-            />
-          </DCard>
-        ) : (
-          <DCard
-            style={{
-              overflow: "hidden",
-              borderColor: d.dark ? d.border : "#BFE6DC",
-            }}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={d.dark ? ["#0F2B27", d.surface] : ["#C9EEE5", "#F6FCFA"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={[styles.profileTop, { flexDirection: rowDir }]}>
-              <BloodDrop label={donor?.bloodType ?? "—"} />
-              <View
-                style={[
-                  { flex: 1 },
-                  isRTL ? { marginRight: 14 } : { marginLeft: 14 },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.donorPill,
-                    {
-                      backgroundColor: "#D2405D",
-                      alignSelf: isRTL ? "flex-end" : "flex-start",
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      ...textStyle("bodySmall", "bold"),
-                      color: d.onTeal,
-                      fontSize: 11,
-                    }}
-                  >
-                    {t("donorPillLabel")}
-                  </Text>
+          ) : (
+            <View style={{ gap: 16 }}>
+              <View style={{ flexDirection: rowDir, alignItems: "center", gap: 14 }}>
+                <HomeGroup group={donor?.bloodType ?? "—"} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText variant="h2" weight="bold" numberOfLines={1} accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>
+                    {t("homeHello").replace("{name}", (user?.name ?? donor?.fullName ?? t("donorFallbackName")).split(" ")[0])}
+                  </AppText>
+                  <AppText variant="bodySmall" numberOfLines={1} style={{ color: d.text2, textAlign: align }}>{meta}</AppText>
                 </View>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.profileName,
-                    { color: d.ink, textAlign: align },
-                  ]}
-                >
-                  {user?.name ?? donor?.fullName ?? t("donorFallbackName")}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.profileMeta,
-                    { color: d.muted, textAlign: align },
-                  ]}
-                >
-                  {meta}
-                </Text>
               </View>
-            </View>
-            <View
-              style={[
-                styles.band,
-                {
-                  flexDirection: rowDir,
-                  backgroundColor: eligible ? d.okBg : d.warnBg,
-                  borderColor: eligible ? d.okBorder : d.warnBorder,
-                  overflow: "hidden",
-                },
-              ]}
-            >
-              <LinearGradient
-                colors={[d.surface, d.surface]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={StyleSheet.absoluteFill}
-              />
-              {eligible ? (
-                <Icon
-                  name="checkmark-circle-outline"
-                  size={34}
-                  color={d.logoBottom}
+              <HomePanel testID="donor-home-status">
+                <HomeRow
+                  icon={{ symbol: eligible ? "checkCircle" : "schedule" }}
+                  bg={eligible ? d.okBg : d.warnBg}
+                  fg={eligible ? d.okIcon : d.warnIcon}
+                  title={eligible ? t("eligibleToDonate") : t("notEligibleYet")}
+                  line={bandSub || undefined}
                 />
-              ) : (
-                <Icon symbol="schedule" size="large" color={d.warnIcon} />
-              )}
-              <View
-                style={[
-                  { flex: 1 },
-                  isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.bandTitle,
-                    {
-                      color: eligible ? d.okText : d.warnText,
-                      textAlign: align,
-                    },
-                  ]}
-                >
-                  {eligible ? t("eligibleToDonate") : t("notEligibleYet")}
-                </Text>
-                {!!bandSub && (
-                  <Text
-                    style={[
-                      styles.bandSub,
-                      {
-                        color: eligible ? d.okText : d.warnText,
-                        textAlign: align,
-                      },
-                    ]}
-                  >
-                    {bandSub}
-                  </Text>
-                )}
-              </View>
+                <HomeDivider />
+                {/* Available for new requests (board 10) */}
+                <View ref={switchCoachRef} collapsable={false}>
+                  <LifecycleAvailabilitySwitch donor={donor} onChanged={retryStatus} />
+                </View>
+              </HomePanel>
             </View>
-          </DCard>
-        )}
+          )}
         </View>
 
-        {/* Available for new requests (board 10). */}
-        {statusState === "ready" ? (
-          <View ref={switchCoachRef} collapsable={false}>
-            <LifecycleAvailabilitySwitch donor={donor} onChanged={retryStatus} />
-          </View>
-        ) : null}
-
-        {/* Four tiles, Needs your reply, Waiting on the seeker, completed summary (E). */}
+        {/* Commitment, the four numbers, what needs a reply, what waits on the seeker (E) */}
         <View ref={tilesCoachRef} collapsable={false}>
           <LifecycleDonorHome />
         </View>
 
-        <View style={{ height: 5 }} />
-        <SectionLabel style={{ marginBottom: 10 }}>
-          {t("quickActionsTitle")}
-        </SectionLabel>
-        <View style={styles.actionsGrid}>
-          <QuickAction
-            icon="badge"
-            kind="red"
-            label={t("donorCardShort")}
-            color={d.red}
-            onPress={() => router.push("/donor-card")}
-          />
-          <QuickAction
-            icon="groups"
-            ionIcon="star-outline"
-            kind="amber"
-            label={t("ourHeroes")}
-            color={d.amber}
-            onPress={() => router.push("/heroes")}
-          />
-        </View>
-        <View ref={servicesCoachRef} collapsable={false}>
-          <DirectoryGrid />
+        <View>
+          <HomeTitle title={t("homeShortcuts")} />
+          <HomePanel>
+            <HomeRow icon={{ symbol: "badge" }} title={t("donorCardShort")} line={t("homeCardLine")} onPress={() => router.push("/donor-card")} />
+            <HomeDivider />
+            <HomeRow icon={{ name: "star-outline" }} bg={d.amberTint} fg={d.amber} title={t("ourHeroes")} line={t("heroesSubtitle")} onPress={() => router.push("/heroes")} />
+          </HomePanel>
         </View>
 
-        <RescueEmergency />
-
+        <View>
+          <View ref={servicesCoachRef} collapsable={false}>
+            <DirectoryGrid />
+          </View>
+          <RescueEmergency />
+        </View>
       </ScrollView>
       <CoachMarks
         active={statusState === "ready"}
@@ -684,64 +399,6 @@ export default function DonorDashboard() {
 }
 
 const styles = StyleSheet.create({
-  profileTop: { alignItems: "center", padding: 16 },
-  donorPill: {
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    marginBottom: 6,
-  },
-  bigTag: {
-    width: 62,
-    height: 62,
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bigTagText: { ...textStyle("h2", "bold", "mono") },
-  profileName: { ...textStyle("h3", "bold") },
-  profileMeta: {
-    ...textStyle("label", "regular"),
-    marginTop: 1,
-  },
-  band: {
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-    marginHorizontal: 14,
-    marginBottom: 14,
-  },
-  bandTitle: { ...textStyle("button") },
-  bandSub: { ...textStyle("label", "regular"), marginTop: 1 },
-
-  actionsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: 6,
-  },
-  actionWrap: { width: "48.5%", marginBottom: 10 },
-  dirWrap: { width: "48.5%", marginBottom: 10 },
-  dirTile: { padding: 14, minHeight: 128 },
-  dirIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
-  },
-  dirTitle: { ...textStyle("body", "semibold") },
-  dirSub: { ...textStyle("bodySmall"), marginTop: 2 },
-  actionTile: { height: 54, alignItems: "center", paddingHorizontal: 14 },
-  actionLabel: {
-    flexShrink: 1,
-    ...textStyle("body", "semibold"),
-  },
-
   incomplete: {
     ...textStyle("bodySmall", "semibold", "mono"),
   },
@@ -769,13 +426,4 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     marginTop: -4,
   },
-
-  note: {
-    alignItems: "center",
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    marginTop: 14,
-  },
-  noteText: { flex: 1, ...textStyle("body") },
 });

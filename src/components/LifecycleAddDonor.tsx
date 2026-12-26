@@ -9,6 +9,7 @@ import FadeUp from "./FadeUp";
 import Icon from "./Icon";
 import LifecycleButton from "./LifecycleButton";
 import LifecycleDonorSelect from "./LifecycleDonorSelect";
+import StickyFooter from "./StickyFooter";
 import LifecycleSendLimit from "./LifecycleSendLimit";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -65,6 +66,16 @@ export default function LifecycleAddDonor({ card, title, onClose, onEdit, onSent
   };
 
   const place = [card.location.city, card.location.province].filter(Boolean).join(", ");
+  const sendButton = (
+    <LifecycleButton
+      testID="lc-add-send"
+      kind="primary"
+      label={value.length === 1 ? tr("lc2SendTo", { name: value[0].name || t("lc2Donor") }) : value.length ? tr("addSendN", { n: value.length }) : t("lc2Send")}
+      disabled={!value.length || (!!limit && value.length > limit.remaining)}
+      busy={busy}
+      onPress={send}
+    />
+  );
   return (
     <FadeUp>
       <View testID="lc-add-donor" style={{ gap: 12, borderTopWidth: 1, borderTopColor: d.divider, paddingTop: 12 }}>
@@ -102,14 +113,7 @@ export default function LifecycleAddDonor({ card, title, onClose, onEdit, onSent
         {/* Read again when the request moved to another place */}
         <LifecycleDonorSelect key={`${place}|${card.requestEdit?.addressId ?? ""}`} mode="candidates" requestId={card.requestId ?? undefined} value={value} onChange={setValue} limitLeft={limit?.remaining ?? null} reloadKey={sends} />
         {limit && (value.length > limit.remaining || limit.remaining === 0) ? <LifecycleSendLimit limit={limit} needed={Math.max(1, value.length)} /> : null}
-        <LifecycleButton
-          testID="lc-add-send"
-          kind="primary"
-          label={value.length === 1 ? tr("lc2SendTo", { name: value[0].name || t("lc2Donor") }) : value.length ? tr("addSendN", { n: value.length }) : t("lc2Send")}
-          disabled={!value.length || (!!limit && value.length > limit.remaining)}
-          busy={busy}
-          onPress={send}
-        />
+        {value.length ? <StickyFooter>{sendButton}</StickyFooter> : sendButton}
         {value.length ? null : <AppText variant="caption" style={{ color: d.muted, textAlign: "center" }}>{t("selPickToSend")}</AppText>}
       </View>
     </FadeUp>

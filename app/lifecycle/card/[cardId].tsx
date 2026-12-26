@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import AppButton from "../../../src/components/AppButton";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
+import { StickyFooterOutlet, StickyFooterScope } from "../../../src/components/StickyFooter";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import AppText from "../../../src/components/AppText";
 import { useDesign } from "../../../src/theme/redesign";
@@ -79,6 +80,7 @@ export default function LifecycleCardScreen() {
       {loading ? (
         <ScreenLoader />
       ) : (
+        <StickyFooterScope>
         <ScrollView
           {...scrollProps}
           contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
@@ -103,6 +105,8 @@ export default function LifecycleCardScreen() {
             </View>
           ) : null}
         </ScrollView>
+        <StickyFooterOutlet />
+        </StickyFooterScope>
       )}
     </View>
   );

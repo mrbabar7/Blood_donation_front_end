@@ -101,3 +101,10 @@ test("asking donors stops at the hourly limit", async () => {
   assert.deepEqual(r.failed.map((x) => x.id), ["b", "c"]);
   assert.ok(r.limited);
 });
+
+test("the send button stays in reach while a donor list goes on loading", async () => {
+  const fs = await import("node:fs");
+  const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  for (const f of ["LifecycleFillUnits", "LifecycleFindDonor", "LifecycleAddDonor"]) assert.match(read(`src/components/${f}.tsx`), /<StickyFooter>/, f);
+  for (const f of ["src/components/LifecycleSheet.tsx", "app/lifecycle/card/[cardId].tsx"]) assert.match(read(f), /<\/ScrollView>\s*<StickyFooterOutlet \/>/, f);
+});
