@@ -278,9 +278,6 @@ export const translations = {
     // Seeker home — real-time location permission gate for "Nearby donors"
     checkingLocation: "Checking your location…",
     // Seeker Home: nothing is searched until a blood group is picked.
-    shPickGroupTitle: "Select a blood group",
-    shPickGroupBody:
-      "Choose a blood group above to see matching donors within {km} km of you.",
     noGroupDonorsWithin: "No {groups} donors found within {km} km",
     locationOffTitle: "Turn on location for real nearby donors",
     locationOffBody:
@@ -878,7 +875,7 @@ export const translations = {
     lc2NothingSent: "Nothing was sent.",
     lc2ShowOtherDonors: "Show other donors",
     lc2HomeSimpleDesc: "1 unit · valid 24 hours to 7 days",
-    lc2HomeStreakDesc: "2 to 20 units · one Parent Campaign",
+    lc2HomeStreakDesc: "2 to 20 units · one donor for each unit",
     lc2HomeAppointmentDesc: "Blood needed on a set date",
     lc2OpenCard: "Open card",
     lc2ParentCampaign: "STREAK · PARENT CAMPAIGN",
@@ -1215,7 +1212,8 @@ export const translations = {
     lc2Call: "Call",
     lc2AddressAfterConfirm: "The full address is shown after the arrangement is confirmed.",
     homeStartHint: "Know what you need? Go straight to the request.",
-    homeGuidedHint: "Guided search helps you choose a request type and find donors. Filters change the list below.",
+    homeGuidedHint: "Not sure which request type you need? Guided search helps you choose, then finds donors.",
+    homeSeeDonors: "See donors",
     gsIntroTitle: "Find the right donors",
     gsIntroBody: "Three short choices, then see who can help you now.",
     gsTypeTitle: "What kind of help do you need?",
@@ -2384,9 +2382,6 @@ export const translations = {
     // Seeker home — real-time location permission gate for "Nearby donors"
     checkingLocation: "آپ کا مقام چیک کیا جا رہا ہے…",
     // Seeker Home: nothing is searched until a blood group is picked.
-    shPickGroupTitle: "بلڈ گروپ منتخب کریں",
-    shPickGroupBody:
-      "اپنے قریب {km} کلومیٹر کے اندر عطیہ دہندگان دیکھنے کے لیے اوپر سے ایک بلڈ گروپ منتخب کریں۔",
     noGroupDonorsWithin:
       "{km} کلومیٹر کے اندر کوئی {groups} عطیہ دہندہ نہیں ملا",
     locationOffTitle: "قریبی عطیہ دہندگان کے لیے مقام آن کریں",
@@ -2987,7 +2982,7 @@ export const translations = {
     lc2NothingSent: "کچھ نہیں بھیجا گیا۔",
     lc2ShowOtherDonors: "دوسرے عطیہ دہندگان دیکھیں",
     lc2HomeSimpleDesc: "1 یونٹ · 24 گھنٹے سے 7 دن تک",
-    lc2HomeStreakDesc: "2 سے 20 یونٹ · ایک مہم",
+    lc2HomeStreakDesc: "2 سے 20 یونٹ · ہر یونٹ کا ایک عطیہ دہندہ",
     lc2HomeAppointmentDesc: "مقررہ تاریخ پر خون درکار",
     lc2OpenCard: "درخواست کھولیں",
     lc2ParentCampaign: "سلسلہ · مرکزی مہم",
@@ -3324,7 +3319,8 @@ export const translations = {
     lc2Call: "کال کریں",
     lc2AddressAfterConfirm: "مکمل پتہ انتظام کی تصدیق کے بعد نظر آتا ہے۔",
     homeStartHint: "معلوم ہے کیا چاہیے؟ سیدھا درخواست پر جائیں۔",
-    homeGuidedHint: "رہنمائی شدہ تلاش درخواست کی قسم چننے اور عطیہ دہندگان ڈھونڈنے میں مدد دیتی ہے۔ فلٹرز نیچے کی فہرست بدلتے ہیں۔",
+    homeGuidedHint: "معلوم نہیں کون سی درخواست درکار ہے؟ رہنمائی شدہ تلاش قسم چننے میں مدد دیتی ہے، پھر عطیہ دہندگان ڈھونڈتی ہے۔",
+    homeSeeDonors: "فہرست دیکھیں",
     gsIntroTitle: "صحیح عطیہ دہندگان تلاش کریں",
     gsIntroBody: "تین مختصر انتخاب، پھر دیکھیں ابھی کون مدد کر سکتا ہے۔",
     gsTypeTitle: "آپ کو کس قسم کی مدد چاہیے؟",

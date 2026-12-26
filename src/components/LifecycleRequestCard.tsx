@@ -312,11 +312,13 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
                   onPress={() => onOpenCard?.(x.cardId)}
                   style={{ flexDirection: row, alignItems: "center", gap: 8, minHeight: 44, borderTopWidth: 1, borderTopColor: d.divider, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: here ? d.tealTint : d.surface }}
                 >
-                  <AppText variant="label" weight={here ? "bold" : "semibold"} numberOfLines={1} style={{ color: d.ink, flex: 1, textAlign: align }}>
-                    {`${x.donorName || t("lc2Donor")}${here ? ` · ${t("unitDonorHere")}` : ""}`}
-                  </AppText>
-                  <View style={{ backgroundColor: state.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, maxWidth: "55%" }}>
-                    <AppText variant="caption" weight="semibold" style={{ color: state.text }}>{`${state.held ? `${tr("lc2TileOnHold")} · ` : ""}${tr(state.nameKey)}`}</AppText>
+                  <View style={{ flex: 1, gap: 4, alignItems: isRTL ? "flex-end" : "flex-start" }}>
+                    <AppText variant="label" weight={here ? "bold" : "semibold"} style={{ color: d.ink, textAlign: align }}>
+                      {`${x.donorName || t("lc2Donor")}${here ? ` · ${t("unitDonorHere")}` : ""}`}
+                    </AppText>
+                    <View style={{ backgroundColor: state.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+                      <AppText variant="caption" weight="semibold" style={{ color: state.text }}>{`${state.held ? `${tr("lc2TileOnHold")} · ` : ""}${tr(state.nameKey)}`}</AppText>
+                    </View>
                   </View>
                   {here ? null : <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={16} color={d.muted} />}
                 </Pressable>

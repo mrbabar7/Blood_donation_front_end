@@ -357,44 +357,6 @@ const DonorListEmpty = React.memo(function DonorListEmpty({
   );
 });
 
-// Shown instead of the list until at least one blood group is selected.
-const PickGroupEmpty = React.memo(function PickGroupEmpty() {
-  const d = useDesign();
-  const { t } = useLanguage();
-  return (
-    <DCard
-      style={{
-        alignItems: "center",
-        marginTop: 20,
-        paddingVertical: 30,
-        paddingHorizontal: 16,
-      }}
-    >
-      <Icon
-        name="water-outline"
-        size={30}
-        tone="secondary"
-        style={{ marginBottom: 10 }}
-      />
-      <Text
-        style={{
-          ...textStyle("button"),
-          color: d.ink,
-          marginBottom: 4,
-          textAlign: "center",
-        }}
-      >
-        {t("shPickGroupTitle")}
-      </Text>
-      <Text
-        style={{ ...textStyle("body"), color: d.text2, textAlign: "center" }}
-      >
-        {t("shPickGroupBody").replace("{km}", String(DEFAULT_NEARBY_KM))}
-      </Text>
-    </DCard>
-  );
-});
-
 // Skeleton rows while the live position is being resolved for a freshly picked group.
 const LocatingSkeleton = React.memo(function LocatingSkeleton() {
   return (
@@ -480,7 +442,12 @@ export default function SeekerDashboard() {
   const startCoachRef = useRef<View>(null);
   const directoriesCoachRef = useRef<View>(null);
   const resultsCoachRef = useRef<View>(null);
+  const listRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
+  // The list is below the other sections: bring it up under the header.
+  const showList = useCallback(() => {
+    listRef.current?.measureInWindow((_x, y) => coachScroll.scroller.by(y - 130));
+  }, [coachScroll.scroller]);
 
   const [locationChoiceVisible, setLocationChoiceVisible] = useState(false);
   const dispatch = useAppDispatch();
@@ -840,6 +807,8 @@ export default function SeekerDashboard() {
       ? t("shManualLocationSummary").replace("{area}", manualAreaLabel)
       : t("shChooseLocationSummary");
 
+  const openRequests = useCallback((tab: "active" | "history") => router.push({ pathname: "/(tabs)/requests", params: { lcTab: tab, n: String(Date.now()) } } as any), [router]);
+
   const header = useMemo(
     () => (
       <View>
@@ -1045,43 +1014,63 @@ export default function SeekerDashboard() {
               }
             />
           </View>
-          <View style={[{ flexDirection: rowDir, marginTop: 14 }]}>
-            <View ref={guidedSearchCoachRef} collapsable={false} style={{ flex: 1.1 }}>
-              <LargeButton
-                label={t("guidedSearchLabel")}
-                height={46}
-                icon={
-                  <Icon name="compass-outline" size="small" color="#FFFFFF" />
-                }
-                onPress={() => router.push("/guided-search")}
-              />
-            </View>
-            <View style={{ width: 6 }} />
+          {/* Blood groups: an even 4-column grid, so every key is the same size on every phone. */}
+          <View ref={bloodGroupCoachRef} collapsable={false} style={[styles.keyGrid, { marginTop: 14 }, { flexDirection: rowDir }]}>
+            {QUICK_GROUPS.map((g) => (
+              <View key={g} style={styles.keyCell}>
+                <SearchChip
+                  fill
+                  label={g}
+                  mono
+                  selected={filters.bloodGroups.includes(g)}
+                  onPress={() => toggleQuickGroup(g)}
+                />
+              </View>
+            ))}
+          </View>
+          <View ref={locationCoachRef} collapsable={false} style={{ flexDirection: rowDir, alignItems: "center", minHeight: 44 }}>
+            <Icon symbol="locationOn" size="small" tone="primary" />
+            <Text style={{ ...textStyle("label", "semibold"), color: d.ink, textAlign: align, flex: 1, marginHorizontal: 9 }}>{locationSummary}</Text>
+            <Pressable onPress={() => setLocationChoiceVisible(true)} accessibilityRole="button" accessibilityLabel={`${t("shChange")}: ${locationSummary}`} hitSlop={8} style={{ minHeight: 44, justifyContent: "center" }}>
+              <Text style={{ ...textStyle("button"), color: d.teal }}>{t("shChange")}</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: rowDir, gap: 8, marginTop: 6 }}>
             <View ref={filtersCoachRef} collapsable={false} style={{ flex: 1 }}>
               <LargeButton
-                label={
-                  activeFilterCount > 0
-                    ? `${t("shFilterCount")} ${activeFilterCount}`
-                    : t("shFilterCount")
-                }
+                label={activeFilterCount > 0 ? `${t("shFilterCount")} ${activeFilterCount}` : t("shFilterCount")}
                 variant="outline"
                 height={46}
-                icon={
-                  <Icon name="options-outline" size="small" tone="primary" />
-                }
+                icon={<Icon name="options-outline" size="small" tone="primary" />}
                 onPress={() => setSheetOpen(true)}
               />
             </View>
+            {hasGroup && (
+              <View testID="home-see-donors" style={{ flex: 1.3 }}>
+                <LargeButton label={t("homeSeeDonors")} height={46} onPress={showList} />
+              </View>
+            )}
           </View>
-          <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginTop: 10 }}>{t("homeGuidedHint")}</Text>
+          <View style={{ height: 1, backgroundColor: d.divider, marginVertical: 14 }} />
+          <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginBottom: 8 }}>{t("homeGuidedHint")}</Text>
+          <View ref={guidedSearchCoachRef} collapsable={false}>
+            <LargeButton
+              label={t("guidedSearchLabel")}
+              height={46}
+              variant={hasGroup ? "outline" : undefined}
+              icon={<Icon name="compass-outline" size="small" color={hasGroup ? d.teal : "#FFFFFF"} />}
+              onPress={() => router.push("/guided-search")}
+            />
+          </View>
         </View>
 
         {/* Status tiles — active / fulfilled / donors shown (design: three separate tiles). */}
         <View style={[styles.statsRow, { flexDirection: rowDir }]}>
           {[
-            { v: lcHome?.activeCount ?? 0, l: t("lc2StatActiveRequests"), s: lcHome ? "ready" : "loading" },
-            { v: lcHome?.completedCount ?? 0, l: t("fulfilledLabel"), s: lcHome ? "ready" : "loading" },
+            { v: lcHome?.activeCount ?? 0, l: t("lc2StatActiveRequests"), s: lcHome ? "ready" : "loading", go: () => openRequests("active") },
+            { v: lcHome?.completedCount ?? 0, l: t("fulfilledLabel"), s: lcHome ? "ready" : "loading", go: () => openRequests("history") },
             {
+              go: hasGroup ? showList : undefined,
               v: totalDonorCount == null ? "…" : String(totalDonorCount),
               l: t("donorsShown"),
               // No group -> informative placeholder (no skeleton, nothing is fetched).
@@ -1100,13 +1089,16 @@ export default function SeekerDashboard() {
                     : "ready",
             },
           ].map((it, i) => (
-            <DCard
+            <Pressable
               key={it.l}
-              style={[
-                styles.statTile,
-                i > 0 && (isRTL ? { marginRight: 10 } : { marginLeft: 10 }),
-              ]}
+              testID={["home-active", "home-fulfilled", "home-donors"][i]}
+              disabled={!it.go}
+              onPress={it.go}
+              accessibilityRole={it.go ? "button" : undefined}
+              accessibilityLabel={it.go ? `${it.l}: ${it.v}` : undefined}
+              style={({ pressed }) => [{ flex: 1, opacity: pressed ? 0.8 : 1 }, i > 0 && (isRTL ? { marginRight: 10 } : { marginLeft: 10 })]}
             >
+            <DCard style={styles.statTile}>
               {it.s === "placeholder" ? (
                 <View
                   style={[
@@ -1137,7 +1129,7 @@ export default function SeekerDashboard() {
                 />
               )}
               <Text
-                numberOfLines={it.s === "placeholder" ? 3 : 1}
+                numberOfLines={it.s === "placeholder" ? 3 : 2}
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
                 style={[styles.statLabel, { color: d.text2, textAlign: align }]}
@@ -1145,12 +1137,12 @@ export default function SeekerDashboard() {
                 {it.s === "placeholder" ? t("donorsShownPickGroup") : it.l}
               </Text>
             </DCard>
+            </Pressable>
           ))}
         </View>
 
-        {/* Order: address -> card (hero + stats) -> directories -> search donors -> donors list.
-            Directories (with the Rescue shortcut that always travelled with them) live up here,
-            OUTSIDE the donor list, so the donors below are one continuous, uninterrupted list. */}
+        {/* Order: address -> find donors (blood group, place, filters, Guided Search) -> my requests
+            -> start a request -> other services -> the donor list, uninterrupted to the end. */}
         {/* Start a request: Simple, Streak, Appointment (board 03) */}
         <View ref={startCoachRef} collapsable={false}>
           <LifecycleStartRequest />
@@ -1160,8 +1152,9 @@ export default function SeekerDashboard() {
         </View>
         <RescueEmergency />
 
-        {/* Search donors */}
-        <View style={[styles.sectionLine, { flexDirection: rowDir }]}>
+        {/* The donors of the chosen blood group, one continuous list to the end of the page */}
+        {hasGroup && (
+          <View ref={listRef} collapsable={false} style={[styles.sectionLine, { flexDirection: rowDir }]}>
           <SectionLabel>{t("shSearchDonors")}</SectionLabel>
           <View
             style={[
@@ -1171,35 +1164,7 @@ export default function SeekerDashboard() {
             ]}
           />
         </View>
-        {/* Blood groups: an even 4-column grid, so every key is the same size on every phone. */}
-        <View ref={bloodGroupCoachRef} collapsable={false} style={[styles.keyGrid, { flexDirection: rowDir }]}>
-          {QUICK_GROUPS.map((g) => (
-            <View key={g} style={styles.keyCell}>
-              <SearchChip
-                fill
-                label={g}
-                mono
-                selected={filters.bloodGroups.includes(g)}
-                onPress={() => toggleQuickGroup(g)}
-              />
-            </View>
-          ))}
-        </View>
-        <View ref={locationCoachRef} collapsable={false}>
-          <DCard style={{ paddingHorizontal: 13, paddingVertical: 11, marginTop: 8, marginBottom: 8 }}>
-            <View style={{ flexDirection: rowDir, alignItems: "center" }}>
-              <Icon symbol="locationOn" size="small" tone="primary" />
-              <View style={{ flex: 1, marginHorizontal: 9 }}>
-                <Text style={{ ...textStyle("label", "semibold"), color: d.ink, textAlign: align }}>
-                  {locationSummary}
-                </Text>
-              </View>
-              <Pressable onPress={() => setLocationChoiceVisible(true)} accessibilityRole="button" hitSlop={8}>
-                <Text style={{ ...textStyle("button"), color: d.teal }}>{t("shChange")}</Text>
-              </Pressable>
-            </View>
-          </DCard>
-        </View>
+        )}
         {/* Results heading: title + "sorted by distance" on the left, "N+ FOUND" pill on the right. */}
         {canShowNearby && (
           <View ref={resultsCoachRef} collapsable={false} style={[styles.resultsHead, { flexDirection: rowDir }]}>
@@ -1368,6 +1333,8 @@ export default function SeekerDashboard() {
       rowDir,
       align,
       resolveLocation,
+      showList,
+      openRequests,
     ],
   );
 
@@ -1394,9 +1361,7 @@ export default function SeekerDashboard() {
         }
         ListHeaderComponent={header}
         ListEmptyComponent={
-          !hasGroup ? (
-            <PickGroupEmpty />
-          ) : canShowNearby ? (
+          canShowNearby ? (
             <DonorListEmpty
               onRetry={retryFeed}
               groups={filters.bloodGroups}
@@ -1406,7 +1371,7 @@ export default function SeekerDashboard() {
                   : null
               }
             />
-          ) : locationStatus === "checking" ? (
+          ) : hasGroup && locationStatus === "checking" ? (
             <LocatingSkeleton />
           ) : null
         }
