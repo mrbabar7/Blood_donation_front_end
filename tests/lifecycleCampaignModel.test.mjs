@@ -16,8 +16,6 @@ import {
   campaignDateChoices,
   shortDay,
   pktLabel,
-  showMore,
-  selectedIds,
   adjustBounds,
 } from "../src/utils/lifecycleCampaignModel.ts";
 
@@ -62,20 +60,6 @@ test("campaign dates are day ends (24:00 PKT) at least 24 hours away", () => {
   assert.equal(shortDay("2027-01-06"), "Wed 6 Jan");
   assert.equal(pktLabel("2027-01-06T19:00:00Z"), "6 Jan, 24:00");
   assert.equal(pktLabel("2027-01-06T09:30:00Z"), "6 Jan, 14:30");
-});
-
-test("Show More replaces only the unselected donors and keeps the count", () => {
-  const list = [
-    { id: "a", selected: true },
-    { id: "b", selected: false },
-    { id: "c", selected: false },
-  ];
-  assert.deepEqual(showMore(list, ["a", "d"]), [
-    { id: "a", selected: true },
-    { id: "d", selected: false },
-    { id: "c", selected: false },
-  ]);
-  assert.deepEqual(selectedIds([{ id: "a", selected: true }, { id: "b", selected: true }], 1), ["a"]);
 });
 
 test("Adjust Units keeps 2..20 and follows the server", () => {

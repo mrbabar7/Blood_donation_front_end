@@ -100,22 +100,6 @@ export function campaignDateChoices(nowMs: number, count = 10): string[] {
   return out;
 }
 
-// ------------------------------------------------------------------ choosing donors (C2 p.20, H.4)
-export type Pick = { id: string; selected: boolean };
-
-/**
- * Show More (C2 p.20): replaces the donors the seeker did NOT select with the next
- * ones, keeping the selected ones and the list length. `fresh` are new candidates
- * not already in the list.
- */
-export function showMore(list: Pick[], fresh: string[]): Pick[] {
-  const queue = fresh.filter((id) => !list.some((p) => p.id === id));
-  return list.map((p) => (p.selected ? p : queue.length ? { id: queue.shift() as string, selected: false } : p));
-}
-
-/** The donors to send to: the selected ones, at most `units`. */
-export const selectedIds = (list: Pick[], units: number) => list.filter((p) => p.selected).slice(0, units).map((p) => p.id);
-
 /** Adjust Units stepper bounds (H.6): increase only when the server allows it. */
 export function adjustBounds(total: number, allowed: { increase: boolean; decrease: boolean }) {
   return { canAdd: allowed.increase && total < MAX_UNITS, canRemove: allowed.decrease && total > MIN_UNITS };

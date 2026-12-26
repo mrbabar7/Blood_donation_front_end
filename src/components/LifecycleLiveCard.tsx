@@ -12,6 +12,7 @@ import { useRouter } from "expo-router";
 import AppButton from "./AppButton";
 import AppText from "./AppText";
 import RatingModal from "./RatingModal";
+import LifecycleAddDonor from "./LifecycleAddDonor";
 import LifecycleRequestCard, { type CardExtra } from "./LifecycleRequestCard";
 import { AppealSheet, CasePanel, DeclineSheet, StatementSheet, type PickedFile } from "./LifecycleCasePanels";
 import { useDesign } from "../theme/redesign";
@@ -21,9 +22,12 @@ import type { TranslationKey } from "../i18n/translations";
 import { apiError } from "../api/client";
 import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../api/requests";
 import { addDonorOffer, buttonLabelKey, canEditRequest, errorKey, isEndingAction, isStatementAction, needsConfirm, type LcCardView } from "../utils/lifecycleCardModel";
-import { setAddTarget } from "../utils/lifecycleAddTarget";
 import { guideScreenFor } from "../utils/lifecycleGuide";
 import { useReleaseAll } from "../hooks/useReleaseAll";
+import { useAuth } from "../context/AuthContext";
+import { useFeatureFlag } from "../context/FeatureFlagContext";
+import { useSocket } from "../context/SocketContext";
+import { startVoiceCall } from "../utils/callActions";
 
 type Props = {
   card: LcCardView;
@@ -39,9 +43,11 @@ type Props = {
   linked?: boolean;
   /** Called before another screen opens, e.g. to close the Home sheet. */
   onLeave?: () => void;
+  /** Opens with the donor list for this Unit already open. */
+  add?: boolean;
 };
 
-export default function LifecycleLiveCard({ card, compact = false, bare = false, onCard, onReload, onHidden = () => {}, linked = false, onLeave }: Props) {
+export default function LifecycleLiveCard({ card, compact = false, bare = false, onCard, onReload, onHidden = () => {}, linked = false, onLeave, add = false }: Props) {
   const router = useRouter();
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -57,6 +63,19 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
   // One key per intent: a network retry of the same tap reuses it.
   const pending = useRef<{ action: string; key: string } | null>(null);
 
+  // Buttons the card offers besides the server's
+  const extras: CardExtra[] = [];
+  const { user } = useAuth();
+  const socket = useSocket();
+  const callsOn = useFeatureFlag("voice_calling");
+  // The donor list open inside the card, by the title it was opened with. A compact card
+  // has no room for it: its own screen opens instead, with the list open.
+  const [adding, setAdding] = useState<string | null>(add ? "lc2AddAnotherDonor" : null);
+  const openAdd = (titleKey: string) => {
+    if (compact || bare) go({ pathname: "/lifecycle/card/[cardId]", params: { cardId: card.id, add: "1" } } as any);
+    else setAdding(titleKey);
+  };
+
   const send = async (action: string, words: { details?: string; reason?: string } = {}) => {
     if (!pending.current || pending.current.action !== action) pending.current = { action, key: newIdempotencyKey() };
     setBusy(action);
@@ -70,8 +89,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
       if (action === "mark_complete" && res.data.card.rating && !res.data.card.rating.stars) setRatingOpen(true);
       // Find More Donors: the seeker picks another donor for the same Unit
       if (res.data.next?.includes("add_another_donor")) {
-        setAddTarget(res.data.card.requestId!, res.data.card.bloodGroup);
-        go("/guided-search");
+        openAdd("lc2FindAnotherDonor");
       }
     } catch (err: any) {
       const status = err?.response?.status;
@@ -193,22 +211,25 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
     }
   };
 
-  // Add Another Donor for This Unit / Find Another Donor: the seeker picks a donor in
-  // the usual search; that donor's profile then adds the card to this request.
+  // In-app call with the other side, while the chat is open (TB-2)
+  if (card.callUserId && callsOn && socket) {
+    const toUserId = card.callUserId;
+    extras.push({
+      key: "call",
+      labelKey: "lc2Call",
+      onPress: () => {
+        onLeave?.();
+        startVoiceCall(socket, router, { requestId: card.id, toUserId, toUserName: (card.role === "seeker" ? card.donor.name : card.seeker.name) || undefined, fromName: user?.name });
+      },
+    });
+  }
+  // Add Another Donor for This Unit / Find Another Donor open inside this card, with the
+  // request's own blood group and location (LifecycleAddDonor).
   const offer = addDonorOffer(card);
-  const extras: CardExtra[] = card.requestId && offer
-    ? [
-        {
-          key: offer,
-          kind: card.final ? "primary" : "outline",
-          labelKey: offer === "find" ? "lc2FindAnotherDonor" : "lc2AddAnotherDonor",
-          onPress: () => {
-            setAddTarget(card.requestId!, card.bloodGroup);
-            go("/guided-search");
-          },
-        },
-      ]
-    : [];
+  if (card.requestId && offer && !adding) {
+    const labelKey = offer === "find" ? "lc2FindAnotherDonor" : "lc2AddAnotherDonor";
+    extras.push({ key: offer, kind: card.final ? "primary" : "outline", labelKey, onPress: () => openAdd(labelKey) });
+  }
   // Streak frozen at its deadline: the seeker's move is the campaign's decision (K.1)
   const frozen = card.label === "frozen_campaign" && card.role === "seeker";
   // RL-77: the seeker can change the notes and the location while the card is live
@@ -292,7 +313,18 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
         onOpen={linked ? () => go({ pathname: "/lifecycle/card/[cardId]", params: { cardId: card.id } } as any) : undefined}
         onHelp={() => go({ pathname: "/lifecycle/guide", params: { screen: String(guideScreenFor(card.role, card.stage, !!card.final)) } } as any)}
         onReportProblem={() => setReportOpen(true)}
-      />
+        onOpenCard={(cardId) => go({ pathname: "/lifecycle/card/[cardId]", params: { cardId } } as any)}
+      >
+        {adding && card.requestId ? (
+          <LifecycleAddDonor
+            card={card}
+            title={tr(adding)}
+            onClose={() => setAdding(null)}
+            onEdit={canEditRequest(card) ? () => go({ pathname: "/lifecycle/edit/[cardId]", params: { cardId: card.id } } as any) : undefined}
+            onSent={onReload}
+          />
+        ) : null}
+      </LifecycleRequestCard>
       {compact || bare ? null : <CasePanel card={card} nowMs={Date.now()} onAppeal={() => setAppealing("outcome")} onAppealRestriction={() => setAppealing("restriction")} />}
       <RatingModal
         visible={ratingOpen}

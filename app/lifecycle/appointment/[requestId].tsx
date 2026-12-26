@@ -14,6 +14,7 @@ import { AppointmentTimeline } from "../../../src/components/LifecycleAppointmen
 import LifecycleButton from "../../../src/components/LifecycleButton";
 import LifecycleFindDonor from "../../../src/components/LifecycleFindDonor";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
+import LifecycleSentBanner from "../../../src/components/LifecycleSentBanner";
 import LifecycleMessage from "../../../src/components/LifecycleMessage";
 import LifecycleSheet, { SheetTitle } from "../../../src/components/LifecycleSheet";
 import LifecycleUnitHistory, { attemptsText } from "../../../src/components/LifecycleUnitHistory";
@@ -31,7 +32,9 @@ import { presentCard, type LcCardState } from "../../../src/utils/lifecyclePrese
 import { lang, pktLabel, shortDay } from "../../../src/utils/lifecycleTime";
 
 export default function AppointmentScreen() {
-  const { requestId } = useLocalSearchParams<{ requestId: string }>();
+  // `asked` / `skipped`: this request was just sent
+  const { requestId, asked, skipped } = useLocalSearchParams<{ requestId: string; asked?: string; skipped?: string }>();
+  const [sent, setSent] = useState(!!asked);
   const router = useRouter();
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
@@ -155,6 +158,16 @@ export default function AppointmentScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
       >
+        {sent ? (
+          <LifecycleSentBanner
+            method="appointment"
+            asked={Number(asked) || 1}
+            name={a.units.find((u) => u.cards.length)?.cards[0].donor.name}
+            skipped={Number(skipped) || 0}
+            open={a.multiUnit ? a.units.filter((u) => u.state === "open" && !u.cards.length).length : 0}
+            onClose={() => setSent(false)}
+          />
+        ) : null}
         {/* The date and the I.2 timeline */}
         <View testID="lc-appt-summary" style={{ backgroundColor: d.surface, borderRadius: 18, borderWidth: 1, borderColor: d.border, padding: 14, gap: 12 }}>
           <View style={{ gap: 2 }}>

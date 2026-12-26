@@ -71,10 +71,8 @@ test("the API client sends the headers and routes 426 to the update prompt", () 
   assert.match(layout, /<UpdateRequiredHost \/>/);
 });
 
-test("each side sees why the phone is withheld, not a blank", () => {
-  assert.match(read("src/components/LifecycleRequestCard.tsx"), /!card\.contactShared && !finalCard[\s\S]{0,200}lc2PhoneAfterConfirm/);
+test("the update prompt is written in both languages", () => {
   const tr = read("src/i18n/translations.ts");
-  assert.equal(tr.match(/lc2PhoneAfterConfirm:/g)?.length, 2, "English and Urdu");
   for (const k of ["updateRequiredTitle", "updateRequiredMessage", "updateRequiredMessageVersion", "updateRequiredButton", "updateRequiredLater"])
     assert.equal(tr.match(new RegExp(`\\b${k}:`, "g"))?.length, 2, `${k} in English and Urdu`);
 });

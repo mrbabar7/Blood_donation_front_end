@@ -138,7 +138,7 @@ test("wiring: donor cards and profile open the request flow; calls carry a key a
   assert.match(screen, /if \(refusal\.card\) onCard\(refusal\.card\)/); // live state after a refusal
   const flow = read("app/lifecycle/new.tsx");
   assert.match(flow, /method: "simple"/);
-  assert.doesNotMatch(flow, /bloodGroup: .*setBloodGroup/); // the blood group comes from the donor and is not edited
+  assert.match(flow, /groupFixed \?/); // donors chosen before keep their blood group
 });
 
 // ---------------------------------------------------------------- Step 4
@@ -160,26 +160,42 @@ test("held cards: next line per hold and role; confirmations; Find / Add Another
   assert.equal(m.addDonorOffer(card()), null); // donors never get it
 });
 
-test("add-donor target: fresh for 30 minutes and only for the same blood group", async () => {
-  const t = await import("../src/utils/lifecycleAddTarget.ts");
-  t.setAddTarget("req1", "O+", 1000);
-  assert.equal(t.getAddTarget("A+", 2000), null);
-  assert.equal(t.getAddTarget("O+", 2000).requestId, "req1");
-  assert.equal(t.getAddTarget("O+", 1000 + 31 * 60 * 1000), null); // expired and cleared
-  assert.equal(t.getAddTarget("O+", 2000), null);
-  t.setAddTarget("req2", "O+", 0);
-  t.clearAddTarget();
-  assert.equal(t.getAddTarget("O+", 1), null);
+test("adding a donor happens inside the card: its own blood group and place, no detour to a search", () => {
+  const live = read("src/components/LifecycleLiveCard.tsx");
+  assert.doesNotMatch(live, /guided-search/);
+  assert.match(live, /add_another_donor"\)\) \{\s+openAdd\("lc2FindAnotherDonor"\)/);
+  assert.match(live, /<LifecycleRequestCard[\s\S]*<LifecycleAddDonor[\s\S]*<\/LifecycleRequestCard>/);
+  const add = read("src/components/LifecycleAddDonor.tsx");
+  assert.match(add, /requestsV2Api\.addDonor\(requestId, id, key\)/);
+  assert.match(add, /<LifecycleDonorSelect [^>]*requestId=\{card\.requestId/);
+  assert.doesNotMatch(add, /BloodGroupPicker|Dropdown|router/);
+  assert.match(read("src/components/LifecycleRequestCard.tsx"), /card\.paused \?/);
+  assert.match(read("src/api/requests.ts"), /\/v2\/donor\/release-all/);
 });
 
-test("wiring: the donor profile adds to the request only through a fresh target; held time is shown", () => {
-  assert.match(read("src/hooks/useLifecycleDiscovery.ts"), /const target = getAddTarget\(donor\.bloodType\)/);
-  const flow = read("app/lifecycle/new.tsx");
-  assert.match(flow, /requestsV2Api\.addDonor\(requestId/);
-  assert.match(flow, /clearAddTarget\(\)/);
-  const cardSrc = read("src/components/LifecycleRequestCard.tsx");
-  assert.match(cardSrc, /card\.paused \?/);
-  assert.match(read("src/api/requests.ts"), /\/v2\/donor\/release-all/);
+test("a new donor waits On Hold only once another donor of the Unit is being arranged", () => {
+  const unit = (stage, final = null) => ({ cardId: "x", donorName: "", stage, holdReasons: [], final });
+  const at = (...unitDonors) => m.unitInProgress(card({ role: "seeker", unitDonors }));
+  assert.equal(at(unit("pending")), false, "the first donor is Pending");
+  assert.equal(at(unit("accepted"), unit("pending")), false, "the first donor is Accepted");
+  for (const stage of ["seeker_selected", "arrangement_confirmed", "donation_started", "needs_attention"]) assert.equal(at(unit("pending"), unit(stage)), true, stage);
+  assert.equal(at(unit("seeker_selected", { status: "released" })), false, "that arrangement ended");
+  assert.equal(m.unitInProgress(card({ role: "seeker", holdReasons: ["unit_being_arranged"] })), true);
+});
+
+test("no phone number on a card, a donor profile or in any text; chat, in-app calls and the address stay", () => {
+  for (const f of ["src/components/LifecycleRequestCard.tsx", "src/components/LifecycleLiveCard.tsx", "src/components/LifecycleItemRow.tsx", "src/components/DonorRow.tsx", "src/components/LifecycleAddDonor.tsx", "src/components/LifecycleDonorSelect.tsx", "src/utils/lifecycleCardModel.ts", "app/donor-profile/[id].tsx", "app/lifecycle/card/[cardId].tsx", "app/lifecycle/campaign/[requestId].tsx", "app/lifecycle/appointment/[requestId].tsx"])
+    assert.doesNotMatch(read(f), /mobileNumber|contactShared|\.phone\b|phone: string|tel:/, f);
+  const texts = translations.split("\n").filter((l) => /^    lc2/.test(l)).join("\n");
+  assert.doesNotMatch(texts, /phone number|فون نمبر/i);
+  const live = read("src/components/LifecycleLiveCard.tsx");
+  assert.match(live, /startVoiceCall\(socket, router, \{ requestId: card\.id/);
+  assert.match(live, /onChat=\{card\.chatState === "none" \? undefined : openChat\}/);
+  const location = { province: "Punjab", city: "Lahore", addressLine: "12 Mall Road" };
+  assert.equal(m.showsExactPlace(card({ role: "donor", stage: "arrangement_confirmed", location })), true);
+  assert.equal(m.showsExactPlace(card({ role: "donor", stage: "accepted", location: { ...location, addressLine: "" } })), false);
+  assert.equal(m.showsExactPlace(card({ role: "seeker", stage: "pending", location })), false);
+  assert.equal(m.showsExactPlace(card({ role: "seeker", stage: "donation_started", location })), true);
 });
 
 // ---------------------------------------------------------------- Step 5
@@ -203,11 +219,6 @@ test("arrangement and donation: next lines per stage and role; completion lines;
   assert.equal(only("arrangement_confirmed", "donor", ["donation_started", "cant_proceed"]), "donation_started");
   assert.equal(only("arrangement_confirmed", "seeker", ["cancel_arrangement", "extend_start_time"]), null);
   assert.equal(only("donation_started", "seeker", ["mark_complete"]), "mark_complete");
-});
-
-test("contact: the phone row needs contactShared from the server", () => {
-  const src = read("src/components/LifecycleRequestCard.tsx");
-  assert.match(src, /card\.contactShared && other\.phone/);
 });
 
 // ---------------------------------------------------------------- Step 6
@@ -315,7 +326,7 @@ test("Start a request and Sort by Seekability are wired", () => {
   assert.match(home, /<LifecycleStartRequest \/>/);
   assert.match(read("src/components/FilterSheet.tsx"), /testID="fs-sort-by"/);
   assert.match(read("app/guided-search.tsx"), /gs-method-step/);
-  for (const k of ["lc2StartRequest", "lc2StartAppointmentNote", "lc2SortDistance", "lc2SortSeekability", "lc2SortSeekabilityHint"]) assert.ok(hasBoth(k), k);
+  for (const k of ["lc2StartRequest", "lc2SortDistance", "lc2SortSeekability", "lc2SortSeekabilityHint"]) assert.ok(hasBoth(k), k);
 });
 
 test("the countdown is written in the app language, in PKT", () => {
@@ -357,8 +368,7 @@ test("a request is sent with 24 hours or 2 to 7 days; Unlimited comes only later
 
 test("new request: more donors for one unit each get a card; a refusal says nothing was sent", () => {
   const flow = read("app/lifecycle/new.tsx");
-  assert.match(flow, /for \(const x of chosen\.slice\(1\)\)[\s\S]{0,120}requestsV2Api\.addDonor\(requestId, x\.id, newIdempotencyKey\(\)\)/);
-  assert.match(flow, /testID="lc-add-unit-donor"/);
+  assert.match(flow, /askDonors\(ids\.slice\(1\), \(id, k\) => requestsV2Api\.addDonor\(data\.request\.id, id, k\)/);
   assert.match(flow, /testID="lc-refusal"[\s\S]*lc2NothingSent[\s\S]*lc2ShowOtherDonors/);
 });
 

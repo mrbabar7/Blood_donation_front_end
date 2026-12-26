@@ -25,6 +25,7 @@ import AvailabilitySummary from "../../src/components/AvailabilitySummary";
 import { useActionToast } from "../../src/components/ActionToast";
 import { lang, pktClock, pktDate, pktKey } from "../../src/utils/lifecycleTime";
 import { lifecycleCardState, lifecycleLine } from "../../src/utils/lifecycleListModel";
+import { isStartMethod } from "../../src/utils/lifecycleStartMethod";
 import { useLifecycleDiscovery } from "../../src/hooks/useLifecycleDiscovery";
 import type { DonorRowData } from "../../src/components/DonorRow";
 
@@ -41,7 +42,6 @@ type Donor = {
   rating?: number;
   /** This seeker's request state with the donor (same as on the donor cards). */
   lifecycle?: DonorRowData["lifecycle"];
-  mobileNumber: string | null;
   // Seeker-view profile data (all real backend values; absent => not shown).
   distanceKm?: number | null;
   distanceBand?: string | null;
@@ -86,8 +86,9 @@ export default function DonorProfile() {
   const { t, isRTL, language } = useLanguage();
   const alert = useAlert();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const discovery = useLifecycleDiscovery();
+  // `method`, `city`: chosen in Guided Search, kept for the request
+  const { id, method, city } = useLocalSearchParams<{ id: string; method?: string; city?: string }>();
+  const discovery = useLifecycleDiscovery(isStartMethod(method) ? method : null, city);
 
   const [donor, setDonor] = useState<Donor | null>(null);
   const [loading, setLoading] = useState(true);
@@ -212,6 +213,7 @@ export default function DonorProfile() {
         preBlood: donor.bloodType,
         preProvince: donor.province,
         preCity: donor.district,
+        ...(isStartMethod(method) ? { method } : {}),
       },
     });
   };
@@ -566,16 +568,9 @@ export default function DonorProfile() {
         {requestState === "open" ? (
           <>
             <DCard style={{ padding: 16, marginBottom: 12 }}>
-              {donor.mobileNumber ? (
-                <>
-                  <Text style={[styles.fieldLabel, { color: d.muted, textAlign: align }]}>{t("contactLabel")}</Text>
-                  <Text style={{ ...textStyle("bodyLarge", "semibold", "mono"), color: d.ink, textAlign: align }}>{donor.mobileNumber}</Text>
-                </>
-              ) : (
-                <Text style={{ ...textStyle("body"), color: d.text2, textAlign: align }}>
-                  {t("lc2OpenRequestLine").replace("{name}", (donor.fullName ?? "").split(" ")[0])}
-                </Text>
-              )}
+              <Text style={{ ...textStyle("body"), color: d.text2, textAlign: align }}>
+                {t("lc2OpenRequestLine").replace("{name}", (donor.fullName ?? "").split(" ")[0])}
+              </Text>
             </DCard>
             <LargeButton label={t("lc2OpenRequest")} onPress={() => discovery.onOpenCard(donor.lifecycle!.openCardId!)} />
           </>
@@ -796,17 +791,6 @@ export default function DonorProfile() {
               </Text>
             ) : null}
           </>
-        )}
-
-        {/* Never shown before an arrangement is confirmed (Q-DISC-2, board 09) */}
-        {donor.mobileNumber ? null : (
-          <DCard style={{ padding: 14, marginTop: 14, flexDirection: rowDir, alignItems: "center", gap: 10 }}>
-            <Icon name="lock-closed-outline" size="medium" tone="secondary" />
-            <View testID="donor-phone-hidden" style={{ flex: 1 }}>
-              <Text style={{ ...textStyle("body", "semibold"), color: d.ink, textAlign: align }}>{t("lc2PhoneHiddenTitle")}</Text>
-              <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align }}>{t("lc2PhoneHiddenBody")}</Text>
-            </View>
-          </DCard>
         )}
 
         {/* Ratings & reviews - real ratings only; reviewers shown as a city. */}

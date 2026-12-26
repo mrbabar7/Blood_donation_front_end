@@ -1,24 +1,80 @@
-// Seeker Home "Start a request" (Simple, Streak, Appointment): the chosen method is
-// kept for 30 minutes, through Guided Search and the donor's profile, to New request.
+// Seeker journeys: a request type is chosen once and travels in the route; Seeker Home
+// opens each type's own workflow; Guided Search stays a way to discover donors.
 // Run: node --experimental-strip-types --test tests/lifecycleStartMethod.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as s from "../src/utils/lifecycleStartMethod.ts";
+import { afterDetails, detailsGap, unitsOf } from "../src/utils/newRequestFlow.ts";
+import { translations } from "../src/i18n/translations.ts";
 
-test("set, read and clear the start method; unknown methods are ignored", () => {
-  s.clearStartMethod();
-  assert.equal(s.getStartMethod(), null);
-  s.setStartMethod("appointment");
-  assert.equal(s.getStartMethod(), "appointment");
-  s.clearStartMethod();
-  assert.equal(s.getStartMethod(), null);
+const url = (p) => new URL(`../${p}`, import.meta.url);
+const read = (p) => readFileSync(url(p), "utf8");
+
+test("the three types, each with its name and explanation in both languages", () => {
+  assert.deepEqual(s.START_METHODS, ["simple", "streak", "appointment"]);
   assert.equal(s.isStartMethod("streak"), true);
   assert.equal(s.isStartMethod("unlimited"), false);
-  assert.deepEqual([...s.START_METHODS], ["simple", "streak", "appointment"]);
+  assert.equal(s.isStartMethod(undefined), false);
+  for (const look of Object.values(s.METHOD_LOOK)) for (const k of [look.title, look.name, look.short, look.when, ...look.points]) assert.ok(translations.en[k] && translations.ur[k], k);
 });
 
-test("the method expires after 30 minutes", () => {
-  s.setStartMethod("streak", 1000);
-  assert.equal(s.getStartMethod(1000 + 30 * 60 * 1000), "streak");
-  assert.equal(s.getStartMethod(1001 + 30 * 60 * 1000), null);
+test("Home opens a type's own workflow, never Guided Search; Guided Search has its own entry", () => {
+  const start = read("src/components/LifecycleStartRequest.tsx");
+  assert.match(start, /pathname: "\/lifecycle\/new", params: \{ method: m \}/);
+  assert.doesNotMatch(start, /guided-search/);
+  assert.match(read("src/screens/SeekerDashboard.tsx"), /router\.push\("\/guided-search"\)/);
+});
+
+test("the type is asked only when none was chosen, and nothing remembers it behind the screens", () => {
+  const flow = read("app/lifecycle/new.tsx");
+  assert.match(flow, /useState<StartMethod \| null>\(isStartMethod\(params\.method\) \? params\.method : null\)/);
+  assert.equal(flow.split("<LifecycleMethodCard").length, 2, "one place asks for the type");
+  assert.match(flow, /if \(!method\)\s+return \([\s\S]*testID="lc-method-step"/);
+  assert.equal(existsSync(url("src/utils/lifecycleAddTarget.ts")), false);
+  assert.ok(!("setStartMethod" in s));
+  // Guided Search and the donor profile hand the chosen type on
+  assert.match(read("app/guided-search.tsx"), /useLifecycleDiscovery\(method, searchedCity\)/);
+  assert.match(read("app/donor-profile/[id].tsx"), /useLifecycleDiscovery\(isStartMethod\(method\) \? method : null, city\)/);
+});
+
+test("only Seeker Home and the donor profile lead to Guided Search", () => {
+  const files = ["app", "src"].flatMap((dir) => readdirSync(url(dir), { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${dir}/${f}`));
+  const from = files.filter((f) => /(push|replace|navigate|go)\(\s*(\{\s*pathname: )?"\/guided-search"/.test(read(f)));
+  assert.deepEqual(from.sort(), ["app/donor-profile/[id].tsx", "src/screens/SeekerDashboard.tsx"]);
+});
+
+test("steps: details first, donors carried over are not asked for again, open Units are", () => {
+  assert.equal(unitsOf("simple", 5, 5), null);
+  assert.equal(unitsOf("streak", 5, 1), 5);
+  assert.equal(unitsOf("appointment", 5, 1), null, "one Unit takes several candidates");
+  assert.equal(unitsOf("appointment", 5, 3), 3);
+  assert.equal(afterDetails({ slots: null, chosen: 0, carried: 0 }), "donors");
+  assert.equal(afterDetails({ slots: null, chosen: 1, carried: 1 }), "review");
+  assert.equal(afterDetails({ slots: null, chosen: 0, carried: 1 }), "donors");
+  assert.equal(afterDetails({ slots: 3, chosen: 2, carried: 2 }), "donors", "one Unit still needs a donor");
+  assert.equal(afterDetails({ slots: 3, chosen: 3, carried: 3 }), "review");
+  assert.equal(afterDetails({ slots: 3, chosen: 3, carried: 0 }), "donors", "chosen here: shown again on the way");
+});
+
+test("the details say what is missing, one thing at a time", () => {
+  const x = { method: "simple", bloodGroup: null, addressId: null, apptDate: null };
+  assert.equal(detailsGap(x), "newNeedGroup");
+  assert.equal(detailsGap({ ...x, bloodGroup: "O+" }), "newNeedAddress");
+  assert.equal(detailsGap({ ...x, bloodGroup: "O+", addressId: "a" }), null);
+  assert.equal(detailsGap({ ...x, method: "appointment", bloodGroup: "O+", addressId: "a" }), "newNeedDate");
+  for (const k of ["newNeedGroup", "newNeedAddress", "newNeedDate"]) assert.ok(translations.en[k] && translations.ur[k], k);
+});
+
+test("after a send the request itself opens, with who was asked and what comes next", () => {
+  const flow = read("app/lifecycle/new.tsx");
+  for (const screen of ["card/[cardId]", "campaign/[requestId]", "appointment/[requestId]"]) {
+    assert.ok(new RegExp(`router\\.replace\\(\\{ pathname: "/lifecycle/${screen.replace(/[[\]]/g, "\\$&")}"[^\\n]*asked:[^\\n]*skipped:`).test(flow), screen);
+    assert.match(read(`app/lifecycle/${screen}.tsx`), /<LifecycleSentBanner/, screen);
+  }
+});
+
+test("every text of these screens exists in both languages", () => {
+  const files = ["app/guided-search.tsx", "app/lifecycle/new.tsx", "src/components/LifecycleDonorSelect.tsx", "src/components/LifecycleAddDonor.tsx", "src/components/LifecycleSentBanner.tsx", "src/components/LifecycleStartRequest.tsx", "src/components/LifecycleRequestCard.tsx", "src/components/DonorRow.tsx", "src/utils/donorSelection.ts"];
+  for (const f of files) for (const [, k] of read(f).matchAll(/"((?:gs|new|sel|add|sent|home|unitDonor|lc2|coachGuided)[A-Z0-9]\w+)"/g)) assert.ok(translations.en[k] && translations.ur[k], `${f} ${k}`);
 });

@@ -12,12 +12,16 @@ import { useLanguage } from "../../../src/context/LanguageContext";
 import { useNotificationActions } from "../../../src/context/NotificationsContext";
 import { requestsV2Api } from "../../../src/api/requests";
 import type { LcCardView } from "../../../src/utils/lifecycleCardModel";
+import LifecycleSentBanner from "../../../src/components/LifecycleSentBanner";
+import { isStartMethod } from "../../../src/utils/lifecycleStartMethod";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
 import { guideSeenKey, guideWasSeen } from "../../../src/utils/lifecycleGuide";
 import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
 
 export default function LifecycleCardScreen() {
-  const { cardId } = useLocalSearchParams<{ cardId: string }>();
+  // `asked` / `skipped`: this request was just sent. `add`: open the donor list for its Unit.
+  const { cardId, asked, skipped, add } = useLocalSearchParams<{ cardId: string; asked?: string; skipped?: string; add?: string }>();
+  const [sent, setSent] = useState(!!asked);
   const router = useRouter();
   const { markReadByRequest } = useNotificationActions();
   const d = useDesign();
@@ -56,7 +60,7 @@ export default function LifecycleCardScreen() {
   const guideChecked = useRef(false);
   const cardRole = card?.role;
   useEffect(() => {
-    if (!cardRole || guideChecked.current) return;
+    if (!cardRole || sent || guideChecked.current) return; // the "Request sent" message comes first, with a link to the guide
     guideChecked.current = true;
     AsyncStorage.getAllKeys()
       .then((keys) => {
@@ -65,7 +69,7 @@ export default function LifecycleCardScreen() {
         router.push({ pathname: "/lifecycle/guide", params: { side: cardRole } } as any);
       })
       .catch(() => {});
-  }, [cardRole, router]);
+  }, [cardRole, router, sent]);
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
@@ -74,11 +78,17 @@ export default function LifecycleCardScreen() {
         <ScreenLoader />
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
+          keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
         >
           {card ? (
-            <LifecycleLiveCard card={card} onCard={setCard} onReload={load} onHidden={() => router.back()} />
+            <>
+              {sent && isStartMethod(card.method) ? (
+                <LifecycleSentBanner method={card.method} asked={Number(asked) || 1} name={card.donor.name} skipped={Number(skipped) || 0} onClose={() => setSent(false)} />
+              ) : null}
+              <LifecycleLiveCard card={card} onCard={setCard} onReload={load} onHidden={() => router.back()} add={add === "1"} />
+            </>
           ) : failed ? (
             <View testID="lc-card-failed" style={{ alignItems: "center", gap: 14, marginTop: 40 }}>
               <AppText variant="body" style={{ color: d.muted, textAlign: "center" }}>
