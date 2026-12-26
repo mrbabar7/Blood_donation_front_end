@@ -15,15 +15,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
-import { useLanguage } from "../context/LanguageContext";
-import { chatApi, ChatMessage } from "../api/chat";
+import type { ChatMessage } from "../api/chats";
+import { CHAT_KEY } from "../chat/notificationModel";
+import { previewOf } from "../chat/model";
+import { useChatText } from "../i18n/chatTranslations";
 import { loadNotificationGate, NotificationGate, resetNotificationGate } from "../services/notificationGate";
 import { freeBannerSlot, takeBannerSlot } from "../utils/bannerSlot";
-import { bannerPreview } from "../utils/chatPreview";
 import { isActiveChat, registerBannerChannel } from "../utils/chatPresence";
 import { enqueueChatTap } from "../utils/notificationRouting";
 import { radii, typography } from "../theme/tokens";
 import { textScale, textStyle, sansWeight } from "../theme/typography";
+import { chatClock } from "../chat/context";
 import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
 
@@ -37,8 +39,8 @@ import UserAvatar from "./UserAvatar";
 // button. Tapping it opens exactly that conversation.
 //
 // Single source of truth: this listens to the SAME socket event the rest of the
-// chat UI already uses ("chat_message", emitted by the backend to the
-// recipient's user room for every message). It does not poll, does not read the
+// chat UI already uses ("chat:message", sent to every device of everyone in the
+// conversation; it carries the sender's name and photo). It does not poll, does not read the
 // OS notification, and the thread screen / Chats list keep their own handling.
 // The conversation on screen is known through utils/chatPresence.ts, and the
 // matching OS push is silenced for the same cases by
@@ -55,7 +57,7 @@ import UserAvatar from "./UserAvatar";
 //     still carry the full unread picture.
 //
 // SUPPRESSED when: the message is the user's own / a tombstone / a duplicate
-// delivery; the app is not in the foreground; the conversation is on screen;
+// delivery; the conversation is muted; the app is not in the foreground; the conversation is on screen;
 // "Chat messages" is switched off in Notification preferences (same rule the
 // server uses to hold back chat pushes); or the OS
 // notification permission is denied.
@@ -68,27 +70,19 @@ import UserAvatar from "./UserAvatar";
 
 const BANNER_VISIBLE_MS = 4000; // auto-dismiss
 const COALESCE_MS = 250; // collapse a burst into one render
-const DIRECTORY_MISS_RETRY_MS = 3000; // min gap between conversation-list lookups
-const RESOLVE_TIMEOUT_MS = 1500; // never hold a banner longer than this for a name
 const SEEN_LIMIT = 100;
 const SLIDE_IN_MS = 260;
 const SLIDE_OUT_MS = 200;
 
 type ChatMessagePayload = {
-  requestId?: string;
+  key?: string;
   message?: ChatMessage;
-  // Added by the backend: the sender as THIS recipient sees them (same naming
-  // the Chats list uses). Older servers omit it; the conversation list is the
-  // fallback.
-  sender?: { name?: string; profilePicture?: string };
+  sender?: { name?: string; photo?: string };
+  muted?: boolean;
 };
 
-type Person = { name: string; photo: string };
-
 type BannerItem = {
-  key: string; // conversation key = sender's user id
-  requestId: string;
-  senderId: string;
+  key: string; // the conversation
   name: string; // "" -> unknown, title falls back to a generic label
   photo: string;
   preview: string;
@@ -107,22 +101,9 @@ const mergeItems = (base: BannerItem | null, next: BannerItem): BannerItem => {
   return { ...latest, name: latest.name || base.name || next.name, photo: latest.photo || base.photo || next.photo, count: base.count + next.count };
 };
 
-// "10:45 AM" — same convention as the chat thread's bubbles.
-const formatClock = (iso: string) => {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  let h = d.getHours();
-  const m = String(d.getMinutes()).padStart(2, "0");
-  const suffix = h >= 12 ? "PM" : "AM";
-  h = h % 12 || 12;
-  return `${h}:${m} ${suffix}`;
-};
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 export default function ChatMessageBannerHost() {
   const { theme } = useAppTheme();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useChatText();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
@@ -139,8 +120,6 @@ export default function ChatMessageBannerHost() {
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
-  const directoryRef = useRef<{ at: number; byUser: Map<string, Person> }>({ at: 0, byUser: new Map() });
-  const directoryLoadRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(true);
   const userIdRef = useRef<string | null>(null);
   const tRef = useRef(t);
@@ -226,7 +205,7 @@ export default function ChatMessageBannerHost() {
     // Another notification is on screen: this one follows when it leaves
     if (!takeBannerSlot("chat", () => flushRef.current())) return;
     pendingRef.current = null;
-    if (isActiveChat({ requestId: item.requestId, otherUserId: item.senderId })) {
+    if (isActiveChat(item.key)) {
       if (!shownRef.current) freeBannerSlot("chat");
       return;
     }
@@ -252,43 +231,6 @@ export default function ChatMessageBannerHost() {
     hide();
   }, [hide]);
 
-  // ---- who sent it (name + avatar) ----------------------------------------
-  const refreshDirectory = useCallback((): Promise<void> => {
-    if (!directoryLoadRef.current) {
-      directoryLoadRef.current = (async () => {
-        try {
-          const res = await chatApi.getConversations();
-          const rows: any[] = res.data.conversations ?? res.data ?? [];
-          const byUser = new Map<string, Person>();
-          rows.forEach((c) => {
-            if (c?.otherUserId) byUser.set(String(c.otherUserId), { name: c.otherName || "", photo: c.otherProfilePicture || "" });
-          });
-          directoryRef.current = { at: Date.now(), byUser };
-        } catch {
-          directoryRef.current = { ...directoryRef.current, at: Date.now() };
-        }
-      })().finally(() => {
-        directoryLoadRef.current = null;
-      });
-    }
-    return directoryLoadRef.current;
-  }, []);
-
-  const resolvePerson = useCallback(
-    async (senderId: string): Promise<Person | null> => {
-      const hit = directoryRef.current.byUser.get(senderId);
-      if (hit) return hit;
-      // Unknown sender (likely a brand-new conversation): look the list up
-      // again, but not on every message of a burst, and never for long.
-      if (Date.now() - directoryRef.current.at > DIRECTORY_MISS_RETRY_MS) {
-        await Promise.race([refreshDirectory(), sleep(RESOLVE_TIMEOUT_MS)]);
-        return directoryRef.current.byUser.get(senderId) ?? null;
-      }
-      return null;
-    },
-    [refreshDirectory],
-  );
-
   // ---- the single socket subscription --------------------------------------
   useEffect(() => {
     if (!socket || !user?.userId) return;
@@ -302,54 +244,35 @@ export default function ChatMessageBannerHost() {
       }
     };
 
-    const admit = async (payload: ChatMessagePayload, msg: ChatMessage, senderId: string, requestId: string) => {
+    const onMessage = async ({ key, message: m, sender, muted }: ChatMessagePayload) => {
+      if (!userIdRef.current || !key || !CHAT_KEY.test(key) || !m?.id) return;
+      if (m.from !== "them" || m.type === "deleted" || muted) return;
+      if (seenRef.current.has(m.id)) return; // duplicate delivery (e.g. reconnect)
+      remember(m.id);
+      // In the background the phone's own notification covers it
+      if (AppState.currentState !== "active" || isActiveChat(key)) return;
       const gate = await loadNotificationGate();
-      if (!gateAllows(gate)) return;
-
-      const fromPayload = payload.sender?.name
-        ? { name: String(payload.sender.name), photo: String(payload.sender.profilePicture || "") }
-        : null;
-      if (fromPayload) directoryRef.current.byUser.set(senderId, fromPayload);
-      const person = fromPayload ?? (await resolvePerson(senderId));
-
-      // Things can change while awaiting: re-check before showing anything.
-      if (!mountedRef.current || AppState.currentState !== "active") return;
-      if (isActiveChat({ requestId, otherUserId: senderId })) return;
-
+      // Things can change while awaiting: check again before showing anything
+      // The chat list shows a new message itself
+      if (pathnameRef.current === "/chats") return;
+      if (!gateAllows(gate) || !mountedRef.current || AppState.currentState !== "active" || isActiveChat(key)) return;
+      const say = tRef.current;
+      const p = previewOf(m);
       enqueue({
-        key: senderId,
-        requestId,
-        senderId,
-        name: person?.name ?? "",
-        photo: person?.photo ?? "",
-        preview: bannerPreview(msg, tRef.current),
-        at: msg.createdAt || new Date().toISOString(),
+        key,
+        name: sender?.name || m.senderName || "",
+        photo: sender?.photo || "",
+        preview: gate.prefs?.messagePreviews === false ? say("chatNotifHidden") : `${m.type === "image" ? "📷 " : m.type === "location" ? "📍 " : ""}${p.key ? say(p.key) : p.text}`,
+        at: m.createdAt,
         count: 1,
       });
     };
-
-    const onChatMessage = (payload: ChatMessagePayload) => {
-      const me = userIdRef.current;
-      const msg = payload?.message;
-      if (!me || !msg?._id) return;
-      const senderId = String(msg.senderId ?? "");
-      if (!senderId || senderId === me) return; // own message
-      if (msg.deletedForEveryone) return;
-      const id = String(msg._id);
-      if (seenRef.current.has(id)) return; // duplicate delivery (e.g. reconnect)
-      remember(id);
-      if (AppState.currentState !== "active") return; // background: the OS push covers it
-      const requestId = String(payload.requestId ?? msg.requestId ?? "");
-      if (!requestId) return;
-      if (isActiveChat({ requestId, otherUserId: senderId })) return; // thread is on screen
-      admit(payload, msg, senderId, requestId).catch(() => {});
-    };
-
-    socket.on("chat_message", onChatMessage);
+    const listener = (p: ChatMessagePayload) => void onMessage(p ?? {}).catch(() => {});
+    socket.on("chat:message", listener);
     return () => {
-      socket.off("chat_message", onChatMessage);
+      socket.off("chat:message", listener);
     };
-  }, [socket, user?.userId, resolvePerson, enqueue]);
+  }, [socket, user?.userId, enqueue]);
 
   // Tell the foreground push handler whether this banner can currently show,
   // so the OS presentation is suppressed only when it would be a duplicate.
@@ -383,7 +306,6 @@ export default function ChatMessageBannerHost() {
     dismissAll();
     resetNotificationGate();
     seenRef.current.clear();
-    directoryRef.current = { at: 0, byUser: new Map() };
   }, [user?.userId, dismissAll]);
 
   // Navigation side effects.
@@ -400,7 +322,7 @@ export default function ChatMessageBannerHost() {
     const item = currentRef.current;
     if (!item) return;
     const id = setTimeout(() => {
-      if (isActiveChat({ requestId: item.requestId, otherUserId: item.senderId })) dismissAll();
+      if (isActiveChat(item.key)) dismissAll();
     }, 80);
     return () => clearTimeout(id);
   }, [pathname, dismissAll]);
@@ -422,7 +344,7 @@ export default function ChatMessageBannerHost() {
     const item = currentRef.current;
     if (!item) return;
     hide();
-    enqueueChatTap({ type: "chat", requestId: item.requestId, senderId: item.senderId }, "banner");
+    enqueueChatTap({ type: "chat_v2", key: item.key }, "banner");
   }, [hide]);
 
   if (!current) return null;
@@ -477,7 +399,7 @@ export default function ChatMessageBannerHost() {
             </Text>
           </View>
           <View style={styles.meta}>
-            <Text style={{ color: theme.textSecondary, ...textScale("bodySmall") }}>{formatClock(current.at)}</Text>
+            <Text style={{ color: theme.textSecondary, ...textScale("bodySmall") }}>{chatClock(Date.parse(current.at), language === "ur" ? "ur" : "en")}</Text>
             {current.count > 1 && (
               <View
                 accessibilityLabel={t("chatBannerMoreCount").replace("{n}", String(current.count))}

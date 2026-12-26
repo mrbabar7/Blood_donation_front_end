@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { donorApi } from "../src/api/donor";
 import { userApi, NotificationPrefs } from "../src/api/user";
 import { apiError } from "../src/api/client";
-import { useLanguage } from "../src/context/LanguageContext";
+import { useChatText, type ChatTextKey } from "../src/i18n/chatTranslations";
 import { useRole } from "../src/context/RoleContext";
 import { useAlert } from "../src/context/AlertContext";
 import ScreenLoader from "../src/components/ScreenLoader";
@@ -25,10 +25,12 @@ const DEFAULTS: NotificationPrefs = {
   newRequests: true,
   statusChanges: true,
   chatMessages: true,
+  messagePreviews: true,
+  onlineStatus: true,
   incomingCalls: true,
   eligibilityReminders: true,
 };
-type Row = { key: PrefKey; title: TranslationKey; desc: TranslationKey };
+type Row = { key: PrefKey; title: TranslationKey | ChatTextKey; desc: TranslationKey | ChatTextKey };
 const SECTIONS: { title: TranslationKey; rows: Row[] }[] = [
   {
     title: "notifSecRequests",
@@ -49,7 +51,9 @@ const SECTIONS: { title: TranslationKey; rows: Row[] }[] = [
     title: "notifSecMessages",
     rows: [
       { key: "chatMessages", title: "notifChat", desc: "notifChatDesc" },
+      { key: "messagePreviews", title: "chatPrefPreviews", desc: "chatPrefPreviewsDesc" },
       { key: "incomingCalls", title: "notifCalls", desc: "notifCallsDesc" },
+      { key: "onlineStatus", title: "chatPrefOnline", desc: "chatPrefOnlineDesc" },
     ],
   },
   {
@@ -71,7 +75,7 @@ const SECTIONS: { title: TranslationKey; rows: Row[] }[] = [
 // donor are never held back by these settings.
 export default function NotificationPreferences() {
   const d = useDesign();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL } = useChatText();
   const { role } = useRole();
   const alert = useAlert();
   const router = useRouter();

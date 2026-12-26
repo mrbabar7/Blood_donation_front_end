@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { chatApi } from "../api/chat";
+import { chatsApi } from "../api/chats";
 import { fetchRequestBadge } from "../api/requests";
 import { useRole } from "../context/RoleContext";
 import { useSocket } from "../context/SocketContext";
+import { keepChatNotifications, shownChatNotifications } from "../services/chatPush";
 
 // Counts shown on the bottom tab bar (redesign shared chrome): the Requests
 // tab carries the number of requests that need attention, and the Chats tab
@@ -28,9 +29,11 @@ export function useTabCounts(refreshKey: unknown) {
     };
     const loadChats = async () => {
       try {
-        const res = await chatApi.getConversations();
-        const list: any[] = res.data.conversations ?? [];
-        setChats(list.reduce((sum, c) => sum + (c.unreadCount || 0), 0));
+        const shown = await shownChatNotifications();
+        const { unreadMessages, unreadKeys } = await chatsApi.summary();
+        setChats(unreadMessages);
+        // Chats read on another device leave the notification area too
+        void keepChatNotifications(shown, unreadKeys);
       } catch {
         // Keep the last known count (see above).
       }
@@ -91,8 +94,10 @@ export function useTabCounts(refreshKey: unknown) {
     if (!socket) return;
     const events = [
       "new_notification_received",
-      "chat_message",
-      "messages_marked_read",
+      "chat:message",
+      "chat:state",
+      "chat:cleared",
+      "chat:context",
     ];
     events.forEach((e) => socket.on(e, scheduleLoad));
     return () => {

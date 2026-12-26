@@ -2,19 +2,10 @@
 // Chat presence — two tiny pieces of shared, non-React state that the chat
 // notification code needs and that no single screen/context owns:
 //
-//  1. WHICH CONVERSATION IS ON SCREEN right now (if any).
-//     app/chat/[requestId].tsx registers itself while it is FOCUSED. The
-//     foreground banner (components/ChatMessageBanner.tsx), the Chats list
-//     (app/(tabs)/chats.tsx) and the foreground push handler
-//     (services/foregroundNotifications.ts) all ask the same question — "is
-//     this message for the conversation the user is looking at?" — so the
-//     answer lives here instead of being re-derived in three places.
-//
-//     A conversation here is a PERSON, not one request: the thread merges every
-//     request two users share (see chatController.getUserMessages), so a
-//     message may arrive with a different requestId than the one in the route.
-//     The registered matcher therefore compares against the screen's full
-//     requestIds list AND the other participant's user id.
+//  1. WHICH CONVERSATION IS ON SCREEN right now (if any), by its key ("r_<card>",
+//     "s_<service conversation>", "o_<...>"). src/chat/useConversation.ts registers it
+//     while the screen is FOCUSED. The in-app banner, the Chats list and the push
+//     handlers ask "is this message for the conversation the user is looking at?".
 //
 //  2. WHETHER THE IN-APP BANNER CHANNEL IS LIVE (socket connected, app in the
 //     foreground, user signed in). The foreground push handler uses it to avoid
@@ -23,37 +14,22 @@
 //     the user is never left without any alert.
 // ---------------------------------------------------------------------------
 
-export type ChatProbe = {
-  requestId?: string | null;
-  otherUserId?: string | null;
-};
-
-type Matcher = (probe: ChatProbe) => boolean;
-
-let activeChat: { token: symbol; match: Matcher } | null = null;
+let activeChat: { token: symbol; key: string } | null = null;
 
 /**
- * Marks a conversation as the one on screen. Returns the unregister function —
- * pass it straight back from a focus effect so blur/unmount clears it. A newer
+ * Marks a conversation as the one on screen. Returns the unregister function. A newer
  * registration replaces an older one, and a stale unregister never clears it.
  */
-export function registerActiveChat(match: Matcher): () => void {
+export function registerActiveChat(key: string): () => void {
   const token = Symbol("active-chat");
-  activeChat = { token, match };
+  activeChat = { token, key };
   return () => {
     if (activeChat && activeChat.token === token) activeChat = null;
   };
 }
 
-/** True when `probe` belongs to the conversation currently on screen. */
-export function isActiveChat(probe: ChatProbe): boolean {
-  if (!activeChat) return false;
-  try {
-    return !!activeChat.match(probe);
-  } catch {
-    return false;
-  }
-}
+/** True when this is the conversation currently on screen. */
+export const isActiveChat = (key: string | null | undefined): boolean => !!key && activeChat?.key === key;
 
 // One per in-app banner: chat messages, and every other notification.
 export type BannerChannel = "chat" | "notice";

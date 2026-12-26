@@ -19,6 +19,7 @@ import { useLanguage } from "./LanguageContext";
 import { APP_NAME } from "../constants/brand";
 import { bumpDataVersion, onServerEvent } from "../api/requestSharing";
 import { isKnownRoute } from "../utils/notificationLinks";
+import { chatPushVersion } from "../services/chatPush";
 import { enqueueNotificationTap, enqueueChatTap } from "../utils/notificationRouting";
 import {
   enqueueCallTap,
@@ -191,7 +192,7 @@ const registerPushToken = async (channelName: string) => {
         await Notifications.getDevicePushTokenAsync();
       if (deviceToken) {
         await authApi
-          .savePushToken(deviceToken)
+          .savePushToken(deviceToken, chatPushVersion())
           .then(() => console.log("[push] FCM token saved on server"))
           .catch((e: any) =>
             console.warn(

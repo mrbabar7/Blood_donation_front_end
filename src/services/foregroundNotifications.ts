@@ -1,5 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { isActiveChat, isBannerChannelLive } from "../utils/chatPresence";
+import { parseChatNotificationPayload } from "../utils/notificationRouting";
 
 // ---------------------------------------------------------------------------
 // Foreground push presentation.
@@ -17,7 +18,7 @@ import { isActiveChat, isBannerChannelLive } from "../utils/chatPresence";
 //   chat push, in-app banner is live    -> nothing from the OS; the custom
 //                                          banner (components/ChatMessageBanner)
 //                                          is driven by the socket's
-//                                          "chat_message" event for the SAME
+//                                          "chat:message" event for the SAME
 //                                          message, so the user gets ONE alert
 //   chat push, socket is down           -> let the OS show its banner, so a
 //                                          dropped connection never means no
@@ -59,17 +60,9 @@ export function configureForegroundNotifications() {
       handleNotification: async (notification) => {
         const data: any = notification?.request?.content?.data;
         if (data?.engine === "v2" || data?.type === "donor_available") return isBannerChannelLive("notice") ? HIDDEN : SHOWN;
-        if (data?.type !== "chat") return HIDDEN;
-
-        // Chat push payload (backend chatPushService): chatRoomId === requestId.
-        if (
-          isActiveChat({
-            requestId: data.chatRoomId ? String(data.chatRoomId) : null,
-            otherUserId: data.senderId ? String(data.senderId) : null,
-          })
-        ) {
-          return HIDDEN;
-        }
+        // Chats with an ordinary notification (iOS). Android draws its own: services/chatPush.ts.
+        const chat = parseChatNotificationPayload(data);
+        if (!chat || data.type === "chat_v2" || isActiveChat(chat.key)) return HIDDEN;
         return isBannerChannelLive() ? HIDDEN : SHOWN;
       },
     });

@@ -4,6 +4,8 @@ export type NotificationPrefs = {
   newRequests: boolean;
   statusChanges: boolean;
   chatMessages: boolean;
+  messagePreviews: boolean;
+  onlineStatus: boolean;
   incomingCalls: boolean;
   eligibilityReminders: boolean;
 };

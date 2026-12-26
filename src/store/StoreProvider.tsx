@@ -4,6 +4,8 @@ import { store, useAppDispatch } from "./index";
 import { cancelDonorSearch, sessionChanged } from "./donorSearchSlice";
 import { clearDonorSearchCache } from "./donorSearchCache";
 import { clearChatCache } from "./chatCache";
+import { endAllLiveShares } from "../chat/liveShare";
+import { clearChatNotifications } from "../services/chatPush";
 import { resetRequestSharing } from "../api/requestSharing";
 import { useAuth } from "../context/AuthContext";
 
@@ -31,6 +33,8 @@ function SessionBridge() {
       void clearDonorSearchCache();
       // Private message history must not outlive the session that fetched it.
       void clearChatCache();
+      void clearChatNotifications();
+      endAllLiveShares();
     }
     previous.current = userId;
   }, [userId, booting, dispatch]);
