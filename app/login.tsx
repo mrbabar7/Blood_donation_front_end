@@ -29,6 +29,7 @@ import { GradientBox } from "../src/components/GradientTile";
 import { cardDepth } from "../src/theme/depth";
 import { BUTTON_RADIUS } from "../src/theme/tokens";
 import { resetTo } from "../src/navigation/stackReset";
+import { loginStart } from "../src/navigation/workspaceStore";
 import { useSignedOutOnly } from "../src/navigation/useSignedOutOnly";
 
 // Multicolour Google "G" (new design shows the real mark on the Google button).
@@ -287,11 +288,12 @@ export default function Login() {
       const res = await authApi.logIn(email, password);
       const data = res.data;
       if (data.success) {
+        const start = await loginStart(data.user?.userId);
         await signIn(data.token, data.user, keepSignedIn, {
           refreshToken: data.refreshToken,
           sessionExpiresAt: data.sessionExpiresAt,
         });
-        resetTo(router, "/role-select");
+        resetTo(router, start);
       }
     } catch (err: any) {
       const status = err?.response?.status;
@@ -326,11 +328,12 @@ export default function Login() {
         // exchanged over HTTPS for the access + refresh tokens.
         if (code) {
           const ex = await authApi.exchangeGoogleCode(code);
+          const start = await loginStart(ex.data.user?.userId);
           await signIn(ex.data.token, ex.data.user, true, {
             refreshToken: ex.data.refreshToken,
             sessionExpiresAt: ex.data.sessionExpiresAt,
           });
-          resetTo(router, "/role-select");
+          resetTo(router, start);
           return;
         }
 
@@ -347,13 +350,14 @@ export default function Login() {
           googleUser = JSON.parse(decodeURIComponent(userRaw));
         }
 
+        const start = await loginStart(googleUser._id);
         await signIn(token, {
           userId: googleUser._id,
           name: googleUser.name,
           email: googleUser.email,
           profilePicture: googleUser.profilePicture || "",
         });
-        resetTo(router, "/role-select");
+        resetTo(router, start);
       } else if (result.type === "cancel" || result.type === "dismiss") {
         // User closed the browser — no error needed, just do nothing.
       }

@@ -50,7 +50,8 @@ import CoachMarks from "../../src/components/CoachMarks";
 import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import UserAvatar from "../../src/components/UserAvatar";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
-import { enterServicesMode } from "../../src/organizations/appMode";
+import ModeSwitch from "../../src/components/ModeSwitch";
+import { useModeSwitch } from "../../src/navigation/useModeSwitch";
 import { resetTo } from "../../src/navigation/stackReset";
 
 // Premium entrance motion: each major section fades, lifts and settles into place.
@@ -302,7 +303,8 @@ export default function Profile() {
   const { theme } = useAppTheme();
   const d = useDesign();
   const { user, signOut } = useAuth();
-  const { role, setRole } = useRole();
+  const { role, mode } = useRole();
+  const { switchTo } = useModeSwitch();
   const { language, t, isRTL } = useLanguage();
   const { t: orgT } = useOrgText();
   const alert = useAlert();
@@ -444,7 +446,6 @@ export default function Profile() {
         await authApi.logOut();
       } catch {}
       await signOut();
-      await setRole(null);
       resetTo(router, "/guest-home");
     } finally {
       // Only resets if we're still on this screen — a successful logout
@@ -655,86 +656,11 @@ export default function Profile() {
                         color: d.muted,
                       }}
                     >
-                      {role === "donor" ? t("donorLabel") : t("seekerLabel")}
+                      {mode === "services" ? orgT("servicesModeTitle") : role === "donor" ? t("donorLabel") : t("seekerLabel")}
                     </Text>
                   </View>
                 </View>
-                <View
-                  style={{
-                    height: 58,
-                    padding: 5,
-                    borderRadius: 18,
-                    backgroundColor: d.dark ? d.canvasAlt : "#F1F2F6",
-                    borderWidth: 1,
-                    borderColor: d.borderSoft,
-                    flexDirection: roleRowDir,
-                  }}
-                >
-                  {(
-                    [
-                      {
-                        key: "donor",
-                        label: t("donorLabel"),
-                        icon: "volunteerActivismBold",
-                      },
-                      {
-                        key: "seeker",
-                        label: t("seekerLabel"),
-                        icon: "searchBold",
-                      },
-                    ] as const
-                  ).map((o) => {
-                    const on = role === o.key;
-                    return (
-                      <Pressable
-                        key={o.key}
-                        onPress={() => setRole(o.key)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
-                        style={{
-                          flex: 1,
-                          borderRadius: 14,
-                          overflow: "hidden",
-                          backgroundColor: on ? d.buttonBottom : "transparent",
-                          flexDirection: roleRowDir,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {on ? (
-                          <LinearGradient
-                            pointerEvents="none"
-                            colors={[d.buttonTop, d.buttonBottom]}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
-                            style={StyleSheet.absoluteFill}
-                          />
-                        ) : null}
-                        <Icon
-                          symbol={o.icon}
-                          size="small"
-                          color={on ? "#FFFFFF" : d.muted}
-                        />
-                        <Text
-                          style={{
-                            ...textStyle("body", "bold"),
-                            color: on ? "#FFFFFF" : d.text2,
-                            marginHorizontal: 8,
-                          }}
-                        >
-                          {o.label}
-                        </Text>
-                        {on ? (
-                          <Icon
-                            symbol="verified"
-                            size="small"
-                            color="#FFFFFF"
-                          />
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                <ModeSwitch />
               </View>
             </View>
           </AnimatedEntrance>
@@ -1052,10 +978,7 @@ export default function Profile() {
                 icon: "storefront",
                 color: d.red,
                 label: orgT("switchToServices"),
-                onPress: async () => {
-                  await enterServicesMode();
-                  resetTo(router, "/organization");
-                },
+                onPress: () => switchTo("services"),
               },
             ]}
           />

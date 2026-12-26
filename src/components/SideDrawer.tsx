@@ -29,6 +29,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
 import { resetTo } from "../navigation/stackReset";
+import ModeSwitch from "./ModeSwitch";
+import { useOrgText } from "../i18n/organizationTranslations";
 
 // Panel width from the redesign PDF (screen 10b): 316px on a 391px-wide screen.
 const WIDTH = Math.min(316, Dimensions.get("window").width * 0.81);
@@ -97,7 +99,8 @@ export default function SideDrawer({
   const { theme, setMode } = useAppTheme();
   const { language, setLanguage, t, isRTL } = useLanguage();
   const { signOut, user } = useAuth();
-  const { role, setRole } = useRole();
+  const { role, mode } = useRole();
+  const { t: orgT } = useOrgText();
   const unreadCount = useUnreadCount();
   const router = useRouter();
   const pathname = usePathname();
@@ -133,7 +136,6 @@ export default function SideDrawer({
     { label: t("callHistoryTitle"), icon: "phone", to: "/(tabs)/calls" },
   ];
   const MANAGE_LINKS: NavItem[] = [
-    { label: t("navOtherServices"), icon: "storefront", to: "/organization" },
     ...(role === "donor" && donorInfo
       ? [
           {
@@ -195,7 +197,6 @@ export default function SideDrawer({
         await authApi.logOut();
       } catch {}
       await signOut();
-      await setRole(null);
       resetTo(router, "/guest-home");
     } finally {
       setLoggingOut(false);
@@ -255,7 +256,9 @@ export default function SideDrawer({
 
   const displayName = user?.name || user?.email || APP_NAME;
   const roleWord =
-    role === "donor"
+    mode === "services"
+      ? orgT("servicesModeTitle")
+      : role === "donor"
       ? t("donorLabel")
       : role === "seeker"
         ? t("seekerLabel")
@@ -366,6 +369,7 @@ export default function SideDrawer({
                 </View>
                 <Icon symbol="swapHoriz" size="small" tone="secondary" />
               </Pressable>
+              <ModeSwitch style={{ marginTop: 10 }} onSwitched={onClose} />
             </View>
             <View style={{ height: 1, backgroundColor: d.divider }} />
 

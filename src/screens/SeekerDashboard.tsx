@@ -810,7 +810,7 @@ export default function SeekerDashboard() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <HomeHeader compact />
-      <ModeSwitch />
+      <ModeSwitch style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
       <FlatList
         {...coachScroll.props}
         data={canShowNearby ? donors : []}

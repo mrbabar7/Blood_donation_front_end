@@ -8,28 +8,28 @@ import FirstRunPermissions from "../src/components/FirstRunPermissions";
 import CallSetupSheet from "../src/components/CallSetupSheet";
 import { CALL_SETUP_KEY } from "../src/components/CallAlertsChecklist";
 import { getHasAskedPermissions } from "../src/services/permissionService";
-import { signedInStart } from "../src/navigation/stackReset";
+import { signedInStart } from "../src/navigation/workspaceStore";
 
 type Stage = "checking" | "permissions" | "callsetup" | "routing";
 
 export default function FirstRunSetupRoute() {
   const router = useRouter();
   const { booting, token } = useAuth();
-  const { role, loadingRole } = useRole();
+  const { mode, loadingRole } = useRole();
   const [stage, setStage] = useState<Stage>("checking");
   const routedRef = useRef(false);
-  const latest = useRef({ token, role });
-  latest.current = { token, role };
+  const latest = useRef({ token, mode });
+  latest.current = { token, mode };
 
   const routeToDestination = useCallback(() => {
     if (routedRef.current) return;
     routedRef.current = true;
-    const { token: currentToken, role: currentRole } = latest.current;
+    const { token: currentToken, mode: currentMode } = latest.current;
 
     if (!currentToken) {
       router.replace("/guest-home");
     } else {
-      signedInStart(currentRole).then((href) => router.replace(href as any));
+      router.replace(signedInStart(currentMode) as any);
     }
   }, [router]);
 
@@ -80,7 +80,7 @@ export default function FirstRunSetupRoute() {
   useEffect(() => {
     if (stage !== "routing" || booting || loadingRole) return;
     routeToDestination();
-  }, [stage, booting, loadingRole, token, role, routeToDestination]);
+  }, [stage, booting, loadingRole, token, mode, routeToDestination]);
 
   return (
     <View style={styles.container}>

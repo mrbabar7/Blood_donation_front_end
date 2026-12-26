@@ -46,9 +46,9 @@ test("Login + Sign Up submit and Google use AppButton bound to the real async st
   assert.match(login, /finally \{\s*setGoogleLoading\(false\);/);
 });
 
-test("Continue as Donor/Seeker: real async setRole, loading reset in finally, error surfaced", () => {
+test("Continue as Donor/Seeker: real async setMode, loading reset in finally, error surfaced", () => {
   assert.match(role, /isLoading=\{submitting\}/);
-  assert.match(role, /await setRole\(selected\)/);
+  assert.match(role, /await setMode\(selected\)/);
   assert.match(role, /catch \(err: any\)/);
   assert.match(role, /finally \{\s*setSubmitting\(false\);/);
   assert.match(role, /disabled=\{submitting\}/);

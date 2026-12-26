@@ -11,7 +11,8 @@ import Module, { createRequire } from "node:module";
 const root = path.resolve(import.meta.dirname, "..");
 const require = createRequire(path.join(root, "x.js"));
 globalThis.__v = { async: new Map() };
-const { resetTo, goToLogin, signedInStart } = await import("../src/navigation/stackReset.ts");
+const { resetTo, goToLogin, closeScreensBelow } = await import("../src/navigation/stackReset.ts");
+const { signedInStart, loadWorkspace, saveWorkspace, loginStart, forgetWorkspace, modeOf, withMode } = await import("../src/navigation/workspaceStore.ts");
 
 const TABS = ["home", "requests", "chats", "profile"];
 const SCREENS = ["index", "guest-home", "login", "otp", "phone-login", "role-select", "directories", "(tabs)", "organization/index", "organization/org/[orgId]"];
@@ -114,12 +115,67 @@ test("an ended session shows login with the guest page behind it", () => {
   }
 });
 
-test("the start page follows the saved mode", async () => {
-  assert.equal(await signedInStart("donor"), "/(tabs)/home");
-  assert.equal(await signedInStart(null), "/role-select");
-  globalThis.__v.async.set("blood_donation_services_mode", "1");
-  assert.equal(await signedInStart("donor"), "/organization");
-  globalThis.__v.async.clear();
+test("switching from the tabs with Other Services behind them keeps only the tabs", () => {
+  const p = phone("organization/index", "(tabs)");
+  p.do(() => closeScreensBelow(store.navigationRef.current));
+  p.do((r) => r.navigate("/(tabs)/home"));
+  assert.deepEqual(p.screens(), ["(tabs)"]);
+  assert.equal(p.back(), "left the app");
+  p.do(() => closeScreensBelow(store.navigationRef.current)); // nothing behind: no change
+  assert.deepEqual(p.screens(), ["(tabs)"]);
+});
+
+const db = globalThis.__v.async;
+test("the start page follows the mode", () => {
+  assert.equal(signedInStart("donor"), "/(tabs)/home");
+  assert.equal(signedInStart("seeker"), "/(tabs)/home");
+  assert.equal(signedInStart("services"), "/organization");
+  assert.equal(signedInStart(null), "/role-select");
+});
+
+test("Other Services keeps the Donor or Seeker choice underneath", () => {
+  const w = withMode({ role: "seeker", services: false }, "services");
+  assert.deepEqual(w, { role: "seeker", services: true });
+  assert.equal(modeOf(w), "services");
+  assert.deepEqual(withMode(w, "donor"), { role: "donor", services: false });
+});
+
+test("app update: what the old version saved moves into the account, so nobody chooses again", async () => {
+  db.clear();
+  db.set("blood_donation_role", "donor").set("blood_donation_services_mode", "1");
+  assert.deepEqual(await loadWorkspace("u1"), { role: "donor", services: true });
+  assert.deepEqual([...db.keys()], ["blood_donation_workspace:u1"]);
+  assert.deepEqual(await loadWorkspace("u1"), { role: "donor", services: true });
+});
+
+test("two people on one phone never see each other's mode", async () => {
+  db.clear();
+  await saveWorkspace("u1", { role: "seeker", services: true });
+  assert.deepEqual(await loadWorkspace("u2"), { role: null, services: false });
+  assert.equal(await loginStart("u2"), "/role-select");
+  assert.equal(await loginStart("u1"), "/organization");
+});
+
+test("login: a returning account goes back to its mode; a guest's new pick is confirmed first", async () => {
+  db.clear();
+  await saveWorkspace("u1", { role: "seeker", services: false });
+  assert.equal(await loginStart("u1"), "/(tabs)/home");
+  assert.equal(await loginStart(undefined), "/role-select");
+  await saveWorkspace(null, { role: "donor", services: false });
+  assert.equal(await loginStart("u1"), "/role-select");
+  assert.deepEqual(await loadWorkspace("u1"), { role: "donor", services: false });
+  assert.equal(db.has("blood_donation_role"), false);
+});
+
+test("deleting the account forgets its mode; damaged or unreadable storage means no mode", async () => {
+  await forgetWorkspace("u1");
+  assert.equal(db.size, 0);
+  db.set("blood_donation_workspace:u1", "{broken");
+  assert.deepEqual(await loadWorkspace("u1"), { role: null, services: false });
+  globalThis.__v.asyncFail = true;
+  assert.deepEqual(await loadWorkspace("u1"), { role: null, services: false });
+  globalThis.__v.asyncFail = false;
+  db.clear();
 });
 
 test("no screen crosses between signed in and signed out with a plain replace", () => {
