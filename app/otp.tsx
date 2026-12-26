@@ -10,6 +10,7 @@ import { useDesign } from "../src/theme/redesign";
 import { AuthHeader, AuthTitle, AuthSubtitle, Mono, OtpBoxes, Banner, PrimaryButton } from "../src/components/AuthKit";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
+import { resetTo } from "../src/navigation/stackReset";
 
 const LENGTH = 6; // backend generates a 6-digit OTP (controllers/authController/signUp.js) — this must match
 
@@ -56,7 +57,7 @@ export default function Otp() {
           refreshToken: res.data.refreshToken,
           sessionExpiresAt: res.data.sessionExpiresAt,
         });
-        setTimeout(() => router.replace("/role-select"), 900);
+        setTimeout(() => resetTo(router, "/role-select"), 900);
         return;
       }
       setLoading(false);

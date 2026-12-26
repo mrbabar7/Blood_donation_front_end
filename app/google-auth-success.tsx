@@ -1,9 +1,22 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import { textStyle, textScale } from "../src/theme/typography";
+import { goToLogin } from "../src/navigation/stackReset";
+
+// The login page finishes the Google sign-in and closes every screen, this one included.
+// If that never happens (sign-in failed, or Android closed the app meanwhile), go back to
+// the login page instead of waiting forever.
+const GIVE_UP_MS = 20000;
 
 export default function GoogleAuthSuccessScreen() {
+  const router = useRouter();
+  useEffect(() => {
+    const timer = setTimeout(() => (router.canGoBack() ? router.back() : goToLogin(router)), GIVE_UP_MS);
+    return () => clearTimeout(timer);
+  }, [router]);
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>

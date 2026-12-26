@@ -51,6 +51,7 @@ import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import UserAvatar from "../../src/components/UserAvatar";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
 import { enterServicesMode } from "../../src/organizations/appMode";
+import { resetTo } from "../../src/navigation/stackReset";
 
 // Premium entrance motion: each major section fades, lifts and settles into place.
 function AnimatedEntrance({
@@ -444,7 +445,7 @@ export default function Profile() {
       } catch {}
       await signOut();
       await setRole(null);
-      router.replace("/guest-home");
+      resetTo(router, "/guest-home");
     } finally {
       // Only resets if we're still on this screen — a successful logout
       // has already navigated away by the time this runs, and leaving the
@@ -1053,7 +1054,7 @@ export default function Profile() {
                 label: orgT("switchToServices"),
                 onPress: async () => {
                   await enterServicesMode();
-                  router.replace("/organization");
+                  resetTo(router, "/organization");
                 },
               },
             ]}

@@ -21,6 +21,7 @@ import { useAlert } from "../src/context/AlertContext";
 import { useDesign } from "../src/theme/redesign";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
+import { resetTo } from "../src/navigation/stackReset";
 
 type Visibility = "nearby" | "city" | "hidden";
 
@@ -113,7 +114,7 @@ export default function PrivacyData() {
       await donorApi.deleteAccount();
       setDeleteModalVisible(false);
       await signOut();
-      router.replace("/guest-home");
+      resetTo(router, "/guest-home");
     } catch (err: any) {
       setDeleteModalVisible(false);
       // New Request Lifecycle (RL-51, K.4): refused while committed, with the

@@ -28,6 +28,7 @@ import { textStyle, textScale } from "../theme/typography";
 import { LinearGradient } from "expo-linear-gradient";
 import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
+import { resetTo } from "../navigation/stackReset";
 
 // Panel width from the redesign PDF (screen 10b): 316px on a 391px-wide screen.
 const WIDTH = Math.min(316, Dimensions.get("window").width * 0.81);
@@ -195,7 +196,7 @@ export default function SideDrawer({
       } catch {}
       await signOut();
       await setRole(null);
-      router.replace("/guest-home");
+      resetTo(router, "/guest-home");
     } finally {
       setLoggingOut(false);
     }

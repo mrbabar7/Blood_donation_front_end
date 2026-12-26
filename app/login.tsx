@@ -28,6 +28,8 @@ import BrandMark from "../src/components/BrandMark";
 import { GradientBox } from "../src/components/GradientTile";
 import { cardDepth } from "../src/theme/depth";
 import { BUTTON_RADIUS } from "../src/theme/tokens";
+import { resetTo } from "../src/navigation/stackReset";
+import { useSignedOutOnly } from "../src/navigation/useSignedOutOnly";
 
 // Multicolour Google "G" (new design shows the real mark on the Google button).
 function GoogleG({ size = 20 }: { size?: number }) {
@@ -254,6 +256,7 @@ function Checkbox({
 WebBrowser.maybeCompleteAuthSession();
 
 export default function Login() {
+  useSignedOutOnly();
   const d = useDesign();
   const insets = useSafeAreaInsets();
   const { t, isRTL } = useLanguage();
@@ -288,7 +291,7 @@ export default function Login() {
           refreshToken: data.refreshToken,
           sessionExpiresAt: data.sessionExpiresAt,
         });
-        router.replace("/role-select");
+        resetTo(router, "/role-select");
       }
     } catch (err: any) {
       const status = err?.response?.status;
@@ -327,7 +330,7 @@ export default function Login() {
             refreshToken: ex.data.refreshToken,
             sessionExpiresAt: ex.data.sessionExpiresAt,
           });
-          router.replace("/role-select");
+          resetTo(router, "/role-select");
           return;
         }
 
@@ -350,7 +353,7 @@ export default function Login() {
           email: googleUser.email,
           profilePicture: googleUser.profilePicture || "",
         });
-        router.replace("/role-select");
+        resetTo(router, "/role-select");
       } else if (result.type === "cancel" || result.type === "dismiss") {
         // User closed the browser — no error needed, just do nothing.
       }

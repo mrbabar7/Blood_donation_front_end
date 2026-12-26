@@ -29,6 +29,7 @@ import { useDesign } from "../src/theme/redesign";
 import { textStyle, inputStyle } from "../src/theme/typography";
 import GradientTile from "../src/components/GradientTile";
 import Icon from "../src/components/Icon";
+import { resetTo } from "../src/navigation/stackReset";
 
 const types: OrgType[] = ["bloodbanks", "hospitals", "ambulances"];
 
@@ -69,7 +70,7 @@ function DirectoriesScreen() {
   // Registering and managing an organization happens in the Other Services workspace.
   const openOtherServices = async () => {
     await enterServicesMode();
-    router.replace("/organization");
+    resetTo(router, "/organization");
   };
 
   const orgLabel = (type: OrgType): string =>

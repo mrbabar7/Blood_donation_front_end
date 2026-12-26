@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { useRouter } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import ScreenLoader from "./ScreenLoader";
+import { goToLogin } from "../navigation/stackReset";
 
 // Route guard for screens that belong to the authenticated area. The root
 // stack has no built-in auth middleware, so a protected screen opened by deep
@@ -28,7 +29,9 @@ export default function RequireAuth({
   const blocked = !booting && !token && !admitted.current;
 
   useEffect(() => {
-    if (blocked) router.replace(redirectTo);
+    if (!blocked) return;
+    if (redirectTo === "/login") goToLogin(router);
+    else router.replace(redirectTo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocked]);
 
