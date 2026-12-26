@@ -8,6 +8,7 @@ import { apiError } from "../src/api/client";
 import { useDesign } from "../src/theme/redesign";
 import { AuthHeader, StepBar, OtpBoxes, AuthField, PrimaryButton } from "../src/components/AuthKit";
 import { textStyle } from "../src/theme/typography";
+import { goToLogin } from "../src/navigation/stackReset";
 
 const LENGTH = 6; // backend generates a 6-digit OTP (controllers/authController/forgotPassword.js) — must match
 
@@ -66,7 +67,7 @@ export default function ResetPassword() {
     try {
       await authApi.resetPassword(email, otp, newPassword);
       alert(t("passwordResetSuccessTitle"), t("passwordResetSuccessBody"), [
-        { text: "OK", onPress: () => router.replace("/login") },
+        { text: "OK", onPress: () => goToLogin(router) },
       ]);
     } catch (err: any) {
       alert(t("couldntResetPassword"), apiError(err).message);

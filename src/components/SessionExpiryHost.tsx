@@ -4,6 +4,7 @@ import AppModal from "./AppModal";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { setUnauthorizedHandler } from "../api/client";
+import { goToLogin } from "../navigation/stackReset";
 
 // Global session-expiry handler. Mounted once at the root (inside AuthProvider
 // and LanguageProvider) so it works from any screen, including the dashboard
@@ -37,7 +38,7 @@ export default function SessionExpiryHost() {
     try {
       await signOut();
     } finally {
-      router.replace("/login");
+      goToLogin(router);
       setVisible(true);
     }
   }, [signOut, router]);

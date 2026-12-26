@@ -8,6 +8,7 @@ import FirstRunPermissions from "../src/components/FirstRunPermissions";
 import CallSetupSheet from "../src/components/CallSetupSheet";
 import { CALL_SETUP_KEY } from "../src/components/CallAlertsChecklist";
 import { getHasAskedPermissions } from "../src/services/permissionService";
+import { signedInStart } from "../src/navigation/stackReset";
 
 type Stage = "checking" | "permissions" | "callsetup" | "routing";
 
@@ -27,10 +28,8 @@ export default function FirstRunSetupRoute() {
 
     if (!currentToken) {
       router.replace("/guest-home");
-    } else if (!currentRole) {
-      router.replace("/role-select");
     } else {
-      router.replace("/(tabs)/home");
+      signedInStart(currentRole).then((href) => router.replace(href as any));
     }
   }, [router]);
 

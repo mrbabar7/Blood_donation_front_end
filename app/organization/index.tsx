@@ -40,6 +40,7 @@ import {
 import { daysUntil, requestMeta, roleLabelKey, suspensionKey } from "../../src/organizations/workspace";
 import { leaveServicesMode } from "../../src/organizations/appMode";
 import { errorMessage, formatWhen, statusMeta } from "../../src/organizations/wizard";
+import { resetTo } from "../../src/navigation/stackReset";
 
 const MAX_OPEN = 3;
 
@@ -110,7 +111,7 @@ function OtherServicesHome() {
 
   const switchToDonorSeeker = async () => {
     await leaveServicesMode();
-    router.replace(role ? "/(tabs)/home" : "/role-select");
+    resetTo(router, role ? "/(tabs)/home" : "/role-select");
   };
 
   const start = async (type: OrganizationType) => {

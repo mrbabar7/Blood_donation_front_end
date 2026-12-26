@@ -30,6 +30,7 @@ import DonorCta from "../src/components/guestHome/DonorCta";
 import DirectoryCards from "../src/components/guestHome/DirectoryCards";
 import Chunky from "../src/components/guestHome/Chunky";
 import { ActiveCtx, Reveal, ScrollCtx, useScreenFocused } from "../src/components/guestHome/motion";
+import { useSignedOutOnly } from "../src/navigation/useSignedOutOnly";
 
 const whyReasons: { key: "whyReason1" | "whyReason2" | "whyReason3"; icon: any }[] = [
   { key: "whyReason1", icon: "shield-checkmark-outline" },
@@ -141,6 +142,7 @@ function SectionTitle({ title, sub }: { title: string; sub?: string }) {
 }
 
 export default function GuestHome() {
+  useSignedOutOnly();
   const d = useDesign();
   const router = useRouter();
   const insets = useSafeAreaInsets();

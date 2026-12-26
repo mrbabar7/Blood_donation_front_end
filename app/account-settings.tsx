@@ -39,6 +39,7 @@ import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
 
 import UserAvatar from "../src/components/UserAvatar";
+import { resetTo } from "../src/navigation/stackReset";
 
 export default function AccountSettings() {
   const d = useDesign();
@@ -419,7 +420,7 @@ export default function AccountSettings() {
 
       await signOut();
 
-      router.replace("/guest-home");
+      resetTo(router, "/guest-home");
     } catch (err: any) {
       setDeleteModalVisible(false);
 

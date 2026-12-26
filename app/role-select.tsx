@@ -13,6 +13,7 @@ import { cardDepth } from "../src/theme/depth";
 import AppButton from "../src/components/AppButton";
 import { useOrgText } from "../src/i18n/organizationTranslations";
 import { enterServicesMode, leaveServicesMode } from "../src/organizations/appMode";
+import { resetTo } from "../src/navigation/stackReset";
 
 // Role select — measured from the redesign PDF (screen 04).
 export default function RoleSelect() {
@@ -36,11 +37,11 @@ export default function RoleSelect() {
       // Donor/Seeker role so switching back returns there.
       if (selected === "services") {
         await enterServicesMode();
-        router.replace("/organization");
+        resetTo(router, "/organization");
       } else {
         await leaveServicesMode();
         await setRole(selected);
-        router.replace("/(tabs)/home");
+        resetTo(router, "/(tabs)/home");
       }
     } catch (err: any) {
       // Persisting the role failed — stay on this screen so the user can retry.

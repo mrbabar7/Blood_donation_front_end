@@ -28,6 +28,8 @@ import {
 } from "../src/components/AuthKit";
 import { textStyle } from "../src/theme/typography";
 import Icon from "../src/components/Icon";
+import { resetTo } from "../src/navigation/stackReset";
+import { useSignedOutOnly } from "../src/navigation/useSignedOutOnly";
 
 const CODE_LENGTH = 6;
 
@@ -90,6 +92,7 @@ function getRequestError(error: any, unavailableMessage: string): RequestError {
 }
 
 export default function PhoneLogin() {
+  useSignedOutOnly();
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
@@ -209,7 +212,7 @@ export default function PhoneLogin() {
         sessionExpiresAt: response.data.sessionExpiresAt,
       });
 
-      router.replace("/role-select");
+      resetTo(router, "/role-select");
     } catch (error: any) {
       const serverMessage =
         typeof error?.response?.data?.message === "string"
