@@ -8,7 +8,7 @@ import { openConversation } from "../../chat/openConversation";
 import type { ConversationKind, Side } from "../../api/conversations";
 
 /**
- * "Message" button that opens the conversation about one reservation, trip or hospital
+ * "Message" button that opens the conversation about one blood request, trip or hospital
  * request. Staff pass as="org". Shown on cards in the person's own screens and in the
  * staff lists; the server decides who may open it.
  */

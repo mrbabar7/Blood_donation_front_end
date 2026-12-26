@@ -11,7 +11,7 @@ import { useSocket } from "../../../src/context/SocketContext";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import { conversationsApi, InboxRow } from "../../../src/api/conversations";
 
-// Conversations with people about this organization's reservations, trips or hospital
+// Conversations with people about this organization's blood requests, trips or hospital
 // requests. The server lists only the branches this staff member covers (a driver sees
 // only their own trips), so the list always matches what they are allowed to open.
 function StaffMessagesScreen() {

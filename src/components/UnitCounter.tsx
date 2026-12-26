@@ -6,7 +6,7 @@ import Icon from "./Icon";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 
-export default function UnitCounter({ id, value, min, max = Infinity, onChange }: { id: string; value: number; min: number; max?: number; onChange: (n: number) => void }) {
+export default function UnitCounter({ id, value, min, max = Infinity, onChange, text }: { id: string; value: number; min: number; max?: number; onChange: (n: number) => void; text?: string }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const button = (symbol: "remove" | "add", off: boolean, to: number, label: string) => (
@@ -25,7 +25,7 @@ export default function UnitCounter({ id, value, min, max = Infinity, onChange }
   return (
     <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
       {button("remove", value <= min, value - 1, t("newFewerUnits"))}
-      <AppText testID={id} accessibilityLiveRegion="polite" variant="h2" weight="bold" style={{ color: d.ink, textAlign: "center", flex: 1 }}>{value === 1 ? t("lc2OneUnit") : t("lc2UnitsCount").replace("{n}", String(value))}</AppText>
+      <AppText testID={id} accessibilityLiveRegion="polite" variant="h2" weight="bold" style={{ color: d.ink, textAlign: "center", flex: 1 }}>{text ?? (value === 1 ? t("lc2OneUnit") : t("lc2UnitsCount").replace("{n}", String(value)))}</AppText>
       {button("add", value >= max, value + 1, t("newMoreUnits"))}
     </View>
   );

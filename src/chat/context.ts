@@ -6,7 +6,7 @@ import type { ChatT } from "../i18n/chatTranslations";
 import { countdown, leftText, nextLineText, type LcCardView } from "../utils/lifecycleCardModel";
 import { presentCard } from "../utils/lifecyclePresentation";
 import { dayMonth, formatLeft, pktClock, pktKey, shortDay, type Lang } from "../utils/lifecycleTime";
-import { reservationMeta } from "../organizations/workspace";
+import { statusPill } from "../organizations/bloodRequests";
 import { tripMeta, tripStatusKey } from "../organizations/ambulance";
 import { careMeta, careStatusKey } from "../organizations/hospital";
 import { ms, type LocalMessage } from "./model";
@@ -32,7 +32,7 @@ export type StatusView = { text: string; tone: Tone; icon: string };
 const camel = (k: string) => k.replace(/(^|_)([a-z0-9])/g, (_, _u, c: string) => c.toUpperCase());
 
 // The service status, as its own screens show it
-export function serviceStatus(kind: string, status: string, t: ChatT): StatusView {
+export function serviceStatus(kind: string, status: string, t: ChatT, staff = false): StatusView {
   if (kind === "ambulance_trip") {
     const m = tripMeta(status as any);
     return { text: t(tripStatusKey(status)), tone: m.kind, icon: m.icon };
@@ -41,7 +41,7 @@ export function serviceStatus(kind: string, status: string, t: ChatT): StatusVie
     const m = careMeta(status as any);
     return { text: t(careStatusKey(status)), tone: m.kind, icon: m.icon };
   }
-  const m = reservationMeta(status);
+  const m = statusPill(staff ? "staff" : "mine", status);
   return { text: t(m.labelKey), tone: m.kind, icon: m.icon };
 }
 
@@ -56,16 +56,16 @@ export function requestStatus(card: CardState, t: ChatT): StatusView {
 const typeText = (kind: string, method: string | null | undefined, t: ChatT) => (kind === "blood_request" ? t(`chatRequest_${method || "simple"}`) : t(`chatKind_${kind}`));
 
 /** "Donor — Simple Request": who the other person is and what the chat is about. */
-/** What a service conversation is about: the server writes a reservation as "O+ blood, 2 units". */
+/** What a service conversation is about: the server writes a blood request as "O+ blood, 2 units". */
 export function serviceTitle(kind: string, title: string, t: ChatT): string {
   if (kind === "ambulance_trip") return "";
-  const held = kind === "bloodbank_reservation" ? /^(\S+) blood, (\d+) units?$/.exec(title) : null;
+  const held = kind === "bloodbank_request" ? /^(\S+) blood, (\d+) units?$/.exec(title) : null;
   return held ? t(held[2] === "1" ? "chatBloodUnit" : "chatBloodUnits", { group: `\u2066${held[1]}\u2069`, n: held[2] }) : title;
 }
 /** "#DCBC74", kept in that order inside Urdu text. */
 export const refText = (reference: string): string => `\u2066#${reference}\u2069`;
 export const rowLabel = (row: ChatRow, t: ChatT): string => `${t(`chatRole_${row.other.role}`)} · ${serviceTitle(row.kind, row.service?.title || "", t) || typeText(row.kind, row.request?.method, t)}`;
-export const rowStatus = (row: ChatRow, t: ChatT): StatusView | null => (row.request ? requestStatus(row.request, t) : row.service?.status ? serviceStatus(row.kind, row.service.status, t) : null);
+export const rowStatus = (row: ChatRow, t: ChatT): StatusView | null => (row.request ? requestStatus(row.request, t) : row.service?.status ? serviceStatus(row.kind, row.service.status, t, row.key[0] === "o") : null);
 
 /** The card with the one action hint the shared "next step" sentence needs. */
 function cardOf(ctx: RequestContext, now: number): LcCardView {
@@ -96,7 +96,7 @@ export function contextView(c: Conversation, now: number, t: ChatT, lang: Lang):
     const staff = c.key[0] === "o";
     const s = ctx.summary || {};
     const timer =
-      ctx.open && c.kind === "bloodbank_reservation" && ctx.status === "confirmed" && s.holdUntil
+      ctx.open && c.kind === "bloodbank_request" && s.holdUntil
         ? { text: t("chatHeldUntil", { when: chatDateTime(s.holdUntil, now, lang) }), urgent: false }
         : ctx.open && c.kind === "hospital_request" && s.scheduledAt
           ? { text: t("convBookedFor", { when: chatDateTime(s.scheduledAt, now, lang) }), urgent: false }
@@ -106,7 +106,7 @@ export function contextView(c: Conversation, now: number, t: ChatT, lang: Lang):
     return {
       title: `${their} · ${serviceTitle(c.kind, ctx.title, t) || type}`,
       reference: ctx.reference,
-      status: serviceStatus(c.kind, ctx.status, t),
+      status: serviceStatus(c.kind, ctx.status, t, staff),
       timer,
       intro: staff ? t("chatIntroStaff", { name: ctx.organization.name, type }) : t("chatIntroService", { name: ctx.organization.name, type }),
       next: null,
@@ -157,7 +157,7 @@ export function contextView(c: Conversation, now: number, t: ChatT, lang: Lang):
 
 /** The name of a step shown between the messages. */
 export function stepText(c: Conversation, status: string, t: ChatT): string {
-  if (c.context.type === "service") return serviceStatus(c.kind, status, t).text;
+  if (c.context.type === "service") return serviceStatus(c.kind, status, t, c.key[0] === "o").text;
   const special: Record<string, string> = {
     accepted: "lc2StageAccepted",
     selection_cancelled: "chatStep_selection_cancelled",
@@ -186,9 +186,12 @@ const REQUEST: Record<string, { seeker: string[]; donor: string[] }> = {
 // Before the day of an appointment nobody is on the way yet
 const APPOINTMENT_AHEAD: Record<string, string[]> = { accepted: ["sgDateFine"], seeker_selected: ["sgDateFine"], arrangement_confirmed: ["sgSeeYouDate", "sgDateFine"] };
 const SERVICE: Record<string, Record<string, { user: string[]; org: string[] }>> = {
-  bloodbank_reservation: {
-    pending: { user: ["sgBbAvailable", "sgBbWhen", "sgBringWhat"], org: ["sgBbForm"] },
-    confirmed: { user: ["sgBbComing", "sgBringWhat"], org: ["sgBbReady", "sgBbForm"] },
+  bloodbank_request: {
+    sent: { user: ["sgBbAvailable", "sgBbWhen", "sgBringWhat"], org: ["sgBbForm"] },
+    checking: { user: ["sgBbAvailable", "sgBbWhen", "sgBringWhat"], org: ["sgBbForm"] },
+    needs_info: { user: ["sgBbWhen"], org: ["sgBbForm"] },
+    held: { user: ["sgBbWhenReady", "sgBringWhat"], org: ["sgBbForm"] },
+    ready: { user: ["sgBbComing", "sgBringWhat"], org: ["sgBbReady", "sgBbForm"] },
   },
   ambulance_trip: { "*": { user: ["sgAmbWhere", "sgAmbReady", "sgAmbUrgent"], org: ["sgAmbComing", "sgAmbPhone", "sgAmbGate"] } },
   hospital_request: { "*": { user: ["sgBringWhat", "sgHosDept", "sgHosTime"], org: ["sgHosReports", "sgHosEarly"] } },
