@@ -445,7 +445,7 @@ export const workspaceApi = {
     apiClient.put<{ branch: OrgBranch }>(`${base}/workspace/${orgId}/branches/${branchId}`, body).then((r) => r.data.branch),
 
   closeBranch: (orgId: string, branchId: string, reason: string) =>
-    apiClient.post<{ reservationsClosed: number }>(`${base}/workspace/${orgId}/branches/${branchId}/close`, { reason }).then((r) => r.data),
+    apiClient.post<{ requestsClosed: number }>(`${base}/workspace/${orgId}/branches/${branchId}/close`, { reason }).then((r) => r.data),
 
   startNewBranch: (orgId: string, body: Record<string, unknown> = {}) =>
     apiClient.post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/new-branch`, body).then((r) => r.data.request),

@@ -339,7 +339,7 @@ function DashboardScreen() {
           {can(you, "trips.drive") && <SmallButton label={t("driveTitle")} icon="locationOn" onPress={openDrive} height={36} />}
           {can(you, "departments.view") && <SmallButton label={t("careTitle")} icon="apartment" onPress={() => openCare()} height={36} />}
           {can(you, "intake.view") && <SmallButton label={t("careRequestsTitle")} icon="taskAlt" onPress={openCareRequests} height={36} />}
-          {(can(you, "reservations.view") || can(you, "dispatch.view") || can(you, "trips.drive") || can(you, "intake.view")) && (
+          {(can(you, "reservations.manage") || can(you, "dispatch.view") || can(you, "trips.drive") || can(you, "intake.view")) && (
             <SmallButton label={t("convStaffInboxTitle" as any)} icon="forum" onPress={() => router.push({ pathname: "/organization/messages/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } } as any)} height={36} />
           )}
         </View>

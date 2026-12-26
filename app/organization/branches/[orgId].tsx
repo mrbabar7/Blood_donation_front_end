@@ -97,7 +97,7 @@ function BranchesScreen() {
             setClosing(null);
             setReason("");
             await load();
-            if (r.reservationsClosed) alert(t("branchClosedTitle"), t("branchClosedReservations", { n: r.reservationsClosed }));
+            if (r.requestsClosed) alert(t("branchClosedTitle"), t("branchClosedRequests", { n: r.requestsClosed }));
           } catch (err) {
             alert(t("couldntCloseBranch"), errorMessage(err, t("tryAgain")));
           } finally {
