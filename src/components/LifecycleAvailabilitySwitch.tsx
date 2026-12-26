@@ -58,17 +58,17 @@ export default function LifecycleAvailabilitySwitch({
   return (
     <View
       testID="lc-availability"
-      style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12, backgroundColor: d.surface, borderRadius: 16, borderWidth: 1, borderColor: d.border, padding: 14, marginTop: 12 }}
+      style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, paddingVertical: 11 }}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="body" weight="semibold" style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>
+        <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>
           {tr("lc2SwitchTitle")}
         </AppText>
-        <AppText variant="caption" style={{ color: d.muted, textAlign: isRTL ? "right" : "left" }}>
+        <AppText variant="caption" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
           {tr(value ? "lc2SwitchOnHint" : "lc2SwitchOffHint")}
         </AppText>
       </View>
-      <Switch value={value} disabled={saving} onValueChange={change} accessibilityLabel={tr("lc2SwitchTitle")} />
+      <Switch value={value} disabled={saving} onValueChange={change} accessibilityLabel={tr("lc2SwitchTitle")} trackColor={{ true: d.teal, false: d.dot }} thumbColor="#FFFFFF" />
     </View>
   );
 }

@@ -6,6 +6,7 @@ import { Pressable, View } from "react-native";
 import AppText from "./AppText";
 import Icon from "./Icon";
 import LifecycleButton from "./LifecycleButton";
+import LifecycleFillUnits from "./LifecycleFillUnits";
 import LifecycleFindDonor from "./LifecycleFindDonor";
 import LifecycleSheet, { SheetTitle as Title } from "./LifecycleSheet";
 import { useDesign } from "../theme/redesign";
@@ -17,7 +18,7 @@ import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
 import { adjustBounds, campaignLook, extendPreview, lengthenedUnits, MIN_UNITS, removeEffect } from "../utils/lifecycleCampaignModel";
 import { dayMonth, lang, pktKey, pktLabel } from "../utils/lifecycleTime";
 
-export type CampaignSheet = null | "extend" | "decide" | "adjust" | "end" | { find: string };
+export type CampaignSheet = null | "extend" | "decide" | "adjust" | "end" | "fill" | { find: string };
 
 type Props = {
   sheet: CampaignSheet;
@@ -30,6 +31,9 @@ type Props = {
   onSheet: (s: CampaignSheet) => void;
   onAct: (action: string, body?: Record<string, unknown>) => void;
   onFind: (unit: LcCampaignUnit, donorId: string) => void;
+  /** Asks one donor for one open Unit, when several are filled at once. */
+  onFill: (unitId: string, donorId: string, key: string) => Promise<unknown>;
+  onReload: () => void;
 };
 
 function useText() {
@@ -51,6 +55,9 @@ export default function LifecycleCampaignSheets(p: Props) {
       {sheet === "decide" ? <Decide {...p} /> : null}
       {sheet === "adjust" ? <Adjust {...p} /> : null}
       {sheet === "end" ? <End {...p} /> : null}
+      {sheet === "fill" ? (
+        <LifecycleFillUnits requestId={c.id} unitIds={c.units.filter((u) => u.state === "open").map((u) => u.id)} send={p.onFill} onSent={p.onReload} onClose={close} />
+      ) : null}
       {unit ? (
         <LifecycleFindDonor
           title={tr("lc2UnitNeedsTitle", { n: unit.number })}

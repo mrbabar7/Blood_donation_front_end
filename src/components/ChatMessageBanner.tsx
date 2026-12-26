@@ -12,13 +12,13 @@ import {
 } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Notifications from "expo-notifications";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { useLanguage } from "../context/LanguageContext";
 import { chatApi, ChatMessage } from "../api/chat";
-import { userApi, NotificationPrefs } from "../api/user";
+import { loadNotificationGate, NotificationGate, resetNotificationGate } from "../services/notificationGate";
+import { freeBannerSlot, takeBannerSlot } from "../utils/bannerSlot";
 import { bannerPreview } from "../utils/chatPreview";
 import { isActiveChat, registerBannerChannel } from "../utils/chatPresence";
 import { enqueueChatTap } from "../utils/notificationRouting";
@@ -68,7 +68,6 @@ import UserAvatar from "./UserAvatar";
 
 const BANNER_VISIBLE_MS = 4000; // auto-dismiss
 const COALESCE_MS = 250; // collapse a burst into one render
-const GATE_TTL_MS = 30_000; // how long notification prefs / OS permission are trusted
 const DIRECTORY_MISS_RETRY_MS = 3000; // min gap between conversation-list lookups
 const RESOLVE_TIMEOUT_MS = 1500; // never hold a banner longer than this for a name
 const SEEN_LIMIT = 100;
@@ -97,15 +96,7 @@ type BannerItem = {
   count: number; // messages folded into this banner
 };
 
-type Gate = {
-  at: number;
-  prefs: NotificationPrefs | null;
-  osDenied: boolean;
-};
-
-// Fail open: if preferences could not be fetched, the user is in the app and a
-// banner is harmless; the server still decides what gets PUSHED.
-const gateAllows = (g: Gate) => !g.osDenied && g.prefs?.chatMessages !== false;
+const gateAllows = (g: NotificationGate) => !g.osDenied && g.prefs?.chatMessages !== false;
 
 // Same-conversation items fold into one (latest content, summed count);
 // different conversations: the newer item simply replaces the older one.
@@ -148,8 +139,6 @@ export default function ChatMessageBannerHost() {
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
-  const gateRef = useRef<Gate | null>(null);
-  const gateLoadRef = useRef<Promise<Gate> | null>(null);
   const directoryRef = useRef<{ at: number; byUser: Map<string, Person> }>({ at: 0, byUser: new Map() });
   const directoryLoadRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(true);
@@ -190,6 +179,7 @@ export default function ChatMessageBannerHost() {
       if (finished && !shownRef.current && mountedRef.current) {
         currentRef.current = null;
         setCurrent(null);
+        freeBannerSlot("chat");
       }
     });
   }, [clearHideTimer, slide]);
@@ -232,9 +222,18 @@ export default function ChatMessageBannerHost() {
   const flush = useCallback(() => {
     flushTimerRef.current = null;
     const item = pendingRef.current;
+    if (!item || !mountedRef.current) return;
+    // Another notification is on screen: this one follows when it leaves
+    if (!takeBannerSlot("chat", () => flushRef.current())) return;
     pendingRef.current = null;
-    if (item && mountedRef.current) present(item);
+    if (isActiveChat({ requestId: item.requestId, otherUserId: item.senderId })) {
+      if (!shownRef.current) freeBannerSlot("chat");
+      return;
+    }
+    present(item);
   }, [present]);
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
 
   const enqueue = useCallback(
     (item: BannerItem) => {
@@ -252,32 +251,6 @@ export default function ChatMessageBannerHost() {
     pendingRef.current = null;
     hide();
   }, [hide]);
-
-  // ---- gate: notification preferences + OS permission ----------------------
-  const loadGate = useCallback((): Promise<Gate> => {
-    const cached = gateRef.current;
-    if (cached && Date.now() - cached.at < GATE_TTL_MS) return Promise.resolve(cached);
-    if (!gateLoadRef.current) {
-      gateLoadRef.current = (async () => {
-        let prefs: NotificationPrefs | null = null;
-        let osDenied = false;
-        try {
-          const res = await userApi.getPreferences();
-          prefs = res.data.notificationPrefs ?? null;
-        } catch {}
-        try {
-          const perm = await Notifications.getPermissionsAsync();
-          osDenied = perm.status === "denied";
-        } catch {}
-        const gate: Gate = { at: Date.now(), prefs, osDenied };
-        gateRef.current = gate;
-        return gate;
-      })().finally(() => {
-        gateLoadRef.current = null;
-      });
-    }
-    return gateLoadRef.current;
-  }, []);
 
   // ---- who sent it (name + avatar) ----------------------------------------
   const refreshDirectory = useCallback((): Promise<void> => {
@@ -330,7 +303,7 @@ export default function ChatMessageBannerHost() {
     };
 
     const admit = async (payload: ChatMessagePayload, msg: ChatMessage, senderId: string, requestId: string) => {
-      const gate = await loadGate();
+      const gate = await loadNotificationGate();
       if (!gateAllows(gate)) return;
 
       const fromPayload = payload.sender?.name
@@ -376,7 +349,7 @@ export default function ChatMessageBannerHost() {
     return () => {
       socket.off("chat_message", onChatMessage);
     };
-  }, [socket, user?.userId, loadGate, resolvePerson, enqueue]);
+  }, [socket, user?.userId, resolvePerson, enqueue]);
 
   // Tell the foreground push handler whether this banner can currently show,
   // so the OS presentation is suppressed only when it would be a duplicate.
@@ -387,28 +360,28 @@ export default function ChatMessageBannerHost() {
 
   // Warm the gate so the first message of a session doesn't wait on a request.
   useEffect(() => {
-    if (user?.userId) loadGate().catch(() => {});
-  }, [user?.userId, loadGate]);
+    if (user?.userId) loadNotificationGate().catch(() => {});
+  }, [user?.userId]);
 
   // Leaving the foreground clears everything (a stale banner must not greet
   // the user on return); coming back re-reads preferences / OS permission.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
-        gateRef.current = null;
-        if (userIdRef.current) loadGate().catch(() => {});
+        resetNotificationGate();
+        if (userIdRef.current) loadNotificationGate().catch(() => {});
       } else {
         dismissAll();
       }
     });
     return () => sub.remove();
-  }, [dismissAll, loadGate]);
+  }, [dismissAll]);
 
   // Signed out: drop everything tied to the previous account.
   useEffect(() => {
     if (user?.userId) return;
     dismissAll();
-    gateRef.current = null;
+    resetNotificationGate();
     seenRef.current.clear();
     directoryRef.current = { at: 0, byUser: new Map() };
   }, [user?.userId, dismissAll]);
@@ -417,8 +390,8 @@ export default function ChatMessageBannerHost() {
   useEffect(() => {
     // Preferences just changed on the screen the user is leaving -> re-read.
     if (prevPathRef.current === "/notification-preferences" && pathname !== "/notification-preferences") {
-      gateRef.current = null;
-      if (userIdRef.current) loadGate().catch(() => {});
+      resetNotificationGate();
+      if (userIdRef.current) loadNotificationGate().catch(() => {});
     }
     prevPathRef.current = pathname;
 
@@ -430,7 +403,7 @@ export default function ChatMessageBannerHost() {
       if (isActiveChat({ requestId: item.requestId, otherUserId: item.senderId })) dismissAll();
     }, 80);
     return () => clearTimeout(id);
-  }, [pathname, dismissAll, loadGate]);
+  }, [pathname, dismissAll]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -438,6 +411,7 @@ export default function ChatMessageBannerHost() {
       mountedRef.current = false;
       clearHideTimer();
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
+      freeBannerSlot("chat");
     };
   }, [clearHideTimer]);
 

@@ -13,7 +13,8 @@ import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import { textStyle } from "../theme/typography";
 import Icon from "./Icon";
-import GradientTile from "./GradientTile";
+import AppText from "./AppText";
+import { HomeIcon } from "./HomeKit";
 
 export default function RescueEmergency() {
   const d = useDesign();
@@ -73,29 +74,14 @@ export default function RescueEmergency() {
         onPress={() => setExpanded((value) => !value)}
         style={({ pressed }) => [
           styles.toggle,
-          {
-            backgroundColor: d.dark ? "#2A1519" : "#FCEAEE",
-            borderColor: d.dark ? "#5A2A33" : "#F3C4CD",
-            opacity: pressed ? 0.8 : 1,
-          },
+          { flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: d.surface, borderColor: d.border, opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <GradientTile kind="red" size={44}>
-          <Icon symbol="emergency" size="medium" color="#FFFFFF" />
-        </GradientTile>
+        <HomeIcon icon={{ symbol: "emergency" }} bg={d.redTint} fg={d.red} />
 
-        <View style={{ flex: 1, marginHorizontal: 12 }}>
-          <Text
-            style={[
-              styles.toggleLabel,
-              { flex: 0, marginHorizontal: 0, color: d.ink, textAlign: isRTL ? "right" : "left" },
-            ]}
-          >
-            {t("rescueEmergencyTitle")}
-          </Text>
-          <Text style={{ fontSize: 12, color: d.text2, marginTop: 2, textAlign: isRTL ? "right" : "left" }}>
-            {t("rescueCallSub")}
-          </Text>
+        <View style={{ flex: 1 }}>
+          <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>{t("rescueEmergencyTitle")}</AppText>
+          <AppText variant="caption" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>{t("rescueCallSub")}</AppText>
         </View>
 
         <Animated.View style={{ transform: [{ rotate: rotation }] }}>
@@ -108,7 +94,7 @@ export default function RescueEmergency() {
         style={{
           maxHeight: progress.interpolate({
             inputRange: [0, 1],
-            outputRange: [0, 300],
+            outputRange: [0, 420],
           }),
           opacity: progress,
           overflow: "hidden",
@@ -238,29 +224,16 @@ export default function RescueEmergency() {
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginTop: 8,
-    marginBottom: 18,
+    marginTop: 10,
   },
   toggle: {
-    minHeight: 54,
+    minHeight: 64,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 18,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: "row",
+    paddingVertical: 11,
     alignItems: "center",
     gap: 12,
-  },
-  toggleIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  toggleLabel: {
-    flex: 1,
-    ...textStyle("button"),
   },
   panel: {
     borderWidth: 1,

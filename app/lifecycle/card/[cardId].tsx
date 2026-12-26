@@ -5,9 +5,11 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import AppButton from "../../../src/components/AppButton";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
+import { StickyFooterOutlet, StickyFooterScope } from "../../../src/components/StickyFooter";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import AppText from "../../../src/components/AppText";
 import { useDesign } from "../../../src/theme/redesign";
+import { useNearEndScope } from "../../../src/hooks/useNearEnd";
 import { useLanguage } from "../../../src/context/LanguageContext";
 import { useNotificationActions } from "../../../src/context/NotificationsContext";
 import { requestsV2Api } from "../../../src/api/requests";
@@ -57,6 +59,7 @@ export default function LifecycleCardScreen() {
 
   // The "How requests work" guide opens once, from the first request sent or
   // received (J.2), on the side the user is on.
+  const { NearEndScope, scrollProps } = useNearEndScope();
   const guideChecked = useRef(false);
   const cardRole = card?.role;
   useEffect(() => {
@@ -77,7 +80,9 @@ export default function LifecycleCardScreen() {
       {loading ? (
         <ScreenLoader />
       ) : (
+        <StickyFooterScope>
         <ScrollView
+          {...scrollProps}
           contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
@@ -87,7 +92,9 @@ export default function LifecycleCardScreen() {
               {sent && isStartMethod(card.method) ? (
                 <LifecycleSentBanner method={card.method} asked={Number(asked) || 1} name={card.donor.name} skipped={Number(skipped) || 0} onClose={() => setSent(false)} />
               ) : null}
-              <LifecycleLiveCard card={card} onCard={setCard} onReload={load} onHidden={() => router.back()} add={add === "1"} />
+              <NearEndScope>
+                <LifecycleLiveCard card={card} onCard={setCard} onReload={load} onHidden={() => router.back()} add={add === "1"} />
+              </NearEndScope>
             </>
           ) : failed ? (
             <View testID="lc-card-failed" style={{ alignItems: "center", gap: 14, marginTop: 40 }}>
@@ -98,6 +105,8 @@ export default function LifecycleCardScreen() {
             </View>
           ) : null}
         </ScrollView>
+        <StickyFooterOutlet />
+        </StickyFooterScope>
       )}
     </View>
   );

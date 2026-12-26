@@ -10,7 +10,7 @@ export default function Home() {
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>{role === "seeker" ? <SeekerDashboard /> : <DonorDashboard />}</View>
-      {/* Priority dock (F, N-1): its own band above the tab bar, shown while a request is active. */}
+      {/* Request status (F, N-1): its own band above the tab bar, shown while a request is active. */}
       {role === "seeker" || role === "donor" ? <LifecycleDock key={role} role={role} /> : null}
     </View>
   );

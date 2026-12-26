@@ -25,12 +25,10 @@ import AppModal from "../components/AppModal";
 
 import RescueEmergency from "../components/RescueEmergency";
 import DirectoryGrid from "../components/DirectoryGrid";
-import {
-  Card as DCard,
-  HomeHeader,
-  LargeButton,
-  SectionLabel,
-} from "../components/DesignKit";
+import { HomeHeader } from "../components/DesignKit";
+import AppText from "../components/AppText";
+import { HOME_GAP, HomeIcon, HomeNotice, HomePanel, HomeTitle } from "../components/HomeKit";
+import LifecycleButton from "../components/LifecycleButton";
 import DonorRow from "../components/DonorRow";
 import { useLifecycleDiscovery } from "../hooks/useLifecycleDiscovery";
 import LifecycleStartRequest from "../components/LifecycleStartRequest";
@@ -39,15 +37,7 @@ import {
   useAvailabilityNotify,
   AvailabilityPatch,
 } from "../hooks/useAvailabilityNotify";
-import { buttonDepth, cardDepth } from "../theme/depth";
-import { BUTTON_RADIUS } from "../theme/tokens";
-import GlowBackground from "../components/GlowBackground";
-import { LinearGradient } from "expo-linear-gradient";
-import GradientTile from "../components/GradientTile";
 import ModeSwitch from "../components/ModeSwitch";
-import NearbyRadar from "../components/NearbyRadar";
-import AnimatedNumber from "../components/AnimatedNumber";
-import BloodDrop from "../components/BloodDrop";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { seekerApi } from "../api/seeker";
@@ -68,7 +58,6 @@ import {
   selectDonorDraftFilters,
   selectDonorError,
   selectDonorFooter,
-  selectDonorHasMore,
   selectDonorItems,
   selectDonorStatus,
 } from "../store/donorSearchSlice";
@@ -149,8 +138,6 @@ async function readCurrentFix(): Promise<Fix | null> {
 // The quick-search row shows all eight blood groups, positive and negative.
 const QUICK_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
-type DesignTokens = ReturnType<typeof useDesign>;
-
 const DonorRowSkeleton = ({
   first,
   last,
@@ -191,121 +178,49 @@ const DonorRowSkeleton = ({
   );
 };
 
-// A selectable blood-group / action chip from the quick search row.
-function SearchChip({
-  label,
-  selected,
-  onPress,
-  mono,
-  icon,
-  fill,
-}: {
-  label: string;
-  selected?: boolean;
-  onPress: () => void;
-  mono?: boolean;
-  icon?: React.ReactNode;
-  /** Stretch to the width of its grid cell (blood-group grid / Filters + Guided search row). */
-  fill?: boolean;
-}) {
+// One key of the blood-group grid.
+const GroupKey = React.memo(function GroupKey({ group, selected, onPress }: { group: string; selected: boolean; onPress: (g: string) => void }) {
   const d = useDesign();
   return (
     <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!selected }}
-      style={({ pressed }) => [
-        styles.chip,
-        fill && { width: "100%", paddingHorizontal: 6 },
-        // 3D key: the selected blood group is a raised red key; the others are
-        // white keys with a grey ledge. Both sink slightly while pressed.
-        selected
-          ? {
-              backgroundColor: d.buttonBottom,
-              borderColor: d.buttonBottom,
-              ...buttonDepth(d.buttonBottom, pressed, 4),
-            }
-          : {
-              backgroundColor: d.surface,
-              borderColor: d.border,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-              ...cardDepth(d.dark, 1),
-            },
-      ]}
+      testID={`home-group-${group}`}
+      onPress={() => onPress(group)}
+      accessibilityRole="radio"
+      accessibilityLabel={group}
+      accessibilityState={{ selected, checked: selected }}
+      style={({ pressed }) => ({ width: "23.5%", height: 46, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center", backgroundColor: selected ? d.teal : d.segment, borderColor: selected ? d.teal : d.border, opacity: pressed ? 0.75 : 1 })}
     >
-      {icon ? <View style={{ marginRight: 8 }}>{icon}</View> : null}
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-        style={{
-          fontFamily: mono ? (selected ? F.monoSemi : F.monoMed) : F.sansSemi,
-          ...textScale("body"),
-          color: selected ? "#FFFFFF" : d.ink,
-        }}
-      >
-        {label}
-      </Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: selected ? F.monoSemi : F.monoMed, ...textScale("body"), color: selected ? d.onTeal : d.ink }}>{group}</Text>
     </Pressable>
   );
-}
+});
 
 // Empty / loading / error body of the donor list. Subscribes to the store
 // itself so the (large) dashboard doesn't re-render when only these change.
 const DonorListEmpty = React.memo(function DonorListEmpty({
   onRetry,
+  onFilters,
   groups,
   radiusKm,
 }: {
   onRetry: () => void;
+  onFilters: () => void;
   groups: string[];
   radiusKm: number | null;
 }) {
-  const d = useDesign();
   const { t } = useLanguage();
   const status = useAppSelector(selectDonorStatus);
   const error = useAppSelector(selectDonorError);
 
   if (status === "error") {
     return (
-      <DCard
-        style={{
-          alignItems: "center",
-          paddingVertical: 30,
-          paddingHorizontal: 16,
-          marginTop: 20,
-        }}
-      >
-        <Icon
-          name="cloud-offline-outline"
-          size={30}
-          tone="secondary"
-          style={{ marginBottom: 10 }}
-        />
-        <Text
-          style={{
-            ...textStyle("button"),
-            color: d.ink,
-            marginBottom: 4,
-            textAlign: "center",
-          }}
-        >
-          {t("donorsLoadErrorTitle")}
-        </Text>
-        <Text
-          style={{
-            ...textStyle("body"),
-            color: d.text2,
-            textAlign: "center",
-            marginBottom: 14,
-          }}
-        >
-          {error && error.kind !== "network"
-            ? error.message
-            : t("donorsLoadErrorBody")}
-        </Text>
-        <SearchChip label={t("retryLabel")} onPress={onRetry} />
-      </DCard>
+      <HomeNotice
+        testID="home-donors-error"
+        icon={{ name: "cloud-offline-outline" }}
+        title={t("donorsLoadErrorTitle")}
+        body={error && error.kind !== "network" ? error.message : t("donorsLoadErrorBody")}
+        actions={[{ label: t("retryLabel"), onPress: onRetry }]}
+      />
     );
   }
   if (status === "idle" || status === "loading") {
@@ -320,40 +235,17 @@ const DonorListEmpty = React.memo(function DonorListEmpty({
     );
   }
   return (
-    <DCard
-      style={{
-        alignItems: "center",
-        paddingVertical: 30,
-        paddingHorizontal: 16,
-        marginTop: 20,
-      }}
-    >
-      <Icon
-        name="search-outline"
-        size={30}
-        tone="secondary"
-        style={{ marginBottom: 10 }}
-      />
-      <Text
-        style={{
-          ...textStyle("button"),
-          color: d.ink,
-          marginBottom: 4,
-          textAlign: "center",
-        }}
-      >
-        {t("noDonorsFoundTitle")}
-      </Text>
-      <Text
-        style={{ ...textStyle("body"), color: d.text2, textAlign: "center" }}
-      >
-        {groups.length > 0 && radiusKm
-          ? t("noGroupDonorsWithin")
-              .replace("{groups}", groups.join(", "))
-              .replace("{km}", String(Math.round(radiusKm)))
-          : t("noDonorsFound")}
-      </Text>
-    </DCard>
+    <HomeNotice
+      testID="home-donors-none"
+      icon={{ name: "search-outline" }}
+      title={t("noDonorsFoundTitle")}
+      body={
+        groups.length > 0 && radiusKm
+          ? t("noGroupDonorsWithin").replace("{groups}", groups.join(", ")).replace("{km}", String(Math.round(radiusKm)))
+          : t("noDonorsFound")
+      }
+      actions={[{ label: t("shFilterCount"), onPress: onFilters }]}
+    />
   );
 });
 
@@ -390,26 +282,9 @@ const DonorListFooter = React.memo(function DonorListFooter({
   }
   if (pageStatus === "error") {
     return (
-      <DCard
-        style={{
-          alignItems: "center",
-          paddingVertical: 18,
-          paddingHorizontal: 16,
-          marginTop: 10,
-        }}
-      >
-        <Text
-          style={{
-            ...textStyle("body"),
-            color: d.text2,
-            textAlign: "center",
-            marginBottom: 12,
-          }}
-        >
-          {t("loadMoreDonorsFailed")}
-        </Text>
-        <SearchChip label={t("retryLabel")} onPress={onRetry} />
-      </DCard>
+      <View style={{ marginTop: 10 }}>
+        <HomeNotice icon={{ name: "cloud-offline-outline" }} title={t("loadMoreDonorsFailed")} actions={[{ label: t("retryLabel"), onPress: onRetry }]} />
+      </View>
     );
   }
   if (hasItems && !hasMore && count > PAGE_SIZE) {
@@ -433,8 +308,9 @@ export default function SeekerDashboard() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const router = useRouter();
-  const lifecycleButtons = useLifecycleDiscovery();
+  const lifecycleButtons = useLifecycleDiscovery(null, null, "simple");
   const { user } = useAuth();
+  const firstName = (user?.name ?? "").trim().split(/\s+/)[0];
   const bloodGroupCoachRef = useRef<View>(null);
   const locationCoachRef = useRef<View>(null);
   const filtersCoachRef = useRef<View>(null);
@@ -455,7 +331,6 @@ export default function SeekerDashboard() {
   // Results, filters and pagination live in the Redux store (src/store/
   // donorSearchSlice.ts) - one source of truth, selective subscriptions.
   const donors = useAppSelector(selectDonorItems);
-  const hasMore = useAppSelector(selectDonorHasMore);
   // "Notify me when available" on resting cards. The patch goes into the store
   // so the card (and the cached feed) reflect the server-confirmed state.
   const patchAvailability = useCallback(
@@ -807,504 +682,178 @@ export default function SeekerDashboard() {
       ? t("shManualLocationSummary").replace("{area}", manualAreaLabel)
       : t("shChooseLocationSummary");
 
-  const openRequests = useCallback((tab: "active" | "history") => router.push({ pathname: "/(tabs)/requests", params: { lcTab: tab, n: String(Date.now()) } } as any), [router]);
+  const openRequests = useCallback((tab: "active" | "history", chip?: string) => router.push({ pathname: "/(tabs)/requests", params: { lcTab: tab, ...(chip ? { lcChip: chip } : {}), n: String(Date.now()) } } as any), [router]);
+
+  const donorsReady = canShowNearby && donors.length > 0;
+  const openSheet = useCallback(() => setSheetOpen(true), []);
 
   const header = useMemo(
     () => (
-      <View>
-        {hasAddress === null && !addressError && (
-          <DCard style={{ padding: 14, marginBottom: 12 }}>
-            <Skeleton width="55%" height={14} style={{ marginBottom: 8 }} />
-            <Skeleton width="80%" height={12} />
-          </DCard>
-        )}
-
-        {hasAddress === null && addressError && (
-          <DCard
-            style={{
-              padding: 14,
-              marginBottom: 12,
-              flexDirection: rowDir,
-              alignItems: "center",
-            }}
-          >
-            <Icon name="cloud-offline-outline" size="medium" tone="secondary" />
-            <Text
-              style={[
-                {
-                  flex: 1,
-                  ...textStyle("body"),
-                  color: d.text2,
-                  textAlign: align,
-                },
-                isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-              ]}
-            >
-              {t("addressLoadErrorTitle")}
-            </Text>
-            <Text
-              onPress={loadPrimaryAddress}
-              suppressHighlighting
-              style={{ ...textStyle("label", "semibold"), color: d.teal }}
-            >
-              {t("retryLabel")}
-            </Text>
-          </DCard>
-        )}
-
-        {hasAddress === false && (
-          <View
-            style={[
-              styles.warnCard,
-              { backgroundColor: d.warnBg, borderColor: d.warnBorder },
-            ]}
-          >
-            <View
-              style={{
-                flexDirection: rowDir,
-                alignItems: "center",
-                marginBottom: 6,
-              }}
-            >
-              <Icon symbol="locationOn" size="medium" color={d.warnIcon} />
-              <Text
-                style={[
-                  styles.warnTitle,
-                  { color: d.warnText, textAlign: align },
-                  isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                ]}
+      <View style={{ gap: HOME_GAP, marginBottom: 10 }}>
+        {/* Welcome: who, where, and my requests at a glance */}
+        <View style={{ gap: 14 }}>
+          <View>
+            <AppText variant="h2" weight="bold" numberOfLines={1} accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>
+              {firstName ? t("homeHello").replace("{name}", firstName) : t("welcomeBack")}
+            </AppText>
+            {hasAddress ? (
+              <Pressable
+                testID="home-address"
+                onPress={() => router.push("/manage-addresses")}
+                accessibilityRole="button"
+                accessibilityHint={t("shPrimaryNote")}
+                hitSlop={8}
+                style={({ pressed }) => [styles.addressLine, { flexDirection: rowDir, opacity: pressed ? 0.6 : 1 }]}
               >
-                {t("addAddressPromptTitle")}
-              </Text>
-            </View>
-            <Text
-              style={[styles.warnBody, { color: d.warnText, textAlign: align }]}
-            >
-              {t("addAddressPromptBody")}
-            </Text>
-            <LargeButton
-              label={t("addAddressAction")}
-              height={46}
-              onPress={() =>
-                router.push({
-                  pathname: "/manage-addresses",
-                  params: { openForm: "1" },
-                })
-              }
-              style={{ marginTop: 12 }}
-            />
-          </View>
-        )}
-
-        {hasAddress === true && (
-          <Pressable
-            onPress={() => router.push("/manage-addresses")}
-            accessibilityRole="button"
-            style={{ marginBottom: 8 }}
-          >
-            <DCard style={[styles.addressCard, { flexDirection: rowDir }]}>
-              <Icon symbol="locationOn" size="medium" color={d.teal} />
-              <View
-                style={[
-                  { flex: 1 },
-                  isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.addressName,
-                    { color: d.ink, textAlign: align },
-                  ]}
-                >
-                  {primaryAddress
-                    ? `${primaryAddress.city}, ${primaryAddress.province}`
-                    : t("manageAddressesLabel")}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.addressNote,
-                    { color: d.muted, textAlign: align },
-                  ]}
-                >
-                  {t("shPrimaryNote")}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.changeBtn,
-                  cardDepth(d.dark, 1),
-                  { backgroundColor: d.surface, borderColor: d.border },
-                ]}
-              >
-                <Text style={[styles.changeText, { color: d.ink }]}>
-                  {t("shChange")}
-                </Text>
-              </View>
-            </DCard>
-          </Pressable>
-        )}
-
-        {/* Hero: selected blood group, Guided search + Filters (new design) */}
-        <View
-          style={[
-            styles.heroCard,
-            { borderColor: d.dark ? d.border : "#BFE6DC" },
-          ]}
-        >
-          <LinearGradient
-            pointerEvents="none"
-            colors={d.dark ? ["#0F2B27", d.surface] : ["#C9EEE5", "#F6FCFA"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={{ flexDirection: rowDir }}>
-            <View style={{ flex: 1 }}>
-              {filters.bloodGroups.length > 0 && (
-                <View
-                  style={[
-                    styles.heroPill,
-                    {
-                      backgroundColor: d.tealTint,
-                      alignSelf: isRTL ? "flex-end" : "flex-start",
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      ...textStyle("bodySmall", "semibold"),
-                      color: d.teal,
-                    }}
-                  >
-                    {filters.bloodGroups.join(", ")} {t("shSelected")}
-                  </Text>
-                </View>
-              )}
-              <Text
-                style={[
-                  styles.heroTitle,
-                  { color: d.ink, textAlign: align },
-                  isRTL && { lineHeight: 42 },
-                ]}
-              >
-                {donorHeading}
-              </Text>
-              <Text
-                style={[
-                  { ...textStyle("bodySmall"), color: d.text2, marginTop: 4 },
-                  { textAlign: align },
-                ]}
-              >
-                {donors.length > 0
-                  ? t("lc2HeroCanRequest").replace(
-                      "{n}",
-                      `${totalDonorCount == null ? "…" : totalDonorCount}`,
-                    )
-                  : t("shDonorsAvailableNone")}
-              </Text>
-            </View>
-            <BloodDrop
-              width={98}
-              label={
-                filters.bloodGroups.length === 1
-                  ? filters.bloodGroups[0]
-                  : undefined
-              }
-            />
-          </View>
-          {/* Blood groups: an even 4-column grid, so every key is the same size on every phone. */}
-          <View ref={bloodGroupCoachRef} collapsable={false} style={[styles.keyGrid, { marginTop: 14 }, { flexDirection: rowDir }]}>
-            {QUICK_GROUPS.map((g) => (
-              <View key={g} style={styles.keyCell}>
-                <SearchChip
-                  fill
-                  label={g}
-                  mono
-                  selected={filters.bloodGroups.includes(g)}
-                  onPress={() => toggleQuickGroup(g)}
-                />
-              </View>
-            ))}
-          </View>
-          <View ref={locationCoachRef} collapsable={false} style={{ flexDirection: rowDir, alignItems: "center", minHeight: 44 }}>
-            <Icon symbol="locationOn" size="small" tone="primary" />
-            <Text style={{ ...textStyle("label", "semibold"), color: d.ink, textAlign: align, flex: 1, marginHorizontal: 9 }}>{locationSummary}</Text>
-            <Pressable onPress={() => setLocationChoiceVisible(true)} accessibilityRole="button" accessibilityLabel={`${t("shChange")}: ${locationSummary}`} hitSlop={8} style={{ minHeight: 44, justifyContent: "center" }}>
-              <Text style={{ ...textStyle("button"), color: d.teal }}>{t("shChange")}</Text>
-            </Pressable>
-          </View>
-          <View style={{ flexDirection: rowDir, gap: 8, marginTop: 6 }}>
-            <View ref={filtersCoachRef} collapsable={false} style={{ flex: 1 }}>
-              <LargeButton
-                label={activeFilterCount > 0 ? `${t("shFilterCount")} ${activeFilterCount}` : t("shFilterCount")}
-                variant="outline"
-                height={46}
-                icon={<Icon name="options-outline" size="small" tone="primary" />}
-                onPress={() => setSheetOpen(true)}
-              />
-            </View>
-            {hasGroup && (
-              <View testID="home-see-donors" style={{ flex: 1.3 }}>
-                <LargeButton label={t("homeSeeDonors")} height={46} onPress={showList} />
-              </View>
+                <Icon symbol="locationOn" size={16} color={d.teal} />
+                <AppText variant="bodySmall" numberOfLines={1} style={{ color: d.text2, flexShrink: 1 }}>
+                  {primaryAddress ? `${primaryAddress.city}, ${primaryAddress.province}` : t("manageAddressesLabel")}
+                </AppText>
+                <AppText variant="bodySmall" weight="bold" style={{ color: d.teal }}>{t("shChange")}</AppText>
+              </Pressable>
+            ) : (
+              <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("homeSeekerSub")}</AppText>
             )}
           </View>
-          <View style={{ height: 1, backgroundColor: d.divider, marginVertical: 14 }} />
-          <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginBottom: 8 }}>{t("homeGuidedHint")}</Text>
-          <View ref={guidedSearchCoachRef} collapsable={false}>
-            <LargeButton
-              label={t("guidedSearchLabel")}
-              height={46}
-              variant={hasGroup ? "outline" : undefined}
-              icon={<Icon name="compass-outline" size="small" color={hasGroup ? d.teal : "#FFFFFF"} />}
-              onPress={() => router.push("/guided-search")}
+          {hasAddress === null && addressError ? (
+            <HomeNotice icon={{ name: "cloud-offline-outline" }} title={t("addressLoadErrorTitle")} actions={[{ label: t("retryLabel"), onPress: loadPrimaryAddress }]} />
+          ) : null}
+          {hasAddress === false ? (
+            <HomeNotice
+              testID="home-add-address"
+              tone="warn"
+              icon={{ symbol: "locationOn" }}
+              title={t("addAddressPromptTitle")}
+              body={t("addAddressPromptBody")}
+              actions={[{ label: t("addAddressAction"), onPress: () => router.push({ pathname: "/manage-addresses", params: { openForm: "1" } }) }]}
             />
+          ) : null}
+        </View>
+
+        {/* Find a donor: blood group, place, filters; or let Guided Search help */}
+        <View>
+          <HomeTitle title={t("homeFindTitle")} hint={t("homeFindHint")} />
+          <HomePanel testID="home-find" style={{ padding: 14 }}>
+            <View ref={bloodGroupCoachRef} collapsable={false} accessibilityRole="radiogroup" style={{ flexDirection: rowDir, flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 }}>
+              {QUICK_GROUPS.map((g) => (
+                <GroupKey key={g} group={g} selected={filters.bloodGroups.includes(g)} onPress={toggleQuickGroup} />
+              ))}
+            </View>
+            <View ref={locationCoachRef} collapsable={false} style={{ flexDirection: rowDir, alignItems: "center", gap: 8, minHeight: 48, marginTop: 6 }}>
+              <Icon name="navigate-outline" size={18} color={d.teal} />
+              <AppText variant="bodySmall" style={{ color: d.ink, textAlign: align, flex: 1 }}>{locationSummary}</AppText>
+              <Pressable testID="home-location" onPress={() => setLocationChoiceVisible(true)} accessibilityRole="button" accessibilityLabel={`${t("shChange")}: ${locationSummary}`} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+                <AppText variant="label" weight="bold" style={{ color: d.teal }}>{t("shChange")}</AppText>
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: rowDir, gap: 8, marginTop: 4 }}>
+              <View ref={filtersCoachRef} collapsable={false} style={{ flex: 1 }}>
+                <LifecycleButton testID="home-filters" label={activeFilterCount > 0 ? `${t("shFilterCount")} (${activeFilterCount})` : t("shFilterCount")} onPress={openSheet} />
+              </View>
+              {hasGroup ? (
+                <View testID="home-see-donors" style={{ flex: 1.4 }}>
+                  <LifecycleButton
+                    kind="primary"
+                    label={totalDonorCount ? t("homeSeeNDonors").replace("{n}", String(totalDonorCount)) : t("homeSeeDonors")}
+                    busy={!donorsReady && (donorStatus === "loading" || locationStatus === "checking")}
+                    onPress={showList}
+                  />
+                </View>
+              ) : null}
+            </View>
+          </HomePanel>
+          <View ref={guidedSearchCoachRef} collapsable={false} style={{ marginTop: 10 }}>
+            <Pressable
+              testID="home-guided"
+              onPress={() => router.push("/guided-search")}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ flexDirection: rowDir, alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: d.tealTint, borderWidth: 1, borderColor: d.teal + "40", paddingHorizontal: 14, paddingVertical: 12, opacity: pressed ? 0.8 : 1 })}
+            >
+              <HomeIcon icon={{ name: "compass-outline" }} bg={d.teal} fg={d.onTeal} />
+              <View style={{ flex: 1 }}>
+                <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{t("guidedSearchLabel")}</AppText>
+                <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("homeGuidedShort")}</AppText>
+              </View>
+              <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={18} color={d.teal} />
+            </Pressable>
           </View>
         </View>
 
-        {/* Status tiles — active / fulfilled / donors shown (design: three separate tiles). */}
-        <View style={[styles.statsRow, { flexDirection: rowDir }]}>
-          {[
-            { v: lcHome?.activeCount ?? 0, l: t("lc2StatActiveRequests"), s: lcHome ? "ready" : "loading", go: () => openRequests("active") },
-            { v: lcHome?.completedCount ?? 0, l: t("fulfilledLabel"), s: lcHome ? "ready" : "loading", go: () => openRequests("history") },
-            {
-              go: hasGroup ? showList : undefined,
-              v: totalDonorCount == null ? "…" : String(totalDonorCount),
-              l: t("donorsShown"),
-              // No group -> informative placeholder (no skeleton, nothing is fetched).
-              // Skeleton only while a fetch for the selected group is really running
-              // (or about to start: the live position is being resolved / debounce).
-              s: !hasGroup
-                ? "placeholder"
-                : donors.length === 0 &&
-                    (donorStatus === "loading" ||
-                      (donorStatus === "idle" && canShowNearby) ||
-                      locationStatus === "checking")
-                  ? "loading"
-                  : donors.length === 0 &&
-                      (donorStatus === "error" || !canShowNearby)
-                    ? "error"
-                    : "ready",
-            },
-          ].map((it, i) => (
-            <Pressable
-              key={it.l}
-              testID={["home-active", "home-fulfilled", "home-donors"][i]}
-              disabled={!it.go}
-              onPress={it.go}
-              accessibilityRole={it.go ? "button" : undefined}
-              accessibilityLabel={it.go ? `${it.l}: ${it.v}` : undefined}
-              style={({ pressed }) => [{ flex: 1, opacity: pressed ? 0.8 : 1 }, i > 0 && (isRTL ? { marginRight: 10 } : { marginLeft: 10 })]}
-            >
-            <DCard style={styles.statTile}>
-              {it.s === "placeholder" ? (
-                <View
-                  style={[
-                    styles.statValue,
-                    {
-                      justifyContent: "center",
-                      alignItems: isRTL ? "flex-end" : "flex-start",
-                    },
-                  ]}
-                >
-                  <Icon name="water-outline" size="medium" tone="secondary" />
-                </View>
-              ) : it.s === "loading" ? (
-                <View style={[styles.statValue, { justifyContent: "center" }]}>
-                  <Skeleton
-                    width={36}
-                    height={20}
-                    style={{ alignSelf: isRTL ? "flex-end" : "flex-start" }}
-                  />
-                </View>
-              ) : (
-                <AnimatedNumber
-                  value={it.s === "error" ? "—" : it.v}
-                  style={[
-                    styles.statValue,
-                    { color: i === 1 ? d.teal : d.ink, textAlign: align },
-                  ]}
-                />
-              )}
-              <Text
-                numberOfLines={it.s === "placeholder" ? 3 : 2}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                style={[styles.statLabel, { color: d.text2, textAlign: align }]}
+        {/* My requests: the same numbers as the Requests screen */}
+        <View>
+          <HomeTitle title={t("homeMyRequests")} />
+          <HomePanel style={{ flexDirection: rowDir, paddingVertical: 4 }}>
+            {([
+              { id: "home-active", n: lcHome?.activeCount, label: t("lc2StatActiveRequests"), tab: "active" },
+              { id: "home-needs-you", n: lcHome?.needsYouCount, label: t("lc2GroupNeedsYou"), tab: "active", chip: "needs_you", hot: true },
+              { id: "home-fulfilled", n: lcHome ? (lcHome.completedCount ?? 0) : undefined, label: t("fulfilledLabel"), tab: "history" },
+            ] as const).map((it, i) => (
+              <Pressable
+                key={it.id}
+                testID={it.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${it.label}: ${it.n ?? "…"}`}
+                onPress={() => openRequests(it.tab, "chip" in it ? it.chip : undefined)}
+                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 2, paddingHorizontal: 4, paddingVertical: 10, opacity: pressed ? 0.6 : 1, [isRTL ? "borderRightWidth" : "borderLeftWidth"]: i ? 1 : 0, borderColor: d.divider })}
               >
-                {it.s === "placeholder" ? t("donorsShownPickGroup") : it.l}
-              </Text>
-            </DCard>
-            </Pressable>
-          ))}
+                {it.n === undefined ? (
+                  <Skeleton width={28} height={22} style={{ marginVertical: 3 }} />
+                ) : (
+                  <AppText variant="h3" weight="bold" style={{ color: "hot" in it && it.n > 0 ? d.red : d.ink }}>{it.n}</AppText>
+                )}
+                <AppText variant="caption" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ color: d.text2, textAlign: "center" }}>{it.label}</AppText>
+              </Pressable>
+            ))}
+          </HomePanel>
         </View>
 
-        {/* Order: address -> find donors (blood group, place, filters, Guided Search) -> my requests
-            -> start a request -> other services -> the donor list, uninterrupted to the end. */}
         {/* Start a request: Simple, Streak, Appointment (board 03) */}
         <View ref={startCoachRef} collapsable={false}>
           <LifecycleStartRequest />
         </View>
-        <View ref={directoriesCoachRef} collapsable={false}>
-          <DirectoryGrid />
-        </View>
-        <RescueEmergency />
 
-        {/* The donors of the chosen blood group, one continuous list to the end of the page */}
-        {hasGroup && (
-          <View ref={listRef} collapsable={false} style={[styles.sectionLine, { flexDirection: rowDir }]}>
-          <SectionLabel>{t("shSearchDonors")}</SectionLabel>
-          <View
-            style={[
-              styles.hairline,
-              { backgroundColor: d.divider },
-              isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-            ]}
-          />
-        </View>
-        )}
-        {/* Results heading: title + "sorted by distance" on the left, "N+ FOUND" pill on the right. */}
-        {canShowNearby && (
-          <View ref={resultsCoachRef} collapsable={false} style={[styles.resultsHead, { flexDirection: rowDir }]}>
-            <View style={{ flex: 1 }}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.resultsTitle,
-                  { color: d.ink, textAlign: align },
-                ]}
-              >
-                {donorHeading}
-              </Text>
-              {locationStatus === "granted" && !!filters.userLocation && (
-                <Text
-                  style={[
-                    styles.sortedNote,
-                    { color: d.text2, textAlign: align },
-                  ]}
-                >
-                  {t("shSortedByDistance")}
-                </Text>
-              )}
-            </View>
-            <View
-              style={[
-                styles.foundPill,
-                { backgroundColor: d.okBg, borderColor: d.okBorder },
-                isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-              ]}
-            >
-              <Text style={[styles.foundText, { color: d.okText }]}>
-                {totalDonorCount == null ? "…" : totalDonorCount} {t("shFound").toUpperCase()}
-              </Text>
-            </View>
+        <View>
+          <View ref={directoriesCoachRef} collapsable={false}>
+            <DirectoryGrid />
           </View>
-        )}
-        {canShowNearby && donors.length > 0 && (
-          <NearbyRadar donors={donors.slice(0, 3)} />
-        )}
+          <RescueEmergency />
+        </View>
 
-        {hasGroup && locationStatus === "checking" && !hasManualFilter && (
-          <DCard style={{ padding: 14, marginTop: 6, marginBottom: 8 }}>
-            <Text
-              style={{
-                ...textStyle("body"),
-                color: d.text2,
-                textAlign: align,
-              }}
-            >
-              {t("checkingLocation")}
-            </Text>
-          </DCard>
-        )}
-        {hasGroup && !canShowNearby && locationStatus === "error" && (
-          <DCard style={{ padding: 16, marginTop: 6 }}>
-            <View
-              style={{
-                flexDirection: rowDir,
-                alignItems: "center",
-                marginBottom: 6,
-              }}
-            >
-              <Icon name="locate-outline" size="medium" tone="primary" />
-              <Text
-                style={[
-                  styles.warnTitle,
-                  { color: d.ink, textAlign: align },
-                  isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                ]}
-              >
-                {t("locationUnavailableTitle")}
-              </Text>
+        {/* The donors of the chosen blood group: last, so the list runs on without a break */}
+        {hasGroup ? (
+          <View ref={listRef} collapsable={false}>
+            <View ref={resultsCoachRef} collapsable={false} style={{ flexDirection: rowDir, alignItems: "center", gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{donorHeading}</AppText>
+                {canShowNearby && locationStatus === "granted" && !!filters.userLocation ? (
+                  <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("shSortedByDistance")}</AppText>
+                ) : null}
+              </View>
+              {canShowNearby ? (
+                <View testID="home-donors" style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: d.okBg }}>
+                  <AppText variant="caption" weight="bold" style={{ color: d.okText }}>{totalDonorCount == null ? "…" : totalDonorCount} {t("shFound")}</AppText>
+                </View>
+              ) : null}
             </View>
-            <Text
-              style={{
-                ...textStyle("body"),
-                color: d.text2,
-                marginBottom: 14,
-                textAlign: align,
-              }}
-            >
-              {t("locationUnavailableBody")}
-            </Text>
-            <LargeButton
-              label={t("retryLabel")}
-              height={46}
-              onPress={resolveLocation}
-              style={{ marginBottom: 8 }}
-            />
-            <LargeButton
-              label={t("setFiltersManually")}
-              height={46}
-              onPress={() => setSheetOpen(true)}
-            />
-          </DCard>
-        )}
-        {hasGroup && !canShowNearby && locationStatus === "denied" && (
-          <DCard style={{ padding: 16, marginTop: 6 }}>
-            <View
-              style={{
-                flexDirection: rowDir,
-                alignItems: "center",
-                marginBottom: 6,
-              }}
-            >
-              <Icon name="locate-outline" size="medium" tone="primary" />
-              <Text
-                style={[
-                  styles.warnTitle,
-                  { color: d.ink, textAlign: align },
-                  isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                ]}
-              >
-                {t("locationOffTitle")}
-              </Text>
-            </View>
-            <Text
-              style={{
-                ...textStyle("body"),
-                color: d.text2,
-                marginBottom: 14,
-                textAlign: align,
-              }}
-            >
-              {t("locationOffBody")}
-            </Text>
-            <LargeButton
-              label={t("permOpenSettings")}
-              height={46}
-              onPress={openAppSettings}
-              style={{ marginBottom: 8 }}
-            />
-            <LargeButton
-              label={t("setFiltersManually")}
-              height={46}
-              onPress={() => setSheetOpen(true)}
-            />
-          </DCard>
-        )}
+            {locationStatus === "checking" && !hasManualFilter ? (
+              <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align, marginTop: 6 }}>{t("checkingLocation")}</AppText>
+            ) : null}
+            {!canShowNearby && (locationStatus === "error" || locationStatus === "denied") ? (
+              <View style={{ marginTop: 10 }}>
+                <HomeNotice
+                  testID="home-location-problem"
+                  icon={{ name: "locate-outline" }}
+                  title={t(locationStatus === "error" ? "locationUnavailableTitle" : "locationOffTitle")}
+                  body={t(locationStatus === "error" ? "locationUnavailableBody" : "locationOffBody")}
+                  actions={[
+                    locationStatus === "error" ? { label: t("retryLabel"), onPress: () => void resolveLocation() } : { label: t("permOpenSettings"), onPress: openAppSettings },
+                    { label: t("setFiltersManually"), onPress: openSheet },
+                  ]}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     ),
     [
@@ -1313,9 +862,10 @@ export default function SeekerDashboard() {
       donorStatus,
       loadPrimaryAddress,
       addressError,
-      donors.length,
+      donorsReady,
       totalDonorCount,
-      hasMore,
+      firstName,
+      openSheet,
       filters,
       donorHeading,
       locationSummary,
@@ -1340,7 +890,6 @@ export default function SeekerDashboard() {
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <GlowBackground color={d.red} dark={d.dark} />
       <HomeHeader compact />
       <ModeSwitch />
       <FlatList
@@ -1352,8 +901,8 @@ export default function SeekerDashboard() {
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 6,
-          paddingBottom: 100,
+          paddingTop: 10,
+          paddingBottom: 32,
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -1364,6 +913,7 @@ export default function SeekerDashboard() {
           canShowNearby ? (
             <DonorListEmpty
               onRetry={retryFeed}
+              onFilters={openSheet}
               groups={filters.bloodGroups}
               radiusKm={
                 filters.userLocation
@@ -1459,103 +1009,7 @@ export default function SeekerDashboard() {
 }
 
 const styles = StyleSheet.create({
-  statsCard: { marginBottom: 12, overflow: "hidden" },
-  statsRow: { marginBottom: 16 },
-  statTile: { flex: 1, paddingHorizontal: 14, paddingVertical: 14 },
-  changeBtn: {
-    borderWidth: 1,
-    borderRadius: BUTTON_RADIUS,
-    paddingHorizontal: 16,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  foundPill: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    height: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heroCard: {
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 16,
-    marginVertical: 14,
-    overflow: "hidden",
-  },
-  heroPill: {
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginBottom: 8,
-  },
-  heroTitle: { ...textStyle("h2", "bold"), lineHeight: 30 },
-  statCell: {
-    flex: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  statValue: { ...textStyle("h2") },
-  statLabel: {
-    ...textStyle("bodySmall"),
-    marginTop: 1,
-  },
-
-  addressCard: {
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
-  addressName: { ...textStyle("button") },
-  addressNote: {
-    ...textStyle("bodySmall"),
-    marginTop: 1,
-  },
-  changeText: { ...textStyle("body", "semibold") },
-
-  warnCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 8 },
-  warnTitle: {
-    flex: 1,
-    ...textStyle("button"),
-  },
-  warnBody: { ...textStyle("body") },
-
-  sectionLine: { alignItems: "center", marginBottom: 10 },
-  hairline: { flex: 1, height: 1 },
-  chipRow: { flexWrap: "wrap", gap: 8, marginBottom: 8 },
-  keyGrid: { flexWrap: "wrap", justifyContent: "space-between" },
-  keyCell: { width: "23.5%", marginBottom: 10 },
-  toolRow: { gap: 10, marginBottom: 8 },
-  toolCell: { flex: 1, minWidth: 0 },
-  chip: {
-    height: 52,
-    minWidth: 48,
-    borderRadius: BUTTON_RADIUS,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  resultsHead: {
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 14,
-    marginBottom: 6,
-  },
-  resultsTitle: {
-    flex: 1,
-    ...textStyle("h3"),
-  },
-  foundText: {
-    ...textStyle("bodySmall", "bold"),
-  },
-  sortedNote: { ...textStyle("label", "regular") },
-
+  addressLine: { alignItems: "center", gap: 6, minHeight: 28 },
   rowWrap: { borderLeftWidth: 1, borderRightWidth: 1 },
   rowInner: {
     alignItems: "center",

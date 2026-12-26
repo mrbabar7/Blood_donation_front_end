@@ -5,6 +5,7 @@ import AppText from "./AppText";
 import LifecycleButton from "./LifecycleButton";
 import LifecycleDonorSelect from "./LifecycleDonorSelect";
 import LifecycleSendLimit from "./LifecycleSendLimit";
+import StickyFooter from "./StickyFooter";
 import { SheetTitle } from "./LifecycleSheet";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -37,16 +38,18 @@ export default function LifecycleFindDonor({ title, requestId, unitsTotal, offer
       {line(`${t("lc2PickOne")}${offerLeftMs > 0 ? ` ${t("lc2OfferOpenFor").replace("{left}", formatLeft(offerLeftMs, lang(language)))}` : ""}`)}
       <LifecycleDonorSelect mode="one" requestId={requestId} value={value} onChange={setValue} limitLeft={limit?.remaining ?? null} />
       <LifecycleSendLimit limit={limit} needed={1} />
-      <LifecycleButton
-        testID="lc-find-send"
-        kind="primary"
-        label={picked ? t("lc2SendTo").replace("{name}", picked.name) : t("lc2Send")}
-        disabled={!picked || limit?.remaining === 0}
-        busy={busy}
-        onPress={() => { if (picked) onSend(picked.id); }}
-      />
       {line(t("lc2SameUnitHint").replace("{n}", String(unitsTotal)))}
       {line(t("lc2NotSuggested"))}
+      <StickyFooter>
+        <LifecycleButton
+          testID="lc-find-send"
+          kind="primary"
+          label={picked ? t("lc2SendTo").replace("{name}", picked.name) : t("lc2Send")}
+          disabled={!picked || limit?.remaining === 0}
+          busy={busy}
+          onPress={() => { if (picked) onSend(picked.id); }}
+        />
+      </StickyFooter>
     </>
   );
 }

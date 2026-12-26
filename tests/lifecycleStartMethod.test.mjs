@@ -33,6 +33,11 @@ test("the type is asked only when none was chosen, and nothing remembers it behi
   assert.match(flow, /if \(!method\)\s+return \([\s\S]*testID="lc-method-step"/);
   assert.equal(existsSync(url("src/utils/lifecycleAddTarget.ts")), false);
   assert.ok(!("setStartMethod" in s));
+  // Only a donor card on Seeker Home comes with Simple already selected; the others stay selectable
+  assert.match(read("src/screens/SeekerDashboard.tsx"), /useLifecycleDiscovery\(null, null, "simple"\)/);
+  assert.match(flow, /useState<StartMethod \| null>\(isStartMethod\(params\.preselect\) \? params\.preselect : null\)/);
+  assert.match(flow, /START_METHODS\.map\(\(m\) => \(\s+<LifecycleMethodCard key=\{m\} method=\{m\} selected=\{marked \? m === marked : undefined\}/);
+  for (const f of ["app/guided-search.tsx", "app/donor-profile/[id].tsx", "src/components/LifecycleStartRequest.tsx"]) assert.doesNotMatch(read(f), /preselect/, f);
   // Guided Search and the donor profile hand the chosen type on
   assert.match(read("app/guided-search.tsx"), /useLifecycleDiscovery\(method, searchedCity\)/);
   assert.match(read("app/donor-profile/[id].tsx"), /useLifecycleDiscovery\(isStartMethod\(method\) \? method : null, city\)/);
@@ -42,6 +47,19 @@ test("only Seeker Home and the donor profile lead to Guided Search", () => {
   const files = ["app", "src"].flatMap((dir) => readdirSync(url(dir), { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${dir}/${f}`));
   const from = files.filter((f) => /(push|replace|navigate|go)\(\s*(\{\s*pathname: )?"\/guided-search"/.test(read(f)));
   assert.deepEqual(from.sort(), ["app/donor-profile/[id].tsx", "src/screens/SeekerDashboard.tsx"]);
+});
+
+test("Guided Search sets the units of a Streak and an Appointment and hands them on", () => {
+  const guided = read("app/guided-search.tsx");
+  assert.match(guided, /const units = method === "streak" \? streakUnits : method === "appointment" \? apptUnits : null;/);
+  assert.match(guided, /units: String\(units \?\? 1\), donors: JSON\.stringify\(picked\)/);
+  assert.match(guided, /<UnitCounter id="gs-units-count"[^\n]*min=\{method === "streak" \? MIN_UNITS : 1\} max=\{method === "streak" \? MAX_UNITS : undefined\}/);
+  assert.match(guided, /<LifecycleUnitSlots /, "the same choice of donors as in a new request");
+  // Nothing is sent from the search: the review of the new request does that
+  assert.doesNotMatch(guided, /createStreak|createAppointment|addDonor|requestsV2Api/);
+  const flow = read("app/lifecycle/new.tsx");
+  assert.match(flow, /Math\.max\(MIN_UNITS, unitsAsked, carried\.length\)/);
+  assert.match(flow, /setApptUnits\] = useState\(Math\.max\(1, unitsAsked\)\)/);
 });
 
 test("steps: details first, donors carried over are not asked for again, open Units are", () => {
@@ -75,6 +93,6 @@ test("after a send the request itself opens, with who was asked and what comes n
 });
 
 test("every text of these screens exists in both languages", () => {
-  const files = ["app/guided-search.tsx", "app/lifecycle/new.tsx", "src/components/LifecycleDonorSelect.tsx", "src/components/LifecycleAddDonor.tsx", "src/components/LifecycleSentBanner.tsx", "src/components/LifecycleStartRequest.tsx", "src/components/LifecycleRequestCard.tsx", "src/components/DonorRow.tsx", "src/utils/donorSelection.ts"];
-  for (const f of files) for (const [, k] of read(f).matchAll(/"((?:gs|new|sel|add|sent|home|unitDonor|lc2|coachGuided)[A-Z0-9]\w+)"/g)) assert.ok(translations.en[k] && translations.ur[k], `${f} ${k}`);
+  const files = ["app/guided-search.tsx", "app/lifecycle/new.tsx", "src/components/LifecycleDonorSelect.tsx", "src/components/LifecycleAddDonor.tsx", "src/components/LifecycleSentBanner.tsx", "src/components/LifecycleStartRequest.tsx", "src/components/LifecycleRequestCard.tsx", "src/components/DonorRow.tsx", "src/utils/donorSelection.ts", "src/components/LifecycleUnitSlots.tsx", "src/components/LifecycleMoreDonors.tsx", "src/components/LifecycleFillUnits.tsx", "src/components/UnitCounter.tsx"];
+  for (const f of files) for (const [, k] of read(f).matchAll(/"((?:gs|new|sel|fill|add|sent|home|unitDonor|lc2|coachGuided)[A-Z0-9]\w+)"/g)) assert.ok(translations.en[k] && translations.ur[k], `${f} ${k}`);
 });

@@ -64,11 +64,12 @@ const DonorRow = React.memo(function DonorRow({
   onToggleAvailabilityNotify,
   availabilityBusy = false,
   lifecycle,
-  select,
+  selected,
+  onSelect,
 }: {
   donor: DonorRowData;
   /** Makes the whole card open the donor's profile (Guided Search list). */
-  onPress?: () => void;
+  onPress?: (donor: DonorRowData) => void;
   /** Localised district name to show when there is no distance. */
   districtLabel?: string;
   /** "Notify me when available" tap on a resting donor (subscribe, or ask to unsubscribe). */
@@ -76,8 +77,9 @@ const DonorRow = React.memo(function DonorRow({
   /** This donor's subscribe/unsubscribe call is in flight. */
   availabilityBusy?: boolean;
   lifecycle: DonorRowLifecycle;
-  /** Several donors can be chosen (Streak in Guided Search): choosing replaces Send request. */
-  select?: { on: boolean; toggle: (donor: DonorRowData) => void };
+  /** Donors are chosen for the units of a request (Guided Search): choosing replaces Send request. */
+  selected?: boolean;
+  onSelect?: (donor: DonorRowData) => void;
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -101,7 +103,7 @@ const DonorRow = React.memo(function DonorRow({
 
   const Inner: any = onPress ? Pressable : View;
   const innerProps = onPress
-    ? { onPress, accessibilityRole: "button" as const }
+    ? { onPress: () => onPress(donor), accessibilityRole: "button" as const }
     : {};
 
   // Compact card (design): avatar | name, "O+ · 2.8 km", status dot + label | action.
@@ -112,8 +114,8 @@ const DonorRow = React.memo(function DonorRow({
         cardDepth(d.dark, 1),
         {
           backgroundColor: d.surface,
-          borderColor: select?.on ? d.teal : d.dark ? d.border : "#E3EEEA",
-          borderWidth: select?.on ? 2 : 1,
+          borderColor: selected ? d.teal : d.dark ? d.border : "#E3EEEA",
+          borderWidth: selected ? 2 : 1,
           borderRadius: 22,
           marginBottom: 12,
         },
@@ -151,6 +153,7 @@ const DonorRow = React.memo(function DonorRow({
             style={{
               flexDirection: rowDir,
               alignItems: "center",
+              gap: 5,
               marginTop: 2,
             }}
           >
@@ -160,7 +163,7 @@ const DonorRow = React.memo(function DonorRow({
             <Text
               numberOfLines={1}
               style={[styles.donorDistance, { color: d.text2, flexShrink: 1 }]}
-            >{` · ${distance}`}</Text>
+            >{isRTL ? `${distance} ·` : `· ${distance}`}</Text>
           </View>
           <View
             style={{
@@ -237,23 +240,23 @@ const DonorRow = React.memo(function DonorRow({
           </View>
         </View>
       ) : null}
-      <LifecycleActions donor={donor} state={lcState} handlers={lifecycle} select={select} />
+      <LifecycleActions donor={donor} state={lcState} handlers={lifecycle} selected={selected} onSelect={onSelect} />
     </Inner>
   );
 });
 
 // View profile + Send request / Open request / disabled Send request with its reason (UI/UX D).
-function LifecycleActions({ donor, state, handlers, select }: { donor: DonorRowData; state: "open" | "blocked" | "resting" | "send"; handlers: DonorRowLifecycle; select?: { on: boolean; toggle: (donor: DonorRowData) => void } }) {
+function LifecycleActions({ donor, state, handlers, selected, onSelect }: { donor: DonorRowData; state: "open" | "blocked" | "resting" | "send"; handlers: DonorRowLifecycle; selected?: boolean; onSelect?: (donor: DonorRowData) => void }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const first = (donor.fullName || "").trim().split(/\s+/)[0] || donor.fullName;
   let line: string | null = null;
-  if (state === "open") line = t("lc2OpenRequestLine").replace("{name}", first);
+  if (state === "open") line = t("lc2OpenRequestLine").replace("{name}", isRTL ? `\u200F${first}\u200F` : first);
   if (state === "blocked" && donor.lifecycle?.rejectionBlockUntil) {
     const until = Date.parse(donor.lifecycle.rejectionBlockUntil);
     const sameDay = pktKey(until) === pktKey(Date.now());
     const time = pktClock(until);
-    line = t(sameDay ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow").replace("{name}", first).replace("{time}", time);
+    line = t(sameDay ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow").replace("{name}", isRTL ? `\u200F${first}\u200F` : first).replace("{time}", time);
   }
   return (
     <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 8 }}>
@@ -261,8 +264,8 @@ function LifecycleActions({ donor, state, handlers, select }: { donor: DonorRowD
         <SmallButton label={t("lc2ViewProfile")} variant="outline" height={40} flex onPress={() => handlers.onViewProfile(donor)} />
         {state === "open" ? (
           <SmallButton label={t("lc2OpenRequest")} variant="outline" height={40} flex onPress={() => donor.lifecycle?.openCardId && handlers.onOpenCard(donor.lifecycle.openCardId)} />
-        ) : select && state === "send" ? (
-          <LifecycleButton testID={`donor-select-${donor._id}`} label={t(select.on ? "gsChosen" : "gsChoose")} kind={select.on ? "outline" : "primary"} onPress={() => select.toggle(donor)} style={{ flex: 1, minHeight: 40, ...(select.on ? { borderColor: d.teal, backgroundColor: d.tealTint } : {}) }} />
+        ) : onSelect && state === "send" ? (
+          <LifecycleButton testID={`donor-select-${donor._id}`} label={t(selected ? "gsChosen" : "gsChoose")} kind={selected ? "outline" : "primary"} onPress={() => onSelect(donor)} style={{ flex: 1, minHeight: 40, ...(selected ? { borderColor: d.teal, backgroundColor: d.tealTint } : {}) }} />
         ) : state === "send" || state === "blocked" ? (
           <SmallButton label={t("lc2SendRequest")} variant="primary" height={40} flex disabled={state === "blocked"} onPress={() => handlers.onSend(donor)} />
         ) : null}

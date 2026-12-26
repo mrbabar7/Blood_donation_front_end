@@ -9,15 +9,20 @@ const donor = read("src/screens/DonorDashboard.tsx");
 const grid = read("src/components/DirectoryGrid.tsx");
 const tr = read("src/i18n/translations.ts");
 
-test("Seeker home order: address, find donors, my requests, start, other services, donor list", () => {
-  const address = seeker.indexOf("styles.addressCard");
-  const dirs = seeker.indexOf("<DirectoryGrid />");
-  const rescue = seeker.indexOf("<RescueEmergency />");
-  const search = seeker.indexOf('t("shSearchDonors")');
-  assert.ok(address > 0 && dirs > address && rescue > dirs && search > rescue);
-  const hero = ["{QUICK_GROUPS.map", "{locationSummary}</Text>", 'router.push("/guided-search")', 'testID={["home-active"', "<LifecycleStartRequest />"].map((x) => seeker.indexOf(x));
-  assert.ok(hero[0] > address && hero.every((x, i) => i === 0 || x > hero[i - 1]) && hero.at(-1) < dirs);
-  assert.match(seeker, /go: \(\) => openRequests\("active"\)/);
+test("Seeker home order: welcome and address, find a donor, my requests, start, other services, donor list", () => {
+  const order = [
+    'testID="home-address"', "{QUICK_GROUPS.map", "{locationSummary}</AppText>", 'testID="home-filters"', 'router.push("/guided-search")',
+    'id: "home-active"', "<LifecycleStartRequest />", "<DirectoryGrid />", "<RescueEmergency />", "{donorHeading}</AppText>",
+  ].map((x) => seeker.indexOf(x));
+  assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), String(order));
+  for (const id of ["home-active", "home-needs-you", "home-fulfilled"]) assert.ok(seeker.includes(`id: "${id}"`), id);
+});
+
+test("Donor home: status and switch, commitment and requests, shortcuts, services", () => {
+  const order = ['testID="donor-home-status"', "<LifecycleAvailabilitySwitch", "<LifecycleDonorHome />", 'router.push("/donor-card")', 'router.push("/heroes")', "<DirectoryGrid />"].map((x) => donor.indexOf(x));
+  assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), String(order));
+  const requests = read("src/components/LifecycleDonorHome.tsx");
+  assert.ok(requests.indexOf('testID="lc-home-commitment"') < requests.indexOf("lc-tile-"), "the active commitment comes first");
 });
 
 test("both dashboards render the same shared directory cards", () => {

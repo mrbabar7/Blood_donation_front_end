@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parsePicked, selectAll, selectionCap, selectionStatus, tapDonor } from "../src/utils/donorSelection.ts";
-import { askDonors } from "../src/utils/askDonors.ts";
+import { askDonors, fillUnits } from "../src/utils/askDonors.ts";
 import { translations } from "../src/i18n/translations.ts";
 
 const D = (id) => ({ id, name: `Donor ${id}` });
@@ -79,6 +79,17 @@ test("asking donors: one key each; a lost answer is retried with the same key", 
   assert.equal(r.limited, null);
 });
 
+test("filling open Units: one donor for each Unit, never more donors than Units, none twice", async () => {
+  const sent = [];
+  let n = 0;
+  const r = await fillUnits(["u1", "u2", "u3"], ["a", "b", "a", "c", "d"], async (unit, donor, key) => {
+    sent.push(`${unit}:${donor}:${key}`);
+    if (donor === "b") throw refusal("DONOR_COMMITTED");
+  }, () => `k${++n}`);
+  assert.deepEqual(sent, ["u1:a:k1", "u2:b:k2", "u3:c:k3"]);
+  assert.deepEqual(r.failed, [{ id: "b", code: "DONOR_COMMITTED" }]);
+});
+
 test("asking donors stops at the hourly limit", async () => {
   const asked = [];
   const r = await askDonors(["a", "b", "c"], async (id) => {
@@ -89,4 +100,11 @@ test("asking donors stops at the hourly limit", async () => {
   assert.deepEqual(asked, ["a", "b"]);
   assert.deepEqual(r.failed.map((x) => x.id), ["b", "c"]);
   assert.ok(r.limited);
+});
+
+test("the send button stays in reach while a donor list goes on loading", async () => {
+  const fs = await import("node:fs");
+  const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  for (const f of ["LifecycleFillUnits", "LifecycleFindDonor", "LifecycleAddDonor"]) assert.match(read(`src/components/${f}.tsx`), /<StickyFooter>/, f);
+  for (const f of ["src/components/LifecycleSheet.tsx", "app/lifecycle/card/[cardId].tsx"]) assert.match(read(f), /<\/ScrollView>\s*<StickyFooterOutlet \/>/, f);
 });

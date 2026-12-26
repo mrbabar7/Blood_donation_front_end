@@ -55,20 +55,23 @@ export function isActiveChat(probe: ChatProbe): boolean {
   }
 }
 
-let bannerChannelProbe: (() => boolean) | null = null;
+// One per in-app banner: chat messages, and every other notification.
+export type BannerChannel = "chat" | "notice";
+const bannerChannels = new Map<BannerChannel, () => boolean>();
 
-/** Called by the banner host: reports whether it can currently show banners. */
-export function registerBannerChannel(probe: () => boolean): () => void {
-  bannerChannelProbe = probe;
+/** Called by a banner host: reports whether it can currently show banners. */
+export function registerBannerChannel(probe: () => boolean, channel: BannerChannel = "chat"): () => void {
+  bannerChannels.set(channel, probe);
   return () => {
-    if (bannerChannelProbe === probe) bannerChannelProbe = null;
+    if (bannerChannels.get(channel) === probe) bannerChannels.delete(channel);
   };
 }
 
-export function isBannerChannelLive(): boolean {
-  if (!bannerChannelProbe) return false;
+export function isBannerChannelLive(channel: BannerChannel = "chat"): boolean {
+  const probe = bannerChannels.get(channel);
+  if (!probe) return false;
   try {
-    return !!bannerChannelProbe();
+    return !!probe();
   } catch {
     return false;
   }

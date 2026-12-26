@@ -34,3 +34,9 @@ export async function askDonors<C>(ids: string[], send: (id: string, key: string
   }
   return out;
 }
+
+/** One donor for each open Unit, in order. A donor who is refused leaves their Unit open. */
+export function fillUnits<C>(unitIds: string[], donorIds: string[], send: (unitId: string, donorId: string, key: string) => Promise<C>, newKey: () => string): Promise<AskResult<C>> {
+  const donors = [...new Set(donorIds)].slice(0, unitIds.length);
+  return askDonors(donors, (id, key) => send(unitIds[donors.indexOf(id)], id, key), newKey);
+}

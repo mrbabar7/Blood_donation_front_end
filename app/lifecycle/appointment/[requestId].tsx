@@ -12,6 +12,7 @@ import AppText from "../../../src/components/AppText";
 import LifecycleAppointmentCalendar from "../../../src/components/LifecycleAppointmentCalendar";
 import { AppointmentTimeline } from "../../../src/components/LifecycleAppointmentTimes";
 import LifecycleButton from "../../../src/components/LifecycleButton";
+import LifecycleFillUnits from "../../../src/components/LifecycleFillUnits";
 import LifecycleFindDonor from "../../../src/components/LifecycleFindDonor";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
 import LifecycleSentBanner from "../../../src/components/LifecycleSentBanner";
@@ -49,7 +50,7 @@ export default function AppointmentScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState<"date" | "find" | null>(null);
-  const [sheet, setSheetState] = useState<null | "date" | { find: string }>(null);
+  const [sheet, setSheetState] = useState<null | "date" | "fill" | { find: string }>(null);
   const [error, setError] = useState<string | null>(null);
   const [newDate, setNewDate] = useState<string | null>(null);
   const [history, setHistory] = useState<{ title: string; attempts: LcUnitAttempt[] } | null>(null);
@@ -149,6 +150,8 @@ export default function AppointmentScreen() {
 
   const group = `\u200E${a.bloodGroup}\u200E`;
   const finding = sheet && typeof sheet === "object" ? a.units.find((u) => u.id === sheet.find) : null;
+  /** Open Units without a donor that can still get one. */
+  const fillable = a.units.filter((u) => u.state === "open" && !u.cards.length && apptUnitOffer(a, u, now) === "find").map((u) => u.id);
   const small = (text: string) => <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{text}</AppText>;
 
   return (
@@ -188,6 +191,8 @@ export default function AppointmentScreen() {
             small(t("lc2ErrAppointmentAccepted"))
           ) : null}
         </View>
+
+        {a.multiUnit && fillable.length > 1 ? <LifecycleButton testID="lc-appt-fill" kind="primary" label={tr("fillOpenUnits", { n: fillable.length })} onPress={() => setSheet("fill")} /> : null}
 
         {/* Units (I.3): one card per Unit at a time on a multi-unit request */}
         {a.units.map((u) => {
@@ -252,6 +257,15 @@ export default function AppointmentScreen() {
               onPress={() => { if (newDate) changeDate(newDate); }}
             />
           </>
+        ) : null}
+        {sheet === "fill" ? (
+          <LifecycleFillUnits
+            requestId={a.id}
+            unitIds={fillable}
+            send={(unitId, donorId, key) => requestsV2Api.findAppointmentDonor(a.id, unitId, donorId, key)}
+            onSent={load}
+            onClose={() => setSheet(null)}
+          />
         ) : null}
         {finding ? (
           <LifecycleFindDonor
