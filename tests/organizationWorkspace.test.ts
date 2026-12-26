@@ -4,11 +4,7 @@ import assert from "node:assert/strict";
 import {
   can,
   daysUntil,
-  lotExpiryView,
-  lotPayload,
-  emptyLotForm,
   pktToday,
-  groupTotal,
   requestActions,
   requestMeta,
   roleLabelKey,
@@ -114,40 +110,14 @@ test("branch form round trip", () => {
   assert.deepEqual(allDay.payload, { open24h: true });
 });
 
-test("batch expiry reads as expired, tomorrow or in n days, urgent within 3 days", () => {
-  assert.deepEqual(lotExpiryView(0), { key: "lotExpired", n: 0, urgent: true });
-  assert.deepEqual(lotExpiryView(1), { key: "lotExpiresToday", n: 1, urgent: true });
-  assert.equal(lotExpiryView(3).urgent, true);
-  assert.deepEqual(lotExpiryView(10), { key: "lotExpiresIn", n: 10, urgent: false });
-});
-
-test("a new batch is checked like the server checks it", () => {
-  const today = "2026-12-22";
-  const ok = { ...emptyLotForm(), bloodGroup: "O+", component: "red_cells", units: "4", collectedOn: "20/12/2026", expiresOn: "25/01/2027", reference: " B-1 " };
-  const r = lotPayload(ok, today);
-  assert.deepEqual(r.errors, {});
-  assert.equal(r.payload.collectedOn, "2026-12-20");
-  assert.equal(r.payload.expiresOn, "2027-01-25");
-  assert.equal(r.payload.units, 4);
-  assert.equal(r.payload.reference, "B-1");
-  assert.deepEqual(Object.keys(lotPayload(emptyLotForm(), today).errors).sort(), ["bloodGroup", "collectedOn", "expiresOn", "units"]);
-  assert.equal(lotPayload({ ...ok, units: "201" }, today).errors.units, "unitsRange");
-  assert.equal(lotPayload({ ...ok, collectedOn: "23/12/2026" }, today).errors.collectedOn, "collectedFuture");
-  assert.equal(lotPayload({ ...ok, expiresOn: "22/12/2026" }, today).errors.expiresOn, "alreadyExpired");
-  assert.equal(lotPayload({ ...ok, component: "platelets" }, today).errors.expiresOn, "shelfLifeTooLong");
-  assert.equal(lotPayload({ ...ok, component: "platelets", expiresOn: "27/12/2026" }, today).errors.expiresOn, undefined);
-  assert.equal(lotPayload({ ...ok, expiresOn: "31/02/2027" }, today).errors.expiresOn, "invalidDate");
-});
-
-test("Pakistan date, totals, and the inventory alert and activity entries", () => {
+test("Pakistan date, and the stock alert and activity entries", () => {
   assert.equal(pktToday(Date.parse("2026-12-22T19:30:00Z")), "2026-12-23", "after 19:00 UTC it is the next day in Pakistan");
-  assert.equal(groupTotal({ whole_blood: 2, red_cells: 3, plasma: 0 }), 5);
   const a = alertView({ code: "STOCK_EXPIRING", data: { units: 4 } });
   assert.equal(a.textKey, "alertStockExpiring");
   assert.equal(a.action, "stock");
   assert.equal(a.vars.n, 4);
-  const v = activityView({ type: "inventory_transferred", actorName: "Ali", data: { bloodGroup: "A+", units: 2, toBranch: "Johar" } });
-  assert.equal(v.textKey, "actInventoryTransferred");
+  const v = activityView({ type: "blood_transferred", actorName: "Ali", data: { bloodGroup: "A+", units: 2, toBranch: "Johar" } });
+  assert.equal(v.textKey, "actBloodTransferred");
   assert.equal(v.vars.branch, "Johar");
 });
 

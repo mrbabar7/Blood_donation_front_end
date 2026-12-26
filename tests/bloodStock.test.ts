@@ -1,0 +1,50 @@
+// Run with:  node --experimental-strip-types --import ./tests/mocks/location/register.mjs --test tests/bloodStock.test.ts
+import test from "node:test";
+import assert from "node:assert/strict";
+// @ts-ignore TS5097: node runs the .ts file directly
+import { actionKeys, emptyStockForm, expiryView, groupTotals, splitBagNumbers, stockPayload } from "../src/organizations/bloodStock.ts";
+
+const today = "2026-12-22";
+const ok = { ...emptyStockForm(), bloodGroup: "O+", component: "red_cells", units: "2", collectedOn: "20/12/2026", expiresOn: "25/01/2027", reference: " B-1 " };
+const errorsOf = (over: Partial<typeof ok>) => stockPayload({ ...ok, ...over }, { today }).errors;
+
+test("new bags are checked like the server checks them", () => {
+  const r = stockPayload({ ...ok, bagNumbers: "W1 23\nw2, " }, { today });
+  assert.deepEqual(r.errors, {});
+  assert.deepEqual([r.payload.collectedOn, r.payload.expiresOn, r.payload.units, r.payload.reference, r.payload.bagNumbers], ["2026-12-20", "2027-01-25", 2, "B-1", ["W123", "w2"]]);
+  assert.deepEqual(Object.keys(stockPayload(emptyStockForm(), { today }).errors).sort(), ["bloodGroup", "collectedOn", "component", "expiresOn", "units"]);
+  for (const units of ["0", "201", "2.5", "x"]) assert.equal(errorsOf({ units }).units, "bagsRange");
+  assert.equal(errorsOf({ collectedOn: "23/12/2026" }).collectedOn, "collectedFuture");
+  assert.equal(errorsOf({ collectedOn: "31/02/2026" }).collectedOn, "invalidDate");
+  assert.equal(errorsOf({ expiresOn: "19/12/2026" }).expiresOn, "alreadyExpired");
+  assert.equal(errorsOf({ collectedOn: "22/12/2026", expiresOn: "22/12/2026" }).expiresOn, "alreadyExpired", "without a time, a bag ends as its date begins");
+  assert.equal(errorsOf({ expiresOn: "22/12/2026", expiresTime: "23:59" }).expiresOn, undefined);
+  assert.equal(errorsOf({ expiresTime: "24:10" }).expiresTime, "invalidExpiryTime");
+  assert.equal(errorsOf({ bagNumbers: "W1" }).bagNumbers, "bagNumbersCount");
+  assert.deepEqual(splitBagNumbers(" \n ,"), []);
+});
+
+test("an expiry reads by the last day the bags can be used, in Pakistan time", () => {
+  const now = Date.parse("2026-12-22T06:00:00Z"); // 11:00 on 22 December in Pakistan
+  assert.deepEqual(expiryView("2026-12-22T05:00:00Z", now), { key: "bagsExpired", n: 0, urgent: true });
+  assert.equal(expiryView("2026-12-22T19:00:00Z", now).key, "bagsExpireToday", "dated 23 December: usable until midnight");
+  assert.deepEqual(expiryView("2026-12-25T19:00:00Z", now), { key: "bagsExpireIn", n: 3, urgent: true });
+  assert.equal(expiryView("2026-12-26T19:00:00Z", now).urgent, false);
+});
+
+test("totals of one blood group, for one component or all", () => {
+  const line = (bloodGroup: string, component: string, free: number) => ({ bloodGroup, component, free, held: 1, testing: 0, expiringSoon: 0 });
+  const stock = [line("O+", "red_cells", 3), line("O+", "plasma", 2), line("A+", "red_cells", 9)];
+  assert.deepEqual(groupTotals(stock, "O+", null), { free: 5, held: 2, testing: 0, expiringSoon: 0 });
+  assert.equal(groupTotals(stock, "O+", "plasma").free, 2);
+});
+
+test("pressing again sends the same key; a change or a finished action makes a new one", () => {
+  let n = 0;
+  const keys = actionKeys(() => `k${(n += 1)}`);
+  assert.equal(keys.keyFor("clear", { a: 1 }), "k1");
+  assert.equal(keys.keyFor("clear", { a: 1 }), "k1");
+  assert.equal(keys.keyFor("clear", { a: 2 }), "k2");
+  keys.done();
+  assert.equal(keys.keyFor("clear", { a: 2 }), "k3");
+});

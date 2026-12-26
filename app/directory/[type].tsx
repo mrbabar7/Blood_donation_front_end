@@ -550,7 +550,7 @@ const EntryCard = React.memo(function EntryCard({
             <Pressable
               onPress={() =>
                 router.push({
-                  pathname: "/organization/inventory/[orgId]",
+                  pathname: "/organization/stock/[orgId]",
                   params: { orgId: entry.organizationId!, ...(entry.branchId ? { branchId: entry.branchId } : {}) },
                 })
               }

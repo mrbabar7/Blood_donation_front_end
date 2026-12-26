@@ -114,8 +114,8 @@ function DashboardScreen() {
   const openCareRequests = () =>
     router.push({ pathname: "/organization/care-requests/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
   const openDrive = () => router.push({ pathname: "/organization/drive/[orgId]", params: { orgId: String(orgId) } });
-  const openInventory = (branchId?: string | null) =>
-    router.push({ pathname: "/organization/inventory/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
+  const openStock = (branchId?: string | null) =>
+    router.push({ pathname: "/organization/stock/[orgId]", params: { orgId: String(orgId), ...(branchId ? { branchId } : {}) } });
 
   const startRenewal = async (branch?: string | null) => {
     if (!dash || busy) return;
@@ -213,7 +213,7 @@ function DashboardScreen() {
     if (action === "renew") startRenewal(a.branchId); // the licence of the branch the alert is about
     else if (action === "openRenewal" && openRenewal) openRequest(openRenewal.id);
     else if (action === "reservations") openReservations();
-    else if (action === "stock") openInventory(branch?.id);
+    else if (action === "stock") openStock(branch?.id);
     else if (action === "team") openTeam();
     else if (action === "dispatch") openDispatch();
     else if (action === "fleet") openFleet();
@@ -331,7 +331,7 @@ function DashboardScreen() {
           <SmallButton label={t("teamTitle")} icon="groups" onPress={openTeam} height={36} />
           <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
           {can(you, "reservations.view") && <SmallButton label={t("reservationsTitle")} icon="taskAlt" onPress={() => openReservations()} height={36} />}
-          {can(you, "inventory.view") && <SmallButton label={t("inventoryTitle")} icon="bloodtype" onPress={() => openInventory(branchId)} height={36} />}
+          {can(you, "inventory.view") && <SmallButton label={t("bloodStockTitle")} icon="bloodtype" onPress={() => openStock(branchId)} height={36} />}
           {can(you, "dispatch.view") && <SmallButton label={t("dispatchTitle")} icon="emergency" onPress={openDispatch} height={36} />}
           {can(you, "fleet.view") && <SmallButton label={t("fleetTitle")} icon="listAlt" onPress={() => openFleet()} height={36} />}
           {can(you, "trips.drive") && <SmallButton label={t("driveTitle")} icon="locationOn" onPress={openDrive} height={36} />}
@@ -407,8 +407,8 @@ function DashboardScreen() {
                     <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{t("expiringShort", { n: b.expiringUnits })}</Text>
                   ) : null}
                   <SmallButton
-                    label={t(can(you, "inventory.update") && !suspended ? "updateStock" : "viewInventory")}
-                    onPress={() => openInventory(b.id)}
+                    label={t(can(you, "inventory.update") && !suspended ? "updateStock" : "viewStock")}
+                    onPress={() => openStock(b.id)}
                     style={{ marginTop: 12, alignSelf: start }}
                   />
                 </Card>
