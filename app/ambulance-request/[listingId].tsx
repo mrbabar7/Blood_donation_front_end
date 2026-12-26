@@ -1,7 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, StyleSheet, Linking, KeyboardAvoidingView, Platform } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import * as Location from "expo-location";
 import RequireAuth from "../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton } from "../../src/components/DesignKit";
 import Icon from "../../src/components/Icon";
@@ -9,6 +8,10 @@ import { useDesign } from "../../src/theme/redesign";
 import { textStyle } from "../../src/theme/typography";
 import { useAlert } from "../../src/context/AlertContext";
 import { useAuth } from "../../src/context/AuthContext";
+import { useLocationProblem } from "../../src/hooks/useLocationProblem";
+import { useRegions } from "../../src/hooks/useRegions";
+import { locateDevice, placeNames } from "../../src/location/device";
+import { addressLineFrom, resolveArea, wholeAddress } from "../../src/location/resolve";
 import { useOrgText, OrgTextKey } from "../../src/i18n/organizationTranslations";
 import { ambulanceTripsApi, TripCondition, TripNeed } from "../../src/api/ambulance";
 import { errorCode, errorMessage, fieldErrors } from "../../src/organizations/wizard";
@@ -31,6 +34,10 @@ function RequestScreen() {
   const [patient, setPatient] = useState("");
   const [pickup, setPickup] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  /** The address filled in from the position: another position may replace it, typed text stays. */
+  const filled = useRef("");
+  const { regions } = useRegions();
+  const explain = useLocationProblem();
   const [destination, setDestination] = useState("");
   const [note, setNote] = useState("");
   const [locating, setLocating] = useState(false);
@@ -42,23 +49,20 @@ function RequestScreen() {
   const useMyLocation = async () => {
     if (locating) return;
     setLocating(true);
-    try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== "granted") {
-        alert(t("locationOffTitle"), t("locationOffBody"));
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      setCoords(c);
-      const [place] = await Location.reverseGeocodeAsync({ latitude: c.lat, longitude: c.lng }).catch(() => []);
-      const text = place ? [place.name, place.street, place.district, place.city].filter(Boolean).join(", ") : "";
-      setPickup((cur) => cur || text || `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`);
-    } catch {
-      alert(t("locationOffTitle"), t("locationFailedBody"));
-    } finally {
+    const here = await locateDevice({ precise: true, maxAgeMs: 2 * 60_000 });
+    if (!here.ok) {
       setLocating(false);
+      return explain(here.problem);
     }
+    setCoords({ lat: here.fix.latitude, lng: here.fix.longitude });
+    // The driver gets the exact position; the words are for the call
+    const names = await placeNames(here.fix);
+    const area = resolveArea(here.fix, regions, names);
+    const text = area.ok ? wholeAddress(addressLineFrom(names, area, regions, isRTL), area, regions, isRTL) : "";
+    const before = filled.current;
+    if (text) filled.current = text;
+    setPickup((cur) => (text && (!cur.trim() || cur === before) ? text : cur));
+    setLocating(false);
   };
 
   const submit = async () => {
@@ -138,7 +142,8 @@ function RequestScreen() {
             {errors.condition ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{errors.condition}</Text> : null}
 
             <Text style={[styles.label, { color: d.ink, textAlign: align, marginTop: 12 }]}>{t("pickupLabel")}</Text>
-            <SmallButton label={coords ? t("locationAdded") : t("useMyLocation")} icon="locationOn" loading={locating} onPress={useMyLocation} style={{ alignSelf: isRTL ? "flex-end" : "flex-start", marginBottom: 6 }} />
+            <SmallButton label={t("useMyLocation")} icon="locationOn" loading={locating} onPress={useMyLocation} style={{ alignSelf: isRTL ? "flex-end" : "flex-start", marginBottom: 6 }} />
+            {coords ? <Text accessibilityLiveRegion="polite" style={[styles.meta, { color: d.okText, textAlign: align, marginTop: 0, marginBottom: 6 }]}>{t(pickup && pickup !== filled.current ? "pickupKept" : "locationAdded")}</Text> : null}
             <FormField label={t("pickupAddress")} value={pickup} onChangeText={setPickup} maxLength={200} multiline error={errors.pickup} />
             <FormField label={t("contactPhone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} error={errors.contactPhone} />
           </Card>

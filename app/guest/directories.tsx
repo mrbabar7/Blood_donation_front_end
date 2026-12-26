@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useCityHere } from "../../src/hooks/useCityHere";
 import {
   View,
   Text,
@@ -9,7 +10,6 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
-import * as Location from "expo-location";
 import GuestLayout from "../../src/components/GuestLayout";
 import { Card, DetailHeader } from "../../src/components/DesignKit";
 import { MaterialSymbolName } from "../../src/theme/materialSymbolPaths";
@@ -30,30 +30,13 @@ function GuestDirectoriesScreen() {
   const rowDir = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
 
-  const [city, setCity] = useState<string | null>(null);
+  // Never asks for the location: it is used only when it was allowed before
+  const city = useCityHere();
   const [query, setQuery] = useState("");
 
   // Non-blocking: the category cards and actions render right away; counts and search
   // results fill in when (and if) their requests return.
   const counts = useDirectoryCounts();
-
-  // Name the city the phone is actually in, only if location permission was
-  // already granted — this screen never prompts for it by itself.
-  useEffect(() => {
-    (async () => {
-      try {
-        const perm = await Location.getForegroundPermissionsAsync();
-        if (!perm.granted) return;
-        const pos = await Location.getLastKnownPositionAsync();
-        if (!pos) return;
-        const [place] = await Location.reverseGeocodeAsync(pos.coords);
-        const name = place?.city || place?.subregion || place?.region;
-        if (name) setCity(name);
-      } catch {
-        // keep the generic subtitle
-      }
-    })();
-  }, []);
 
   const orgLabel = (type: OrgType): string =>
     ({

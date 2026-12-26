@@ -15,7 +15,9 @@ import {
   AppState,
 } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
-import * as Location from "expo-location";
+import { locateDevice } from "../location/device";
+import { useCityOf } from "../hooks/useCityHere";
+import { useRegions } from "../hooks/useRegions";
 import FilterSheet, { Filters } from "../components/FilterSheet";
 import CoachMarks from "../components/CoachMarks";
 import { dockCoachTarget } from "../components/coachTargets";
@@ -71,69 +73,6 @@ import {
 import { textStyle, textScale } from "../theme/typography";
 import Icon from "../components/Icon";
 import { openAppSettings } from "../services/permissionService";
-
-// ---- live-position helpers (first-launch fix) --------------------------------
-type Fix = { latitude: number; longitude: number };
-
-const isUsableFix = (
-  c?: { latitude?: number; longitude?: number } | null,
-): c is Fix =>
-  !!c &&
-  Number.isFinite(c.latitude) &&
-  Number.isFinite(c.longitude) &&
-  // (0, 0) is what an unfinished fix looks like; never search around it.
-  !(c.latitude === 0 && c.longitude === 0);
-
-// A GPS call that never answers must not hang the screen: each attempt gets its own deadline.
-function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("location timeout")), ms);
-    work.then(
-      (v) => {
-        clearTimeout(timer);
-        resolve(v);
-      },
-      (e) => {
-        clearTimeout(timer);
-        reject(e);
-      },
-    );
-  });
-}
-
-/**
- * Current position with automatic retries. On a brand-new install the OS has no cached fix and
- * the first balanced request can come back empty or never answer (it only "wakes up" after the
- * location switch is toggled - the old workaround). So an empty / failed / timed-out first
- * attempt is retried at once with a fresh high-accuracy request, and a recent cached position is
- * the last resort. Returns null only when every attempt failed.
- */
-async function readCurrentFix(): Promise<Fix | null> {
-  const attempts: [Location.Accuracy, number][] = [
-    [Location.Accuracy.Balanced, 8000],
-    [Location.Accuracy.High, 12000],
-  ];
-  for (const [accuracy, ms] of attempts) {
-    try {
-      const pos = await withDeadline(
-        Location.getCurrentPositionAsync({ accuracy }),
-        ms,
-      );
-      if (isUsableFix(pos?.coords)) return pos.coords;
-    } catch {
-      // fall through to the next attempt
-    }
-  }
-  try {
-    const last = await Location.getLastKnownPositionAsync({
-      maxAge: 10 * 60_000,
-    });
-    if (isUsableFix(last?.coords)) return last!.coords;
-  } catch {
-    // no cached position either
-  }
-  return null;
-}
 
 // The quick-search row shows all eight blood groups, positive and negative.
 const QUICK_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
@@ -359,7 +298,10 @@ export default function SeekerDashboard() {
         ? "granted"
         : "idle", // no prompt until the seeker picks a blood group
   );
-  const [liveCityLabel, setLiveCityLabel] = useState("");
+  const { provinceLabel, cityLabel } = useRegions();
+  // The nearest city on our list, not the wider locality a geocoder names
+  const liveCityLabel = useCityOf(filters.userLocation);
+  const [locationSwitchedOff, setLocationSwitchedOff] = useState(false);
   const [hasManualFilter, setHasManualFilter] = useState(
     () => !!(filters.province || filters.city),
   );
@@ -450,45 +392,21 @@ export default function SeekerDashboard() {
       if (!quiet)
         setLocationStatus((cur) => (cur === "granted" ? cur : "checking"));
       try {
-        // 1) Permission: check first, ask only when it is genuinely undetermined.
-        let perm = await Location.getForegroundPermissionsAsync();
+        // Looks only, or asks for the permission; a first attempt that fails is retried inside.
+        const here = await locateDevice({
+          ask: quiet ? false : "permission",
+          onStage: (stage) => {
+            if (stage === "position" && !stale()) setLocationStatus((cur) => (cur === "granted" ? cur : "checking"));
+          },
+        });
         if (stale()) return;
-        if (perm.status !== "granted") {
-          if (quiet) {
-            setLocationStatus(perm.status === "denied" ? "denied" : "idle");
-            return;
-          }
-          if (perm.status === "denied" && perm.canAskAgain === false) {
-            setLocationStatus("denied");
-            return;
-          }
-          perm = await Location.requestForegroundPermissionsAsync();
-          if (stale()) return;
-          if (perm.status !== "granted") {
-            setLocationStatus("denied");
-            return;
-          }
-        }
-        // 2) Fresh position, with automatic high-accuracy retry (see readCurrentFix).
-        if (quiet)
-          setLocationStatus((cur) => (cur === "granted" ? cur : "checking"));
-        const fix = await readCurrentFix();
-        if (stale()) return;
-        if (!fix) {
-          setLocationStatus("error");
+        if (!here.ok) {
+          setLocationSwitchedOff(here.problem === "services_off");
+          setLocationStatus(here.problem === "permission_denied" || here.problem === "permission_blocked" ? (quiet && here.unasked ? "idle" : "denied") : "error");
           return;
         }
         lastFixAt.current = Date.now();
-        const { latitude, longitude } = fix;
-        void Location.reverseGeocodeAsync({ latitude, longitude })
-          .then((places) => {
-            if (stale()) return;
-            const place = places?.[0];
-            setLiveCityLabel(place?.city || place?.district || place?.subregion || place?.region || "");
-          })
-          .catch(() => {
-            if (!stale()) setLiveCityLabel("");
-          });
+        const { latitude, longitude } = here.fix;
         const current = store.getState().donorSearch.draftFilters;
         const nextFilters: Filters = {
           ...current,
@@ -668,16 +586,16 @@ export default function SeekerDashboard() {
     (filters.includeCompensation ? 1 : 0) +
     (filters.province || filters.city ? 1 : 0) +
     (filters.userLocation ? 1 : 0);
-  const manualAreaLabel = [filters.province, filters.city].filter(Boolean).join(", ");
+  const manualAreaLabel = [filters.province && provinceLabel(filters.province), filters.city && cityLabel(filters.province ?? "", filters.city)].filter(Boolean).join(", ");
   const donorHeading = !hasGroup
     ? t("nearbyDonors")
     : filters.userLocation
-      ? t("shLiveNearbyTitle").replace("{group}", filters.bloodGroups[0]).replace("{city}", liveCityLabel || filters.geoCity || t("yourCurrentArea"))
+      ? t("shLiveNearbyTitle").replace("{group}", filters.bloodGroups[0]).replace("{city}", liveCityLabel || t("yourCurrentArea"))
       : manualAreaLabel
         ? `${filters.bloodGroups[0]} ${t("donorsIn")} ${manualAreaLabel}`
         : `${filters.bloodGroups[0]} ${t("shDonorsNearby")}`;
   const locationSummary = filters.userLocation
-    ? t("shLiveLocationSummary").replace("{city}", liveCityLabel || filters.geoCity || t("yourCurrentArea")).replace("{km}", String(filters.maxDistanceKm ?? DEFAULT_NEARBY_KM))
+    ? t("shLiveLocationSummary").replace("{city}", liveCityLabel || t("yourCurrentArea")).replace("{km}", String(filters.maxDistanceKm ?? DEFAULT_NEARBY_KM))
     : manualAreaLabel
       ? t("shManualLocationSummary").replace("{area}", manualAreaLabel)
       : t("shChooseLocationSummary");
@@ -843,8 +761,8 @@ export default function SeekerDashboard() {
                 <HomeNotice
                   testID="home-location-problem"
                   icon={{ name: "locate-outline" }}
-                  title={t(locationStatus === "error" ? "locationUnavailableTitle" : "locationOffTitle")}
-                  body={t(locationStatus === "error" ? "locationUnavailableBody" : "locationOffBody")}
+                  title={t(locationStatus !== "error" ? "locationOffTitle" : locationSwitchedOff ? "locProblemOff" : "locationUnavailableTitle")}
+                  body={t(locationStatus !== "error" ? "locationOffBody" : locationSwitchedOff ? "locProblemOffBody" : "locationUnavailableBody")}
                   actions={[
                     locationStatus === "error" ? { label: t("retryLabel"), onPress: () => void resolveLocation() } : { label: t("permOpenSettings"), onPress: openAppSettings },
                     { label: t("setFiltersManually"), onPress: openSheet },
@@ -870,6 +788,7 @@ export default function SeekerDashboard() {
       donorHeading,
       locationSummary,
       locationStatus,
+      locationSwitchedOff,
       hasManualFilter,
       canShowNearby,
       hasGroup,
@@ -951,7 +870,6 @@ export default function SeekerDashboard() {
           dispatch(draftFiltersEdited(f));
           const manual = !f.userLocation && !!(f.province || f.city);
           setHasManualFilter(manual);
-          if (manual || (!f.userLocation && !manual)) setLiveCityLabel("");
           locationDisabledByUser.current = !f.userLocation && !manual;
           if (f.userLocation) setLocationStatus("granted");
           else if (manual) setLocationStatus("idle");

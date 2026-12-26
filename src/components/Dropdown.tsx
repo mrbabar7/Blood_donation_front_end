@@ -33,6 +33,7 @@ import {
 import Icon from "./Icon";
 
 const SEARCH_THRESHOLD = 8;
+const asIs = (option: string) => option;
 
 const SHEET_HEIGHT_RATIO = 0.8;
 const SHEET_TOP_GAP = 12;
@@ -47,6 +48,8 @@ export default function Dropdown({
   compact,
   searchable,
   premium = false,
+  optionLabel = asIs,
+  error = false,
 }: {
   label: string;
   value: string | null;
@@ -60,6 +63,10 @@ export default function Dropdown({
   searchable?: boolean;
   /** Matches the elevated donor-profile input treatment. */
   premium?: boolean;
+  /** What an option is called on screen (its Urdu name); the value stays the option itself. */
+  optionLabel?: (option: string) => string;
+  /** Red outline: the choice is missing or no longer valid. */
+  error?: boolean;
 }) {
   const { theme } = useAppTheme();
   const d = useDesign();
@@ -133,8 +140,8 @@ export default function Dropdown({
   const filteredOptions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
-    return options.filter((o) => o.toLowerCase().includes(q));
-  }, [options, query]);
+    return options.filter((o) => o.toLowerCase().includes(q) || optionLabel(o).toLowerCase().includes(q));
+  }, [options, query, optionLabel]);
 
   const closeSheet = () => {
     setOpen(false);
@@ -147,11 +154,12 @@ export default function Dropdown({
         <Pressable
           onPress={() => !disabled && options.length > 0 && setOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={label}
+          accessibilityLabel={value ? `${label}, ${optionLabel(value)}` : label}
+          accessibilityState={{ disabled: !!disabled || options.length === 0 }}
           style={[
             styles.compactField,
             {
-              borderColor: premium ? (d.dark ? d.border : "#EBCBD1") : d.border,
+              borderColor: error ? d.red : premium ? (d.dark ? d.border : "#EBCBD1") : d.border,
               backgroundColor: premium && !d.dark ? "#FFF8F9" : d.surface,
               borderRadius: premium ? 28 : 14,
               borderWidth: premium ? 1.35 : 1,
@@ -171,7 +179,7 @@ export default function Dropdown({
               textAlign: isRTL ? "right" : "left",
             }}
           >
-            {value ??
+            {(value ? optionLabel(value) : null) ??
               (options.length === 0
                 ? t("selectProvinceFirst")
                 : resolvedPlaceholder)}
@@ -209,7 +217,7 @@ export default function Dropdown({
                 ...textScale("bodyLarge"),
               }}
             >
-              {value ??
+              {(value ? optionLabel(value) : null) ??
                 (options.length === 0
                   ? t("selectProvinceFirst")
                   : resolvedPlaceholder)}
@@ -346,7 +354,7 @@ export default function Dropdown({
                         ...textScale("bodyLarge"),
                       }}
                     >
-                      {item}
+                      {optionLabel(item)}
                     </Text>
                     {item === value && (
                       <Icon

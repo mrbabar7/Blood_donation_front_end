@@ -1,16 +1,12 @@
 // Branch details form shared by the new-branch request and the branch editor (F5).
 // `verified` adds the fields the platform team checks (province, city, address, map pin).
-import React, { useState } from "react";
+import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import * as Location from "expo-location";
-import { FormField, SmallButton, Toggle } from "../components/DesignKit";
-import Dropdown from "../components/Dropdown";
-import Icon from "../components/Icon";
+import { FormField, Toggle } from "../components/DesignKit";
 import { useDesign } from "../theme/redesign";
 import { textStyle } from "../theme/typography";
-import { useAlert } from "../context/AlertContext";
 import { useOrgText } from "../i18n/organizationTranslations";
-import { pakistanLocations } from "../data/pakistanLocations";
+import OrgLocationFields from "./OrgLocationFields";
 import type { BranchForm } from "./workspace";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -31,32 +27,12 @@ export default function BranchFields({
 }) {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
-  const alert = useAlert();
-  const [locating, setLocating] = useState(false);
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
   const set = <K extends keyof BranchForm>(k: K, v: BranchForm[K]) => onChange({ ...form, [k]: v });
   const err = (k: string) => (errors[k] === "invalidTime" ? t("invalidTime") : errors[k]);
   const Gap = () => <View style={{ height: 12 }} />;
   const Err = ({ k }: { k: string }) => (err(k) ? <Text style={[styles.hint, { color: d.red, textAlign: align }]}>{err(k)}</Text> : null);
-
-  const pin = async () => {
-    if (locating) return;
-    setLocating(true);
-    try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== "granted") {
-        alert(t("mapPin"), t("locationDenied"));
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      set("location", { latitude: Number(pos.coords.latitude.toFixed(6)), longitude: Number(pos.coords.longitude.toFixed(6)) });
-    } catch {
-      alert(t("mapPin"), t("locationFailed"));
-    } finally {
-      setLocating(false);
-    }
-  };
 
   return (
     <View>
@@ -66,34 +42,7 @@ export default function BranchFields({
       {verified && (
         <>
           <Gap />
-          <Dropdown label={t("province")} value={form.province || null} options={provinces} onSelect={(v: string) => onChange({ ...form, province: v, city: v === form.province ? form.city : "" })} />
-          <Err k="province" />
-          <Gap />
-          <Dropdown
-            label={t("city")}
-            placeholder={t("chooseCity")}
-            value={form.city || null}
-            options={pakistanLocations[form.province] ?? []}
-            onSelect={(v: string) => set("city", v)}
-            disabled={!form.province}
-            searchable
-          />
-          <Err k="city" />
-          <Gap />
-          <FormField label={t("address")} value={form.fullAddress} onChangeText={(v) => set("fullAddress", v)} error={err("fullAddress")} maxLength={300} />
-          <Gap />
-          <Text style={[styles.label, { color: d.ink, textAlign: align }]}>{t("mapPin")}</Text>
-          <Text style={[styles.hint, { color: d.text2, textAlign: align }]}>{t("pinHint")}</Text>
-          {form.location && (
-            <View style={[styles.pinRow, { flexDirection: rowDir }]}>
-              <Icon symbol="locationOn" size={18} tone="active" />
-              <Text style={[styles.hint, { color: d.ink, marginTop: 0 }, isRTL ? { marginRight: 6 } : { marginLeft: 6 }]}>
-                {t("pinSetTemplate", { lat: form.location.latitude, lng: form.location.longitude })}
-              </Text>
-            </View>
-          )}
-          <SmallButton label={t("useCurrentLocation")} icon="locationOn" onPress={pin} loading={locating} style={{ marginTop: 10, alignSelf: isRTL ? "flex-end" : "flex-start" }} />
-          <Err k="location" />
+          <OrgLocationFields value={form} onChange={(place) => onChange({ ...form, ...place })} errors={errors} provinces={provinces} />
         </>
       )}
       <Gap />
@@ -140,7 +89,6 @@ export default function BranchFields({
 const styles = StyleSheet.create({
   label: { ...textStyle("label", "semibold"), marginBottom: 6 },
   hint: { ...textStyle("bodySmall"), marginTop: 4 },
-  pinRow: { alignItems: "center", marginTop: 8 },
   toggleRow: { alignItems: "center" },
   days: { flexWrap: "wrap", gap: 8 },
   day: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },

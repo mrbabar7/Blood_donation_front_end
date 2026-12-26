@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useCityHere } from "../src/hooks/useCityHere";
+import { useRegions } from "../src/hooks/useRegions";
 import RequireAuth from "../src/components/RequireAuth";
 import {
   View,
@@ -12,7 +14,6 @@ import {
   Easing,
 } from "react-native";
 import { useRouter } from "expo-router";
-import * as Location from "expo-location";
 import AppTabBar from "../src/components/AppTabBar";
 import { Card, DetailHeader } from "../src/components/DesignKit";
 import { OrgType } from "../src/api/directory";
@@ -39,7 +40,11 @@ function DirectoriesScreen() {
   const rowDir = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
 
-  const [city, setCity] = useState<string | null>(null);
+  const [address, setAddress] = useState<{ province: string; city: string } | null>(null);
+  const { cityLabel } = useRegions();
+  // Never asks for the location: it is used only when it was allowed before
+  const cityHere = useCityHere();
+  const city = address ? cityLabel(address.province, address.city) : cityHere;
   const [query, setQuery] = useState("");
 
   // Counts and search are intentionally non-blocking.
@@ -56,33 +61,9 @@ function DirectoriesScreen() {
       .then((res) => {
         const list = res.data.data ?? [];
         const primary = list.find((address) => address.isPrimary) ?? list[0];
-        if (primary?.city) setCity(primary.city);
+        if (primary?.city) setAddress({ province: primary.province, city: primary.city });
       })
       .catch(() => {});
-  }, [token]);
-
-  // Use the last known location only when permission was already granted.
-  // This screen never requests location permission.
-  useEffect(() => {
-    if (city) return;
-
-    (async () => {
-      try {
-        const permission = await Location.getForegroundPermissionsAsync();
-        if (!permission.granted) return;
-
-        const position = await Location.getLastKnownPositionAsync();
-        if (!position) return;
-
-        const [place] = await Location.reverseGeocodeAsync(position.coords);
-        const name = place?.city || place?.subregion || place?.region;
-        if (name) setCity(name);
-      } catch {
-        // Keep the generic subtitle if location lookup is unavailable.
-      }
-    })();
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   // Registering and managing an organization happens in the Other Services workspace.
