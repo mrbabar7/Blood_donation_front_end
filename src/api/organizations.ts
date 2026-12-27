@@ -28,7 +28,7 @@ export type OrganizationConfig = {
 };
 
 export type Option = { key: string; label: string };
-export type BloodBankOptions = { form: number; components: Option[]; facilities: Option[]; licenceKinds: Option[] };
+export type BloodBankOptions = { form?: number; components: Option[]; facilities: Option[]; licenceKinds: Option[] };
 
 /** What a blood bank offers and how to reach it (new form only). */
 export type BloodServices = {
@@ -144,6 +144,7 @@ export type OrganizationApplication = {
 export type MemberRole = "owner" | "manager" | "inventory_officer" | "front_desk" | "dispatcher" | "driver" | "coordinator" | "reception";
 
 /** An organization the signed-in person belongs to (Other Services workspace). */
+export type BranchRole = { branchId: string; role: MemberRole };
 export type WorkspaceOrganization = {
   id: string;
   type: OrganizationType;
@@ -154,6 +155,8 @@ export type WorkspaceOrganization = {
   suspension: { reason: string; code: "admin" | "licence_expired" | "owner_left" | string; at: string | null } | null;
   role: MemberRole;
   branchIds: string[];
+  /** A role for each branch, when they differ. */
+  branchRoles?: (BranchRole & { permissions: string[] })[];
   permissions: string[];
   mainBranch: { id: string; name: string; licence: { number: string; expiryDate: string } } | null;
 };
@@ -302,7 +305,7 @@ export type DashboardBranch = {
 };
 export type Dashboard = {
   organization: { id: string; type: OrganizationType; name: string; legalName: string; status: string; standing?: Standing | null; suspension: WorkspaceOrganization["suspension"]; verifiedAt: string | null };
-  you: { role: MemberRole; permissions: string[]; branchIds: string[] };
+  you: { role: MemberRole; permissions: string[]; branchIds: string[]; branchRoles?: BranchRole[] };
   branchId: string | null;
   branches: DashboardBranch[];
   fleet?: {
@@ -346,6 +349,7 @@ export type TeamMember = {
   phone: string;
   role: MemberRole;
   branchIds: string[];
+  branchRoles?: BranchRole[];
   since: string;
   you: boolean;
   canEdit: boolean;
@@ -357,6 +361,7 @@ export type TeamInvitation = {
   targetName: string;
   role: Exclude<MemberRole, "owner">;
   branchIds: string[];
+  branchRoles?: BranchRole[];
   branchNames?: string[];
   status: "pending" | "accepted" | "declined" | "cancelled" | "expired";
   invitedByName: string;
@@ -372,7 +377,11 @@ export type Team = {
   organizationType?: OrganizationType;
   roles?: MemberRole[];
   yourBranchIds: string[];
+  /** A person may have a different role at each branch. */
+  perBranchRoles?: boolean;
 };
+/** One role, everywhere or at some branches; or a role for each branch. */
+export type TeamAccess = { role: string; branchIds: string[] } | { branchRoles: { branchId: string; role: string }[] };
 
 export type OrgBranch = {
   id: string;
@@ -394,7 +403,24 @@ export type OrgBranch = {
   updatedAt: string;
   canEdit: boolean;
   canClose: boolean;
+  /** Blood banks only: closed for now, by the owner, by our team or by both. */
+  paused?: boolean;
+  pausedByOwner?: BranchPause | null;
+  pausedByPlatform?: (BranchPause & { stopCollections?: boolean }) | null;
+  canPause?: boolean;
+  canResume?: boolean;
 };
+export type BranchPause = { at: string; reason: string };
+/** What a blood bank branch offers. The licence kind and the doctor change with a renewal. */
+export type BloodProfile = Required<BloodServices> & {
+  branchId: string;
+  licenceKind: string;
+  doctor: Required<ResponsibleDoctor>;
+  updatedAt: string | null;
+  canEdit: boolean;
+};
+export type RequestTime = { key: string; label: string; value: number; own: number | null; min: number; max: number };
+export type RequestTimes = { branchId: string | null; canEdit: boolean; settings: RequestTime[] };
 
 /** Verified organizations: the workspace, licence renewals and ownership transfers (F2). */
 export const workspaceApi = {
@@ -415,13 +441,13 @@ export const workspaceApi = {
 
   team: (orgId: string) => apiClient.get<Team>(`${base}/workspace/${orgId}/team`).then((r) => r.data),
 
-  invite: (orgId: string, body: { contact: string; role: string; branchIds: string[] }) =>
+  invite: (orgId: string, body: { contact: string } & TeamAccess) =>
     apiClient.post<{ invitation: TeamInvitation }>(`${base}/workspace/${orgId}/team/invitations`, body).then((r) => r.data.invitation),
 
   cancelInvitation: (orgId: string, id: string) =>
     apiClient.post<{ invitation: TeamInvitation }>(`${base}/workspace/${orgId}/team/invitations/${id}/cancel`).then((r) => r.data.invitation),
 
-  updateMember: (orgId: string, membershipId: string, body: { role?: string; branchIds?: string[] }) =>
+  updateMember: (orgId: string, membershipId: string, body: TeamAccess) =>
     apiClient.put(`${base}/workspace/${orgId}/team/members/${membershipId}`, body).then((r) => r.data.member),
 
   removeMember: (orgId: string, membershipId: string) => apiClient.delete(`${base}/workspace/${orgId}/team/members/${membershipId}`),
@@ -446,6 +472,25 @@ export const workspaceApi = {
 
   closeBranch: (orgId: string, branchId: string, reason: string) =>
     apiClient.post<{ requestsClosed: number }>(`${base}/workspace/${orgId}/branches/${branchId}/close`, { reason }).then((r) => r.data),
+
+  pauseBranch: (orgId: string, branchId: string, reason: string) =>
+    apiClient.post<{ requestsClosed: number }>(`${base}/workspace/${orgId}/branches/${branchId}/pause`, { reason }).then((r) => r.data),
+
+  resumeBranch: (orgId: string, branchId: string) => apiClient.post(`${base}/workspace/${orgId}/branches/${branchId}/resume`),
+
+  bloodProfile: (orgId: string, branchId: string) =>
+    apiClient.get<{ profile: BloodProfile; options: BloodBankOptions }>(`${base}/workspace/${orgId}/branches/${branchId}/blood-profile`).then((r) => r.data),
+
+  updateBloodProfile: (orgId: string, branchId: string, body: Record<string, unknown>) =>
+    apiClient.put<{ profile: BloodProfile }>(`${base}/workspace/${orgId}/branches/${branchId}/blood-profile`, body).then((r) => r.data.profile),
+
+  /** Without a branch: the times of the whole blood bank. */
+  requestTimes: (orgId: string, branchId?: string) =>
+    apiClient.get<RequestTimes>(`${base}/workspace/${orgId}/blood-requests/settings`, { params: branchId ? { branchId } : {} }).then((r) => r.data),
+
+  /** `null` goes back to the usual time. */
+  updateRequestTimes: (orgId: string, values: Record<string, number | null>, branchId?: string) =>
+    apiClient.put<RequestTimes>(`${base}/workspace/${orgId}/blood-requests/settings`, { values }, { params: branchId ? { branchId } : {} }).then((r) => r.data),
 
   startNewBranch: (orgId: string, body: Record<string, unknown> = {}) =>
     apiClient.post<{ request: OrganizationRequest }>(`${base}/workspace/${orgId}/requests/new-branch`, body).then((r) => r.data.request),

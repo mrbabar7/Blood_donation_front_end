@@ -2,6 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  accessDraftFrom,
+  accessPayload,
+  accessSummary,
   can,
   daysUntil,
   pktToday,
@@ -9,6 +12,8 @@ import {
   requestMeta,
   roleLabelKey,
   suspensionKey,
+  timeErrors,
+  timeSteps,
   // @ts-ignore TS5097: node runs the .ts file directly
 } from "../src/organizations/workspace.ts";
 
@@ -118,4 +123,29 @@ test("Pakistan date, and the stock alert and activity entries", () => {
   const v = activityView({ type: "blood_transferred", actorName: "Ali", data: { bloodGroup: "A+", units: 2, toBranch: "Johar" } });
   assert.equal(v.textKey, "actBloodTransferred");
   assert.equal(v.vars.branch, "Johar");
+});
+
+test("a role for each branch, or one role", () => {
+  const branches = [{ id: "a", name: "Main" }, { id: "b", name: "North" }];
+  const simple = accessDraftFrom({ role: "front_desk", branchIds: [] }, branches);
+  assert.deepEqual(accessPayload(simple, false), { role: "front_desk", branchIds: [] });
+  assert.equal(accessPayload(simple, true), null); // someone limited to branches has to name them
+  // Switching to a role for each branch starts from what the person has now.
+  assert.deepEqual(accessPayload({ ...simple, perBranch: true, branchRoles: { ...simple.branchRoles, b: "manager" } }, false), {
+    branchRoles: [{ branchId: "a", role: "front_desk" }, { branchId: "b", role: "manager" }],
+  });
+  assert.deepEqual(accessPayload({ ...simple, perBranch: true, branchRoles: { a: "", b: "manager" } }, true), { branchRoles: [{ branchId: "b", role: "manager" }] });
+  assert.equal(accessPayload({ ...simple, perBranch: true, branchRoles: { a: "" } }, false), null);
+  assert.equal(accessPayload(accessDraftFrom(), false), null);
+  const mixed = { role: "front_desk", branchIds: ["a", "b"], branchRoles: [{ branchId: "a", role: "manager" }, { branchId: "b", role: "front_desk" }] };
+  assert.equal(accessDraftFrom(mixed, branches).perBranch, true);
+  assert.equal(accessSummary(mixed, branches, "All", (r) => r), "Main: manager\nNorth: front_desk");
+  assert.equal(accessSummary({ role: "manager", branchIds: ["b"] }, branches, "All", (r) => r), "manager · North");
+});
+
+test("request times step through the allowed range and can't contradict each other", () => {
+  assert.deepEqual(timeSteps({ value: 25, min: 5, max: 60 }), [5, 10, 15, 20, 25, 30, 45, 60]);
+  assert.deepEqual(timeSteps({ value: 0, min: 0, max: 7 }), [0, 5, 7]);
+  assert.deepEqual(timeErrors({ holdMinutes: 60, maxHoldMinutes: 60, urgentAlertMinutes: 30, urgentCloseMinutes: 60 }), {});
+  assert.deepEqual(timeErrors({ holdMinutes: 90, maxHoldMinutes: 60, urgentAlertMinutes: 60, urgentCloseMinutes: 60 }), { holdMinutes: "timeHoldTooLong", urgentAlertMinutes: "timeAlertTooLate" });
 });

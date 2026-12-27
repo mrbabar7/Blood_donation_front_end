@@ -250,6 +250,7 @@ export function activityView(a: { type: string; actorName?: string; actorType?: 
     branch_paused: d.side === "owner" ? "actBranchPaused" : "actBranchPausedByTeam",
     branch_resumed: d.side === "owner" ? "actBranchResumed" : "actBranchResumedByTeam",
     branch_licence_expired: "actBranchLicenceExpired",
+    blood_times_changed: "actBloodTimesChanged",
     blood_received: "actBloodReceived",
     blood_cleared: "actBloodCleared",
     blood_back_to_testing: "actBloodBackToTesting",
@@ -329,6 +330,55 @@ export function branchSummary(ids: string[] | null | undefined, branches: { id: 
   if (!ids || ids.length === 0) return allLabel;
   const names = ids.map((id) => branches.find((b) => b.id === id)?.name).filter(Boolean) as string[];
   return names.length ? names.join(", ") : allLabel;
+}
+
+export type AccessDraft = { role: string; branchIds: string[]; perBranch: boolean; branchRoles: Record<string, string> };
+type Access = { role: string; branchIds?: string[] | null; branchRoles?: { branchId: string; role: string }[] | null };
+
+export function accessDraftFrom(m: Access | null = null, branches: { id: string }[] = []): AccessDraft {
+  const rows = m?.branchRoles ?? [];
+  const at = m && !rows.length ? (m.branchIds?.length ? m.branchIds : branches.map((b) => b.id)).map((branchId) => ({ branchId, role: m.role })) : rows;
+  return { role: m?.role ?? "", branchIds: m?.branchIds ?? [], perBranch: rows.length > 0, branchRoles: Object.fromEntries(at.map((r) => [r.branchId, r.role])) };
+}
+
+/** What is sent for the draft, or null while a choice is missing. `limited`: the person who
+ * gives the role works at some branches only, so they must name the branches. */
+export function accessPayload(a: AccessDraft, limited: boolean) {
+  if (a.perBranch) {
+    const branchRoles = Object.entries(a.branchRoles).filter(([, role]) => role).map(([branchId, role]) => ({ branchId, role }));
+    return branchRoles.length ? { branchRoles } : null;
+  }
+  return a.role && !(limited && !a.branchIds.length) ? { role: a.role, branchIds: a.branchIds } : null;
+}
+
+/** "Manager · All branches", or "Main: Manager" and "North: Front desk", one on each line. */
+export function accessSummary(m: Access, branches: { id: string; name: string }[], allLabel: string, roleName: (role: string) => string, between = "\n"): string {
+  if (!m.branchRoles?.length) return `${roleName(m.role)} · ${branchSummary(m.branchIds, branches, allLabel)}`;
+  return m.branchRoles.map((r) => [branches.find((b) => b.id === r.branchId)?.name, roleName(r.role)].filter(Boolean).join(": ")).join(between);
+}
+
+// ---- times of a blood bank's requests -----------------------------------------------------
+
+export const REQUEST_TIME_KEY: Record<string, { label: string; hint: string }> = {
+  urgentAlertMinutes: { label: "timeUrgentAlert", hint: "timeUrgentAlertHint" },
+  urgentCloseMinutes: { label: "timeUrgentClose", hint: "timeUrgentCloseHint" },
+  plannedCloseMinutes: { label: "timePlannedClose", hint: "timePlannedCloseHint" },
+  holdMinutes: { label: "timeHold", hint: "timeHoldHint" },
+  maxHoldMinutes: { label: "timeMaxHold", hint: "timeMaxHoldHint" },
+  graceMinutes: { label: "timeGrace", hint: "timeGraceHint" },
+  reminderMinutes: { label: "timeReminder", hint: "timeReminderHint" },
+};
+const TIME_STEPS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720, 1080, 1440, 2160, 2880, 4320, 5760, 7200, 8640, 10080];
+/** The times to step through: round ones within the range, its ends, and the one in use. */
+export const timeSteps = (s: { value: number; min: number; max: number }): number[] =>
+  [...new Set([s.min, s.max, s.value, ...TIME_STEPS])].filter((m) => m >= s.min && m <= s.max).sort((a, b) => a - b);
+
+/** Times that contradict each other, as text keys. The server checks the same. */
+export function timeErrors(v: Record<string, number>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (v.holdMinutes > v.maxHoldMinutes) errors.holdMinutes = "timeHoldTooLong";
+  if (v.urgentAlertMinutes >= v.urgentCloseMinutes) errors.urgentAlertMinutes = "timeAlertTooLate";
+  return errors;
 }
 
 // ---- branches (F5) ----------------------------------------------------------------------
