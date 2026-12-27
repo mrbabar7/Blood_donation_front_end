@@ -9,6 +9,7 @@ import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useSocket } from "../../../src/context/SocketContext";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
+import BankBar from "../../../src/organizations/BankBar";
 import { conversationsApi, InboxRow } from "../../../src/api/conversations";
 
 // Conversations with people about this organization's blood requests, trips or hospital
@@ -117,6 +118,8 @@ function StaffMessagesScreen() {
           }
         />
       )}
+      {!rows && <View style={{ flex: 1 }} />}
+      <BankBar orgId={orgId} active="messages" branchId={params.branchId ? String(params.branchId) : null} />
     </View>
   );
 }

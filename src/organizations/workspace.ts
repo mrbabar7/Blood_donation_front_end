@@ -122,7 +122,7 @@ export function daysUntil(iso: string | null | undefined, now: number = Date.now
 
 // ---- dashboard (F3) ---------------------------------------------------------------------
 
-export type AlertAction = "renew" | "openRenewal" | "stock" | "team" | "dispatch" | "fleet" | "drivers" | "careRequests" | "care" | "beds" | null;
+export type AlertAction = "renew" | "openRenewal" | "stock" | "team" | "dispatch" | "fleet" | "drivers" | "careRequests" | "care" | "beds" | "branches" | null;
 export type AlertView = { textKey: string; vars: Record<string, string | number>; icon: PillIcon | "bloodtype" | "groups"; action: AlertAction };
 
 /** How a dashboard alert reads and what its button does. */
@@ -150,6 +150,8 @@ export function alertView(a: { code: string; data?: Record<string, any> }): Aler
       };
     case "STOCK_EXPIRING":
       return { textKey: "alertStockExpiring", vars: { n: d.units ?? 0 }, icon: "hourglass", action: "stock" };
+    case "BRANCH_PAUSED":
+      return { textKey: d.by === "platform" ? "alertPausedByTeam" : "alertPaused", vars: {}, icon: "block", action: "branches" };
     case "NO_TEAM":
       return { textKey: "alertNoTeam", vars: {}, icon: "groups", action: "team" };
     // Ambulance services.
@@ -310,7 +312,17 @@ export function agoView(iso: string | null | undefined, now: number = Date.now()
   return { key: "agoDays", n: Math.floor(hours / 24) };
 }
 
-export const STOCK_LEVEL_KEY = { high: "stockHigh", medium: "stockMedium", low: "stockLow", none: "stockNone" } as const;
+// ---- the main pages of a blood bank ---------------------------------------------------------
+
+export type BankPage = "today" | "requests" | "stock" | "messages" | "more";
+/** What a member may do at one branch or another, when their role differs by branch. */
+export const permissionsAnywhere = (o: { permissions: string[]; branchRoles?: { permissions: string[] }[] | null }): string[] =>
+  o.branchRoles?.length ? [...new Set(o.branchRoles.flatMap((r) => r.permissions))] : o.permissions;
+/** The pages in the bar. Messages are for those who answer requests. */
+export function bankPages(permissions: string[]): BankPage[] {
+  const has = (p: string) => can({ permissions }, p);
+  return ["today", ...(has("reservations.view") ? ["requests" as const] : []), ...(has("inventory.view") ? ["stock" as const] : []), ...(has("reservations.manage") ? ["messages" as const] : []), "more"];
+}
 
 // ---- team (F4) --------------------------------------------------------------------------
 

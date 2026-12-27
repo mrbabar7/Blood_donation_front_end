@@ -5,8 +5,10 @@ import {
   accessDraftFrom,
   accessPayload,
   accessSummary,
+  bankPages,
   can,
   daysUntil,
+  permissionsAnywhere,
   pktToday,
   requestActions,
   requestMeta,
@@ -148,4 +150,12 @@ test("request times step through the allowed range and can't contradict each oth
   assert.deepEqual(timeSteps({ value: 0, min: 0, max: 7 }), [0, 5, 7]);
   assert.deepEqual(timeErrors({ holdMinutes: 60, maxHoldMinutes: 60, urgentAlertMinutes: 30, urgentCloseMinutes: 60 }), {});
   assert.deepEqual(timeErrors({ holdMinutes: 90, maxHoldMinutes: 60, urgentAlertMinutes: 60, urgentCloseMinutes: 60 }), { holdMinutes: "timeHoldTooLong", urgentAlertMinutes: "timeAlertTooLate" });
+});
+
+test("the bar of a blood bank shows the pages a role allows, at any branch", () => {
+  assert.deepEqual(bankPages(["*"]), ["today", "requests", "stock", "messages", "more"]);
+  assert.deepEqual(bankPages(["org.view", "inventory.view", "reservations.view"]), ["today", "requests", "stock", "more"]);
+  const mixed = { permissions: ["org.view"], branchRoles: [{ permissions: ["inventory.view"] }, { permissions: ["reservations.view", "reservations.manage", "inventory.view"] }] };
+  assert.deepEqual(permissionsAnywhere(mixed), ["inventory.view", "reservations.view", "reservations.manage"]);
+  assert.deepEqual(permissionsAnywhere({ permissions: ["a"], branchRoles: [] }), ["a"]);
 });

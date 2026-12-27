@@ -73,6 +73,19 @@ export type StaffRequestList = {
 export type RequestBag = { id: string; number: number; bagNumber: string; component: string; expiresAt: string; batchId: string; reference: string };
 export type StaffRequestDetail = { request: StaffBloodRequest; bags: RequestBag[]; holdMinutes: number; maxHoldMinutes: number; declineReasons: string[] };
 
+export type ReportLine = { key: string; n: number };
+export type BankReport = {
+  days: number;
+  since: string;
+  requests: {
+    received: number; open: number; collected: number; notProvided: number; notAnswered: number; notCollected: number; cancelled: number;
+    medianAnswerMinutes: number | null;
+    groups: ReportLine[];
+    notProvidedReasons: ReportLine[];
+  };
+  bags: { received: number; issued: number; discarded: number; expired: number };
+};
+
 const keyed = (key: string) => ({ headers: { "Idempotency-Key": key } });
 const own = "/blood-requests";
 type Mine = { request: MyBloodRequest };
@@ -96,6 +109,8 @@ export const staffBloodRequestApi = {
   list: (orgId: string, { branchId, tab = "waiting", page = 1 }: { branchId?: string | null; tab?: RequestTab; page?: number } = {}) =>
     apiClient.get<StaffRequestList>(base(orgId), { params: { tab, page, ...(branchId ? { branchId } : {}) } }).then((r) => r.data),
   get: (orgId: string, id: string) => apiClient.get<StaffRequestDetail>(`${base(orgId)}/${id}`).then((r) => r.data),
+  report: (orgId: string, { branchId, days }: { branchId?: string; days: number }) =>
+    apiClient.get<{ report: BankReport }>(`${base(orgId)}/report`, { params: { days, ...(branchId ? { branchId } : {}) } }).then((r) => r.data.report),
   bagsFor: (orgId: string, id: string, params: { component?: string; minutes?: number } = {}) =>
     apiClient.get<{ bags: RequestBag[]; more: boolean }>(`${base(orgId)}/${id}/bags`, { params }).then((r) => r.data),
   act: (orgId: string, id: string, action: StaffAction, body: Record<string, unknown>, key: string) =>

@@ -11,6 +11,7 @@ import { errorCode, isoToDisplayDate } from "../../../../src/organizations/wizar
 import { agoView } from "../../../../src/organizations/workspace";
 import { statusPill } from "../../../../src/organizations/bloodRequests";
 import { Chips, useStockText } from "../../../../src/organizations/BloodStockParts";
+import BankBar from "../../../../src/organizations/BankBar";
 import { GroupLabel, LoadCard, TimeLeft, useBloodText, useLive } from "../../../../src/organizations/BloodRequestParts";
 
 const TABS: { id: RequestTab; label: string; empty: string }[] = [
@@ -27,11 +28,11 @@ function RequestsScreen() {
   const { t, align, row, start } = useStockText();
   const { what } = useBloodText();
   const router = useRouter();
-  const params = useLocalSearchParams<{ orgId: string; branchId?: string }>();
+  const params = useLocalSearchParams<{ orgId: string; branchId?: string; tab?: string }>();
   const orgId = String(params.orgId);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [branchId, setBranchId] = useState(params.branchId ? String(params.branchId) : "");
-  const [tab, setTab] = useState<RequestTab>("waiting");
+  const [tab, setTab] = useState<RequestTab>(TABS.find((x) => x.id === params.tab)?.id ?? "waiting");
   // Without items while another tab or branch loads; the counts stay.
   const [data, setData] = useState<(Omit<StaffRequestList, "items"> & { items: StaffBloodRequest[] | null }) | null>(null);
   const [state, setState] = useState<"loading" | "failed" | "gone">("loading");
@@ -152,6 +153,7 @@ function RequestsScreen() {
         )}
         {items && data.hasMore && <SmallButton label={t("brShowMore")} loading={loadingMore} onPress={more} style={{ alignSelf: "center" }} />}
       </ScrollView>
+      <BankBar orgId={orgId} active="requests" branchId={branchId} />
     </View>
   );
 }

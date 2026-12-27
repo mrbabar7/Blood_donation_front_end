@@ -51,6 +51,13 @@ export function groupTotals(stock: StockLine[], bloodGroup: string, component: s
   return out;
 }
 
+/** Free and held bags of one component, for each blood group, over some branches. */
+export const groupBars = (branches: { stock: StockLine[] }[], component: string) =>
+  BLOOD_GROUPS.map((group) => {
+    const { free, held } = groupTotals(branches.flatMap((b) => b.stock), group, component);
+    return { group, free, held };
+  });
+
 const DAY = 86400000;
 const pktDay = (ms: number) => Math.floor((ms + 5 * 3600000) / DAY);
 
