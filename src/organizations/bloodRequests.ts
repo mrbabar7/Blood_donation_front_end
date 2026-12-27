@@ -99,7 +99,7 @@ export function timeLeft(iso: string | null | undefined, now: number = Date.now(
 
 /** Minutes as "45 min" or "6 h". */
 export const spanView = (minutes: number): { key: "brSpanMinutes" | "brSpanHours"; n: number } =>
-  minutes % 60 === 0 ? { key: "brSpanHours", n: minutes / 60 } : { key: "brSpanMinutes", n: minutes };
+  minutes && minutes % 60 === 0 ? { key: "brSpanHours", n: minutes / 60 } : { key: "brSpanMinutes", n: minutes };
 
 const HOLD_CHOICES = [30, 60, 120, 240, 360, 720, 1440, 2880, 4320];
 /** Hold times to offer: this bank's usual one, and round ones up to its longest. */

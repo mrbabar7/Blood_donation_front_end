@@ -69,7 +69,7 @@ export function GroupLabel({ group, big }: { group: string; big?: boolean }) {
   );
 }
 
-export function LoadCard({ state, gone, onRetry }: { state: "loading" | "failed" | "gone"; gone: string; onRetry: () => void }) {
+export function LoadCard({ state, gone, failed, onRetry }: { state: "loading" | "failed" | "gone"; gone: string; failed?: string; onRetry: () => void }) {
   const d = useDesign();
   const { t, align, start } = useStockText();
   return (
@@ -81,7 +81,7 @@ export function LoadCard({ state, gone, onRetry }: { state: "loading" | "failed"
         </>
       ) : (
         <>
-          <Text style={[styles.title, { color: d.ink, textAlign: align }]}>{state === "gone" ? gone : t("brCouldntLoad")}</Text>
+          <Text style={[styles.title, { color: d.ink, textAlign: align }]}>{state === "gone" ? gone : failed ?? t("brCouldntLoad")}</Text>
           {state === "failed" && <SmallButton label={t("tryAgain")} onPress={onRetry} style={{ marginTop: 12, alignSelf: start }} />}
         </>
       )}

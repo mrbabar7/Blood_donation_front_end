@@ -19,7 +19,7 @@ const EDIT_FIELDS: (keyof BranchForm)[] = ["name", "phone", "open24h", "opensAt"
 // edit what wasn't verified, close a branch, and add a new one through review.
 function BranchesScreen() {
   const d = useDesign();
-  const { t, isRTL } = useOrgText();
+  const { t, tt, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
@@ -31,14 +31,18 @@ function BranchesScreen() {
   const [form, setForm] = useState<BranchForm | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [closing, setClosing] = useState<string | null>(null);
+  const [pausing, setPausing] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [type, setType] = useState("");
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
   const start = isRTL ? "flex-end" : "flex-start";
 
   const load = useCallback(async () => {
     try {
-      setData(await workspaceApi.branches(String(orgId)));
+      const [next, orgs] = await Promise.all([workspaceApi.branches(String(orgId)), workspaceApi.organizations().catch(() => null)]);
+      if (orgs) setType(orgs.find((o) => o.id === String(orgId))?.type ?? "");
+      setData(next);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -84,8 +88,34 @@ function BranchesScreen() {
     }
   };
 
+  const blood = type === "bloodbank";
+  const setPause = async (b: OrgBranch, pause: boolean) => {
+    setBusy(`pause:${b.id}`);
+    try {
+      const closed = pause ? (await workspaceApi.pauseBranch(String(orgId), b.id, reason.trim())).requestsClosed : (await workspaceApi.resumeBranch(String(orgId), b.id), 0);
+      setPausing(null);
+      setReason("");
+      if (closed) alert(t("branchPausedTitle"), t("branchClosedRequests", { n: closed }));
+    } catch (err) {
+      alert(t("couldntPause"), errorMessage(err, t("tryAgain")));
+    } finally {
+      await load();
+      setBusy("");
+    }
+  };
+  const confirmPause = (b: OrgBranch) =>
+    alert(t("pauseBranchTitle", { name: b.name }), t("pauseBranchBody"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("pauseBranch"), style: "destructive", onPress: () => setPause(b, true) },
+    ]);
+  const confirmResume = (b: OrgBranch) =>
+    alert(t("resumeBranchTitle", { name: b.name }), t("resumeBranchBody"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("resumeBranch"), onPress: () => setPause(b, false) },
+    ]);
+
   const confirmClose = (b: OrgBranch) =>
-    alert(t("closeBranchTitle", { name: b.name }), t("closeBranchBody"), [
+    alert(t("closeBranchTitle", { name: b.name }), blood ? t("closeBranchBodyBlood") : tt("closeBranchBody", type), [
       { text: t("cancel"), style: "cancel" },
       {
         text: t("closeBranch"),
@@ -182,8 +212,8 @@ function BranchesScreen() {
                     </View>
                     <StatusPill
                       kind={closed ? "neutral" : b.listed ? "ok" : "warn"}
-                      icon={closed ? "block" : b.listed ? "verified" : "visibilityOff"}
-                      label={closed ? t("branchClosed") : b.listed ? t("branchListed") : t("branchHidden")}
+                      icon={closed ? "block" : b.listed ? "verified" : b.paused ? "warning" : "visibilityOff"}
+                      label={closed ? t("branchClosed") : b.listed ? t("branchListed") : b.paused ? t("branchPaused") : t("branchHidden")}
                     />
                   </View>
                   {editing === b.id && form ? (
@@ -204,7 +234,14 @@ function BranchesScreen() {
                       <Text style={[styles.meta, { color: left !== null && left <= 30 ? d.red : d.text2, textAlign: align }]}>
                         {t("licenceLine", { number: b.licence.number, date: isoToDisplayDate(b.licence.expiryDate) })}
                       </Text>
-                      {!b.listed && !closed && b.hiddenReason ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{b.hiddenReason}</Text> : null}
+                      {!closed && b.pausedByOwner ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{t("pausedByOwnerNote", { reason: b.pausedByOwner.reason })}</Text> : null}
+                      {!closed && b.pausedByPlatform ? (
+                        <Text style={[styles.meta, { color: d.red, textAlign: align }]}>
+                          {t("pausedByTeamNote", { reason: b.pausedByPlatform.reason })}
+                          {b.pausedByPlatform.stopCollections ? ` ${t("pausedCollectionsNote")}` : ""}
+                        </Text>
+                      ) : null}
+                      {!b.listed && !closed && !b.paused && b.hiddenReason ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{b.hiddenReason}</Text> : null}
                       {closed && b.closedReason ? <Text style={[styles.meta, { color: d.muted, textAlign: align }]}>{t("closedBecause", { reason: b.closedReason })}</Text> : null}
                       <View style={[styles.actions, { flexDirection: rowDir }]}>
                         <SmallButton
@@ -212,9 +249,21 @@ function BranchesScreen() {
                           height={34}
                           onPress={() => Linking.openURL(`https://www.google.com/maps?q=${b.location.latitude},${b.location.longitude}`)}
                         />
-                        {b.canClose && closing !== b.id && <SmallButton label={t("closeBranch")} variant="dangerOutline" height={34} onPress={() => { setClosing(b.id); setReason(""); }} />}
+                        {b.canClose && closing !== b.id && <SmallButton label={t("closeBranch")} variant="dangerOutline" height={34} onPress={() => { setClosing(b.id); setPausing(null); setReason(""); }} />}
+                        {b.canPause && pausing !== b.id && <SmallButton label={t("pauseBranch")} height={34} onPress={() => { setPausing(b.id); setClosing(null); setReason(""); }} />}
+                        {b.canResume && <SmallButton label={t("resumeBranch")} variant="primary" height={34} loading={busy === `pause:${b.id}`} onPress={() => confirmResume(b)} />}
+                        {blood && !closed && <SmallButton label={t("branchServices")} height={34} onPress={() => router.push({ pathname: "/organization/branch-services/[orgId]", params: { orgId: String(orgId), branchId: b.id, name: b.name } })} />}
                         {b.canEdit && <SmallButton label={t("edit")} height={34} onPress={() => startEdit(b)} />}
                       </View>
+                      {pausing === b.id && (
+                        <View style={{ marginTop: 12 }}>
+                          <FormField label={t("pauseReason")} value={reason} onChangeText={setReason} maxLength={500} />
+                          <View style={[styles.actions, { flexDirection: rowDir }]}>
+                            <SmallButton label={t("cancel")} onPress={() => setPausing(null)} />
+                            <SmallButton label={t("pauseBranch")} variant="red" disabled={reason.trim().length < 5} loading={busy === `pause:${b.id}`} onPress={() => confirmPause(b)} />
+                          </View>
+                        </View>
+                      )}
                       {closing === b.id && (
                         <View style={{ marginTop: 12 }}>
                           <FormField label={t("closeReason")} value={reason} onChangeText={setReason} maxLength={500} />

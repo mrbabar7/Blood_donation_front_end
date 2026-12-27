@@ -2,7 +2,7 @@ import React, { useCallback, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
-import { Card, DetailHeader, FormField, LargeButton, SectionLabel, SmallButton, StatusPill } from "../../../src/components/DesignKit";
+import { Card, DetailHeader, FormField, LargeButton, SectionLabel, SmallButton, StatusPill, Toggle } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
 import Skeleton from "../../../src/components/Skeleton";
 import { useDesign } from "../../../src/theme/redesign";
@@ -11,9 +11,8 @@ import { useAlert } from "../../../src/context/AlertContext";
 import { useOrgText } from "../../../src/i18n/organizationTranslations";
 import { workspaceApi, Dashboard, Team, TeamMember } from "../../../src/api/organizations";
 import { errorCode, errorMessage, fieldErrors } from "../../../src/organizations/wizard";
-import { ROLE_DESC_KEY, branchSummary, roleLabelKey } from "../../../src/organizations/workspace";
-
-type Draft = { role: string; branchIds: string[] };
+import { ROLE_DESC_KEY, accessDraftFrom, accessPayload, accessSummary, roleLabelKey, type AccessDraft } from "../../../src/organizations/workspace";
+import { Chips } from "../../../src/organizations/BloodStockParts";
 
 // The organization's team (F4): members with their roles and branches, waiting
 // invitations, and inviting, changing or removing people. The server decides who may
@@ -31,10 +30,11 @@ function TeamScreen() {
   const [busy, setBusy] = useState("");
   const [inviting, setInviting] = useState(false);
   const [contact, setContact] = useState("");
-  const [invite, setInvite] = useState<Draft>({ role: "", branchIds: [] });
+  const [invite, setInvite] = useState<AccessDraft>(accessDraftFrom());
   const [inviteErrors, setInviteErrors] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
-  const [edit, setEdit] = useState<Draft>({ role: "", branchIds: [] });
+  const [edit, setEdit] = useState<AccessDraft>(accessDraftFrom());
+  const limited = (team?.yourBranchIds ?? []).length > 0;
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
   const start = isRTL ? "flex-end" : "flex-start";
@@ -64,14 +64,15 @@ function TeamScreen() {
   };
 
   const sendInvite = async () => {
-    if (busy) return;
+    const access = accessPayload(invite, limited);
+    if (busy || !access) return;
     setBusy("invite");
     setInviteErrors({});
     try {
-      await workspaceApi.invite(String(orgId), { contact: contact.trim(), role: invite.role, branchIds: invite.branchIds });
+      await workspaceApi.invite(String(orgId), { contact: contact.trim(), ...access });
       setInviting(false);
       setContact("");
-      setInvite({ role: "", branchIds: [] });
+      setInvite(accessDraftFrom());
       await load();
       alert(t("inviteSentTitle"), t("inviteSentBody"));
     } catch (err) {
@@ -84,10 +85,11 @@ function TeamScreen() {
   };
 
   const saveEdit = async (m: TeamMember) => {
-    if (busy) return;
+    const access = accessPayload(edit, limited);
+    if (busy || !access) return;
     setBusy(`edit:${m.id}`);
     try {
-      await workspaceApi.updateMember(String(orgId), m.id, { role: edit.role, branchIds: edit.branchIds });
+      await workspaceApi.updateMember(String(orgId), m.id, access);
       setEditing(null);
       await load();
     } catch (err) {
@@ -171,7 +173,6 @@ function TeamScreen() {
     </View>
   );
 
-  const limited = (team?.yourBranchIds ?? []).length > 0;
   const pickable = limited ? branches.filter((b) => team!.yourBranchIds.includes(b.id)) : branches;
   const BranchPicker = ({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) =>
     pickable.length > 1 || limited ? (
@@ -207,6 +208,36 @@ function TeamScreen() {
       </View>
     ) : null;
 
+  const roleName = (role: string) => t(roleLabelKey(role));
+  // The role and the branches of one person: the same role everywhere, or one for each branch.
+  const accessFields = (value: AccessDraft, onChange: (next: AccessDraft) => void) => (
+    <>
+      {team?.perBranchRoles && pickable.length > 1 && (
+        <View style={[styles.row, { flexDirection: rowDir, marginTop: 14 }]}>
+          <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }]}>{t("perBranchRoles")}</Text>
+          <Toggle value={value.perBranch} onChange={(perBranch) => onChange({ ...value, perBranch })} />
+        </View>
+      )}
+      {value.perBranch ? (
+        pickable.map((b) => (
+          <View key={b.id} style={{ marginTop: 14 }}>
+            <Chips
+              label={b.name}
+              options={[{ id: "", label: t("noAccess") }, ...(team?.assignableRoles ?? []).map((r) => ({ id: r as string, label: roleName(r) }))]}
+              value={value.branchRoles[b.id] ?? ""}
+              onSelect={(role) => onChange({ ...value, branchRoles: { ...value.branchRoles, [b.id]: role } })}
+            />
+          </View>
+        ))
+      ) : (
+        <>
+          <RolePicker value={value.role} onChange={(role) => onChange({ ...value, role })} />
+          <BranchPicker value={value.branchIds} onChange={(branchIds) => onChange({ ...value, branchIds })} />
+        </>
+      )}
+    </>
+  );
+
   const goBack = () => (router.canGoBack() ? router.back() : router.replace({ pathname: "/organization/org/[orgId]", params: { orgId: String(orgId) } }));
 
   if (failed && !team)
@@ -221,7 +252,6 @@ function TeamScreen() {
     );
 
   const me = team?.members.find((m) => m.you);
-  const needsBranch = limited && invite.branchIds.length === 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
@@ -251,12 +281,12 @@ function TeamScreen() {
                 ) : (
                   <>
                     <FormField label={t("inviteContact")} value={contact} onChangeText={setContact} autoCapitalize="none" keyboardType="email-address" maxLength={120} error={inviteErrors.contact} />
-                    <RolePicker value={invite.role} onChange={(role) => setInvite((v) => ({ ...v, role }))} />
+                    {accessFields(invite, setInvite)}
                     {inviteErrors.role ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{inviteErrors.role}</Text> : null}
-                    <BranchPicker value={invite.branchIds} onChange={(branchIds) => setInvite((v) => ({ ...v, branchIds }))} />
+                    {inviteErrors.branchRoles ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{inviteErrors.branchRoles}</Text> : null}
                     <View style={[styles.actions, { flexDirection: rowDir }]}>
                       <SmallButton label={t("cancel")} onPress={() => setInviting(false)} />
-                      <SmallButton label={t("sendInvite")} variant="primary" loading={busy === "invite"} disabled={contact.trim().length < 5 || !invite.role || needsBranch} onPress={sendInvite} />
+                      <SmallButton label={t("sendInvite")} variant="primary" loading={busy === "invite"} disabled={contact.trim().length < 5 || !accessPayload(invite, limited)} onPress={sendInvite} />
                     </View>
                   </>
                 )}
@@ -275,8 +305,8 @@ function TeamScreen() {
                       {m.name}
                       {m.you ? ` (${t("you")})` : ""}
                     </Text>
-                    <Text style={[styles.meta, { color: d.text2, marginTop: 2, textAlign: align }]} numberOfLines={1}>
-                      {t(roleLabelKey(m.role))} · {branchSummary(m.branchIds, branches, t("allBranches"))}
+                    <Text style={[styles.meta, { color: d.text2, marginTop: 2, textAlign: align }]} numberOfLines={m.branchRoles?.length || 1}>
+                      {accessSummary(m, branches, t("allBranches"), roleName)}
                     </Text>
                     {m.email || m.phone ? (
                       <Text style={[styles.meta, { color: d.muted, marginTop: 2, textAlign: align }]} numberOfLines={1}>{[m.email, m.phone].filter(Boolean).join(" · ")}</Text>
@@ -286,16 +316,15 @@ function TeamScreen() {
                 {m.canEdit && editing !== m.id && (
                   <View style={[styles.actions, { flexDirection: rowDir }]}>
                     <SmallButton label={t("remove")} variant="dangerOutline" height={34} loading={busy === `remove:${m.id}`} onPress={() => removeMember(m)} />
-                    <SmallButton label={t("changeRole")} height={34} onPress={() => { setEditing(m.id); setEdit({ role: m.role, branchIds: m.branchIds }); }} />
+                    <SmallButton label={t("changeRole")} height={34} onPress={() => { setEditing(m.id); setEdit(accessDraftFrom(m, pickable)); }} />
                   </View>
                 )}
                 {editing === m.id && (
                   <>
-                    <RolePicker value={edit.role} onChange={(role) => setEdit((v) => ({ ...v, role }))} />
-                    <BranchPicker value={edit.branchIds} onChange={(branchIds) => setEdit((v) => ({ ...v, branchIds }))} />
+                    {accessFields(edit, setEdit)}
                     <View style={[styles.actions, { flexDirection: rowDir }]}>
                       <SmallButton label={t("cancel")} onPress={() => setEditing(null)} />
-                      <SmallButton label={t("save")} variant="primary" loading={busy === `edit:${m.id}`} disabled={limited && edit.branchIds.length === 0} onPress={() => saveEdit(m)} />
+                      <SmallButton label={t("save")} variant="primary" loading={busy === `edit:${m.id}`} disabled={!accessPayload(edit, limited)} onPress={() => saveEdit(m)} />
                     </View>
                   </>
                 )}
@@ -313,7 +342,7 @@ function TeamScreen() {
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{i.targetName}</Text>
                           <Text style={[styles.meta, { color: d.text2, marginTop: 2, textAlign: align }]}>
-                            {t(roleLabelKey(i.role))} · {branchSummary(i.branchIds, branches, t("allBranches"))}
+                            {accessSummary(i, branches, t("allBranches"), roleName)}
                           </Text>
                           <Text style={[styles.meta, { color: d.muted, marginTop: 2, textAlign: align }]}>
                             {t("invitedByTemplate", { name: i.invitedByName })}

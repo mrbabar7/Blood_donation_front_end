@@ -37,7 +37,7 @@ import {
   WorkspaceOrganization,
   OrganizationType,
 } from "../../src/api/organizations";
-import { daysUntil, requestMeta, roleLabelKey, standingView } from "../../src/organizations/workspace";
+import { accessSummary, daysUntil, requestMeta, roleLabelKey, standingView } from "../../src/organizations/workspace";
 import ModeSwitch from "../../src/components/ModeSwitch";
 import { BLOOD_FORM, errorMessage, formatWhen, statusMeta } from "../../src/organizations/wizard";
 
@@ -310,8 +310,10 @@ function OtherServicesHome() {
                   </Text>
                 </View>
                 <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
-                  {t("inviteCardBody", { name: inv.invitedByName, role: t(roleLabelKey(inv.role)) })}
-                  {inv.branchNames && inv.branchNames.length ? ` ${t("atBranches", { names: inv.branchNames.join(", ") })}` : ""}
+                  {inv.branchRoles?.length
+                    ? t("inviteCardRoles", { name: inv.invitedByName, roles: accessSummary(inv, inv.branchIds.map((id, i) => ({ id, name: inv.branchNames?.[i] ?? "" })), "", (r) => t(roleLabelKey(r)), ", ") })
+                    : t("inviteCardBody", { name: inv.invitedByName, role: t(roleLabelKey(inv.role)) })}
+                  {!inv.branchRoles?.length && inv.branchNames && inv.branchNames.length ? ` ${t("atBranches", { names: inv.branchNames.join(", ") })}` : ""}
                 </Text>
                 <View style={[styles.actions, { flexDirection: rowDir }]}>
                   <SmallButton
@@ -388,7 +390,7 @@ function OtherServicesHome() {
                       <View style={{ flex: 1 }}>
                         <Text numberOfLines={1} style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{o.name}</Text>
                         <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
-                          {tt("orgTypeBloodBank", o.type)} · {t(roleLabelKey(o.role))}
+                          {tt("orgTypeBloodBank", o.type)} · {t(o.branchRoles?.length ? "rolesDiffer" : roleLabelKey(o.role))}
                         </Text>
                       </View>
                       <StatusPill kind={stands.pillKind} icon={stands.icon} label={t(stands.labelKey)} />

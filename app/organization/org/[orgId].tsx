@@ -75,10 +75,17 @@ function DashboardScreen() {
   const load = useCallback(
     async (branch: string | null = branchId) => {
       try {
-        const [next, reqs] = await Promise.all([
+        const [first, reqs] = await Promise.all([
           workspaceApi.dashboard(String(orgId), branch),
           workspaceApi.requests(String(orgId)).catch(() => null),
         ]);
+        let next = first;
+        // With a different role at each branch, the page shows one branch at a time.
+        if (!branch && first.you.branchRoles?.length && first.branches.length) {
+          branch = first.branches[0].id;
+          setBranchId(branch);
+          next = await workspaceApi.dashboard(String(orgId), branch);
+        }
         setDash(next);
         if (reqs) setRequests(reqs);
         const seesRequests = next.organization.type === "bloodbank" && can(next.you, "reservations.view");
@@ -268,7 +275,7 @@ function DashboardScreen() {
       >
         {dash.branches.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: rowDir, gap: 8, paddingBottom: 12 }}>
-            {[{ id: null as string | null, name: t("allBranches") }, ...dash.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((b) => {
+            {[...(dash.you.branchRoles?.length ? [] : [{ id: null as string | null, name: t("allBranches") }]), ...dash.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((b) => {
               const on = branchId === b.id;
               return (
                 <Pressable
@@ -334,6 +341,9 @@ function DashboardScreen() {
           <SmallButton label={t("branchesTitle")} icon="apartment" onPress={() => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } })} height={36} />
           {can(you, "reservations.view") && <SmallButton label={t("brTitle")} icon="taskAlt" onPress={openBloodRequests} height={36} />}
           {can(you, "inventory.view") && <SmallButton label={t("bloodStockTitle")} icon="bloodtype" onPress={() => openStock(branchId)} height={36} />}
+          {org.type === "bloodbank" && can(you, "org.edit") && (
+            <SmallButton label={t("requestTimes")} icon="schedule" onPress={() => router.push({ pathname: "/organization/request-times/[orgId]", params: { orgId: String(orgId), ...(branchId || dash.you.branchIds[0] ? { branchId: branchId || dash.you.branchIds[0] } : {}) } })} height={36} />
+          )}
           {can(you, "dispatch.view") && <SmallButton label={t("dispatchTitle")} icon="emergency" onPress={openDispatch} height={36} />}
           {can(you, "fleet.view") && <SmallButton label={t("fleetTitle")} icon="listAlt" onPress={() => openFleet()} height={36} />}
           {can(you, "trips.drive") && <SmallButton label={t("driveTitle")} icon="locationOn" onPress={openDrive} height={36} />}
