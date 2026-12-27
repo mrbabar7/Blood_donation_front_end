@@ -55,8 +55,8 @@ function ApplicationStatus() {
 
   const goHome = () =>
     typeof (router as any).dismissTo === "function"
-      ? (router as any).dismissTo("/organization")
-      : router.replace("/organization");
+      ? (router as any).dismissTo("/(tabs)/services")
+      : router.replace("/(tabs)/services");
 
   const load = useCallback(async () => {
     try {

@@ -4,7 +4,7 @@
 // "routing mismatch" error — this whitelist catches that case before navigating,
 // instead of letting expo-router try to push an unmatched route.
 const KNOWN_ROUTE_PREFIXES = [
-  "/(tabs)/home", "/(tabs)/requests", "/(tabs)/chats", "/(tabs)/calls", "/(tabs)/alerts", "/(tabs)/profile",
+  "/(tabs)/home", "/(tabs)/requests", "/(tabs)/chats", "/(tabs)/calls", "/(tabs)/alerts", "/(tabs)/profile", "/(tabs)/services",
   "/about", "/contact", "/directories", "/donor-card", "/edit-profile", "/guest-home",
   "/heroes", "/language", "/login",
   "/notification-preferences", "/onboarding", "/otp", "/phone-login",

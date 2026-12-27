@@ -13,26 +13,32 @@ const base = { tab: false, mode: "seeker", role: "seeker", source: "push", deep:
 
 test("organization alerts belong to Other Services", () => {
   for (const l of [
-    "/organization", `/organization/blood-requests/${ID}?id=${ID}&branchId=${ID}`, `/organization/dispatch/${ID}?id=${ID}`, `/organization/drive/${ID}`,
+    "/(tabs)/services", `/organization/blood-requests/${ID}?id=${ID}&branchId=${ID}`, `/organization/dispatch/${ID}?id=${ID}`, `/organization/drive/${ID}`,
     `/organization/care-requests/${ID}?id=${ID}`, `/organization/fleet/${ID}`, `/organization/request/${ID}`, `/organization/application/${ID}`,
     `/organization/team/${ID}`, `/organization/branches/${ID}`, `/organization/org/${ID}`, `/conversation/${ID}?as=org`,
   ]) assert.equal(linkSide(l), "services", l);
 });
 
 test("the requester's own items belong to Donor or Seeker, and general pages to no mode", () => {
-  for (const l of [`/blood-request/${ID}`, `/ambulance-trip/${ID}`, `/hospital-request/${ID}`, `/conversation/${ID}`, "/(tabs)/home", "/(tabs)/profile", "/directory/bloodbanks?group=O%2B", `/donor-profile/${ID}`])
+  for (const l of [`/blood-request/${ID}`, `/ambulance-trip/${ID}`, `/hospital-request/${ID}`, `/conversation/${ID}`]) assert.equal(linkSide(l), "own", l);
+  for (const l of ["/(tabs)/home", "/(tabs)/profile", "/directory/bloodbanks?group=O%2B", `/donor-profile/${ID}`])
     assert.equal(linkSide(l), "personal", l);
   assert.equal(linkSide("/(tabs)/requests"), "seeker");
   assert.equal(linkSide("/(tabs)/requests", "donor"), "donor");
   for (const l of ["/help-center", "/reviews", "/legal/terms"]) assert.equal(linkSide(l), "any", l);
   assert.equal(linkSide("/organizationfoo"), "personal");
-  assert.deepEqual([chatSide(`o_${ID}`), chatSide(`r_${ID}`), chatSide(`s_${ID}`), chatSide(null)], ["services", "personal", "personal", "personal"]);
+  assert.deepEqual([chatSide(`o_${ID}`), chatSide(`r_${ID}`), chatSide(`s_${ID}`), chatSide(null)], ["services", "personal", "own", "personal"]);
 });
 
 test("a staff alert switches to Other Services, silently when nothing is open", () => {
   assert.deepEqual(planOpen({ ...base, side: "services" }), { mode: "services", ask: false });
   assert.deepEqual(planOpen({ ...base, side: "services", deep: true }), { mode: "services", ask: true });
   assert.deepEqual(planOpen({ ...base, side: "services", mode: "services", deep: true }), { mode: null, ask: false });
+});
+
+test("the person's own service requests open in whatever mode is on", () => {
+  for (const mode of ["donor", "seeker", "services"] as const) assert.deepEqual(planOpen({ ...base, side: "own", mode, deep: true }), { mode: null, ask: false });
+  assert.equal(planOpen({ ...base, side: "own", mode: null, role: null }).mode, "seeker");
 });
 
 test("a personal alert leaves Other Services for the right side", () => {

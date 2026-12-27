@@ -140,7 +140,7 @@ function TeamScreen() {
         onPress: async () => {
           try {
             await workspaceApi.leave(String(orgId));
-            typeof (router as any).dismissTo === "function" ? (router as any).dismissTo("/organization") : router.replace("/organization");
+            typeof (router as any).dismissTo === "function" ? (router as any).dismissTo("/(tabs)/services") : router.replace("/(tabs)/services");
           } catch (err) {
             failedAlert(t("couldntLeave"), err);
           }

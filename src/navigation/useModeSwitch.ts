@@ -7,8 +7,8 @@ import { closeScreensBelow, resetTo } from "./stackReset";
 import { signedInStart } from "./workspaceStore";
 
 /**
- * Changes mode from anywhere without signing out. Donor and Seeker share the same tabs, so
- * the screen stays. Moving to or from Other Services closes the other side's screens.
+ * Changes mode from anywhere without signing out. Between Donor and Seeker the screen stays.
+ * Moving to or from Other Services opens its home and closes the other side's screens.
  */
 export function useModeSwitch() {
   const router = useRouter();
@@ -22,16 +22,16 @@ export function useModeSwitch() {
 
   const switchTo = useCallback(
     async (next: Exclude<WorkspaceMode, null>) => {
-      const moves = next === "services" ? place !== "organization" : mode === "services" || place === "organization";
+      const moves = next === "services" ? mode !== "services" || place !== "(tabs)" : mode === "services" || place === "organization";
       if (busy.current || (next === mode && !moves)) return;
       busy.current = true;
       try {
         if (next !== mode) await setMode(next);
         if (!moves) return;
-        if (next !== "services" && place === "(tabs)") {
+        if (place === "(tabs)") {
           // Already in the tabs (for example from a notification): only drop what is behind.
           closeScreensBelow(navigation);
-          router.navigate("/(tabs)/home");
+          router.navigate(signedInStart(next) as any);
         } else resetTo(router, signedInStart(next));
       } catch {
         alert(t("errorTitle"), t("somethingWentWrongTryAgain"));

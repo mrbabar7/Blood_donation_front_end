@@ -4,6 +4,7 @@ import React, { useCallback, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import AppText from "./AppText";
+import Skeleton from "./Skeleton";
 import { Card, SmallButton, StatusPill } from "./DesignKit";
 import { useDesign } from "../theme/redesign";
 import { bloodRequestApi, type MyBloodRequest } from "../api/bloodRequests";
@@ -12,8 +13,11 @@ import { useStockText } from "../organizations/BloodStockParts";
 import { GroupLabel, TimeLeft, useBloodText } from "../organizations/BloodRequestParts";
 import { formatWhen } from "../organizations/wizard";
 
-/** `refreshKey` changes when the screen is pulled to refresh. */
-export default function BloodBankRequests({ tab, refreshKey = 0 }: { tab: "active" | "history"; refreshKey?: number }) {
+/**
+ * `refreshKey` changes when the screen is pulled to refresh. `whole`: the list is the page, so
+ * it also says when it is empty or couldn't be loaded.
+ */
+export default function BloodBankRequests({ tab, refreshKey = 0, whole = false }: { tab: "active" | "history"; refreshKey?: number; whole?: boolean }) {
   const d = useDesign();
   const router = useRouter();
   const { t, align, row, start } = useStockText();
@@ -21,6 +25,7 @@ export default function BloodBankRequests({ tab, refreshKey = 0 }: { tab: "activ
   const show = tab === "active" ? "open" : "closed";
   const [list, setList] = useState<{ show: string; items: MyBloodRequest[]; page: number; hasMore: boolean } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
   const wanted = useRef(show);
 
   const load = useCallback(async () => {
@@ -28,7 +33,9 @@ export default function BloodBankRequests({ tab, refreshKey = 0 }: { tab: "activ
     try {
       const r = await bloodRequestApi.mine(show);
       if (wanted.current === show) setList({ show, items: r.items, page: 1, hasMore: r.hasMore });
+      setFailed(false);
     } catch {
+      setFailed(true);
       // Keep what is on screen: the donor requests above do not depend on this list.
     }
   }, [show]);
@@ -52,9 +59,28 @@ export default function BloodBankRequests({ tab, refreshKey = 0 }: { tab: "activ
     }
   };
 
-  if (!list || list.show !== show || !list.items.length) return null;
+  if (!list || list.show !== show || !list.items.length) {
+    if (!whole) return null;
+    return (
+      <Card style={{ padding: 16 }}>
+        {failed ? (
+          <>
+            <AppText variant="button" style={{ color: d.ink, textAlign: align }}>{t("brMyListFailed")}</AppText>
+            <SmallButton label={t("tryAgain")} onPress={load} style={{ marginTop: 12, alignSelf: start }} />
+          </>
+        ) : list ? (
+          <>
+            <AppText variant="body" style={{ color: d.text2, textAlign: align }}>{t(tab === "active" ? "brNoneActive" : "brNoneHistory")}</AppText>
+            {tab === "active" && <SmallButton label={t("brFindBank")} onPress={() => router.push({ pathname: "/directory/[type]", params: { type: "bloodbanks" } })} style={{ marginTop: 12, alignSelf: start }} />}
+          </>
+        ) : (
+          <Skeleton width="70%" height={16} />
+        )}
+      </Card>
+    );
+  }
   return (
-    <View testID="blood-bank-requests" style={{ gap: 10, marginTop: 14 }}>
+    <View testID="blood-bank-requests" style={{ gap: 10, marginTop: whole ? 0 : 14 }}>
       <AppText variant="label" weight="semibold" style={{ color: d.text2, textAlign: align }}>{t("brMyListTitle")}</AppText>
       {list.items.map((r) => {
         const pill = statusPill("mine", r.status);
