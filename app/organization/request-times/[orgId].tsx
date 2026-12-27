@@ -7,7 +7,7 @@ import { workspaceApi, type RequestTime, type RequestTimes } from "../../../src/
 import { errorCode, errorMessage, fieldErrors } from "../../../src/organizations/wizard";
 import { REQUEST_TIME_KEY, timeErrors, timeSteps } from "../../../src/organizations/workspace";
 import { spanView } from "../../../src/organizations/bloodRequests";
-import { BankButton, BankCard, BankHeader, BankPill, BankText, useBankLook } from "../../../src/organizations/BankKit";
+import { BankButton, BankCard, BankHeader, BankPill, BankText, useBankLook, PAGE_END } from "../../../src/organizations/BankKit";
 import { BankChoice, BankError, BankFooter, BankNote, UnitStepper } from "../../../src/organizations/BankParts";
 import { useStockText } from "../../../src/organizations/BloodStockParts";
 import { LoadCard } from "../../../src/organizations/BloodRequestParts";
@@ -158,4 +158,4 @@ export default function RequestTimesRoute() {
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 } });
+const styles = StyleSheet.create({ content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END } });

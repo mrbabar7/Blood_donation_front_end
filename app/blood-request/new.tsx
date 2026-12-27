@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../src/components/RequireAuth";
 import LifecycleMonth from "../../src/components/LifecycleMonth";
@@ -17,6 +17,7 @@ import { useStockText } from "../../src/organizations/BloodStockParts";
 import { useBloodText } from "../../src/organizations/BloodRequestParts";
 import { AvailabilityPill } from "../../src/organizations/BloodFinderParts";
 import { COMPONENT_TEXT } from "../../src/organizations/BloodBankFields";
+import BankForm from "../../src/organizations/BankForm";
 import { BankButton, BankCard, BankHeader, BankLink, BankText, useBankLook } from "../../src/organizations/BankKit";
 import { BagBox, BankChoice, BankError, BankField, BankFooter, BankNote, FieldName, GroupGrid, UnitStepper } from "../../src/organizations/BankParts";
 import { dayMonth, lang } from "../../src/utils/lifecycleTime";
@@ -80,54 +81,54 @@ function AskScreen() {
 
   // What the bank showed is only for the blood that was looked at.
   const level = form.bloodGroup === params.group && form.component === params.component ? params.level : undefined;
+  const footer = (
+    <BankFooter>
+      <BankButton label={t("brSend")} kind="primary" loading={busy} onPress={send} />
+    </BankFooter>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BankHeader title={t("brAskForBlood")} subtitle={params.bankName ? String(params.bankName) : undefined} onBack={goBack} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {choosing ? (
-            <>
-              <View style={{ gap: 6 }}>
-                <FieldName text={t("bloodGroupLabel")} />
-                <GroupGrid value={form.bloodGroup} onChange={(g) => set("bloodGroup", g)} />
-                <BankError text={errors.bloodGroup} />
-              </View>
-              <BankChoice label={t("brWhatNeeded")} options={[...Object.keys(COMPONENT_TEXT), NOT_SURE].map((x) => ({ id: x, label: component(x) }))} value={form.component} onSelect={(x) => set("component", x)} error={errors.component} />
-            </>
-          ) : (
-            <View style={{ gap: 4 }}>
-              <BagBox group={form.bloodGroup} title={component(form.component)} line={t("brBankDecides")} pill={level ? <AvailabilityPill value={level} /> : undefined} />
-              <BankLink label={t("brChangeBlood")} onPress={() => setChoosing(true)} />
+      <BankForm footer={footer}>
+        {choosing ? (
+          <>
+            <View style={{ gap: 6 }}>
+              <FieldName text={t("bloodGroupLabel")} />
+              <GroupGrid value={form.bloodGroup} onChange={(g) => set("bloodGroup", g)} />
+              <BankError text={errors.bloodGroup} />
             </View>
-          )}
-
-          <View style={{ gap: 6 }}>
-            <FieldName text={t("brUnits")} />
-            <UnitStepper value={form.units} max={MAX_REQUEST_UNITS} onChange={(n) => set("units", n)} />
-            <BankError text={errors.units} />
+            <BankChoice label={t("brWhatNeeded")} options={[...Object.keys(COMPONENT_TEXT), NOT_SURE].map((x) => ({ id: x, label: component(x) }))} value={form.component} onSelect={(x) => set("component", x)} error={errors.component} />
+          </>
+        ) : (
+          <View style={{ gap: 4 }}>
+            <BagBox group={form.bloodGroup} title={component(form.component)} line={t("brBankDecides")} pill={level ? <AvailabilityPill value={level} /> : undefined} />
+            <BankLink label={t("brChangeBlood")} onPress={() => setChoosing(true)} />
           </View>
+        )}
 
-          <BankChoice
-            label={t("brWhen")}
-            options={[{ id: "urgent", label: t("brAsap") }, { id: "planned", label: form.neededOn ? dayMonth(form.neededOn, lang(language)) : t("brChooseDate"), icon: "calendar" }]}
-            value={form.urgency}
-            onSelect={(id) => (id === "urgent" ? setWhen("urgent", "") : setCalendar(true))}
-            error={errors.urgency || errors.neededOn}
-          />
-          <BankNote icon="phone" tone="warn" text={t("brNotEmergency")} />
-          <BankField label={t("brBankPhone")} value={form.contactPhone} onChangeText={(x) => set("contactPhone", x)} keyboardType="phone-pad" maxLength={20} icon="phone" error={errors.contactPhone} hint={t(mine && form.contactPhone === mine ? "brPhoneFromAccount" : "brPhoneOnly")} />
-          <BankField label={`${t("brHospital")} (${t("optional")})`} value={form.hospital} onChangeText={(x) => set("hospital", x)} maxLength={120} icon="hospital" error={errors.hospital} hint={t("brHospitalHint")} />
-          <BankCard style={{ gap: 5 }}>
-            <BankText size="strong">{t("brWillSee")}</BankText>
-            <BankText>{t("brWillSeeBody")}</BankText>
-            <BankText>{t("brAgree")}</BankText>
-          </BankCard>
-          {Object.keys(errors).length > 0 && <BankError text={t("checkMarkedFields")} />}
-        </ScrollView>
-        <BankFooter>
-          <BankButton label={t("brSend")} kind="primary" loading={busy} onPress={send} />
-        </BankFooter>
-      </KeyboardAvoidingView>
+        <View style={{ gap: 6 }}>
+          <FieldName text={t("brUnits")} />
+          <UnitStepper value={form.units} max={MAX_REQUEST_UNITS} onChange={(n) => set("units", n)} />
+          <BankError text={errors.units} />
+        </View>
+
+        <BankChoice
+          label={t("brWhen")}
+          options={[{ id: "urgent", label: t("brAsap") }, { id: "planned", label: form.neededOn ? dayMonth(form.neededOn, lang(language)) : t("brChooseDate"), icon: "calendar" }]}
+          value={form.urgency}
+          onSelect={(id) => (id === "urgent" ? setWhen("urgent", "") : setCalendar(true))}
+          error={errors.urgency || errors.neededOn}
+        />
+        <BankNote icon="phone" tone="warn" text={t("brNotEmergency")} />
+        <BankField label={t("brBankPhone")} value={form.contactPhone} onChangeText={(x) => set("contactPhone", x)} keyboardType="phone-pad" maxLength={20} icon="phone" error={errors.contactPhone} hint={t(mine && form.contactPhone === mine ? "brPhoneFromAccount" : "brPhoneOnly")} />
+        <BankField label={`${t("brHospital")} (${t("optional")})`} value={form.hospital} onChangeText={(x) => set("hospital", x)} maxLength={120} icon="hospital" error={errors.hospital} hint={t("brHospitalHint")} />
+        <BankCard style={{ gap: 5 }}>
+          <BankText size="strong">{t("brWillSee")}</BankText>
+          <BankText>{t("brWillSeeBody")}</BankText>
+          <BankText>{t("brAgree")}</BankText>
+        </BankCard>
+        {Object.keys(errors).length > 0 && <BankError text={t("checkMarkedFields")} />}
+      </BankForm>
 
       {calendar && (
         <LifecycleSheet visible onClose={() => setCalendar(false)} testID="needed-on">
@@ -158,6 +159,3 @@ export default function AskRoute() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
-});

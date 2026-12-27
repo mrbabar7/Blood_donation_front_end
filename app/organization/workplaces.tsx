@@ -9,7 +9,7 @@ import Skeleton from "../../src/components/Skeleton";
 import { workspaceApi, type WorkspaceOrganization } from "../../src/api/organizations";
 import { useStockText } from "../../src/organizations/BloodStockParts";
 import { branchLine, verifiedLine } from "../../src/organizations/workplaces";
-import { BankButton, BankCard, BankHeader, BankPill, BankText, LineIcon, OrgInitials, useBankLook } from "../../src/organizations/BankKit";
+import { BankButton, BankCard, BankHeader, BankPill, BankText, LineIcon, OrgInitials, useBankLook, PAGE_END } from "../../src/organizations/BankKit";
 
 function WorkplacesScreen() {
   const { c, row } = useBankLook();
@@ -43,7 +43,7 @@ function WorkplacesScreen() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services"))}
       />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 20 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + PAGE_END }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
         {!orgs && !failed && (

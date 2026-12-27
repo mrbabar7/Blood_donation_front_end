@@ -7,10 +7,12 @@ import {
   BLOOD_FORM,
   FORM_FIELD_ITEM,
   displayDateToIso,
+  documentsOnStep,
   formatClock,
   isoToDisplayDate,
   parseClock,
   type Day,
+  type DocumentKind,
   type WizardStep,
 } from "./wizard";
 
@@ -213,6 +215,123 @@ export function sectionPayload(section: SectionName, f: RegistrationForm, form?:
     case "services":
       return { local, data: servicesPayload(f) };
   }
+}
+
+// ---- what a step still needs ------------------------------------------------------------
+
+/** The text key of what is wrong with a field, with the numbers it mentions. */
+export type Problem = { key: "needFill" | "needChoose" | "needDocument" | "needWait" | "badLength" | "badReference" | "badPmdc" | "badPhone" | "badCnic" | "badEmail" | "badWebsite" | "badIssueDate" | "licenceExpired" | "badExpiryDate" | "invalidTime" | "missingHoursSame"; values?: { min: number; max: number } };
+export type StepProblems = Partial<Record<Field | DocumentKind, Problem>>;
+
+const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9 ./-]*$/;
+const PMDC = /^[A-Za-z0-9][A-Za-z0-9 /-]*$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const WEBSITE = /^(https?:\/\/)?[^\s@/.]+(\.[^\s@/.]+)+(:\d+)?([/?#]\S*)?$/i;
+const isPhone = (v: string) => /^[+()\-\s\d]{7,20}$/.test(v) && v.replace(/\D/g, "").length >= 7;
+
+/**
+ * What keeps a step of the blood bank form from being complete, by field and document, in the
+ * order they stand on the page. The same rules as the server's (services/organizations/validation.js
+ * and services/bloodBank/registration.js), which checks everything again.
+ */
+export function stepProblems(step: WizardStep, f: RegistrationForm, more: {
+  /** The documents the server has. */
+  documents: DocumentKind[];
+  uploading?: Partial<Record<DocumentKind, boolean>>;
+  /** A government body has no registration to give. */
+  registrationRequired: boolean;
+  /** Today in Pakistan, YYYY-MM-DD. */
+  today: string;
+  /** Whether a field may change now; one that can't isn't asked for. */
+  open?: (field: Field) => boolean;
+}): StepProblems {
+  const out: StepProblems = {};
+  const add = (field: Field | DocumentKind, problem: Problem | null) => {
+    if (problem && !out[field]) out[field] = problem;
+  };
+  const text = (field: Field, min: number, max: number, rule: { optional?: boolean; pattern?: RegExp; bad?: Problem["key"] } = {}) => {
+    const v = String(f[field] ?? "").trim().replace(/\s+/g, " ");
+    if (!v) return add(field, rule.optional ? null : { key: "needFill" });
+    if (v.length < min || v.length > max) return add(field, { key: "badLength", values: { min, max } });
+    if (rule.pattern && !rule.pattern.test(v)) add(field, { key: rule.bad! });
+  };
+  const phone = (field: "phone" | "secondPhone", optional = false) => {
+    const v = f[field].trim();
+    if (!v) add(field, optional ? null : { key: "needFill" });
+    else if (!isPhone(v)) add(field, { key: "badPhone" });
+  };
+
+  if (step === "organization") {
+    text("legalName", 2, 150);
+    text("tradingName", 2, 150, { optional: true });
+    if (!f.legalForm) add("legalForm", { key: "needChoose" });
+    if (more.registrationRequired) {
+      text("registrationNumber", 2, 60, { pattern: REFERENCE, bad: "badReference" });
+      text("registrationAuthority", 2, 120);
+    }
+  } else if (step === "branch") {
+    text("branchName", 2, 120);
+    phone("phone");
+    if (!f.province) add("province", { key: "needChoose" });
+    if (!f.city) add("city", { key: "needChoose" });
+    text("fullAddress", 5, 300);
+    if (!f.location) add("location", { key: "needChoose" });
+  } else if (step === "licence") {
+    text("licenceNumber", 3, 40, { pattern: REFERENCE, bad: "badReference" });
+    const issue = displayDateToIso(f.issueDate);
+    const expiry = displayDateToIso(f.expiryDate);
+    if (!issue) add("issueDate", { key: "needChoose" });
+    else if (issue > more.today) add("issueDate", { key: "badIssueDate" });
+    if (!expiry) add("expiryDate", { key: "needChoose" });
+    else if (expiry <= more.today) add("expiryDate", { key: "licenceExpired" });
+    else if (issue && expiry <= issue) add("expiryDate", { key: "badExpiryDate" });
+  } else if (step === "representative") {
+    text("fullName", 3, 100);
+    text("designation", 2, 80);
+    if (!f.cnic.trim()) add("cnic", { key: "needFill" });
+    else if (f.cnic.replace(/\D/g, "").length !== 13) add("cnic", { key: "badCnic" });
+    if (f.isOwner === null) add("isOwner", { key: "needChoose" });
+  } else if (step === "services") {
+    if (!f.components.length) add("components", { key: "needChoose" });
+    if (f.hospitalBased) text("parentHospital", 2, 150);
+    phone("secondPhone", true);
+    text("email", 5, 120, { optional: true, pattern: EMAIL, bad: "badEmail" });
+    text("website", 4, 200, { optional: true, pattern: WEBSITE, bad: "badWebsite" });
+    if (!f.open24h) {
+      const [from, to] = [parseClock(f.opensAt), parseClock(f.closesAt)];
+      if (from === null) add("opensAt", { key: f.opensAt.trim() ? "invalidTime" : "needFill" });
+      if (to === null) add("closesAt", { key: f.closesAt.trim() ? "invalidTime" : "needFill" });
+      else if (from === to) add("closesAt", { key: "missingHoursSame" });
+    }
+    if (!f.operatingDays.length) add("operatingDays", { key: "needChoose" });
+  }
+  for (const kind of documentsOnStep(step, BLOOD_FORM, f.isOwner)) {
+    if (more.uploading?.[kind]) add(kind, { key: "needWait" });
+    else if (!more.documents.includes(kind)) add(kind, { key: "needDocument" });
+  }
+  if (step === "licence") {
+    // The doctor is optional, but the name and the number go together.
+    const both = !!(f.doctorName.trim() || f.pmdcNumber.trim());
+    text("doctorName", 3, 100, { optional: !both });
+    text("pmdcNumber", 2, 30, { optional: !both, pattern: PMDC, bad: "badPmdc" });
+  }
+  if (more.open) for (const k of Object.keys(out)) if (k in FORM_FIELD_ITEM && !more.open(k as Field)) delete out[k as Field];
+  return out;
+}
+
+/** Whether something filled in is wrong, which the server would refuse to save even in a draft. */
+export const cantBeSaved = (problems: StepProblems): boolean =>
+  Object.values(problems).some((p) => !!p && !["needFill", "needChoose", "needDocument", "needWait", "missingHoursSame"].includes(p.key));
+
+/** Whether a step holds something else than before. Compares what would be saved, so a value typed back is no change. */
+export function stepChanged(step: WizardStep, before: RegistrationForm, now: RegistrationForm, form?: number | null): boolean {
+  const saved = (f: RegistrationForm) => sectionsOfStep(step, form).map((s) => {
+    const { data, local } = sectionPayload(s, f, form);
+    const tidy = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "string" ? v.trim().replace(/\s+/g, " ") : v]));
+    // What can't be read yet (half a time or a date) still counts as typed.
+    return [tidy, Object.keys(local).map((k) => f[k as Field])];
+  });
+  return JSON.stringify(saved(before)) !== JSON.stringify(saved(now));
 }
 
 const SERVER_FIELD: Partial<Record<SectionName, Record<string, Field>>> = {

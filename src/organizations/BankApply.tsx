@@ -1,17 +1,20 @@
 // Registering a blood bank, in six steps. Each step is saved on its own, so it can be finished
 // later; while corrections are asked for, only the steps with something to correct are shown.
 import React from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { organizationsApi, type OrganizationApplication } from "../api/organizations";
 import { useOrgText, type OrgTextKey } from "../i18n/organizationTranslations";
 import { InBloodBank } from "../theme/redesign";
 import { F } from "../theme/fonts";
-import type { OrganizationApplication } from "../api/organizations";
 import { BankButton, BankCard, BankHeader, BankText, LineIcon, useBankLook } from "./BankKit";
+import BankForm from "./BankForm";
+import BankSent from "./BankSent";
 import { BankError, BankField, BankFooter, BankNote, useMoment } from "./BankParts";
 import { BankDateField, BankDocument, BankHoursFields, BankPick, BankYesNo } from "./BankFormParts";
 import { BloodServicesFields, DoctorFields, LicenceKindField, Lock } from "./BloodBankFields";
 import BankAnswers, { BANK_STEP_TITLE } from "./BankAnswers";
 import OrgLocationFields, { PinSet } from "./OrgLocationFields";
+import { useBackStep } from "./useBackStep";
 import { DOC_TEXT, PLACE_FIELDS, type ApplicationForm } from "./useApplicationForm";
 import type { RegistrationForm as Form } from "./registration";
 import { correctionLabelKey, correctionSteps, documentOpen, documentsOnStep, formatCnicInput, stepForItem, type DocumentKind, type WizardStep } from "./wizard";
@@ -22,13 +25,15 @@ export default function BankApply({ work, app, form }: { work: ApplicationForm; 
   const { c, row, start } = useBankLook();
   const { t } = useOrgText();
   const moment = useMoment();
-  const { errors, set, step, steps, stepIndex, fieldOpen, saving, correcting, savedAt } = work;
+  const { errors, set, touch, editing, changed, needs, step, steps, stepIndex, fieldOpen, saving, correcting, savedAt } = work;
+  // Android's Back leaves what the page is in: the step being changed, then one step at a time.
+  useBackStep(!work.sent, editing ? work.closeEdit : stepIndex > 0 ? work.back : work.saveAndExit);
   const at = { n: stepIndex + 1, total: steps.length };
   const saved = !savedAt || Date.now() - Date.parse(savedAt) < JUST_NOW ? t("stepSavedNow", at) : t("stepSavedAt", { ...at, time: moment(savedAt, true) });
 
   const text = (key: keyof Form & ("legalName" | "tradingName" | "registrationNumber" | "registrationAuthority" | "branchName" | "phone" | "fullAddress" | "fullName" | "designation" | "licenceNumber"), label: string, more: Partial<React.ComponentProps<typeof BankField>> = {}) => (
     <Lock open={fieldOpen(key)}>
-      <BankField label={label} value={form[key]} onChangeText={(v) => set(key, v)} error={errors[key]} {...more} />
+      <BankField label={label} value={form[key]} onChangeText={(v) => set(key, v)} onBlur={() => touch([key])} error={errors[key]} {...more} />
     </Lock>
   );
 
@@ -36,19 +41,27 @@ export default function BankApply({ work, app, form }: { work: ApplicationForm; 
     const doc = app.documents.find((x) => x.kind === kind);
     const failed = work.failedUploads[kind];
     const open = documentOpen(work.editableItems, kind);
+    const busy = !!work.uploading[kind];
+    const local = work.previews[kind];
     return (
       <BankDocument
         key={kind}
         title={t(DOC_TEXT[kind].title)}
         hint={t(kind === "licence" ? "baLicenceFile" : DOC_TEXT[kind].hint)}
         doc={doc}
-        busy={!!work.uploading[kind]}
-        problem={failed?.message}
-        onRetry={() => failed && work.upload(kind, failed.file)}
+        busy={busy}
+        progress={work.progress[kind]}
+        failed={failed}
+        error={(errors as Record<string, string | undefined>)[kind]}
+        picture={local && (busy || local.documentId === doc?.id) ? local.uri : undefined}
+        loadPicture={doc ? () => organizationsApi.documentLink(app.id, doc.id, true).then((l) => l.url) : undefined}
+        onRetry={() => failed?.file && work.upload(kind, failed.file)}
+        onClear={() => work.clearFailed(kind)}
         onView={() => doc && work.viewDocument(doc.id)}
         onChoose={open ? () => work.chooseFile(kind) : undefined}
         onPhoto={() => work.takePhoto(kind)}
-        onRemove={open && !correcting && doc ? () => work.removeDocument(doc.id) : undefined}
+        // From the review a document is replaced, so that nothing goes missing there.
+        onRemove={open && !correcting && !editing && doc ? () => work.removeDocument(doc.id) : undefined}
       />
     );
   };
@@ -80,9 +93,11 @@ export default function BankApply({ work, app, form }: { work: ApplicationForm; 
         {text("branchName", t("branchName"), { maxLength: 120 })}
         {text("phone", t("branchPhone"), { keyboardType: "phone-pad", maxLength: 20 })}
         {PLACE_FIELDS.every(fieldOpen) ? (
-          <InBloodBank>
-            <OrgLocationFields value={form} onChange={work.setPlace} errors={errors as Record<string, string>} provinces={work.provinces} />
-          </InBloodBank>
+          <View onBlur={() => form.fullAddress && touch(["fullAddress"])}>
+            <InBloodBank>
+              <OrgLocationFields value={form} onChange={work.setPlace} errors={errors as Record<string, string>} provinces={work.provinces} />
+            </InBloodBank>
+          </View>
         ) : (
           // Corrections: only what the reviewer sent back can change
           <>
@@ -130,7 +145,7 @@ export default function BankApply({ work, app, form }: { work: ApplicationForm; 
         </View>
         <BankError text={(errors as Record<string, string | undefined>).authorityCode} />
         {documents("licence")}
-        <DoctorFields value={form} onChange={(k, v) => set(k, v)} errors={errors} hint={t("doctorHint")} locked={(f) => !fieldOpen(f)} />
+        <DoctorFields value={form} onChange={(k, v) => set(k, v)} onLeave={(k) => touch([k])} errors={errors} hint={t("doctorHint")} locked={(f) => !fieldOpen(f)} />
       </>
     ),
     representative: () => (
@@ -138,7 +153,7 @@ export default function BankApply({ work, app, form }: { work: ApplicationForm; 
         {text("fullName", t("fullName"), { maxLength: 100 })}
         {text("designation", t("designation"), { maxLength: 80, hint: t("designationHint") })}
         <Lock open={fieldOpen("cnic")}>
-          <BankField label={t("cnic")} placeholder="35202-1234567-1" value={form.cnic} onChangeText={(v) => set("cnic", formatCnicInput(v))} error={errors.cnic} keyboardType="number-pad" maxLength={15} />
+          <BankField label={t("cnic")} placeholder="35202-1234567-1" value={form.cnic} onChangeText={(v) => set("cnic", formatCnicInput(v))} onBlur={() => touch(["cnic"])} error={errors.cnic} keyboardType="number-pad" maxLength={15} />
         </Lock>
         <Lock open={fieldOpen("isOwner")}>
           <BankYesNo label={t("areYouOwner")} value={form.isOwner} onChange={(v) => set("isOwner", v)} error={errors.isOwner} />
@@ -150,14 +165,14 @@ export default function BankApply({ work, app, form }: { work: ApplicationForm; 
     ),
     services: () => (
       <>
-        <BloodServicesFields value={form} onChange={(k, v) => set(k, v as never)} errors={errors} options={work.bloodOptions} locked={(f) => !fieldOpen(f)} />
+        <BloodServicesFields value={form} onChange={(k, v) => set(k, v as never)} onLeave={(k) => touch([k])} errors={errors} options={work.bloodOptions} locked={(f) => !fieldOpen(f)} />
         <BankText size="section" style={{ marginTop: 8 }}>{t("openingHours")}</BankText>
-        <BankHoursFields value={form} onChange={(k, v) => set(k, v as never)} errors={errors} wrap={(field, part) => <Lock open={fieldOpen(field)}>{part}</Lock>} />
+        <BankHoursFields value={form} onChange={(k, v) => set(k, v as never)} onLeave={(k) => touch([k])} errors={errors} wrap={(field, part) => <Lock open={fieldOpen(field)}>{part}</Lock>} />
       </>
     ),
     review: () => (
       <>
-        <BankAnswers app={app} config={work.config} onEdit={{ steps, open: work.goTo }} onView={work.viewDocument} />
+        <BankAnswers app={app} config={work.config} onEdit={{ steps, open: work.edit }} onView={work.viewDocument} />
         <Pressable onPress={() => work.setDeclared((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: work.declared }} accessibilityLabel={t("declaration")} style={[styles.agree, { flexDirection: row, backgroundColor: work.declared ? c.maroonTint : c.surface, borderColor: work.declared ? c.maroonInk : c.line }]}>
           <View style={[styles.box, { borderColor: work.declared ? c.maroon : c.field, backgroundColor: work.declared ? c.maroon : c.surface }]}>
             {work.declared && <LineIcon name="check" size={16} color="#FFFFFF" weight={2.6} />}
@@ -168,48 +183,66 @@ export default function BankApply({ work, app, form }: { work: ApplicationForm; 
     ),
   };
 
+  if (work.sent) return <BankSent again={work.sent === "again"} name={app.organization.tradingName || app.organization.legalName || ""} onView={work.goStatus} />;
+
   const review = step === "review";
+  const uploading = Object.values(work.uploading).some(Boolean);
+  // What stands between the person and the next step. Tapping it marks the fields.
+  const still = !review && needs.length > 0 && (!editing || changed) && (
+    <Pressable onPress={work.showNeeds} accessibilityRole="button" accessibilityLiveRegion="polite" hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+      <BankText size="small" numberOfLines={2}>
+        <BankText size="small" color={c.ink} style={{ fontFamily: F.sansBold }}>{t("stillNeeded")}: </BankText>
+        {needs.slice(0, 3).join(t("listComma"))}{needs.length > 3 ? ` ${t("andMore", { n: needs.length - 3 })}` : ""}
+      </BankText>
+    </Pressable>
+  );
+  const footer = (
+    <BankFooter>
+      <View style={{ gap: 10 }}>
+        {still}
+        {review && !!work.submitProblem && (
+          <View accessibilityRole="alert" style={{ gap: 2 }}>
+            <BankText size="strong" color={c.maroonInk}>{t("couldntSubmit")}</BankText>
+            <BankText size="small" color={c.ink}>{work.submitProblem}</BankText>
+          </View>
+        )}
+        <View style={{ flexDirection: row, gap: 12 }}>
+          {editing ? (
+            <>
+              <BankButton kind={changed ? "plain" : "primary"} label={t(changed ? "cancel" : "backToReview")} onPress={work.closeEdit} disabled={saving || uploading} style={changed ? undefined : { flex: 1 }} />
+              {changed && <BankButton kind="primary" label={t("saveEditedStep")} onPress={work.saveEdit} loading={saving} disabled={!work.complete} style={{ flex: 1 }} />}
+            </>
+          ) : (
+            <>
+              {stepIndex > 0 && <BankButton kind="plain" label={t("backLabel")} onPress={work.back} disabled={saving || work.submitting || uploading} />}
+              {review ? (
+                <BankButton kind="primary" label={t(work.submitProblem ? "tryAgain" : correcting ? "sendCorrections" : "baSend")} onPress={work.submit} loading={work.submitting} disabled={!work.declared || !app.canSubmit} style={{ flex: 1 }} />
+              ) : (
+                <BankButton kind="primary" label={t("saveAndContinue")} onPress={work.next} loading={saving} disabled={!work.complete} style={{ flex: 1 }} />
+              )}
+            </>
+          )}
+        </View>
+      </View>
+    </BankFooter>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
-      <BankHeader title={t("applyTitle")} subtitle={saving ? t("saving") : saved} onBack={work.saveAndExit} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        {/* A new step starts at its top. */}
-        <ScrollView key={step} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <BankHeader title={t("applyTitle")} subtitle={saving ? t("saving") : editing ? t("editingStep") : saved} onBack={editing ? work.closeEdit : work.saveAndExit} />
+      {/* A new step starts at its top. */}
+      <BankForm key={step} footer={footer}>
+        {!editing && (
           <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: steps.length, now: stepIndex + 1 }} accessibilityLabel={t("stepOfTemplate", at)} style={{ flexDirection: row, gap: 5 }}>
             {steps.map((s, i) => <View key={s} style={[styles.bar, { backgroundColor: i <= stepIndex ? c.maroon : c.line }]} />)}
           </View>
-          <View style={{ gap: 8 }}>
-            <BankText size="page" style={{ fontSize: 21 }}>{t(BANK_STEP_TITLE[step]!)}</BankText>
-            <BankText style={styles.lead}>{t(LEAD[step]!, step === "licence" ? { authority: work.authority?.code ?? "PBTA" } : undefined)}</BankText>
-          </View>
-          {correcting && <Corrections app={app} step={step} />}
-          {review && app.missing.length > 0 && (
-            <BankCard style={{ backgroundColor: c.amberTint, borderColor: c.amberTint }}>
-              <BankText size="strong" color={c.amberInk}>{t("stillNeeded")}</BankText>
-              {app.missing.map((m) => {
-                const what = work.missingText(m);
-                return (
-                  <Pressable key={`${m.section}.${m.field}`} onPress={() => work.goTo(stepForItem(m, app.form))} accessibilityRole="button" accessibilityLabel={`${t("fix")}, ${what}`} style={({ pressed }) => [styles.missing, { flexDirection: row, opacity: pressed ? 0.6 : 1 }]}>
-                    <BankText color={c.ink} style={{ flex: 1 }}>{what}</BankText>
-                    <BankText size="link" color={c.maroonInk}>{t("fix")}</BankText>
-                  </Pressable>
-                );
-              })}
-            </BankCard>
-          )}
-          {body[step]?.()}
-        </ScrollView>
-        <BankFooter>
-          <View style={{ flexDirection: row, gap: 12 }}>
-            {stepIndex > 0 && <BankButton kind="plain" label={t("backLabel")} onPress={work.back} disabled={saving || work.submitting} />}
-            {review ? (
-              <BankButton kind="primary" label={correcting ? t("sendCorrections") : t("baSend")} onPress={work.submit} loading={work.submitting} disabled={!work.declared || !app.canSubmit} style={{ flex: 1 }} />
-            ) : (
-              <BankButton kind="primary" label={t("saveAndContinue")} onPress={work.next} loading={saving} style={{ flex: 1 }} />
-            )}
-          </View>
-        </BankFooter>
-      </KeyboardAvoidingView>
+        )}
+        <View style={{ gap: 8 }}>
+          <BankText size="page" style={{ fontSize: 21 }}>{t(BANK_STEP_TITLE[step]!)}</BankText>
+          <BankText style={styles.lead}>{t(LEAD[step]!, step === "licence" ? { authority: work.authority?.code ?? "PBTA" } : undefined)}</BankText>
+        </View>
+        {correcting && <Corrections app={app} step={step} />}
+        {body[step]?.()}
+      </BankForm>
     </View>
   );
 }
@@ -248,10 +281,8 @@ function Corrections({ app, step }: { app: OrganizationApplication; step: Wizard
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
   bar: { flex: 1, height: 6, borderRadius: 3 },
   lead: { fontFamily: F.sansMed, fontSize: 15, lineHeight: 21 },
   agree: { alignItems: "flex-start", gap: 12, borderWidth: 1, borderRadius: 14, padding: 14 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  missing: { minHeight: 44, alignItems: "center", gap: 12 },
 });

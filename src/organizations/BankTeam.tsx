@@ -1,12 +1,13 @@
 // A blood bank's team: its members with their roles and branches, waiting invitations, and
 // inviting or changing someone, which is a step of its own.
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Toggle } from "../components/DesignKit";
 import Skeleton from "../components/Skeleton";
 import { InBloodBank } from "../theme/redesign";
 import { LoadFailed } from "./BankFormParts";
-import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, LineIcon, OrgInitials, useBankLook, whole } from "./BankKit";
+import BankForm from "./BankForm";
+import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, LineIcon, OrgInitials, useBankLook, whole, PAGE_END } from "./BankKit";
 import { BankChip, BankChoice, BankError, BankField, BankFooter, FieldName } from "./BankParts";
 import { useStockText } from "./BloodStockParts";
 import { useBackStep } from "./useBackStep";
@@ -89,33 +90,34 @@ export default function BankTeam({ work }: { work: OrgTeam }) {
     </>
   );
 
-  if (inviting || member)
+  if (inviting || member) {
+    const footer = (
+      <BankFooter>
+        {member ? (
+          <BankButton kind="primary" label={t("save")} loading={busy === `edit:${member.id}`} disabled={!accessPayload(edit, limited)} onPress={() => saveEdit(member)} />
+        ) : (
+          <BankButton kind="primary" label={t("sendInvite")} loading={busy === "invite"} disabled={contact.trim().length < 5 || !accessPayload(invite, limited)} onPress={sendInvite} />
+        )}
+      </BankFooter>
+    );
     return (
       <View style={{ flex: 1, backgroundColor: c.page }}>
         <BankHeader title={t(member ? "changeRole" : "inviteSomeone")} subtitle={member?.name} onBack={back} />
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            {member ? (
-              access(edit, setEdit)
-            ) : (
-              <>
-                <BankText>{t("inviteBody")}</BankText>
-                <BankField label={t("inviteContact")} value={contact} onChangeText={setContact} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" maxLength={120} error={inviteErrors.contact} />
-                {access(invite, setInvite)}
-                <BankError text={inviteErrors.role ?? inviteErrors.branchRoles} />
-              </>
-            )}
-          </ScrollView>
-          <BankFooter>
-            {member ? (
-              <BankButton kind="primary" label={t("save")} loading={busy === `edit:${member.id}`} disabled={!accessPayload(edit, limited)} onPress={() => saveEdit(member)} />
-            ) : (
-              <BankButton kind="primary" label={t("sendInvite")} loading={busy === "invite"} disabled={contact.trim().length < 5 || !accessPayload(invite, limited)} onPress={sendInvite} />
-            )}
-          </BankFooter>
-        </KeyboardAvoidingView>
+        <BankForm footer={footer}>
+          {member ? (
+            access(edit, setEdit)
+          ) : (
+            <>
+              <BankText>{t("inviteBody")}</BankText>
+              <BankField label={t("inviteContact")} value={contact} onChangeText={setContact} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" maxLength={120} error={inviteErrors.contact} />
+              {access(invite, setInvite)}
+              <BankError text={inviteErrors.role ?? inviteErrors.branchRoles} />
+            </>
+          )}
+        </BankForm>
       </View>
     );
+  }
 
   const me = team?.members.find((m) => m.you);
   return (
@@ -190,7 +192,7 @@ export default function BankTeam({ work }: { work: OrgTeam }) {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   role: { alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
   tick: { width: 20 },
 });

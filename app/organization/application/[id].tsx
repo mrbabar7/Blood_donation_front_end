@@ -12,11 +12,14 @@ import {
   StatusPill,
 } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
-import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useAlert } from "../../../src/context/AlertContext";
+import { ServicesPageBar } from "../../../src/components/ServicesTabBar";
 import BankApplicationStatus from "../../../src/organizations/BankApplicationStatus";
+import { LoadFailed } from "../../../src/organizations/BankFormParts";
+import { BankLoading } from "../../../src/organizations/BankKit";
+import OtherLoading from "../../../src/organizations/OtherLoading";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import { organizationsApi, OrganizationApplication } from "../../../src/api/organizations";
 import {
@@ -45,7 +48,7 @@ function ApplicationStatus() {
   const { t, tt, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, type, called } = useLocalSearchParams<{ id: string; type?: string; called?: string }>();
   const [app, setApp] = useState<OrganizationApplication | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,7 +64,7 @@ function ApplicationStatus() {
     try {
       const a = await organizationsApi.get(String(id));
       if (a.status === "draft") {
-        router.replace({ pathname: "/organization/apply/[id]", params: { id: a.id } });
+        router.replace({ pathname: "/organization/apply/[id]", params: { id: a.id, type: a.type } });
         return;
       }
       setApp(a);
@@ -109,6 +112,9 @@ function ApplicationStatus() {
     ]);
   };
 
+  // The list says which kind it is before the application is here, so the page starts with its own header.
+  const blood = app ? app.form === BLOOD_FORM : !type || type === "bloodbank";
+  if (failed && blood) return <LoadFailed title={called || t("applicationTitle")} text={t("couldntLoadApplications")} onBack={goHome} onRetry={load} />;
   if (failed)
     return (
       <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
@@ -119,7 +125,7 @@ function ApplicationStatus() {
         </Card>
       </View>
     );
-  if (!app) return <ScreenLoader />;
+  if (!app) return blood ? <BankLoading title={called || t("applicationTitle")} onBack={goHome}><ServicesPageBar from="services" /></BankLoading> : <OtherLoading title={t("applicationTitle")} onBack={goHome} />;
   if (app.form === BLOOD_FORM) return <BankApplicationStatus app={app} onBack={goHome} onWithdraw={withdraw} withdrawing={busy} />;
 
   const review = app.review;
@@ -147,7 +153,7 @@ function ApplicationStatus() {
   };
 
   const openCorrections = () =>
-    router.push({ pathname: "/organization/apply/[id]", params: { id: app.id } });
+    router.push({ pathname: "/organization/apply/[id]", params: { id: app.id, type: app.type } });
 
   const joinCall = async (link: string) => {
     try {

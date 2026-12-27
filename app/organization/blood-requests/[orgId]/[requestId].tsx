@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../../src/components/RequireAuth";
 import Skeleton from "../../../../src/components/Skeleton";
@@ -18,7 +18,8 @@ import { useStockText } from "../../../../src/organizations/BloodStockParts";
 import { useBackStep } from "../../../../src/organizations/useBackStep";
 import { BagCard, BagPicker, Fact, LoadCard, Steps, TimeLeft, callNumber, useBloodText, useLive } from "../../../../src/organizations/BloodRequestParts";
 import { COMPONENT_TEXT } from "../../../../src/organizations/BloodBankFields";
-import { BankButton, BankCard, BankHeader, BankPill, BankText, HeaderButton, useBankLook, whole } from "../../../../src/organizations/BankKit";
+import BankForm from "../../../../src/organizations/BankForm";
+import { BankButton, BankCard, BankHeader, BankPill, BankText, HeaderButton, useBankLook, whole, PAGE_END } from "../../../../src/organizations/BankKit";
 import { BagBox, BankChip, BankChoice, BankError, BankField, BankFooter, BankNote, useMoment } from "../../../../src/organizations/BankParts";
 import { BankSheetPick } from "../../../../src/organizations/BankFormParts";
 
@@ -382,6 +383,18 @@ function RequestScreen() {
     </>
   );
 
+  const footer = (!!action || !!next) && !(action === "extend" && !minutes) && (
+    <BankFooter>
+      <View style={{ flexDirection: row, gap: 12 }}>
+        {!opened && r.actions.includes("decline") && <BankButton kind="plain" label={t("brDecline")} disabled={!!busy} onPress={() => begin("decline")} />}
+        {action ? (
+          <BankButton kind="primary" label={mainLabel} loading={busy === action} disabled={!!busy && busy !== action} onPress={save} style={{ flex: 1 }} />
+        ) : (
+          <BankButton kind="primary" label={t(TEXT[next!].button)} disabled={!!busy} onPress={() => begin(next!)} style={{ flex: 1 }} />
+        )}
+      </View>
+    </BankFooter>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BankHeader
@@ -390,44 +403,28 @@ function RequestScreen() {
         onBack={opened ? close : goBack}
         right={<View style={styles.mark}><BankPill tone={mark.tone} icon={mark.tone === "amber" ? "clock" : undefined} label={t(mark.labelKey)} /></View>}
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView
-          key={opened ?? "request"}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-        >
-          <BagBox
-            group={r.bloodGroup}
-            title={componentName(r.heldComponent || r.component)}
-            line={opened === "handover" ? t("brCollectedBy", { name }) : [needed, r.hospital].filter(Boolean).join(isRTL ? "، " : ", ")}
-            pill={<BankPill tone="maroon" label={bagCount(bagged)} />}
-          />
-          {r.stage === "request" && !opened && <TimeLeft until={r.dueAt} textKey={r.status === "needs_info" ? "brToReply" : "brToAnswer"} />}
-          {opened ? !!TEXT[opened].body && <BankText>{t(TEXT[opened].body!)}</BankText> : details}
-          {step()}
-          {!opened && !!r.history?.length && (
-            <>
-              <BankText size="section">{t("brHistory")}</BankText>
-              <BankCard>
-                <Steps steps={r.history} />
-              </BankCard>
-            </>
-          )}
-        </ScrollView>
-        {(!!action || !!next) && !(action === "extend" && !minutes) && (
-          <BankFooter>
-            <View style={{ flexDirection: row, gap: 12 }}>
-              {!opened && r.actions.includes("decline") && <BankButton kind="plain" label={t("brDecline")} disabled={!!busy} onPress={() => begin("decline")} />}
-              {action ? (
-                <BankButton kind="primary" label={mainLabel} loading={busy === action} disabled={!!busy && busy !== action} onPress={save} style={{ flex: 1 }} />
-              ) : (
-                <BankButton kind="primary" label={t(TEXT[next!].button)} disabled={!!busy} onPress={() => begin(next!)} style={{ flex: 1 }} />
-              )}
-            </View>
-          </BankFooter>
+      <BankForm footer={footer} key={opened ?? "request"}
+       
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+      >
+        <BagBox
+          group={r.bloodGroup}
+          title={componentName(r.heldComponent || r.component)}
+          line={opened === "handover" ? t("brCollectedBy", { name }) : [needed, r.hospital].filter(Boolean).join(isRTL ? "، " : ", ")}
+          pill={<BankPill tone="maroon" label={bagCount(bagged)} />}
+        />
+        {r.stage === "request" && !opened && <TimeLeft until={r.dueAt} textKey={r.status === "needs_info" ? "brToReply" : "brToAnswer"} />}
+        {opened ? !!TEXT[opened].body && <BankText>{t(TEXT[opened].body!)}</BankText> : details}
+        {step()}
+        {!opened && !!r.history?.length && (
+          <>
+            <BankText size="section">{t("brHistory")}</BankText>
+            <BankCard>
+              <Steps steps={r.history} />
+            </BankCard>
+          </>
         )}
-      </KeyboardAvoidingView>
+      </BankForm>
     </View>
   );
 }
@@ -441,7 +438,7 @@ export default function BloodRequestRoute() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   half: { flexGrow: 1, flexBasis: "45%" },
   mark: { maxWidth: 150, paddingHorizontal: 4 },
 });

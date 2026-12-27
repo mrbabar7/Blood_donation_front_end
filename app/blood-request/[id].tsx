@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../src/components/RequireAuth";
 import { ServicesPageBar } from "../../src/components/ServicesTabBar";
@@ -15,7 +15,8 @@ import { hoursText, nearCount } from "../../src/organizations/finder";
 import { actionKeys } from "../../src/organizations/bloodStock";
 import { useStockText } from "../../src/organizations/BloodStockParts";
 import { LoadCard, callNumber, openMap, useBloodText, useLive } from "../../src/organizations/BloodRequestParts";
-import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankRow, BankText, HeaderButton, useBankLook } from "../../src/organizations/BankKit";
+import BankForm from "../../src/organizations/BankForm";
+import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankRow, BankText, HeaderButton, useBankLook, PAGE_END } from "../../src/organizations/BankKit";
 import { BagBox, BankField, BankNote, TrackSteps, useMoment } from "../../src/organizations/BankParts";
 import { F } from "../../src/theme/fonts";
 import { dayMonth, lang } from "../../src/utils/lifecycleTime";
@@ -129,117 +130,113 @@ function RequestScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BankHeader title={t("brRequestNumber", { n: r.number })} subtitle={[r.bankName, r.branchName].filter(Boolean).join(", ")} onBack={goBack} right={!!phone && <HeaderButton icon="phone" maroon label={t("brCallBank")} onPress={() => callNumber(phone)} />} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-        >
-          <View style={[styles.hero, { backgroundColor: look.bg }]}>
-            <BankText size="link" color={look.small}>{hero.small}</BankText>
-            <BankText size="page" color={look.title} style={held ? { fontSize: 25 } : { fontSize: 21 }}>{hero.title}</BankText>
-            <BankText color={look.body} style={{ fontSize: 15 }}>{hero.body}</BankText>
-            {!!r.closedNote && <BankText color={look.body} style={{ fontSize: 15 }}>{`“${r.closedNote}”`}</BankText>}
-            {r.open && !held && !question && !!phone && <BankButton label={t("brCallNow")} kind="primary" icon="phone" onPress={() => callNumber(phone)} style={{ marginTop: 6 }} />}
-          </View>
+      <BankForm
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+      >
+        <View style={[styles.hero, { backgroundColor: look.bg }]}>
+          <BankText size="link" color={look.small}>{hero.small}</BankText>
+          <BankText size="page" color={look.title} style={held ? { fontSize: 25 } : { fontSize: 21 }}>{hero.title}</BankText>
+          <BankText color={look.body} style={{ fontSize: 15 }}>{hero.body}</BankText>
+          {!!r.closedNote && <BankText color={look.body} style={{ fontSize: 15 }}>{`“${r.closedNote}”`}</BankText>}
+          {r.open && !held && !question && !!phone && <BankButton label={t("brCallNow")} kind="primary" icon="phone" onPress={() => callNumber(phone)} style={{ marginTop: 6 }} />}
+        </View>
 
-          {question && (
-            <BankCard style={{ borderColor: c.maroonInk }}>
-              <BankText size="small">{t("brBankAsks")}</BankText>
-              <BankText size="card">{question.text}</BankText>
-              <BankField label={t("brYourAnswer")} value={answer} onChangeText={(x) => { setAnswer(x); setErrors({}); }} multiline maxLength={500} error={errors.answer} />
-              <BankButton label={t("brSendAnswer")} kind="primary" loading={busy === "answer"} onPress={sendAnswer} />
-            </BankCard>
-          )}
-
-          <BagBox group={r.bloodGroup} title={component(r.heldComponent || r.component)} line={held && r.hospital ? t("brForPatientAt", { hospital: r.hospital }) : needed} pill={<BankPill label={bags(units)} tone={held || r.status === "collected" ? "good" : "maroon"} />} />
-
-          {held && (
-            <BankCard style={{ gap: 10 }}>
-              <BankText size="place" color={c.text} style={{ fontSize: 14 }}>{t("brShowCode")}</BankText>
-              <View accessible accessibilityLabel={r.code.split("").join(" ")} style={[styles.code, { alignSelf: language === "ur" ? "flex-end" : "flex-start" }]}>
-                {r.code.split("").map((n, i) => (
-                  <View key={i} style={[styles.digit, { backgroundColor: c.plainTint }]}>
-                    <BankText maxFontSizeMultiplier={1.1} color={c.ink} style={styles.digitText}>{n}</BankText>
-                  </View>
-                ))}
-              </View>
-            </BankCard>
-          )}
-
-          <BankCard style={{ gap: 14 }}>
-            <TrackSteps steps={trackSteps(r)} />
+        {question && (
+          <BankCard style={{ borderColor: c.maroonInk }}>
+            <BankText size="small">{t("brBankAsks")}</BankText>
+            <BankText size="card">{question.text}</BankText>
+            <BankField label={t("brYourAnswer")} value={answer} onChangeText={(x) => { setAnswer(x); setErrors({}); }} multiline maxLength={500} error={errors.answer} />
+            <BankButton label={t("brSendAnswer")} kind="primary" loading={busy === "answer"} onPress={sendAnswer} />
           </BankCard>
-          {held && <BankNote icon="form" text={t("brBringPaper")} />}
+        )}
 
-          {((r.open && !held) || failedToGet) && (
-            <>
-              <BankText size="section">{t(failedToGet ? "brFindOther" : "brDoNotWait")}</BankText>
-              <BankCard style={{ gap: 16 }}>
-                <BankRow icon="drop" tone="maroon" title={t("brAskAnother")} text={otherBanks ? t(otherBanks === 1 ? "brOneMoreNear" : "brMoreNear", { n: otherBanks }) : t("brOtherBanks")} onPress={findBanks} />
-                <BankRow icon="person" tone="green" title={t("brFindDonor")} text={t("brFindDonorBody")} onPress={() => router.push({ pathname: "/guided-search", params: { preBlood: r.bloodGroup } })} />
-              </BankCard>
-            </>
-          )}
+        <BagBox group={r.bloodGroup} title={component(r.heldComponent || r.component)} line={held && r.hospital ? t("brForPatientAt", { hospital: r.hospital }) : needed} pill={<BankPill label={bags(units)} tone={held || r.status === "collected" ? "good" : "maroon"} />} />
 
-          <View style={{ flexDirection: row, gap: 12 }}>
-            <BankButton label={t("brMessageBank")} icon="chat" loading={busy === "message"} onPress={message} style={{ flex: 1 }} />
-            {r.canCancel && <BankButton label={t("brCancelIt")} kind="plain" loading={busy === "cancel"} onPress={askCancel} style={{ flex: 1 }} />}
-          </View>
-
-          {!!r.place && (
-            <>
-              <BankText size="section">{t("brTheBank")}</BankText>
-              <BankCard style={{ gap: 4 }}>
-                <BankText size="place">{[r.place.address, r.place.city].filter(Boolean).join(", ")}</BankText>
-                {!!week && <BankText>{t(week.key, week.vars)}</BankText>}
-                <BankLink label={t("directions")} icon="pin" onPress={() => openMap(r.place!)} />
-              </BankCard>
-            </>
-          )}
-
-          <BankText size="section">{t("brBankSees")}</BankText>
-          <BankCard>
-            {contact ? (
-              <>
-                <BankField label={t("brBankPhone")} value={contact.contactPhone} onChangeText={(x) => { setContact({ ...contact, contactPhone: x }); setErrors({}); }} keyboardType="phone-pad" maxLength={20} error={errors.contactPhone} />
-                <BankField label={`${t("brName")} (${t("optional")})`} value={contact.contactName} onChangeText={(x) => setContact({ ...contact, contactName: x })} maxLength={80} />
-                <BankField label={`${t("brHospital")} (${t("optional")})`} value={contact.hospital} onChangeText={(x) => setContact({ ...contact, hospital: x })} maxLength={120} />
-                <View style={{ flexDirection: row, gap: 12 }}>
-                  <BankButton label={t("cancel")} kind="plain" disabled={!!busy} onPress={() => { setContact(null); setErrors({}); }} style={{ flex: 1 }} />
-                  <BankButton label={t("brSave")} kind="primary" loading={busy === "contact"} onPress={saveContact} style={{ flex: 1 }} />
+        {held && (
+          <BankCard style={{ gap: 10 }}>
+            <BankText size="place" color={c.text} style={{ fontSize: 14 }}>{t("brShowCode")}</BankText>
+            <View accessible accessibilityLabel={r.code.split("").join(" ")} style={[styles.code, { alignSelf: language === "ur" ? "flex-end" : "flex-start" }]}>
+              {r.code.split("").map((n, i) => (
+                <View key={i} style={[styles.digit, { backgroundColor: c.plainTint }]}>
+                  <BankText maxFontSizeMultiplier={1.1} color={c.ink} style={styles.digitText}>{n}</BankText>
                 </View>
-              </>
-            ) : (
-              <>
-                {([["brPhone", r.contactPhone], ["brName", r.contactName], ["brHospital", r.hospital]] as const).map(([label, value]) =>
-                  value ? (
-                    <View key={label} style={{ flexDirection: row, gap: 12 }}>
-                      <BankText style={{ flex: 1 }}>{t(label)}</BankText>
-                      <BankText size="place" style={{ flex: 1.6, fontSize: 14 }}>{value}</BankText>
-                    </View>
-                  ) : null,
-                )}
-                {r.canEditContact && <BankLink label={t("brEditContact")} onPress={() => setContact({ contactPhone: r.contactPhone, contactName: r.contactName, hospital: r.hospital })} />}
-              </>
-            )}
+              ))}
+            </View>
           </BankCard>
+        )}
 
-          {earlier.length > 0 && (
+        <BankCard style={{ gap: 14 }}>
+          <TrackSteps steps={trackSteps(r)} />
+        </BankCard>
+        {held && <BankNote icon="form" text={t("brBringPaper")} />}
+
+        {((r.open && !held) || failedToGet) && (
+          <>
+            <BankText size="section">{t(failedToGet ? "brFindOther" : "brDoNotWait")}</BankText>
+            <BankCard style={{ gap: 16 }}>
+              <BankRow icon="drop" tone="maroon" title={t("brAskAnother")} text={otherBanks ? t(otherBanks === 1 ? "brOneMoreNear" : "brMoreNear", { n: otherBanks }) : t("brOtherBanks")} onPress={findBanks} />
+              <BankRow icon="person" tone="green" title={t("brFindDonor")} text={t("brFindDonorBody")} onPress={() => router.push({ pathname: "/guided-search", params: { preBlood: r.bloodGroup } })} />
+            </BankCard>
+          </>
+        )}
+
+        <View style={{ flexDirection: row, gap: 12 }}>
+          <BankButton label={t("brMessageBank")} icon="chat" loading={busy === "message"} onPress={message} style={{ flex: 1 }} />
+          {r.canCancel && <BankButton label={t("brCancelIt")} kind="plain" loading={busy === "cancel"} onPress={askCancel} style={{ flex: 1 }} />}
+        </View>
+
+        {!!r.place && (
+          <>
+            <BankText size="section">{t("brTheBank")}</BankText>
+            <BankCard style={{ gap: 4 }}>
+              <BankText size="place">{[r.place.address, r.place.city].filter(Boolean).join(", ")}</BankText>
+              {!!week && <BankText>{t(week.key, week.vars)}</BankText>}
+              <BankLink label={t("directions")} icon="pin" onPress={() => openMap(r.place!)} />
+            </BankCard>
+          </>
+        )}
+
+        <BankText size="section">{t("brBankSees")}</BankText>
+        <BankCard>
+          {contact ? (
             <>
-              <BankText size="section">{t("brQuestions")}</BankText>
-              <BankCard>
-                {earlier.map((q, i) => (
-                  <View key={i} style={{ gap: 2 }}>
-                    <BankText>{q.text}</BankText>
-                    <BankText size="place" color={q.answer ? c.ink : c.muted}>{q.answer || t("brNoAnswer")}</BankText>
+              <BankField label={t("brBankPhone")} value={contact.contactPhone} onChangeText={(x) => { setContact({ ...contact, contactPhone: x }); setErrors({}); }} keyboardType="phone-pad" maxLength={20} error={errors.contactPhone} />
+              <BankField label={`${t("brName")} (${t("optional")})`} value={contact.contactName} onChangeText={(x) => setContact({ ...contact, contactName: x })} maxLength={80} />
+              <BankField label={`${t("brHospital")} (${t("optional")})`} value={contact.hospital} onChangeText={(x) => setContact({ ...contact, hospital: x })} maxLength={120} />
+              <View style={{ flexDirection: row, gap: 12 }}>
+                <BankButton label={t("cancel")} kind="plain" disabled={!!busy} onPress={() => { setContact(null); setErrors({}); }} style={{ flex: 1 }} />
+                <BankButton label={t("brSave")} kind="primary" loading={busy === "contact"} onPress={saveContact} style={{ flex: 1 }} />
+              </View>
+            </>
+          ) : (
+            <>
+              {([["brPhone", r.contactPhone], ["brName", r.contactName], ["brHospital", r.hospital]] as const).map(([label, value]) =>
+                value ? (
+                  <View key={label} style={{ flexDirection: row, gap: 12 }}>
+                    <BankText style={{ flex: 1 }}>{t(label)}</BankText>
+                    <BankText size="place" style={{ flex: 1.6, fontSize: 14 }}>{value}</BankText>
                   </View>
-                ))}
-              </BankCard>
+                ) : null,
+              )}
+              {r.canEditContact && <BankLink label={t("brEditContact")} onPress={() => setContact({ contactPhone: r.contactPhone, contactName: r.contactName, hospital: r.hospital })} />}
             </>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </BankCard>
+
+        {earlier.length > 0 && (
+          <>
+            <BankText size="section">{t("brQuestions")}</BankText>
+            <BankCard>
+              {earlier.map((q, i) => (
+                <View key={i} style={{ gap: 2 }}>
+                  <BankText>{q.text}</BankText>
+                  <BankText size="place" color={q.answer ? c.ink : c.muted}>{q.answer || t("brNoAnswer")}</BankText>
+                </View>
+              ))}
+            </BankCard>
+          </>
+        )}
+      </BankForm>
       <ServicesPageBar from="requests" />
     </View>
   );
@@ -277,7 +274,7 @@ export default function BloodRequestRoute() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   hero: { gap: 5, borderRadius: 18, padding: 18 },
   code: { flexDirection: "row", gap: 8 },
   digit: { width: 46, height: 54, borderRadius: 10, alignItems: "center", justifyContent: "center" },

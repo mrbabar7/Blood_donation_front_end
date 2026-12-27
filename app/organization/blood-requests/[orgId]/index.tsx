@@ -13,7 +13,7 @@ import { staffMark } from "../../../../src/organizations/bloodRequests";
 import { groupSign } from "../../../../src/organizations/finder";
 import { useStockText } from "../../../../src/organizations/BloodStockParts";
 import BankBar from "../../../../src/organizations/BankBar";
-import { BankButton, BankCard, BankHeader, BankPill, BankText, HeaderButton, useBankLook } from "../../../../src/organizations/BankKit";
+import { BankButton, BankCard, BankHeader, BankPill, BankText, HeaderButton, useBankLook, PAGE_END } from "../../../../src/organizations/BankKit";
 import { BankChip, BankNote } from "../../../../src/organizations/BankParts";
 import { BankSheetPick } from "../../../../src/organizations/BankFormParts";
 import { LoadCard, TimeLeft, useBloodText, useLive } from "../../../../src/organizations/BloodRequestParts";
@@ -175,7 +175,7 @@ export default function BloodRequestsRoute() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 14, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 14, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   tabs: { flexGrow: 0, marginHorizontal: -16 },
   group: { width: 50, fontFamily: F.display, fontSize: 22, lineHeight: 30 },
   foot: { flexWrap: "wrap", justifyContent: "space-between", gap: 8, borderTopWidth: 1, paddingTop: 12 },

@@ -4,13 +4,15 @@ import { useLocalSearchParams } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton, StatusPill } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
-import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useOrgText } from "../../../src/i18n/organizationTranslations";
 import { formatBytes, formatCnicInput, isoToDisplayDate } from "../../../src/organizations/wizard";
 import { FILE_LABEL_KEY, formatClockRange, requestMeta, requestTypeKey } from "../../../src/organizations/workspace";
+import { LoadFailed } from "../../../src/organizations/BankFormParts";
+import { BankLoading } from "../../../src/organizations/BankKit";
 import BankOrgRequest from "../../../src/organizations/BankOrgRequest";
+import OtherLoading from "../../../src/organizations/OtherLoading";
 import BranchFields from "../../../src/organizations/BranchFields";
 import { useOrgRequest, type OrgRequestWork } from "../../../src/organizations/useOrgRequest";
 
@@ -40,7 +42,7 @@ function RequestScreen({ work }: { work: OrgRequestWork }) {
         </Card>
       </View>
     );
-  if (!req) return <ScreenLoader />;
+  if (!req) return <OtherLoading title={t("requestTitle")} onBack={goBack} />;
 
   const meta = requestMeta(req.status, req.youAreNewOwner);
   const missing = new Set(req.missingFiles.map((m) => m.kind));
@@ -210,8 +212,12 @@ function RequestScreen({ work }: { work: OrgRequestWork }) {
 }
 
 function RequestPage() {
-  const { id, branch } = useLocalSearchParams<{ id: string; branch?: string }>();
+  const { id, branch, type } = useLocalSearchParams<{ id: string; branch?: string; type?: string }>();
+  const { t } = useOrgText();
   const work = useOrgRequest(String(id));
+  // What opened the page says which kind it is before the request is here.
+  if (type === "bloodbank" && work.failed) return <LoadFailed title={t("requestTitle")} text={t("couldntLoadRequest")} onBack={work.goBack} onRetry={work.load} />;
+  if (type === "bloodbank" && !work.req) return <BankLoading title={t("requestTitle")} subtitle={branch} onBack={work.goBack} />;
   return work.req?.organizationType === "bloodbank" ? <BankOrgRequest work={work} branch={branch} /> : <RequestScreen work={work} />;
 }
 

@@ -4,6 +4,7 @@ import React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Skeleton from "../components/Skeleton";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { useOrgText } from "../i18n/organizationTranslations";
@@ -30,6 +31,9 @@ export function useBankLook() {
     start: (isRTL ? "flex-end" : "flex-start") as "flex-start" | "flex-end",
   };
 }
+
+/** The space after the last thing on a page, above the bar, the footer or the edge of the phone. */
+export const PAGE_END = 32;
 
 // Urdu letters are taller, so they get more room between lines.
 const SIZES = {
@@ -118,6 +122,34 @@ export function BankHeader({ title, subtitle, onBack, right }: { title: string; 
         {!!subtitle && <BankText size="small" color={c.muted}>{subtitle}</BankText>}
       </View>
       {right}
+    </View>
+  );
+}
+
+/** A page whose content isn't here yet: its own header, and the shape of what comes. */
+export function BankLoading({ title, subtitle, onBack, children }: { title: string; subtitle?: string; onBack: () => void; children?: React.ReactNode }) {
+  const { c } = useBankLook();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.page }}>
+      <BankHeader title={title} subtitle={subtitle} onBack={onBack} />
+      <LoadingCards style={styles.loadingPage} />
+      {children}
+    </View>
+  );
+}
+
+/** Cards in the shape of what is being fetched. */
+export function LoadingCards({ count = 3, style }: { count?: number; style?: StyleProp<ViewStyle> }) {
+  const { t } = useOrgText();
+  return (
+    <View testID="loading-cards" accessible accessibilityLabel={t("loading")} accessibilityState={{ busy: true }} style={[styles.loading, style]}>
+      {Array.from({ length: count }, (_, i) => (
+        <BankCard key={i}>
+          <Skeleton width={i % 2 ? "45%" : "60%"} height={18} />
+          <Skeleton width="90%" height={13} />
+          <Skeleton width="70%" height={13} />
+        </BankCard>
+      ))}
     </View>
   );
 }
@@ -228,6 +260,8 @@ export function OrgInitials({ name, slate = false }: { name: string; slate?: boo
 
 const styles = StyleSheet.create({
   header: { alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 12, borderBottomWidth: 1 },
+  loading: { gap: 16 },
+  loadingPage: { flex: 1, paddingHorizontal: 16, paddingTop: 18 },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   card: { gap: 12, borderWidth: 1, borderRadius: 16, padding: 16 },
   button: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, alignItems: "center", justifyContent: "center", gap: 8 },

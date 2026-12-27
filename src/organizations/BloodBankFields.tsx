@@ -54,12 +54,14 @@ export function Lock({ open, style, children }: { open: boolean; style?: object;
 type Shared<F> = {
   onChange: <K extends keyof F>(key: K, value: F[K]) => void;
   errors: Partial<Record<string, string>>;
+  /** The person has finished typing in a field. */
+  onLeave?: (field: keyof F) => void;
   locked?: (field: keyof F) => boolean;
 };
 
 const keysOf = (options: Option[] | undefined, text: Record<string, OrgTextKey>) => (options ?? optionsFrom(text)).map((o) => o.key);
 
-export function BloodServicesFields({ value, onChange, errors, options, locked = () => false }: Shared<BloodServicesForm> & {
+export function BloodServicesFields({ value, onChange, onLeave, errors, options, locked = () => false }: Shared<BloodServicesForm> & {
   value: BloodServicesForm;
   options?: BloodBankOptions | null;
 }) {
@@ -86,7 +88,7 @@ export function BloodServicesFields({ value, onChange, errors, options, locked =
       <Lock open={!locked("hospitalBased")}>
         <View style={{ gap: 16 }}>
           <BankYesNo label={optional("hospitalBased")} value={value.hospitalBased} onChange={(v) => onChange("hospitalBased", v)} error={errors.hospitalBased} />
-          {value.hospitalBased === true && <BankField label={t("parentHospital")} value={value.parentHospital} onChangeText={(v) => onChange("parentHospital", v)} error={errors.parentHospital} maxLength={150} />}
+          {value.hospitalBased === true && <BankField label={t("parentHospital")} value={value.parentHospital} onChangeText={(v) => onChange("parentHospital", v)} onBlur={() => onLeave?.("parentHospital")} error={errors.parentHospital} maxLength={150} />}
         </View>
       </Lock>
       <View style={{ gap: 4, marginTop: 8 }}>
@@ -94,13 +96,13 @@ export function BloodServicesFields({ value, onChange, errors, options, locked =
         <BankText>{t("contactHint")}</BankText>
       </View>
       <Lock open={!locked("secondPhone")}>
-        <BankField label={optional("secondPhone")} value={value.secondPhone} onChangeText={(v) => onChange("secondPhone", v)} error={errors.secondPhone} keyboardType="phone-pad" maxLength={20} />
+        <BankField label={optional("secondPhone")} value={value.secondPhone} onChangeText={(v) => onChange("secondPhone", v)} onBlur={() => onLeave?.("secondPhone")} error={errors.secondPhone} keyboardType="phone-pad" maxLength={20} />
       </Lock>
       <Lock open={!locked("email")}>
-        <BankField label={optional("publicEmail")} value={value.email} onChangeText={(v) => onChange("email", v)} error={errors.email} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={120} />
+        <BankField label={optional("publicEmail")} value={value.email} onChangeText={(v) => onChange("email", v)} onBlur={() => onLeave?.("email")} error={errors.email} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={120} />
       </Lock>
       <Lock open={!locked("website")}>
-        <BankField label={optional("website")} placeholder="www.example.pk" value={value.website} onChangeText={(v) => onChange("website", v)} error={errors.website} keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={200} />
+        <BankField label={optional("website")} placeholder="www.example.pk" value={value.website} onChangeText={(v) => onChange("website", v)} onBlur={() => onLeave?.("website")} error={errors.website} keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={200} />
       </Lock>
     </View>
   );
@@ -122,15 +124,15 @@ export function LicenceKindField({ value, onChange, error, options, open = true 
   );
 }
 
-export function DoctorFields({ value, onChange, errors, hint, locked = () => false }: Shared<DoctorForm> & { value: DoctorForm; hint: string }) {
+export function DoctorFields({ value, onChange, onLeave, errors, hint, locked = () => false }: Shared<DoctorForm> & { value: DoctorForm; hint: string }) {
   const { t } = useOrgText();
   return (
     <View style={{ gap: 16 }}>
       <Lock open={!locked("doctorName")}>
-        <BankField label={t("responsibleDoctor")} value={value.doctorName} onChangeText={(v) => onChange("doctorName", v)} error={errors.doctorName} maxLength={100} />
+        <BankField label={t("responsibleDoctor")} value={value.doctorName} onChangeText={(v) => onChange("doctorName", v)} onBlur={() => onLeave?.("doctorName")} error={errors.doctorName} maxLength={100} />
       </Lock>
       <Lock open={!locked("pmdcNumber")}>
-        <BankField label={t("pmdcNumber")} hint={hint} value={value.pmdcNumber} onChangeText={(v) => onChange("pmdcNumber", v)} error={errors.pmdcNumber} autoCapitalize="characters" maxLength={30} />
+        <BankField label={t("pmdcNumber")} hint={hint} value={value.pmdcNumber} onChangeText={(v) => onChange("pmdcNumber", v)} onBlur={() => onLeave?.("pmdcNumber")} error={errors.pmdcNumber} autoCapitalize="characters" maxLength={30} />
       </Lock>
     </View>
   );

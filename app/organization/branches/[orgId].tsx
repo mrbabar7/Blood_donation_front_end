@@ -59,7 +59,7 @@ function BranchesScreen({ work }: { work: OrgBranches }) {
             {data.pendingBranches.map((p) => {
               const meta = requestMeta(p.status);
               return (
-                <Pressable key={p.requestId} onPress={() => router.push({ pathname: "/organization/request/[id]", params: { id: p.requestId } })} accessibilityRole="button">
+                <Pressable key={p.requestId} onPress={() => router.push({ pathname: "/organization/request/[id]", params: { id: p.requestId, type: "other" } })} accessibilityRole="button">
                   <Card style={[styles.card, { borderColor: d.teal, borderWidth: 1 }]}>
                     <View style={[styles.row, { flexDirection: rowDir }]}>
                       <View style={{ flex: 1 }}>

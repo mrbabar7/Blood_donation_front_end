@@ -11,7 +11,7 @@ import { useOrgText } from "../../src/i18n/organizationTranslations";
 import { organizationsApi, type OrganizationApplication, type OrganizationType } from "../../src/api/organizations";
 import { errorMessage } from "../../src/organizations/wizard";
 import ApplicationCard from "../../src/organizations/ApplicationCard";
-import { BankButton, BankCard, BankHeader, BankText, LineIcon, useBankLook } from "../../src/organizations/BankKit";
+import { BankButton, BankCard, BankHeader, BankText, LineIcon, useBankLook, PAGE_END } from "../../src/organizations/BankKit";
 
 const MAX_OPEN = 3;
 const OPEN = ["draft", "submitted", "in_review", "changes_requested"]; // counted as the server counts them
@@ -38,7 +38,7 @@ function RegisterScreen() {
     setStarting(true);
     try {
       const app = await organizationsApi.create(type);
-      router.replace({ pathname: "/organization/apply/[id]", params: { id: app.id } });
+      router.replace({ pathname: "/organization/apply/[id]", params: { id: app.id, type: app.type } });
     } catch (err) {
       alert(t("couldntStartApplication"), errorMessage(err, t("tryAgain")));
     } finally {
@@ -52,7 +52,7 @@ function RegisterScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BankHeader title={t("registerOrganization")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services"))} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + PAGE_END }]}>
         <BankText size="section">{t("registerWhich")}</BankText>
         <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
           {TYPES.map(([key, icon]) => {

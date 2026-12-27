@@ -11,7 +11,7 @@ import { useSocket } from "../../../src/context/SocketContext";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import BankBar from "../../../src/organizations/BankBar";
 import BankConversationRow from "../../../src/organizations/BankConversationRow";
-import { BankButton, BankCard, BankHeader, BankText, useBankLook } from "../../../src/organizations/BankKit";
+import { BankButton, BankCard, BankHeader, BankText, useBankLook, PAGE_END } from "../../../src/organizations/BankKit";
 import { BankChip } from "../../../src/organizations/BankParts";
 import { useMyOrg } from "../../../src/organizations/useMyOrg";
 import { conversationsApi, InboxRow } from "../../../src/api/conversations";
@@ -96,7 +96,7 @@ function StaffMessagesScreen() {
         <FlatList
           data={rows ?? []}
           keyExtractor={(r) => r.id}
-          contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 }}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END }}
           ListHeaderComponent={
             <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, paddingBottom: 4 }}>
               <BankChip label={t("convFilterAll")} on={!unreadOnly} onPress={() => setUnreadOnly(false)} />

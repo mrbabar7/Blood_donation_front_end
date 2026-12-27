@@ -85,7 +85,7 @@ export function BankError({ text }: { text?: string }) {
   return text ? <BankText size="small" color={c.maroonInk} accessibilityLiveRegion="polite" style={{ fontFamily: F.sansSemi }}>{text.includes(" ") ? text : t(text)}</BankText> : null;
 }
 
-export function BankField({ label, hint, icon, error, multiline, ...input }: { label: string; hint?: string; icon?: LineIconName; error?: string } & Pick<React.ComponentProps<typeof TextInput>, "value" | "onChangeText" | "keyboardType" | "maxLength" | "multiline" | "autoFocus" | "placeholder" | "autoCapitalize" | "autoCorrect">) {
+export function BankField({ label, hint, icon, error, multiline, ...input }: { label: string; hint?: string; icon?: LineIconName; error?: string } & Pick<React.ComponentProps<typeof TextInput>, "value" | "onChangeText" | "keyboardType" | "maxLength" | "multiline" | "autoFocus" | "placeholder" | "autoCapitalize" | "autoCorrect" | "onBlur">) {
   const { c, align, row } = useBankLook();
   return (
     <View style={{ gap: 6 }}>

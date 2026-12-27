@@ -6,8 +6,8 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useAlert } from "../context/AlertContext";
 import { useOrgText } from "../i18n/organizationTranslations";
-import { organizationsApi, workspaceApi, type BloodBankOptions, type OrganizationRequest, type RequestFileKind, type WorkspaceOrganization } from "../api/organizations";
-import { displayDateToIso, errorCode, errorMessage, fieldErrors, isoToDisplayDate } from "./wizard";
+import { organizationsApi, workspaceApi, type BloodBankOptions, type OrganizationRequest, type PickedFile, type RequestFileKind, type WorkspaceOrganization } from "../api/organizations";
+import { badFile, displayDateToIso, errorCode, errorMessage, fieldErrors, isImage, isoToDisplayDate, type FailedUpload } from "./wizard";
 import { FILE_LABEL_KEY, branchFormFrom, branchPayload, can, requestActions, type BranchForm } from "./workspace";
 import { chooseDocument, takeDocumentPhoto } from "./pickFile";
 import { doctorFormFrom, doctorPayload, servicesFormFrom, servicesPayload } from "./registration";
@@ -39,6 +39,11 @@ export function useOrgRequest(id: string) {
   const [designation, setDesignation] = useState("");
   const [cnic, setCnic] = useState("");
   const [declared, setDeclared] = useState(false);
+
+  // files
+  const [progress, setProgress] = useState<number | undefined>(undefined);
+  const [failedUploads, setFailedUploads] = useState<Partial<Record<RequestFileKind, FailedUpload>>>({});
+  const [previews, setPreviews] = useState<Partial<Record<RequestFileKind, { fileId?: string; uri: string }>>>({});
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services"));
 
@@ -129,17 +134,49 @@ export function useOrgRequest(id: string) {
     return run("save", () => workspaceApi.update(req.id, body, req.revision), t("couldntSave"), true);
   };
 
+  const send = async (kind: RequestFileKind, file: PickedFile) => {
+    if (!req || busy) return;
+    const local = (r: OrganizationRequest | null) => setPreviews((p) => ({ ...p, [kind]: isImage(file.mimeType) ? { fileId: r?.files.find((f) => f.kind === kind)?.id, uri: file.uri } : undefined }));
+    const had = req.files.find((f) => f.kind === kind)?.id;
+    setBusy(`upload:${kind}`);
+    setProgress(undefined);
+    setFailedUploads((f) => ({ ...f, [kind]: undefined }));
+    local(null);
+    try {
+      const next = await workspaceApi.uploadFile(req.id, kind, file, setProgress);
+      adopt(next, false);
+      local(next);
+    } catch (err) {
+      // The answer can get lost after the file has arrived; then there is nothing to send again.
+      const now = (err as any)?.response ? null : await workspaceApi.get(req.id).catch(() => null);
+      const saved = now?.files.find((f) => f.kind === kind);
+      if (now && saved && saved.id !== had) {
+        adopt(now, false);
+        local(now);
+      } else {
+        const bad = badFile(err);
+        setPreviews((p) => ({ ...p, [kind]: undefined }));
+        setFailedUploads((f) => ({ ...f, [kind]: { name: file.name, message: bad ? t(bad) : errorMessage(err, t("uploadFailedRetry")), file: bad ? undefined : file } }));
+        if (errorCode(err) === "STALE") load();
+      }
+    } finally {
+      setBusy("");
+    }
+  };
+
   const upload = async (kind: RequestFileKind, how: "file" | "photo") => {
     if (!req) return;
     const picked = how === "file" ? await chooseDocument(kind) : await takeDocumentPhoto(kind);
     if (!picked) return;
     if ("problem" in picked) {
-      alert(t(FILE_LABEL_KEY[kind]), t(picked.problem));
+      if (picked.problem === "cameraDenied") alert(t(FILE_LABEL_KEY[kind]), t(picked.problem));
+      else setFailedUploads((f) => ({ ...f, [kind]: { name: picked.name, message: t(picked.problem) } }));
       return;
     }
     if (kind === "licence" && dirty && !(await saveRenewal())) return;
-    await run(`upload:${kind}`, () => workspaceApi.uploadFile(req.id, kind, picked.file), t("uploadFailed"));
+    await send(kind, picked.file);
   };
+  const clearFailed = (kind: RequestFileKind) => setFailedUploads((f) => ({ ...f, [kind]: undefined }));
 
   const viewFile = async (fileId: string) => {
     if (!req) return;
@@ -195,6 +232,7 @@ export function useOrgRequest(id: string) {
     req, failed, load, busy, errors, options, actions, newBranch, renewal, shownKinds, uploadable, unfinished, goBack,
     number, setNumber, issueDate, setIssueDate, expiryDate, setExpiryDate, dirty, setDirty, branchForm, setBranchForm, kind, setKind, doctor, setDoctor, services, setServices,
     fullName, setFullName, designation, setDesignation, cnic, setCnic, declared, setDeclared,
+    progress, failedUploads, previews, send, clearFailed,
     saveRenewal, upload, viewFile, submit, cancelRequest, accept, decline,
   };
 }

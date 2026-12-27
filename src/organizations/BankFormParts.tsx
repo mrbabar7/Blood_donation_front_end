@@ -1,7 +1,8 @@
 // The fields of the Blood Bank's own forms: several choices, yes or no, a date, a list to choose
 // from, the opening hours and one document.
-import React, { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image } from "expo-image";
 import Dropdown from "../components/Dropdown";
 import { Toggle } from "../components/DesignKit";
 import LifecycleMonth from "../components/LifecycleMonth";
@@ -12,7 +13,7 @@ import { InBloodBank } from "../theme/redesign";
 import { dayMonth, lang } from "../utils/lifecycleTime";
 import { BankButton, BankCard, BankHeader, BankLink, BankText, LineIcon, useBankLook } from "./BankKit";
 import { BankChip, BankError, BankField, FieldName } from "./BankParts";
-import { DAYS, DAY_TEXT, displayDateToIso, formatBytes, isoToDisplayDate, type Day } from "./wizard";
+import { DAYS, DAY_TEXT, displayDateToIso, formatBytes, isImage, isoToDisplayDate, type Day, type FailedUpload } from "./wizard";
 import { pktToday } from "./workspace";
 
 /** Chips that can each be on or off, kept in the order of `options`. */
@@ -88,7 +89,7 @@ export function BankDateField({ label, value, onChange, past = false, today: wit
   return (
     <View style={{ gap: 6 }}>
       <FieldName text={label} />
-      <Pressable onPress={() => setYear(iso ? Number(iso.slice(0, 4)) : thisYear)} accessibilityRole="button" accessibilityLabel={iso ? `${label}, ${fullDay(iso)}` : label} style={({ pressed }) => [styles.field, { flexDirection: row, backgroundColor: c.surface, borderColor: error ? c.maroonInk : c.field, opacity: pressed ? 0.8 : 1 }]}>
+      <Pressable onPress={() => { Keyboard.dismiss(); setYear(iso ? Number(iso.slice(0, 4)) : thisYear); }} accessibilityRole="button" accessibilityLabel={iso ? `${label}, ${fullDay(iso)}` : label} style={({ pressed }) => [styles.field, { flexDirection: row, backgroundColor: c.surface, borderColor: error ? c.maroonInk : c.field, opacity: pressed ? 0.8 : 1 }]}>
         <BankText style={{ flex: 1, fontSize: 15 }} color={iso ? c.ink : c.muted}>{fullDay(iso) || t("chooseDate")}</BankText>
         <LineIcon name="calendar" size={20} color={c.muted} />
       </Pressable>
@@ -161,10 +162,12 @@ export function LoadFailed({ title, text, onBack, onRetry }: { title: string; te
 type Hours = { open24h: boolean; opensAt: string; closesAt: string; operatingDays: Day[] };
 
 /** When a branch is open. `Lock` around a part is the caller's, through `wrap`. */
-export function BankHoursFields({ value, onChange, errors, wrap = (_, part) => part }: {
+export function BankHoursFields({ value, onChange, errors, onLeave, wrap = (_, part) => part }: {
   value: Hours;
   onChange: <K extends keyof Hours>(key: K, v: Hours[K]) => void;
   errors: Partial<Record<string, string>>;
+  /** The person has finished typing in a field. */
+  onLeave?: (key: "opensAt" | "closesAt") => void;
   wrap?: (field: "open24h" | "operatingDays", part: React.ReactNode) => React.ReactNode;
 }) {
   const { row } = useBankLook();
@@ -182,10 +185,10 @@ export function BankHoursFields({ value, onChange, errors, wrap = (_, part) => p
             <View style={{ gap: 6 }}>
               <View style={{ flexDirection: row, gap: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <BankField label={t("opensAt")} placeholder="09:00" value={value.opensAt} onChangeText={(v) => onChange("opensAt", v)} error={errors.opensAt} keyboardType="numbers-and-punctuation" maxLength={5} />
+                  <BankField label={t("opensAt")} placeholder="09:00" value={value.opensAt} onChangeText={(v) => onChange("opensAt", v)} onBlur={() => onLeave?.("opensAt")} error={errors.opensAt} keyboardType="numbers-and-punctuation" maxLength={5} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <BankField label={t("closesAt")} placeholder="21:00" value={value.closesAt} onChangeText={(v) => onChange("closesAt", v)} error={errors.closesAt} keyboardType="numbers-and-punctuation" maxLength={5} />
+                  <BankField label={t("closesAt")} placeholder="21:00" value={value.closesAt} onChangeText={(v) => onChange("closesAt", v)} onBlur={() => onLeave?.("closesAt")} error={errors.closesAt} keyboardType="numbers-and-punctuation" maxLength={5} />
                 </View>
               </View>
               <BankText size="small">{t("timeHint")}</BankText>
@@ -208,17 +211,25 @@ export function BankHoursFields({ value, onChange, errors, wrap = (_, part) => p
 type Doc = { mimeType?: string; originalName?: string; bytes?: number };
 
 /** One document: what it is, where it stands, and the ways to add, see or change it. */
-export function BankDocument({ title, hint, doc, busy = false, problem, onChoose, onPhoto, onRetry, onView, onRemove }: {
+export function BankDocument({ title, hint, doc, busy = false, progress, failed, error, picture, loadPicture, onChoose, onPhoto, onRetry, onClear, onView, onRemove }: {
   title: string;
   hint: string;
   doc?: Doc | null;
   busy?: boolean;
-  /** Why the last upload didn't work. */
-  problem?: string;
+  /** How much has left the phone, 0 to 1, when the phone can tell. */
+  progress?: number;
+  /** The last file that wasn't taken. Only one kept with it can be sent again. */
+  failed?: FailedUpload;
+  /** Why the page can't go on without it. */
+  error?: string;
+  /** The picture still on this phone, or else the way to fetch it. */
+  picture?: string;
+  loadPicture?: () => Promise<string>;
   /** Left out when the document can't be changed now. */
   onChoose?: () => void;
   onPhoto?: () => void;
   onRetry: () => void;
+  onClear: () => void;
   onView: () => void;
   onRemove?: () => void;
 }) {
@@ -230,34 +241,47 @@ export function BankDocument({ title, hint, doc, busy = false, problem, onChoose
     setAsking(false);
     if (then) setTimeout(then, 400);
   };
+  const problem = busy ? undefined : failed;
   const kind = doc?.mimeType === "application/pdf" ? "PDF" : t("docPhoto");
-  const state = busy ? t("uploading") : problem ? problem : doc ? t("docUploaded", { kind, size: formatBytes(doc.bytes) }) : hint;
+  const sending = progress !== undefined && progress < 1;
+  const line = busy ? (progress === 1 ? t("uploadSaving") : sending ? t("uploadingPart", { n: Math.floor(progress * 100) }) : t("uploadingDocument")) : problem ? problem.message : doc ? t("docUploaded", { kind, size: formatBytes(doc.bytes) }) : hint;
+  const name = problem?.name || (busy ? "" : doc?.originalName);
+  const pickers = (
+    <View style={{ flexDirection: row, gap: 12 }}>
+      <BankButton kind="plain" icon="form" label={t(problem ? "chooseAnotherFile" : "chooseFile")} accessibilityLabel={`${t(problem ? "chooseAnotherFile" : "chooseFile")}, ${title}`} onPress={() => onChoose?.()} style={styles.pick} />
+      <BankButton kind="plain" icon="camera" label={t("takePhoto")} accessibilityLabel={`${t("takePhoto")}, ${title}`} onPress={() => onPhoto?.()} style={styles.pick} />
+    </View>
+  );
   return (
-    <BankCard>
+    <BankCard style={problem || error ? { borderColor: c.maroonInk } : undefined}>
       <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
-        <Pressable onPress={onView} disabled={!doc || busy} accessibilityRole={doc ? "button" : undefined} accessibilityLabel={doc ? `${t("viewLabel")}, ${title}` : undefined} style={({ pressed }) => [{ flex: 1, flexDirection: row, alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 }]}>
-          <View style={[styles.tile, { backgroundColor: c.plainTint }]}>
-            {busy ? <ActivityIndicator color={c.maroonInk} /> : <LineIcon name="form" color={c.text} />}
-          </View>
+        <Pressable onPress={onView} disabled={!doc || busy || !!problem} accessibilityRole={doc ? "button" : undefined} accessibilityLabel={doc && !busy && !problem ? `${t("viewLabel")}, ${title}, ${line}` : undefined} style={({ pressed }) => [{ flex: 1, flexDirection: row, alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 }]}>
+          <DocumentTile key={`${doc?.originalName}-${doc?.bytes}-${picture}`} doc={problem ? null : doc} failed={!!problem} picture={problem ? undefined : picture} load={busy || problem ? undefined : loadPicture} />
           <View style={{ flex: 1, gap: 2 }}>
             <BankText size="strong">{title}</BankText>
-            <BankText color={problem && !busy ? c.maroonInk : doc && !busy ? c.openInk : c.text} accessibilityLiveRegion="polite">{state}</BankText>
+            {!!name && <BankText size="small" color={c.ink} numberOfLines={1} ellipsizeMode="middle">{name}</BankText>}
+            <View style={{ flexDirection: row, alignItems: "center", gap: 4 }}>
+              {!!doc && !busy && !problem && <LineIcon name="check" size={16} color={c.openInk} weight={2.4} />}
+              <BankText color={problem ? c.maroonInk : doc && !busy ? c.openInk : c.text} accessibilityLiveRegion="polite" style={{ flex: 1 }}>{line}</BankText>
+            </View>
           </View>
         </Pressable>
+        {busy && !sending && <ActivityIndicator color={c.maroonInk} />}
         {!!doc && !busy && !!onChoose && !problem && (
           <Pressable onPress={() => setAsking(true)} accessibilityRole="button" accessibilityLabel={`${t("replace")}, ${title}`} style={({ pressed }) => [styles.replace, { opacity: pressed ? 0.6 : 1 }]}>
             <BankText size="link" color={c.maroonInk}>{t("replace")}</BankText>
           </Pressable>
         )}
       </View>
-      {!busy && problem ? (
-        <BankButton label={t("tryAgain")} onPress={onRetry} />
-      ) : !busy && !doc && onChoose ? (
-        <View style={{ flexDirection: row, gap: 12 }}>
-          <BankButton kind="plain" icon="form" label={t("chooseFile")} accessibilityLabel={`${t("chooseFile")}, ${title}`} onPress={onChoose} style={{ flex: 1, paddingHorizontal: 8 }} />
-          <BankButton kind="plain" icon="camera" label={t("takePhoto")} accessibilityLabel={`${t("takePhoto")}, ${title}`} onPress={() => onPhoto?.()} style={{ flex: 1, paddingHorizontal: 8 }} />
+      {busy && sending && (
+        <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.floor(progress * 100) }} style={[styles.track, { flexDirection: row, backgroundColor: c.plainTint }]}>
+          <View style={{ width: `${progress * 100}%`, backgroundColor: c.maroon }} />
         </View>
-      ) : null}
+      )}
+      {!!problem && !!problem.file && <BankButton kind="primary" label={t("tryAgain")} accessibilityLabel={`${t("tryAgain")}, ${title}`} onPress={onRetry} />}
+      {!busy && !!onChoose && (!!problem || !doc) && pickers}
+      {!!problem && <BankLink label={t(doc ? "keepUploadedFile" : "remove")} icon={doc ? undefined : "close"} onPress={onClear} />}
+      {!busy && !problem && <BankError text={error} />}
       {asking && (
         <LifecycleSheet visible onClose={leave()} testID="bank-document">
           <BankText size="header">{title}</BankText>
@@ -271,10 +295,46 @@ export function BankDocument({ title, hint, doc, busy = false, problem, onChoose
   );
 }
 
+/** The picture itself for a photo, and an icon for anything else or while it can't be shown. */
+export function DocumentTile({ doc, picture, load, failed = false }: { doc?: Doc | null; picture?: string; load?: () => Promise<string>; failed?: boolean }) {
+  const { c } = useBankLook();
+  const [fetched, setFetched] = useState("");
+  const [broken, setBroken] = useState(false);
+  const wants = !picture && !!doc && isImage(doc.mimeType);
+  const get = useRef(load);
+  useEffect(() => {
+    get.current = load;
+  });
+  const fetches = wants && !!load;
+  useEffect(() => {
+    if (!fetches) return;
+    let live = true;
+    get.current?.().then((url) => live && setFetched(url)).catch(() => {}); // the icon stays
+    return () => {
+      live = false;
+    };
+  }, [fetches]);
+  const uri = picture || (wants ? fetched : "");
+  return (
+    <View style={[styles.tile, { backgroundColor: failed ? c.maroonTint : c.plainTint }]}>
+      {/* An ID card or a licence is private: the picture is never written to the phone's cache. */}
+      {uri && !broken ? (
+        <Image testID="document-picture" source={{ uri }} cachePolicy="memory" contentFit="cover" onError={() => setBroken(true)} style={styles.picture} accessible={false} />
+      ) : (
+        <LineIcon name={failed ? "warning" : "form"} color={failed ? c.maroonInk : c.text} />
+      )}
+      {!uri && !failed && doc?.mimeType === "application/pdf" && <BankText size="small" style={{ fontSize: 11, lineHeight: 14 }} maxFontSizeMultiplier={1}>PDF</BankText>}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   choice: { minHeight: 44, alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
   field: { minHeight: 50, alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14 },
-  tile: { width: 52, height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  tile: { width: 52, height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  picture: { width: "100%", height: "100%" },
+  track: { height: 6, borderRadius: 3, overflow: "hidden" },
+  pick: { flex: 1, paddingHorizontal: 8 },
   option: { minHeight: 54, alignItems: "center", gap: 12, paddingVertical: 8 },
   replace: { minHeight: 44, justifyContent: "center", paddingHorizontal: 2 },
 });

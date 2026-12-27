@@ -7,7 +7,7 @@ import { ServicesPageBar } from "../components/ServicesTabBar";
 import { useAlert } from "../context/AlertContext";
 import { useOrgText, type OrgTextKey } from "../i18n/organizationTranslations";
 import type { OrganizationApplication } from "../api/organizations";
-import { BankButton, BankCard, BankHeader, BankText, LineIcon, useBankLook } from "./BankKit";
+import { BankButton, BankCard, BankHeader, BankText, LineIcon, useBankLook, PAGE_END } from "./BankKit";
 import { BankNote, TrackSteps, useMoment } from "./BankParts";
 import { useFullDay } from "./BankFormParts";
 import { reviewSteps } from "./registration";
@@ -29,7 +29,7 @@ export default function BankApplicationStatus({ app, onBack, onWithdraw, withdra
   const name = app.organization.tradingName || app.organization.legalName || t("untitledBloodBank");
   const day = (iso?: string | null) => fullDay(iso).replace(/ \d{4}$/, "");
 
-  const open = (step?: string) => router.push({ pathname: "/organization/apply/[id]", params: { id: app.id, ...(step ? { step } : {}) } });
+  const open = (step?: string) => router.push({ pathname: "/organization/apply/[id]", params: { id: app.id, type: app.type, ...(step ? { step } : {}) } });
 
   // What the coloured card at the top says: [colour, small line, heading, text].
   const hero = (): [Tone, string, string, string] => {
@@ -145,6 +145,6 @@ export default function BankApplicationStatus({ app, onBack, onWithdraw, withdra
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   hero: { gap: 5, borderRadius: 18, padding: 18 },
 });
