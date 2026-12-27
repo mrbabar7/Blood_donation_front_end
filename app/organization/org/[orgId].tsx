@@ -114,7 +114,11 @@ function DashboardScreen() {
     return a ? t(a.key, { n: a.n }) : "";
   };
 
-  const openRequest = (id: string) => router.push({ pathname: "/organization/request/[id]", params: { id } });
+  // With several branches, the page says which one a renewal is for.
+  const openRequest = (id: string, forBranch?: string | null) => {
+    const branch = dash && dash.branches.length > 1 ? dash.branches.find((b) => b.id === forBranch)?.name : undefined;
+    router.push({ pathname: "/organization/request/[id]", params: { id, ...(branch ? { branch } : {}) } });
+  };
   const openTeam = () => router.push({ pathname: "/organization/team/[orgId]", params: { orgId: String(orgId) } });
   const openBranches = () => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } });
   const openFleet = (tab?: "drivers") =>
@@ -132,7 +136,7 @@ function DashboardScreen() {
     setBusy("renewal");
     try {
       const r = await workspaceApi.startRenewal(dash.organization.id, branch);
-      openRequest(r.id);
+      openRequest(r.id, r.branchId);
     } catch (err) {
       alert(t("couldntStartRequest"), errorMessage(err, t("tryAgain")));
     } finally {
@@ -210,7 +214,8 @@ function DashboardScreen() {
   const branchName = (id?: string | null) => dash.branches.find((b) => b.id === id)?.name ?? "";
   const shownBranches = branchId ? dash.branches.filter((b) => b.id === branchId) : dash.branches;
   const main = dash.branches.find((b) => b.isMain) ?? dash.branches[0];
-  const openRenewal = (requests ?? []).find((r) => r.type === "licence_renewal" && isOpenRequest(r.status));
+  // Each branch has its own renewal.
+  const renewalOf = (id?: string | null) => (requests ?? []).find((r) => r.type === "licence_renewal" && r.branchId === (id ?? main?.id) && isOpenRequest(r.status));
   const openTransfer = (requests ?? []).find((r) => r.type === "ownership_transfer" && isOpenRequest(r.status));
   const mayRenew = can(you, "licence.renew");
   const feed = more ? more.items : dash.activity;
@@ -220,7 +225,7 @@ function DashboardScreen() {
     const action = alertView(a).action;
     const branch = dash.branches.find((b) => b.id === a.branchId) ?? main;
     if (action === "renew") startRenewal(a.branchId); // the licence of the branch the alert is about
-    else if (action === "openRenewal" && openRenewal) openRequest(openRenewal.id);
+    else if (action === "openRenewal") openRequest(String(a.data?.requestId ?? renewalOf(a.branchId)?.id), a.branchId);
     else if (action === "stock") openStock(branch?.id);
     else if (action === "team") openTeam();
     else if (action === "branches") openBranches();
@@ -234,8 +239,8 @@ function DashboardScreen() {
   // Buttons appear only for actions this member can take today.
   const actionAllowed = (a: DashboardAlert) => {
     const action = alertView(a).action;
-    if (action === "renew") return mayRenew && !openRenewal;
-    if (action === "openRenewal") return !!openRenewal;
+    if (action === "renew") return mayRenew && !renewalOf(a.branchId);
+    if (action === "openRenewal") return !!(a.data?.requestId ?? renewalOf(a.branchId));
     if (action === "stock") return can(you, "inventory.view");
     if (action === "branches") return true;
     if (action === "team") return can(you, "staff.manage") && !suspended;
@@ -412,8 +417,8 @@ function DashboardScreen() {
                     ? t("licenceExpiredOn", { date: isoToDisplayDate(b.licence.expiryDate) })
                     : t("licenceExpiresIn", { date: isoToDisplayDate(b.licence.expiryDate), n: b.licence.daysLeft })}
                 </Text>
-                {(bank || b.isMain) && (openRenewal ? (
-                  <SmallButton label={t("viewRenewal")} onPress={() => openRequest(openRenewal.id)} style={{ marginTop: 12, alignSelf: start }} />
+                {(bank || b.isMain) && (renewalOf(b.id) ? (
+                  <SmallButton label={t("viewRenewal")} onPress={() => openRequest(renewalOf(b.id)!.id, b.id)} style={{ marginTop: 12, alignSelf: start }} />
                 ) : mayRenew ? (
                   <SmallButton label={t("renewLicence")} variant={b.licence.daysLeft <= 60 ? "primary" : "outline"} loading={busy === "renewal"} onPress={() => startRenewal(b.id)} style={{ marginTop: 12, alignSelf: start }} />
                 ) : null)}
@@ -461,13 +466,13 @@ function DashboardScreen() {
                 {(requests ?? []).map((r) => {
                   const meta = requestMeta(r.status, r.youAreNewOwner);
                   return (
-                    <Pressable key={r.id} onPress={() => openRequest(r.id)} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}>
+                    <Pressable key={r.id} onPress={() => openRequest(r.id, r.branchId)} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}>
                       <Card style={styles.card}>
                         <View style={[styles.row, { flexDirection: rowDir }]}>
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{t(requestTypeKey(r.type))}</Text>
                             <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
-                              {r.type === "ownership_transfer" && r.targetName ? t("toPersonTemplate", { name: r.targetName }) : r.data.number || ""}
+                              {r.type === "ownership_transfer" && r.targetName ? t("toPersonTemplate", { name: r.targetName }) : [dash.branches.length > 1 ? branchName(r.branchId) : "", r.data.number].filter(Boolean).join(" · ")}
                             </Text>
                           </View>
                           <StatusPill kind={meta.kind} icon={meta.icon} label={t(meta.labelKey)} />

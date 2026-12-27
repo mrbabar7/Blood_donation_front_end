@@ -37,7 +37,7 @@ function RequestScreen() {
   const { t, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, branch } = useLocalSearchParams<{ id: string; branch?: string }>();
   const [req, setReq] = useState<OrganizationRequest | null>(null);
   const [org, setOrg] = useState<WorkspaceOrganization | null>(null);
   const [failed, setFailed] = useState(false);
@@ -238,7 +238,7 @@ function RequestScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t(requestTypeKey(req.type))} subtitle={req.organizationName} onBack={goBack} />
+      <DetailHeader title={t(requestTypeKey(req.type))} subtitle={[req.organizationName, branch].filter(Boolean).join(" · ")} onBack={goBack} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Card style={styles.card}>
           <View style={[styles.row, { flexDirection: rowDir }]}>
