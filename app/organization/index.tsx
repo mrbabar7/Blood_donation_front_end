@@ -72,7 +72,6 @@ function OtherServicesHome() {
   const listCoachRef = useRef<View>(null);
   const findCoachRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
-  const [bloodForm, setBloodForm] = useState(false); // the server has the new blood bank form on
   const [starting, setStarting] = useState<"" | OrganizationType>("");
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
@@ -80,14 +79,12 @@ function OtherServicesHome() {
   const load = useCallback(async () => {
     try {
       // The workspace and incoming transfers are extras: the page still works without them.
-      const [list, mine, offers, invites, config] = await Promise.all([
+      const [list, mine, offers, invites] = await Promise.all([
         organizationsApi.list(),
         workspaceApi.organizations().catch(() => null),
         workspaceApi.incoming().catch(() => null),
         workspaceApi.myInvitations().catch(() => null),
-        organizationsApi.config().catch(() => null),
       ]);
-      if (config) setBloodForm(!!config.bloodBank);
       if (invites) setInvitations(invites);
       setApps(list);
       if (mine) setOrgs(mine);
@@ -182,7 +179,7 @@ function OtherServicesHome() {
     t("needCnic"),
     t("needAuthorization"),
     t("needBranch"),
-    ...(chosen === "bloodbank" && bloodForm ? [t("needComponents")] : []),
+    ...(chosen === "bloodbank" ? [t("needComponents")] : []),
   ];
 
   return (

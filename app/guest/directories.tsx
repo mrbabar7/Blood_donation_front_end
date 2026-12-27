@@ -160,10 +160,12 @@ function GuestDirectoriesScreen() {
                 <Pressable
                   key={r.type + r._id}
                   onPress={() =>
-                    router.push({
-                      pathname: "/guest/directory/[type]" as any,
-                      params: { type: r.type, q: query.trim() },
-                    })
+                    r.type === "bloodbanks"
+                      ? router.push({ pathname: "/guest/blood-bank/[id]", params: { id: r._id } })
+                      : router.push({
+                          pathname: "/guest/directory/[type]" as any,
+                          params: { type: r.type, q: query.trim() },
+                        })
                   }
                   accessibilityRole="button"
                   style={[
