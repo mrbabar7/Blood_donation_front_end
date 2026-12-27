@@ -84,6 +84,9 @@ const LINES = {
   form: "M6 3h8l4 4v14H6z M14 3v4h4",
   calendar: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5",
   close: "M6 6l12 12 M18 6L6 18",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3.5 2",
+  warning: "M12 4l9 16H3z M12 10v4 M12 17h.01",
+  stock: "M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8",
   camera: "M4 8h4l1.5-2.5h5L16 8h4v11H4z M12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z",
 } as const;
 export type LineIconName = keyof typeof LINES;
@@ -134,11 +137,15 @@ export function BankCard({ children, style }: { children: React.ReactNode; style
   return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }, style]}>{children}</View>;
 }
 
+/** Keeps a blood group, a number or a name whole inside an Urdu sentence. */
+export const whole = (text: string) => `\u2066${text}\u2069`;
+
 /** `primary` is the main step, `outline` a maroon second one, `plain` anything else. */
 export function BankButton({ label, onPress, kind = "outline", icon, loading = false, disabled = false, style, accessibilityLabel }: {
   label: string;
   onPress: () => void;
-  kind?: "primary" | "outline" | "plain";
+  /** `light` stands on maroon. */
+  kind?: "primary" | "outline" | "plain" | "light";
   icon?: LineIconName;
   loading?: boolean;
   disabled?: boolean;
@@ -147,7 +154,9 @@ export function BankButton({ label, onPress, kind = "outline", icon, loading = f
 }) {
   const { c, row } = useBankLook();
   const off = disabled || loading;
-  const ink = kind === "primary" ? "#FFFFFF" : kind === "plain" ? c.ink : c.maroonInk;
+  const ink = { primary: "#FFFFFF", plain: c.ink, outline: c.maroonInk, light: "#8A1C3B" }[kind];
+  const bg = { primary: c.maroon, plain: c.surface, outline: c.surface, light: "#FFFFFF" }[kind];
+  const edge = { primary: c.maroon, plain: c.line, outline: c.maroonLine, light: "#FFFFFF" }[kind];
   return (
     <Pressable
       onPress={onPress}
@@ -155,7 +164,7 @@ export function BankButton({ label, onPress, kind = "outline", icon, loading = f
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: off, busy: loading }}
-      style={({ pressed }) => [styles.button, { flexDirection: row, backgroundColor: kind === "primary" ? c.maroon : c.surface, borderColor: kind === "primary" ? c.maroon : kind === "plain" ? c.line : c.maroonLine, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}
+      style={({ pressed }) => [styles.button, { flexDirection: row, backgroundColor: bg, borderColor: edge, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}
     >
       {loading ? <ActivityIndicator size="small" color={ink} /> : icon ? <LineIcon name={icon} size={19} color={ink} /> : null}
       <BankText size="strong" color={ink} style={{ textAlign: "center", flexShrink: 1 }}>{label}</BankText>
@@ -174,15 +183,35 @@ export function BankLink({ label, onPress, icon, loading = false }: { label: str
   );
 }
 
-export type BankTone = "amber" | "good" | "green" | "plain" | "maroon";
+export type BankTone = "amber" | "good" | "green" | "plain" | "maroon" | "info";
+const useTone = () => {
+  const { c } = useBankLook();
+  return { amber: [c.amberTint, c.amberInk], good: [c.goodTint, c.openInk], green: [c.greenTint, c.greenInk], maroon: [c.maroonTint, c.maroonInk], info: [c.infoTint, c.infoInk], plain: [c.plainTint, c.text] };
+};
 export function BankPill({ label, tone = "plain", icon }: { label: string; tone?: BankTone; icon?: LineIconName }) {
-  const { c, row } = useBankLook();
-  const look = { amber: [c.amberTint, c.amberInk], good: [c.goodTint, c.openInk], green: [c.greenTint, c.greenInk], maroon: [c.maroonTint, c.maroonInk], plain: [c.plainTint, c.text] }[tone];
+  const { row } = useBankLook();
+  const look = useTone()[tone];
   return (
     <View style={[styles.pill, { flexDirection: row, backgroundColor: look[0] }]}>
       {!!icon && <LineIcon name={icon} size={14} color={look[1]} weight={2.2} />}
       <BankText size="pill" color={look[1]}>{label}</BankText>
     </View>
+  );
+}
+
+/** One line of a list: an icon on its colour, what it is and what to know. With `onPress` it opens. */
+export function BankRow({ icon, tone = "plain", title, text, onPress, loading = false }: { icon: LineIconName; tone?: BankTone; title: string; text?: string; onPress?: () => void; loading?: boolean }) {
+  const { c, row } = useBankLook();
+  const look = useTone()[tone];
+  return (
+    <Pressable onPress={onPress} disabled={!onPress || loading} accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={onPress ? [title, text].filter(Boolean).join(", ") : undefined} style={({ pressed }) => [styles.listRow, { flexDirection: row, opacity: pressed ? 0.7 : 1 }]}>
+      <View style={[styles.tile, { backgroundColor: look[0] }]}><LineIcon name={icon} size={22} color={look[1]} /></View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <BankText size="strong">{title}</BankText>
+        {!!text && <BankText>{text}</BankText>}
+      </View>
+      {loading ? <ActivityIndicator size="small" color={c.maroonInk} /> : !!onPress && <LineIcon name="next" size={20} color={c.muted} />}
+    </Pressable>
   );
 }
 
@@ -204,5 +233,7 @@ const styles = StyleSheet.create({
   button: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, alignItems: "center", justifyContent: "center", gap: 8 },
   link: { minHeight: 44, alignItems: "center", gap: 8 },
   pill: { alignItems: "center", gap: 5, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  listRow: { minHeight: 44, alignItems: "center", gap: 12 },
+  tile: { width: 42, height: 42, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   initials: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
 });

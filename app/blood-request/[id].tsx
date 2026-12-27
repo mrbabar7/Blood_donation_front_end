@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../src/components/RequireAuth";
 import { ServicesPageBar } from "../../src/components/ServicesTabBar";
@@ -15,7 +15,7 @@ import { hoursText, nearCount } from "../../src/organizations/finder";
 import { actionKeys } from "../../src/organizations/bloodStock";
 import { useStockText } from "../../src/organizations/BloodStockParts";
 import { LoadCard, callNumber, openMap, useBloodText, useLive } from "../../src/organizations/BloodRequestParts";
-import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, HeaderButton, LineIcon, useBankLook, type LineIconName } from "../../src/organizations/BankKit";
+import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankRow, BankText, HeaderButton, useBankLook } from "../../src/organizations/BankKit";
 import { BagBox, BankField, BankNote, TrackSteps, useMoment } from "../../src/organizations/BankParts";
 import { F } from "../../src/theme/fonts";
 import { dayMonth, lang } from "../../src/utils/lifecycleTime";
@@ -126,17 +126,6 @@ function RequestScreen() {
       : { small: moment(r.closedAt), title: t(statusPill("mine", r.status).labelKey), body: [t(MY_ENDING[r.status] ?? "actOther", { n: r.collectedUnits, bank: r.bankName }), why && r.status !== "collected" ? t(why) : ""].filter(Boolean).join(" ") };
 
   const findBanks = () => router.push({ pathname: "/directory/[type]", params: { type: "bloodbanks", group: r.bloodGroup, units: r.units, ...(r.component === NOT_SURE ? {} : { component: r.component }) } });
-  const choice = (icon: LineIconName, tint: string, ink: string, label: string, detail: string, onPress: () => void) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: row, alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 })}>
-      <View style={[styles.tile, { backgroundColor: tint }]}><LineIcon name={icon} size={22} color={ink} /></View>
-      <View style={{ flex: 1, gap: 1 }}>
-        <BankText size="strong">{label}</BankText>
-        <BankText>{detail}</BankText>
-      </View>
-      <LineIcon name="next" size={20} color={c.muted} />
-    </Pressable>
-  );
-
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BankHeader title={t("brRequestNumber", { n: r.number })} subtitle={[r.bankName, r.branchName].filter(Boolean).join(", ")} onBack={goBack} right={!!phone && <HeaderButton icon="phone" maroon label={t("brCallBank")} onPress={() => callNumber(phone)} />} />
@@ -187,8 +176,8 @@ function RequestScreen() {
             <>
               <BankText size="section">{t(failedToGet ? "brFindOther" : "brDoNotWait")}</BankText>
               <BankCard style={{ gap: 16 }}>
-                {choice("drop", c.maroonTint, c.maroonInk, t("brAskAnother"), otherBanks ? t(otherBanks === 1 ? "brOneMoreNear" : "brMoreNear", { n: otherBanks }) : t("brOtherBanks"), findBanks)}
-                {choice("person", c.greenTint, c.greenInk, t("brFindDonor"), t("brFindDonorBody"), () => router.push({ pathname: "/guided-search", params: { preBlood: r.bloodGroup } }))}
+                <BankRow icon="drop" tone="maroon" title={t("brAskAnother")} text={otherBanks ? t(otherBanks === 1 ? "brOneMoreNear" : "brMoreNear", { n: otherBanks }) : t("brOtherBanks")} onPress={findBanks} />
+                <BankRow icon="person" tone="green" title={t("brFindDonor")} text={t("brFindDonorBody")} onPress={() => router.push({ pathname: "/guided-search", params: { preBlood: r.bloodGroup } })} />
               </BankCard>
             </>
           )}
@@ -293,5 +282,4 @@ const styles = StyleSheet.create({
   code: { flexDirection: "row", gap: 8 },
   digit: { width: 46, height: 54, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   digitText: { fontFamily: F.display, fontSize: 24, lineHeight: 32, textAlign: "center" },
-  tile: { width: 42, height: 42, borderRadius: 12, alignItems: "center", justifyContent: "center" },
 });

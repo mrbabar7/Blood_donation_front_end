@@ -1,18 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../../src/components/RequireAuth";
-import { Card, DetailHeader, SmallButton, StatusPill } from "../../../../src/components/DesignKit";
-import { useDesign } from "../../../../src/theme/redesign";
-import { textStyle } from "../../../../src/theme/typography";
+import { useLanguage } from "../../../../src/context/LanguageContext";
+import { F } from "../../../../src/theme/fonts";
+import { dayMonth, lang } from "../../../../src/utils/lifecycleTime";
 import { workspaceApi } from "../../../../src/api/organizations";
 import { staffBloodRequestApi, type RequestTab, type StaffBloodRequest, type StaffRequestList } from "../../../../src/api/bloodRequests";
-import { errorCode, isoToDisplayDate } from "../../../../src/organizations/wizard";
+import { errorCode } from "../../../../src/organizations/wizard";
 import { agoView } from "../../../../src/organizations/workspace";
-import { statusPill } from "../../../../src/organizations/bloodRequests";
-import { Chips, useStockText } from "../../../../src/organizations/BloodStockParts";
+import { staffMark } from "../../../../src/organizations/bloodRequests";
+import { groupSign } from "../../../../src/organizations/finder";
+import { useStockText } from "../../../../src/organizations/BloodStockParts";
 import BankBar from "../../../../src/organizations/BankBar";
-import { GroupLabel, LoadCard, TimeLeft, useBloodText, useLive } from "../../../../src/organizations/BloodRequestParts";
+import { BankButton, BankCard, BankHeader, BankPill, BankText, HeaderButton, useBankLook } from "../../../../src/organizations/BankKit";
+import { BankChip, BankNote } from "../../../../src/organizations/BankParts";
+import { BankSheetPick } from "../../../../src/organizations/BankFormParts";
+import { LoadCard, TimeLeft, useBloodText, useLive } from "../../../../src/organizations/BloodRequestParts";
 
 const TABS: { id: RequestTab; label: string; empty: string }[] = [
   { id: "waiting", label: "brTabWaiting", empty: "brNoneWaiting" },
@@ -24,8 +28,10 @@ const TABS: { id: RequestTab; label: string; empty: string }[] = [
 
 // The requests a blood bank receives, the most urgent first.
 function RequestsScreen() {
-  const d = useDesign();
-  const { t, align, row, start } = useStockText();
+  const { c, row } = useBankLook();
+  const { t } = useStockText();
+  const { language } = useLanguage();
+  const [choosing, setChoosing] = useState(false);
   const { what } = useBloodText();
   const router = useRouter();
   const params = useLocalSearchParams<{ orgId: string; branchId?: string; tab?: string }>();
@@ -80,80 +86,71 @@ function RequestsScreen() {
 
   const items = data?.items;
   const now = TABS.find((x) => x.id === tab)!;
-  const when = (r: StaffBloodRequest) => {
-    if (r.urgency === "planned") return t("brNeededOn", { date: isoToDisplayDate(r.neededOn) });
-    return t("brUrgent");
-  };
+  const when = (r: StaffBloodRequest) => (r.urgency === "planned" ? t("brNeededOn", { date: dayMonth(r.neededOn, lang(language)) }) : t("brNeededAsap"));
   const ago = (iso: string | null) => {
     const a = agoView(iso);
     return a ? t(a.key, { n: a.n }) : "";
   };
+  const branchName = branches.find((b) => b.id === branchId)?.name;
+  const several = branches.length > 1;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("brTitle")} onBack={goBack} />
+    <View style={{ flex: 1, backgroundColor: c.page }}>
+      <BankHeader
+        title={t("brTitle")}
+        subtitle={several ? branchName ?? t("allBranches") : undefined}
+        onBack={goBack}
+        right={several && <HeaderButton icon="down" label={t("switchBranch")} onPress={() => setChoosing(true)} />}
+      />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
-        {branches.length > 1 && (
-          <View style={{ marginBottom: 6 }}>
-            <Chips options={[{ id: "", label: t("allBranches") }, ...branches.map((b) => ({ id: b.id, label: b.name }))]} value={branchId} onSelect={(id) => show({ branchId: id })} />
-          </View>
-        )}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.tabs, { flexDirection: row }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={{ flexDirection: row, gap: 8, paddingHorizontal: 16 }}>
           {TABS.map((x) => {
-            const on = tab === x.id;
             const n = x.id === "closed" ? 0 : data?.counts[x.id] ?? 0;
-            return (
-              <Pressable
-                key={x.id}
-                onPress={() => !on && show({ tab: x.id })}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                style={[styles.tab, { backgroundColor: on ? d.ink : d.surface, borderColor: on ? d.ink : d.border }]}
-              >
-                <Text style={[styles.tabText, { color: on ? d.surface : d.ink }]}>{n ? `${t(x.label)} ${n}` : t(x.label)}</Text>
-              </Pressable>
-            );
+            return <BankChip key={x.id} on={tab === x.id} label={n ? `${t(x.label)} ${n}` : t(x.label)} onPress={() => tab !== x.id && show({ tab: x.id })} />;
           })}
         </ScrollView>
 
-        {data && !data.canManage && <Text style={[styles.meta, { color: d.text2, textAlign: align, marginBottom: 10 }]}>{t("brReadOnly")}</Text>}
+        {data && !data.canManage && <BankNote icon="shield" text={t("brReadOnly")} />}
         {!items ? (
           <LoadCard state={state} gone={t("brNotYours")} onRetry={() => { setState("loading"); load(); }} />
         ) : !items.length ? (
-          <Card style={styles.card}>
-            <Text style={[styles.body, { color: d.text2, textAlign: align }]}>{t(now.empty)}</Text>
-          </Card>
+          <BankCard>
+            <BankText>{t(now.empty)}</BankText>
+          </BankCard>
         ) : (
           items.map((r) => {
-            const pill = statusPill("staff", r.status);
-            const branch = branches.length > 1 ? branches.find((b) => b.id === r.branchId)?.name : "";
+            const mark = staffMark(r.status);
+            const who = [r.contactName, r.hospital].filter(Boolean).join(", ");
             return (
-              <Pressable key={r.id} onPress={() => openOne(r)} accessibilityRole="button" accessibilityLabel={`${r.bloodGroup}, ${what(r)}, ${when(r)}, ${t(pill.labelKey)}`} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
-                <Card style={styles.card}>
-                  <View style={[styles.line, { flexDirection: row }]}>
-                    <GroupLabel group={r.bloodGroup} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.title, { color: d.ink, textAlign: align }]}>{what(r)}</Text>
-                      <Text style={[styles.meta, { marginTop: 0, textAlign: align, color: r.urgency === "urgent" && r.open ? d.red : d.text2 }]}>{when(r)}</Text>
+              <Pressable key={r.id} onPress={() => openOne(r)} accessibilityRole="button" accessibilityLabel={`${r.bloodGroup}, ${what(r)}, ${when(r)}, ${t(mark.labelKey)}`} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                <BankCard>
+                  <View style={{ flexDirection: row, alignItems: "flex-start", gap: 12 }}>
+                    <BankText maxFontSizeMultiplier={1.1} style={styles.group} color={c.ink}>{groupSign(r.bloodGroup)}</BankText>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <BankText size="strong">{what(r)}</BankText>
+                      <BankText>{when(r)}</BankText>
+                      {!!who && <BankText>{who}</BankText>}
                     </View>
+                    <BankPill tone={mark.tone} icon={mark.tone === "amber" ? "clock" : undefined} label={t(mark.labelKey)} />
                   </View>
-                  {!!(r.contactName || r.hospital) && <Text style={[styles.body, { color: d.ink, textAlign: align, marginTop: 8 }]} numberOfLines={1}>{[r.contactName, r.hospital].filter(Boolean).join(" · ")}</Text>}
-                  <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{[r.number, branch, ago(r.open ? r.sentAt : r.closedAt)].filter(Boolean).join(" · ")}</Text>
-                  {r.stage === "reservation" ? <TimeLeft until={r.holdUntil} prefix={t("brCollectWithin")} /> : r.stage === "request" && r.status !== "needs_info" ? <TimeLeft until={r.dueAt} prefix={t("brAnswerWithin")} /> : null}
-                  <View style={{ alignSelf: start, marginTop: 10 }}>
-                    <StatusPill kind={pill.kind} icon={pill.icon} label={t(pill.labelKey)} />
+                  <View style={[styles.foot, { flexDirection: row, borderTopColor: c.line }]}>
+                    <BankText size="small" color={c.muted} style={{ flexShrink: 1 }}>{[r.number, several && !branchId ? branches.find((b) => b.id === r.branchId)?.name : "", ago(r.open ? r.sentAt : r.closedAt)].filter(Boolean).join(", ")}</BankText>
+                    {r.stage === "reservation" ? <TimeLeft until={r.holdUntil} textKey="brToCollectBy" /> : r.stage === "request" ? <TimeLeft until={r.dueAt} textKey={r.status === "needs_info" ? "brToReply" : "brToAnswer"} /> : null}
                   </View>
-                </Card>
+                </BankCard>
               </Pressable>
             );
           })
         )}
-        {items && data.hasMore && <SmallButton label={t("brShowMore")} loading={loadingMore} onPress={more} style={{ alignSelf: "center" }} />}
+        {items && data.hasMore && <BankButton label={t("brShowMore")} loading={loadingMore} onPress={more} />}
       </ScrollView>
       <BankBar orgId={orgId} active="requests" branchId={branchId} />
+      {choosing && (
+        <BankSheetPick title={t("switchBranch")} options={[{ id: "", label: t("allBranches") }, ...branches.map((b) => ({ id: b.id, label: b.name }))]} value={branchId} onSelect={(id) => show({ branchId: id })} onClose={() => setChoosing(false)} />
+      )}
     </View>
   );
 }
@@ -178,13 +175,8 @@ export default function BloodRequestsRoute() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 48 },
-  tabs: { gap: 8, paddingBottom: 14, paddingTop: 4 },
-  tab: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 22, paddingHorizontal: 16 },
-  tabText: { ...textStyle("label", "semibold") },
-  card: { marginBottom: 12, padding: 16 },
-  line: { alignItems: "center", gap: 12 },
-  title: { ...textStyle("body", "semibold") },
-  body: { ...textStyle("body") },
-  meta: { ...textStyle("bodySmall"), marginTop: 4 },
+  content: { gap: 14, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  tabs: { flexGrow: 0, marginHorizontal: -16 },
+  group: { width: 50, fontFamily: F.display, fontSize: 22, lineHeight: 30 },
+  foot: { flexWrap: "wrap", justifyContent: "space-between", gap: 8, borderTopWidth: 1, paddingTop: 12 },
 });
