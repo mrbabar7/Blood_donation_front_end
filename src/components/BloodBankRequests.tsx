@@ -3,24 +3,23 @@
 import React, { useCallback, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import AppText from "./AppText";
 import Skeleton from "./Skeleton";
-import { Card, SmallButton, StatusPill } from "./DesignKit";
-import { useDesign } from "../theme/redesign";
 import { bloodRequestApi, type MyBloodRequest } from "../api/bloodRequests";
-import { statusPill } from "../organizations/bloodRequests";
+import { BankButton, BankCard, BankPill, BankText, useBankLook } from "../organizations/BankKit";
+import { BagBox, useMoment } from "../organizations/BankParts";
+import { leftText, statusPill } from "../organizations/bloodRequests";
 import { useStockText } from "../organizations/BloodStockParts";
-import { GroupLabel, TimeLeft, useBloodText } from "../organizations/BloodRequestParts";
-import { formatWhen } from "../organizations/wizard";
+import { useBloodText } from "../organizations/BloodRequestParts";
 
 /**
  * `refreshKey` changes when the screen is pulled to refresh. `whole`: the list is the page, so
  * it also says when it is empty or couldn't be loaded.
  */
 export default function BloodBankRequests({ tab, refreshKey = 0, whole = false }: { tab: "active" | "history"; refreshKey?: number; whole?: boolean }) {
-  const d = useDesign();
+  const { row } = useBankLook();
+  const moment = useMoment();
   const router = useRouter();
-  const { t, align, row, start } = useStockText();
+  const { t } = useStockText();
   const { what } = useBloodText();
   const show = tab === "active" ? "open" : "closed";
   const [list, setList] = useState<{ show: string; items: MyBloodRequest[]; page: number; hasMore: boolean } | null>(null);
@@ -62,47 +61,44 @@ export default function BloodBankRequests({ tab, refreshKey = 0, whole = false }
   if (!list || list.show !== show || !list.items.length) {
     if (!whole) return null;
     return (
-      <Card style={{ padding: 16 }}>
+      <BankCard>
         {failed ? (
           <>
-            <AppText variant="button" style={{ color: d.ink, textAlign: align }}>{t("brMyListFailed")}</AppText>
-            <SmallButton label={t("tryAgain")} onPress={load} style={{ marginTop: 12, alignSelf: start }} />
+            <BankText size="card">{t("brMyListFailed")}</BankText>
+            <BankButton label={t("tryAgain")} onPress={load} />
           </>
         ) : list ? (
           <>
-            <AppText variant="body" style={{ color: d.text2, textAlign: align }}>{t(tab === "active" ? "brNoneActive" : "brNoneHistory")}</AppText>
-            {tab === "active" && <SmallButton label={t("brFindBank")} onPress={() => router.push({ pathname: "/directory/[type]", params: { type: "bloodbanks" } })} style={{ marginTop: 12, alignSelf: start }} />}
+            <BankText>{t(tab === "active" ? "brNoneActive" : "brNoneHistory")}</BankText>
+            {tab === "active" && <BankButton label={t("brFindBank")} onPress={() => router.push({ pathname: "/directory/[type]", params: { type: "bloodbanks" } })} />}
           </>
         ) : (
           <Skeleton width="70%" height={16} />
         )}
-      </Card>
+      </BankCard>
     );
   }
   return (
-    <View testID="blood-bank-requests" style={{ gap: 10, marginTop: whole ? 0 : 14 }}>
-      <AppText variant="label" weight="semibold" style={{ color: d.text2, textAlign: align }}>{t("brMyListTitle")}</AppText>
+    <View testID="blood-bank-requests" style={{ gap: 12, marginTop: whole ? 0 : 14 }}>
+      <BankText size="section">{t("brMyListTitle")}</BankText>
       {list.items.map((r) => {
-        const pill = statusPill("mine", r.status);
+        const held = r.stage === "reservation";
+        const status = t(statusPill("mine", r.status).labelKey);
+        const left = held ? leftText(r.holdUntil, t) : null;
+        const line = left ? `${t("brCollectWithin")} ${left.text}` : moment(r.closedAt ?? r.sentAt);
         return (
-          <Pressable key={r.id} onPress={() => router.push({ pathname: "/blood-request/[id]", params: { id: r.id } })} accessibilityRole="button" accessibilityLabel={`${r.bankName}, ${r.bloodGroup}, ${what(r)}, ${t(pill.labelKey)}`} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
-            <Card style={{ padding: 14 }}>
-              <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
-                <GroupLabel group={r.bloodGroup} />
-                <View style={{ flex: 1 }}>
-                  <AppText variant="button" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{r.bankName}</AppText>
-                  <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{what(r)}</AppText>
-                </View>
+          <Pressable key={r.id} onPress={() => router.push({ pathname: "/blood-request/[id]", params: { id: r.id } })} accessibilityRole="button" accessibilityLabel={`${r.bankName}, ${r.bloodGroup}, ${what(r)}, ${status}`} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+            <BankCard>
+              <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
+                <BankText size="card" style={{ flex: 1 }} numberOfLines={1}>{r.bankName}</BankText>
+                <BankPill label={status} tone={held || r.status === "collected" ? "good" : r.open ? "amber" : "plain"} />
               </View>
-              {r.stage === "reservation" ? <TimeLeft until={r.holdUntil} prefix={t("brCollectWithin")} /> : <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align, marginTop: 6 }}>{formatWhen(r.closedAt ?? r.sentAt)}</AppText>}
-              <View style={{ alignSelf: start, marginTop: 10 }}>
-                <StatusPill kind={pill.kind} icon={pill.icon} label={t(pill.labelKey)} />
-              </View>
-            </Card>
+              <BagBox group={r.bloodGroup} title={what(r)} line={line} />
+            </BankCard>
           </Pressable>
         );
       })}
-      {list.hasMore && <SmallButton label={t("brShowMore")} loading={loadingMore} onPress={more} style={{ alignSelf: "center" }} />}
+      {list.hasMore && <BankButton label={t("brShowMore")} loading={loadingMore} onPress={more} />}
     </View>
   );
 }

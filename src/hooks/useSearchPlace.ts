@@ -8,12 +8,14 @@ import { useRegions } from "./useRegions";
 /**
  * The place services are searched from: the one chosen here, else where the phone was last,
  * else the city of the person's main address. Never asks for the location permission.
+ * `ready` turns true once it is known whether there is such a place.
  */
-export function useSearchPlace(): { place: SearchPlace | null; label: string } {
+export function useSearchPlace(): { place: SearchPlace | null; label: string; ready: boolean } {
   const chosen = useSyncExternalStore(onPlaceChange, chosenPlace, chosenPlace);
   const { token } = useAuth();
   const { regions, cityLabel, provinceLabel } = useRegions();
   const [found, setFound] = useState<SearchPlace | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -28,7 +30,8 @@ export function useSearchPlace(): { place: SearchPlace | null; label: string } {
       return point ? { province: main.province, city: main.city, at: { latitude: point[0], longitude: point[1] } } : null;
     })()
       .then((p) => live && setFound(p))
-      .catch(() => {}); // the person can still choose a city
+      .catch(() => {}) // the person can still choose a city
+      .finally(() => live && setReady(true));
     return () => {
       live = false;
     };
@@ -36,8 +39,9 @@ export function useSearchPlace(): { place: SearchPlace | null; label: string } {
 
   const place = chosen ?? found;
   return useMemo(() => {
-    if (!place) return { place, label: "" };
+    const known = ready || !!place;
+    if (!place) return { place, label: "", ready: known };
     const [city, province] = [cityLabel(place.province, place.city), provinceLabel(place.province)];
-    return { place, label: city === province ? city : `${city}, ${province}` };
-  }, [place, cityLabel, provinceLabel]);
+    return { place, label: city === province ? city : `${city}, ${province}`, ready: known };
+  }, [place, ready, cityLabel, provinceLabel]);
 }

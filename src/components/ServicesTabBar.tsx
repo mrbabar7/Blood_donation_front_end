@@ -1,9 +1,12 @@
 // The bar under the main pages in Other Services mode: Services, My requests, Chats, Profile.
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrgText } from "../i18n/organizationTranslations";
 import { useTabCounts } from "../hooks/useTabCounts";
+import { useRole } from "../context/RoleContext";
+import { useGuestLayout } from "./GuestLayout";
 import { F } from "../theme/fonts";
 import { BankText, LineIcon, useBankLook } from "../organizations/BankKit";
 
@@ -41,6 +44,16 @@ export default function ServicesTabBar({ focusedName, onNavigate, refreshKey }: 
       })}
     </View>
   );
+}
+
+/** The same bar under a page opened from one of those tabs. Donors and seekers who get there
+ *  another way, and visitors, don't see it: their own pages have another bar or none. */
+export function ServicesPageBar({ from }: { from: (typeof SERVICES_TABS)[number]["name"] }) {
+  const { mode } = useRole();
+  const router = useRouter();
+  const guest = useGuestLayout();
+  if (guest || mode !== "services") return null;
+  return <ServicesTabBar focusedName={from} onNavigate={(name) => router.dismissTo(`/(tabs)/${name}` as "/(tabs)/services")} />;
 }
 
 const styles = StyleSheet.create({

@@ -1,45 +1,47 @@
 // One blood bank as anyone sees it: what it has, when it is open, how to reach it, what to
 // bring, and its other branches.
 import React, { useCallback, useState } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Card, DetailHeader, LargeButton, SectionLabel, SmallButton } from "../components/DesignKit";
-import Icon from "../components/Icon";
+import LifecycleSheet from "../components/LifecycleSheet";
 import { useGuestLayout } from "../components/GuestLayout";
-import { useDesign } from "../theme/redesign";
-import { textStyle } from "../theme/typography";
 import { directoryApi, type BloodBankDetails, type PublicBloodBank } from "../api/directory";
 import { knownPosition } from "../location/device";
+import { chosenPlace } from "../location/searchPlace";
+import { F } from "../theme/fonts";
 import { formatKm } from "../utils/distance";
-import { Chips, useStockText } from "./BloodStockParts";
-import { Fact, LoadCard, callNumber, openMap } from "./BloodRequestParts";
+import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, HeaderButton, LineIcon, useBankLook, type LineIconName } from "./BankKit";
+import { BankChoice, BankFooter } from "./BankParts";
+import { useStockText } from "./BloodStockParts";
+import { LoadCard, callNumber, openMap } from "./BloodRequestParts";
 import { useOptionNames } from "./BloodBankFields";
 import { BLOOD_GROUPS } from "./bloodStock";
+import { unitsFrom } from "./bloodRequests";
 import { DAY_TEXT } from "./wizard";
 import { useBankActions, useUpdatedText } from "./BloodFinderParts";
-import { FINDER_COMPONENT, availabilityOf, hoursText, levelAt, openText } from "./finder";
+import { FINDER_COMPONENT, availabilityOf, dayRun, groupSign, hoursText, levelAt, openText } from "./finder";
 
 export default function BloodBankPage() {
-  const d = useDesign();
-  const { t, align, row, start, isRTL } = useStockText();
+  const { c, row, isRTL } = useBankLook();
+  const { t } = useStockText();
   const names = useOptionNames();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const guest = !!useGuestLayout();
   const updated = useUpdatedText();
   const actions = useBankActions();
-  const params = useLocalSearchParams<{ id: string; group?: string; component?: string }>();
+  const params = useLocalSearchParams<{ id: string; group?: string; component?: string; units?: string }>();
   const id = String(params.id);
   const [data, setData] = useState<{ bank: BloodBankDetails; others: PublicBloodBank[] } | null>(null);
   const [state, setState] = useState<"loading" | "failed" | "gone">("loading");
   const [group, setGroup] = useState(params.group ? String(params.group) : "");
   const [picked, setComponent] = useState(params.component ? String(params.component) : "");
+  const units = unitsFrom(params.units);
+  const [more, setMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const at = await knownPosition();
+      const at = chosenPlace()?.at ?? (await knownPosition());
       const r = await directoryApi.bloodBank(id, at ? { lat: at.latitude, lng: at.longitude } : null);
       setData({ bank: r.data, others: r.otherBranches });
     } catch (e: any) {
@@ -53,8 +55,8 @@ export default function BloodBankPage() {
   const bank = data?.bank;
   if (!bank)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        <DetailHeader title={t("bfBankTitle")} onBack={goBack} />
+      <View style={{ flex: 1, backgroundColor: c.page }}>
+        <BankHeader title={t("bfBankTitle")} onBack={goBack} />
         <View style={styles.content}>
           <LoadCard state={state} gone={t("bfGone")} failed={t("bfCouldntLoadBank")} onRetry={() => { setState("loading"); load(); }} />
         </View>
@@ -66,116 +68,126 @@ export default function BloodBankPage() {
   const hours = openText(bank);
   const days = bank.operatingDays ?? [];
   const week = hoursText(bank);
-  const line = (icon: "locationOn" | "schedule", text: string) => (
-    <View style={[styles.line, { flexDirection: row }]}>
-      <Icon symbol={icon} size={20} color={d.garnetInk} />
-      <Text style={[styles.body, { color: d.ink, flex: 1, textAlign: align }]}>{text}</Text>
+  const dayName = (x: string) => t(DAY_TEXT[x as keyof typeof DAY_TEXT]);
+  const comma = isRTL ? "، " : ", ";
+  const run = dayRun(days);
+  const daysOpen = days.length === 7 || !days.length ? t("bfEveryDay") : run ? t("bfHours", { from: dayName(run[0]), to: dayName(run[1]) }) : days.map(dayName).join(comma);
+  const whenOpen = `${daysOpen}${comma}${bank.open24h ? t("bfAllDay") : t(week.key, week.vars)}`;
+  const aside = (b: PublicBloodBank) => [b.addressDetails?.city, b.distanceKm != null ? t("bfKm", { n: formatKm(b.distanceKm) }) : ""].filter(Boolean).join(" · ");
+  const bring = (icon: LineIconName, text: string) => (
+    <View style={{ flexDirection: row, alignItems: "flex-start", gap: 12 }}>
+      <LineIcon name={icon} size={20} color={c.maroonInk} />
+      <BankText color={c.ink} style={{ flex: 1 }}>{text}</BankText>
     </View>
   );
-  const link = (label: string, onPress: () => void) => <SmallButton label={label} height={42} onPress={onPress} style={{ alignSelf: start, marginTop: 10 }} />;
-  const pill = (text: string, ok: boolean) => (
-    <View style={[styles.pill, { backgroundColor: ok ? d.okBg : d.track }]}><Text style={[styles.pillText, { color: ok ? d.okText : d.text2 }]}>{text}</Text></View>
+  const fact = (label: string, value: string) => (
+    <View style={{ gap: 2 }}>
+      <BankText size="small" color={c.muted}>{label}</BankText>
+      <BankText color={c.ink}>{value}</BankText>
+    </View>
   );
+  const others = [
+    s.secondPhone && { label: s.secondPhone, open: () => actions.signedIn(() => callNumber(s.secondPhone)) },
+    s.email && { label: s.email, open: () => actions.signedIn(() => { Linking.openURL(`mailto:${s.email}`).catch(() => {}); }) },
+    s.website && { label: t("website"), open: () => { Linking.openURL(s.website).catch(() => {}); } },
+  ].filter((x) => !!x);
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={bank.name} subtitle={[bank.addressDetails?.city, bank.distanceKm != null ? t("bfKm", { n: formatKm(bank.distanceKm) }) : ""].filter(Boolean).join(" · ") || undefined} onBack={goBack} />
+    <View style={{ flex: 1, backgroundColor: c.page }}>
+      <BankHeader title={bank.name} subtitle={aside(bank) || undefined} onBack={goBack} right={others.length > 0 && <HeaderButton icon="more" label={t("bfMoreOptions")} onPress={() => setMore(true)} />} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
-        <View style={[styles.pills, { flexDirection: row }]}>
-          {pill(t("bfVerified"), true)}
-          {pill(t(hours.key, hours.vars), !!hours.open)}
+        <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
+          <BankPill label={t("bfVerified")} tone="green" icon="shield" />
+          <BankPill label={t(hours.key, hours.vars)} tone={hours.open ? "good" : "plain"} />
         </View>
-        <Text style={[styles.body, { color: d.text2, textAlign: align, marginBottom: 14 }]}>{t("bfVerifiedNote")}</Text>
-        <View style={[styles.buttons, { flexDirection: row }]}>
-          {!!bank.phone && <SmallButton label={t("bfCall")} height={48} flex onPress={() => actions.signedIn(() => callNumber(bank.phone))} />}
-          <SmallButton label={t("directions")} height={48} flex onPress={() => openMap({ location: bank.location, address: bank.address })} />
+        <BankText>{t("bfVerifiedNote")}</BankText>
+        <View style={{ flexDirection: row, gap: 12 }}>
+          {!!bank.phone && <BankButton label={t("bfCall")} kind="plain" icon="phone" style={{ flex: 1 }} onPress={() => actions.signedIn(() => callNumber(bank.phone))} />}
+          <BankButton label={t("directions")} kind="plain" icon="pin" style={{ flex: 1 }} onPress={() => openMap({ location: bank.location, address: bank.address })} />
         </View>
 
-        <SectionLabel style={styles.section}>{t("bfAvailability")}</SectionLabel>
-        <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{updated(bank)}{bank.stockFresh ? "" : `. ${t("bfOldStock")}`}</Text>
-        {s.components.length > 1 && <Chips options={s.components.map((c) => ({ id: c, label: names.component(c) }))} value={component} onSelect={setComponent} />}
+        <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
+          <BankText size="section" style={{ flex: 1 }}>{t("bfAvailability")}</BankText>
+          <BankText size="small" color={c.muted}>{updated(bank)}</BankText>
+        </View>
+        {s.components.length > 1 && <BankChoice options={s.components.map((x) => ({ id: x, label: names.component(x) }))} value={component} onSelect={setComponent} />}
         <View style={[styles.grid, { flexDirection: row }]}>
           {BLOOD_GROUPS.map((g) => {
             const a = availabilityOf(levelAt(bank, component, g));
-            const c = a.kind === "ok" ? { bg: d.okBg, text: d.okText } : a.kind === "warn" ? { bg: d.warnBg, text: d.warnText } : { bg: d.track, text: d.text2 };
+            const [bg, ink] = a.kind === "ok" ? [c.goodTint, c.openInk] : a.kind === "warn" ? [c.amberTint, c.amberInk] : [c.plainTint, c.text];
             const on = g === group;
             return (
-              <Pressable key={g} onPress={() => setGroup(on ? "" : g)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${g}, ${t(a.short)}`} style={[styles.cell, { borderColor: on ? d.garnetInk : d.border, borderWidth: on ? 2 : 1, backgroundColor: d.surface }]}>
-                <Text style={[styles.cellGroup, { color: d.ink }]}>{g}</Text>
-                <View style={[styles.cellLevel, { backgroundColor: c.bg }]}><Text style={[styles.pillText, { color: c.text }]}>{t(a.short)}</Text></View>
+              <Pressable key={g} onPress={() => setGroup(on ? "" : g)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${g}, ${t(a.short)}`} style={[styles.cell, { borderColor: on ? c.maroonInk : c.line, borderWidth: on ? 2 : 1, backgroundColor: c.surface }]}>
+                <BankText style={styles.cellGroup} color={c.ink} maxFontSizeMultiplier={1.2}>{groupSign(g)}</BankText>
+                <View style={[styles.cellLevel, { backgroundColor: bg }]}>
+                  <BankText size="pill" color={ink} style={{ textAlign: "center" }}>{t(a.short)}</BankText>
+                </View>
               </Pressable>
             );
           })}
         </View>
 
-        <SectionLabel style={styles.section}>{t("bfBeforeYouCome")}</SectionLabel>
-        <Card style={styles.card}>
-          {["bfBringForm", "bfBringSample", "bfWaitForAnswer"].map((k) => (
-            <View key={k} style={[styles.line, { flexDirection: row }]}>
-              <Icon symbol="check" size={18} color={d.garnetInk} />
-              <Text style={[styles.body, { color: d.ink, flex: 1, textAlign: align }]}>{t(k)}</Text>
-            </View>
-          ))}
-        </Card>
+        <BankText size="section">{t("bfBeforeYouCome")}</BankText>
+        <BankCard>
+          {bring("form", t("bfBringForm"))}
+          {bring("drop", t("bfBringSample"))}
+        </BankCard>
 
-        <SectionLabel style={styles.section}>{t("bfPlaceAndHours")}</SectionLabel>
-        <Card style={styles.card}>
-          {line("locationOn", bank.address)}
-          {line("schedule", `${days.length === 7 || !days.length ? t("bfEveryDay") : days.map((x) => t(DAY_TEXT[x as keyof typeof DAY_TEXT])).join(", ")} · ${t(week.key, week.vars)}`)}
-        </Card>
+        <BankText size="section">{t("bfPlaceAndHours")}</BankText>
+        <BankCard style={{ gap: 4 }}>
+          <BankText size="place">{bank.address}</BankText>
+          <BankText>{whenOpen}</BankText>
+        </BankCard>
 
-        {(s.facilities.length > 0 || s.hospitalBased || !!s.secondPhone || !!s.email || !!s.website) && (
+        {(s.facilities.length > 0 || s.hospitalBased) && (
           <>
-            <SectionLabel style={styles.section}>{t("bfMore")}</SectionLabel>
-            <Card style={styles.card}>
-              {s.hospitalBased && <Fact label={t("bfInHospital")} value={s.parentHospital || t("yes")} />}
-              {s.facilities.length > 0 && <Fact label={t("bfFacilities")} value={s.facilities.map((f) => names.facility(f)).join(", ")} />}
-              {!!s.secondPhone && link(s.secondPhone, () => actions.signedIn(() => callNumber(s.secondPhone)))}
-              {!!s.email && link(s.email, () => actions.signedIn(() => { Linking.openURL(`mailto:${s.email}`).catch(() => {}); }))}
-              {!!s.website && link(t("website"), () => { Linking.openURL(s.website).catch(() => {}); })}
-            </Card>
+            <BankText size="section">{t("bfMore")}</BankText>
+            <BankCard>
+              {s.hospitalBased && fact(t("bfInHospital"), s.parentHospital || t("yes"))}
+              {s.facilities.length > 0 && fact(t("bfFacilities"), s.facilities.map((f) => names.facility(f)).join(", "))}
+            </BankCard>
           </>
         )}
 
         {data.others.length > 0 && (
           <>
-            <SectionLabel style={styles.section}>{t("bfOtherBranches")}</SectionLabel>
-            <Card style={[styles.card, { paddingVertical: 4 }]}>
+            <BankText size="section">{t("bfOtherBranches")}</BankText>
+            <BankCard style={{ gap: 0, paddingVertical: 4 }}>
               {data.others.map((b, i) => (
-                <Pressable key={b._id} onPress={() => actions.openBank(b, group, component)} accessibilityRole="button" style={({ pressed }) => [styles.branch, { flexDirection: row, opacity: pressed ? 0.7 : 1, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: d.divider }]}>
+                <Pressable key={b._id} onPress={() => actions.openBank(b, group, component, units)} accessibilityRole="button" accessibilityLabel={b.name} style={({ pressed }) => [styles.branch, { flexDirection: row, opacity: pressed ? 0.7 : 1, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: c.line }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.body, { color: d.ink, textAlign: align }]}>{b.name}</Text>
-                    <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{[b.addressDetails?.city, b.distanceKm != null ? t("bfKm", { n: formatKm(b.distanceKm) }) : ""].filter(Boolean).join(" · ")}</Text>
+                    <BankText size="strong">{b.name}</BankText>
+                    <BankText size="small">{aside(b)}</BankText>
                   </View>
-                  <View style={isRTL ? { transform: [{ scaleX: -1 }] } : undefined}><Icon symbol="chevronRight" size={20} color={d.muted} /></View>
+                  <LineIcon name="next" size={18} color={c.muted} />
                 </Pressable>
               ))}
-            </Card>
+            </BankCard>
           </>
         )}
       </ScrollView>
-      <View style={[styles.footer, { backgroundColor: d.surface, borderTopColor: d.border, paddingBottom: Math.max(insets.bottom, 12) }]}>
-        {actions.worksAt(bank) ? <LargeButton label={t("bfManageStock")} variant="outline" onPress={() => actions.openStock(bank)} /> : <LargeButton label={group ? t("bfAskFor", { what: `${group} · ${names.component(component)}` }) : t("brAskForBlood")} onPress={() => actions.ask(bank, group, component)} />}
-      </View>
+      <BankFooter>
+        {actions.worksAt(bank) ? (
+          <BankButton label={t("bfManageStock")} onPress={() => actions.openStock(bank)} />
+        ) : (
+          <BankButton label={t("brAskForBlood")} kind="primary" icon="drop" onPress={() => actions.ask(bank, { group, component, units, level: group ? levelAt(bank, component, group) : undefined })} />
+        )}
+      </BankFooter>
+      {more && (
+        <LifecycleSheet visible onClose={() => setMore(false)} testID="bank-more">
+          <BankText size="header">{bank.name}</BankText>
+          {others.map((x) => <BankLink key={x.label} label={x.label} onPress={() => { setMore(false); x.open(); }} />)}
+        </LifecycleSheet>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32 },
-  pills: { flexWrap: "wrap", gap: 8, marginBottom: 10 },
-  pill: { borderRadius: 9, paddingHorizontal: 10, paddingVertical: 5 },
-  pillText: { ...textStyle("bodySmall", "semibold") },
-  body: { ...textStyle("body") },
-  meta: { ...textStyle("bodySmall"), marginTop: 2 },
-  buttons: { gap: 10 },
-  section: { marginTop: 22, marginBottom: 8 },
-  grid: { flexWrap: "wrap", gap: 8, marginTop: 14 },
-  cell: { width: "22%", flexGrow: 1, borderRadius: 14, overflow: "hidden", alignItems: "center" },
-  cellGroup: { ...textStyle("bodyLarge", "bold"), paddingVertical: 9 },
-  cellLevel: { alignSelf: "stretch", alignItems: "center", paddingVertical: 6 },
-  card: { padding: 16 },
-  line: { gap: 12, alignItems: "flex-start", paddingVertical: 6 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  grid: { flexWrap: "wrap", gap: 8 },
+  cell: { width: "22%", flexGrow: 1, borderRadius: 11, overflow: "hidden" },
+  cellGroup: { fontFamily: F.display, fontSize: 17, lineHeight: 23, textAlign: "center", paddingTop: 9, paddingBottom: 7 },
+  cellLevel: { paddingVertical: 6 },
   branch: { alignItems: "center", gap: 10, minHeight: 56, paddingVertical: 8 },
-  footer: { borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 12 },
 });

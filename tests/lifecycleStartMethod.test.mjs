@@ -43,10 +43,10 @@ test("the type is asked only when none was chosen, and nothing remembers it behi
   assert.match(read("app/donor-profile/[id].tsx"), /useLifecycleDiscovery\(isStartMethod\(method\) \? method : null, city\)/);
 });
 
-test("only Seeker Home and the donor profile lead to Guided Search", () => {
+test("only Seeker Home, the donor profile and a waiting blood bank request lead to Guided Search", () => {
   const files = ["app", "src"].flatMap((dir) => readdirSync(url(dir), { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${dir}/${f}`));
   const from = files.filter((f) => /(push|replace|navigate|go)\(\s*(\{\s*pathname: )?"\/guided-search"/.test(read(f)));
-  assert.deepEqual(from.sort(), ["app/donor-profile/[id].tsx", "src/screens/SeekerDashboard.tsx"]);
+  assert.deepEqual(from.sort(), ["app/blood-request/[id].tsx", "app/donor-profile/[id].tsx", "src/screens/SeekerDashboard.tsx"]);
 });
 
 test("Guided Search sets the units of a Streak and an Appointment and hands them on", () => {

@@ -41,3 +41,21 @@ export function openText(b: BankHours): Words & { open: boolean | null } {
   if (b.open24h || b.closeMinutes == null) return { key: "bfOpen24", open: true };
   return { key: "bfOpenUntil", vars: { time: clockText(b.closeMinutes) }, open: true };
 }
+
+/** Farther banks are still listed, under a line that says so. */
+export const NEAR_KM = 50;
+/** How many of these banks, nearest first, are near. Without distances all of them count. */
+export const nearCount = (banks: { distanceKm?: number | null }[]): number => {
+  const far = banks.findIndex((b) => b.distanceKm != null && b.distanceKm > NEAR_KM);
+  return far < 0 ? banks.length : far;
+};
+
+/** "B-" with a real minus sign, which is easier to tell from "B" at a glance. */
+export const groupSign = (group: string): string => group.replace("-", "\u2212");
+
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Three or more days in a row, as the first and the last: "Mon to Sat". */
+export function dayRun(days: string[]): [string, string] | null {
+  const at = days.map((x) => WEEK.indexOf(x)).sort((a, b) => a - b);
+  return at.length > 2 && at[0] >= 0 && at.every((x, i) => x === at[0] + i) ? [WEEK[at[0]], WEEK[at[at.length - 1]]] : null;
+}

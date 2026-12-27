@@ -2,16 +2,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097: node runs the .ts files directly
-import { MY_NEXT, MY_STATUS, STAFF_STATUS, askPayload, extendChoices, holdChoices, oldestWaiting, spanText, spanView, statusPill, timeLeft } from "../src/organizations/bloodRequests.ts";
+import { MY_ENDING, MY_STATUS, STAFF_STATUS, askPayload, dayAndTime, extendChoices, holdChoices, lastDay, leftText, oldestWaiting, spanText, spanView, statusPill, timeLeft, trackSteps, unitsFrom } from "../src/organizations/bloodRequests.ts";
 
 const NOW = Date.parse("2026-12-26T10:00:00Z");
 const at = (min: number) => new Date(NOW + min * 60000).toISOString();
-const form = { bloodGroup: "O+", component: "red_cells", units: 2, urgency: "urgent", neededOn: "", contactPhone: " 0300 1234567 ", contactName: " Sana ", hospital: "", consent: true };
+const form = { bloodGroup: "O+", component: "red_cells", units: 2, urgency: "urgent", neededOn: "", contactPhone: " 0300 1234567 ", contactName: " Sana ", hospital: "" };
 
 test("every status has words for both sides, and an unknown one doesn't break the page", () => {
   assert.equal(Object.keys(STAFF_STATUS).length, 10);
   assert.deepEqual(Object.keys(STAFF_STATUS).sort(), Object.keys(MY_STATUS).sort());
-  assert.deepEqual(Object.keys(MY_NEXT).sort(), Object.keys(MY_STATUS).sort());
+  assert.deepEqual(Object.keys(MY_ENDING).sort(), ["cancelled", "collected", "not_answered", "not_collected", "not_provided"]);
   assert.equal(statusPill("mine", "held").labelKey, "brHeldForYou");
   assert.equal(statusPill("staff", "from_the_future").labelKey, "actOther");
 });
@@ -35,12 +35,12 @@ test("a request is checked before it is sent", () => {
   const ok = askPayload(form, "b1", "2026-12-26");
   assert.deepEqual(ok.errors, {});
   assert.deepEqual(ok.payload, { branchId: "b1", bloodGroup: "O+", component: "red_cells", units: 2, urgency: "urgent", contactPhone: "0300 1234567", contactName: "Sana", hospital: "", consent: true });
-  const empty = askPayload({ ...form, bloodGroup: "", component: "", urgency: "", contactPhone: "12", consent: false }, "b1", "2026-12-26").errors;
-  assert.deepEqual(Object.keys(empty).sort(), ["bloodGroup", "component", "consent", "contactPhone", "urgency"]);
+  const empty = askPayload({ ...form, bloodGroup: "", component: "", urgency: "", contactPhone: "12" }, "b1", "2026-12-26").errors;
+  assert.deepEqual(Object.keys(empty).sort(), ["bloodGroup", "component", "contactPhone", "urgency"]);
   const planned = (neededOn: string) => askPayload({ ...form, urgency: "planned", neededOn }, "b1", "2026-12-26");
-  assert.equal(planned("25/12/2026").errors.neededOn, "brDateRange");
-  assert.equal(planned("26/01/2027").errors.neededOn, "brDateRange");
-  assert.equal(planned("25/01/2027").payload.neededOn, "2027-01-25");
+  assert.equal(planned("2026-12-25").errors.neededOn, "brDateRange");
+  assert.equal(planned("2027-01-26").errors.neededOn, "brDateRange");
+  assert.equal(planned(lastDay("2026-12-26")).payload.neededOn, "2027-01-25");
 });
 
 test("the oldest waiting request, and an average time in words", () => {
@@ -48,4 +48,39 @@ test("the oldest waiting request, and an average time in words", () => {
   assert.equal(oldestWaiting([{ sentAt: at(-5) }, { sentAt: at(-40) }, { sentAt: at(-10) }]), at(-40));
   const t = (key: string, vars?: Record<string, number>) => `${vars?.n}${key === "brSpanHours" ? "h" : "m"}`;
   assert.deepEqual([0, 45, 60, 130].map((m) => spanText(m, t)), ["0m", "45m", "1h", "2h 10m"]);
+});
+
+test("the time left in words, to the minute", () => {
+  const t = (key: string, vars?: Record<string, number>) => `${key.slice(2)}:${vars?.n}`;
+  assert.deepEqual(leftText(at(192), t, NOW), { text: "SpanHours:3 SpanMinutes:12", over: false });
+  assert.deepEqual(leftText(at(-1), t, NOW), { text: "TimeUp:0", over: true });
+  assert.deepEqual(leftText(at(50 * 60), t, NOW), { text: "DaysLeft:2", over: false });
+  assert.equal(leftText(null, t, NOW), null);
+});
+
+test("days and times are Pakistan's, whatever the phone is set to", () => {
+  assert.deepEqual(dayAndTime("2026-12-26T19:30:00Z"), { day: "2026-12-27", time: "12:30 AM" });
+  assert.equal(dayAndTime(""), null);
+});
+
+test("units from a link are always a number the form takes", () => {
+  assert.deepEqual([undefined, "3", "0", "x", "99", "2.7"].map(unitsFrom), [1, 3, 1, 1, 20, 2]);
+});
+
+test("the steps of a request, from sent to collected or to how it ended", () => {
+  const base = { status: "sent", stage: "request", sentAt: at(0), openedAt: null as string | null, closedAt: null as string | null, history: [{ type: "sent", at: at(0) }] };
+  const view = (r: typeof base) => trackSteps(r).map((s) => `${s.key}:${s.state}`);
+  assert.deepEqual(view(base), ["brTrackSent:done", "brTrackChecking:now", "brTrackHeld:next", "brTrackReadyThen:next"]);
+  assert.equal(trackSteps(base)[1].hint, "brNotSeen");
+  assert.equal(trackSteps({ ...base, status: "checking", openedAt: at(3) })[1].seenAt, at(3));
+  const held = { ...base, status: "held", stage: "reservation", history: [...base.history, { type: "held", at: at(5) }] };
+  assert.deepEqual(view(held), ["brTrackSent:done", "brTrackHeldBy:done", "brReady:next", "brCollected:next"]);
+  const ready = { ...held, status: "ready", history: [...held.history, { type: "ready", at: at(9) }] };
+  assert.equal(trackSteps(ready)[2].at, at(9));
+  // Bags were changed after "ready": the bank has to say it again.
+  assert.equal(trackSteps({ ...ready, status: "held" })[2].state, "next");
+  assert.deepEqual(view({ ...ready, status: "collected", stage: "closed", closedAt: at(20) }).slice(-2), ["brReady:done", "brCollected:done"]);
+  const no = { ...base, status: "not_provided", stage: "closed", openedAt: at(3), closedAt: at(4), history: [...base.history, { type: "declined", at: at(4) }] };
+  assert.deepEqual(view(no), ["brTrackSent:done", "brStepOpened:done", "brStepDeclined:now"]);
+  assert.deepEqual(view({ ...no, history: [{ type: "from_the_future", at: at(4) }] }).slice(-1), ["brNotProvided:now"]);
 });

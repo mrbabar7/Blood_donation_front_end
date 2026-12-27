@@ -48,7 +48,7 @@ test("text keys built from server values exist (stock, activity, alerts)", () =>
     "app/organization/branch-services/[orgId].tsx", "app/organization/request-times/[orgId].tsx",
     "app/organization/bank-report/[orgId].tsx", "src/organizations/BankToday.tsx",
     "app/(tabs)/services.tsx", "app/organization/register.tsx", "app/organization/workplaces.tsx", "src/organizations/workplaces.ts", "src/organizations/ApplicationCard.tsx", "src/organizations/MyServiceRequests.tsx", "src/organizations/PlaceRow.tsx",
-    "src/organizations/BloodFinder.tsx", "src/organizations/BloodFinderParts.tsx", "src/organizations/BloodBankPage.tsx"];
+    "src/organizations/BankParts.tsx", "src/organizations/BloodFinder.tsx", "src/organizations/BloodFinderParts.tsx", "src/organizations/BloodBankPage.tsx"];
   const words = fs.readFileSync(new URL("../src/organizations/finder.ts", import.meta.url), "utf8");
   for (const m of words.matchAll(/"(bf[A-Za-z0-9]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const m of fs.readFileSync(new URL("../src/organizations/workplaces.ts", import.meta.url), "utf8").matchAll(/"((?:paused|branch|org)[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);

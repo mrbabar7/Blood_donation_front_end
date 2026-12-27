@@ -2,7 +2,7 @@
 // staff and for the person who asked, the time left, and the checks before sending.
 import type { BloodRequestStatus } from "../api/bloodRequests";
 import type { MaterialSymbolName } from "../theme/materialSymbolPaths";
-import { displayDateToIso } from "./wizard";
+import { clockText } from "./finder";
 import { BLOOD_GROUPS } from "./bloodStock";
 
 type Pill = { kind: "ok" | "warn" | "neutral"; icon: MaterialSymbolName; labelKey: string };
@@ -32,13 +32,8 @@ export const MY_STATUS: Record<BloodRequestStatus, Pill> = {
   ...CLOSED,
 } as Record<BloodRequestStatus, Pill>;
 
-/** What the person should know or do now, under the status. */
-export const MY_NEXT: Record<BloodRequestStatus, string> = {
-  sent: "brNextSent",
-  checking: "brNextChecking",
-  needs_info: "brNextQuestion",
-  held: "brNextHeld",
-  ready: "brNextReady",
+/** How a request that ended reads for the person who asked. */
+export const MY_ENDING: Record<string, string> = {
   collected: "brNextCollected",
   cancelled: "brNextCancelled",
   not_provided: "brNextNotProvided",
@@ -97,6 +92,13 @@ export function timeLeft(iso: string | null | undefined, now: number = Date.now(
   return { key: "brDaysLeft", n: Math.floor(minutes / 1440), soon: false };
 }
 
+/** The time left, to the minute while it is short: "3 h 12 min". */
+export function leftText(iso: string | null | undefined, t: (key: string, vars?: Record<string, number>) => string, now: number = Date.now()): { text: string; over: boolean } | null {
+  const at = timeLeft(iso, now);
+  if (!at) return null;
+  return at.key === "brHoursLeft" ? { text: spanText(Math.ceil((Date.parse(iso!) - now) / 60000), t), over: false } : { text: t(at.key, { n: at.n }), over: at.key === "brTimeUp" };
+}
+
 /** Minutes as "45 min" or "6 h". */
 export const spanView = (minutes: number): { key: "brSpanMinutes" | "brSpanHours"; n: number } =>
   minutes && minutes % 60 === 0 ? { key: "brSpanHours", n: minutes / 60 } : { key: "brSpanMinutes", n: minutes };
@@ -127,28 +129,77 @@ export function extendChoices({ holdUntil, heldAt }: { holdUntil: string | null;
 
 export const NOT_SURE = "not_sure";
 export const MAX_REQUEST_UNITS = 20;
+/** The units a link carries, as a number the request form takes. */
+export const unitsFrom = (x: unknown): number => Math.min(MAX_REQUEST_UNITS, Math.max(1, Math.floor(Number(x)) || 1));
 export const phoneLooksRight = (phone: string) => /^[+()\-\s\d]{7,20}$/.test(phone.trim()) && phone.replace(/\D/g, "").length >= 7;
 
-export type AskForm = { bloodGroup: string; component: string; units: number; urgency: string; neededOn: string; contactPhone: string; contactName: string; hospital: string; consent: boolean };
+/** The last day blood can be asked for. */
+export const lastDay = (today: string): string => new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86400000).toISOString().slice(0, 10);
 
-/** Checks a request before sending it. The errors are text keys; the server checks again. */
+export type AskForm = { bloodGroup: string; component: string; units: number; urgency: string; neededOn: string; contactPhone: string; contactName: string; hospital: string };
+
+/** Checks a request before sending it. The errors are text keys; the server checks again. The
+ *  page says what the bank will see and that sending agrees to it. */
 export function askPayload(f: AskForm, branchId: string, today: string) {
   const errors: Partial<Record<keyof AskForm, string>> = {};
   if (!(BLOOD_GROUPS as readonly string[]).includes(f.bloodGroup)) errors.bloodGroup = "chooseBloodGroup";
   if (!f.component) errors.component = "brChooseComponent";
   if (!f.urgency) errors.urgency = "brChooseWhen";
-  const neededOn = f.urgency === "planned" ? displayDateToIso(f.neededOn) ?? "" : "";
+  const neededOn = f.urgency === "planned" ? f.neededOn : "";
   if (f.urgency === "planned") {
-    const last = new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86400000).toISOString().slice(0, 10);
+    const last = lastDay(today);
     if (!neededOn || neededOn < today || neededOn > last) errors.neededOn = "brDateRange";
   }
   if (!phoneLooksRight(f.contactPhone)) errors.contactPhone = "brPhoneWrong";
-  if (!f.consent) errors.consent = "brConsentNeeded";
   return {
     errors,
     payload: {
       branchId, bloodGroup: f.bloodGroup, component: f.component, units: f.units, urgency: f.urgency, ...(neededOn ? { neededOn } : {}),
-      contactPhone: f.contactPhone.trim(), contactName: f.contactName.trim(), hospital: f.hospital.trim(), consent: f.consent,
+      contactPhone: f.contactPhone.trim(), contactName: f.contactName.trim(), hospital: f.hospital.trim(), consent: true,
     },
   };
+}
+
+// ---- where a request stands -------------------------------------------------------
+
+const PKT = 5 * 3600 * 1000;
+/** The day and the time in Pakistan, as "2026-12-27" and "3:30 PM". */
+export function dayAndTime(iso: string | null | undefined): { day: string; time: string } | null {
+  const at = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(at)) return null;
+  const d = new Date(at + PKT);
+  return { day: d.toISOString().slice(0, 10), time: clockText(d.getUTCHours() * 60 + d.getUTCMinutes()) };
+}
+
+export type TrackStep = { key: string; state: "done" | "now" | "next"; at?: string | null; hint?: string; seenAt?: string | null };
+type Tracked = { status: string; stage: string; sentAt: string; openedAt: string | null; closedAt: string | null; history: { type: string; at: string }[] };
+
+/** The way from sending to collecting, or how it ended. */
+export function trackSteps(r: Tracked): TrackStep[] {
+  const last = (type: string) => [...r.history].reverse().find((h) => h.type === type)?.at ?? null;
+  const sent: TrackStep = { key: "brTrackSent", state: "done", at: r.sentAt };
+  if (r.stage === "request")
+    return [
+      sent,
+      { key: "brTrackChecking", state: "now", ...(r.openedAt ? { seenAt: r.openedAt } : { hint: "brNotSeen" }) },
+      { key: "brTrackHeld", state: "next", hint: "brTrackHeldHint" },
+      { key: "brTrackReadyThen", state: "next", hint: "brTrackCodeHint" },
+    ];
+  const collected = r.status === "collected";
+  if (r.stage === "reservation" || collected) {
+    const ready = collected || r.status === "ready";
+    return [
+      sent,
+      { key: "brTrackHeldBy", state: "done", at: last("held") },
+      { key: "brReady", ...(ready ? { state: "done", at: last("ready") } : { state: "next", hint: "brTrackReadyHint" }) },
+      { key: "brCollected", ...(collected ? { state: "done", at: r.closedAt } : { state: "next", hint: "brTrackCollectedHint" }) },
+    ];
+  }
+  const held = last("held");
+  return [
+    sent,
+    ...(r.openedAt ? [{ key: "brStepOpened", state: "done" as const, at: r.openedAt }] : []),
+    ...(held ? [{ key: "brTrackHeldBy", state: "done" as const, at: held }] : []),
+    { key: REQUEST_STEP_KEY[r.history[r.history.length - 1]?.type] ?? statusPill("mine", r.status).labelKey, state: "now", at: r.closedAt },
+  ];
 }
