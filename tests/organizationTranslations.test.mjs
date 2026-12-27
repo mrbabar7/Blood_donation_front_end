@@ -48,7 +48,8 @@ test("text keys built from server values exist (stock, activity, alerts)", () =>
     "app/organization/branch-services/[orgId].tsx", "app/organization/request-times/[orgId].tsx",
     "app/organization/bank-report/[orgId].tsx", "src/organizations/BankToday.tsx", "src/organizations/BankHome.tsx",
     "app/(tabs)/services.tsx", "app/organization/register.tsx", "app/organization/workplaces.tsx", "src/organizations/workplaces.ts", "src/organizations/ApplicationCard.tsx", "src/organizations/MyServiceRequests.tsx", "src/organizations/PlaceRow.tsx",
-    "src/organizations/BankParts.tsx", "src/organizations/BankFormParts.tsx", "src/organizations/BankApply.tsx", "src/organizations/BankAnswers.tsx", "src/organizations/BankApplicationStatus.tsx", "src/organizations/BloodBankFields.tsx", "app/organization/answers/[id].tsx", "src/organizations/BloodFinder.tsx", "src/organizations/BloodFinderParts.tsx", "src/organizations/BloodBankPage.tsx"];
+    "src/organizations/BankParts.tsx", "src/organizations/BankFormParts.tsx", "src/organizations/BankApply.tsx", "src/organizations/BankAnswers.tsx", "src/organizations/BankApplicationStatus.tsx", "src/organizations/BloodBankFields.tsx", "app/organization/answers/[id].tsx", "src/organizations/BloodFinder.tsx", "src/organizations/BloodFinderParts.tsx", "src/organizations/BloodBankPage.tsx",
+    "src/organizations/BankBranches.tsx", "src/organizations/BankBranchFields.tsx", "src/organizations/BankTeam.tsx", "src/organizations/BankOrgRequest.tsx", "src/organizations/BankConversationRow.tsx"];
   const words = fs.readFileSync(new URL("../src/organizations/finder.ts", import.meta.url), "utf8");
   for (const m of words.matchAll(/"(bf[A-Za-z0-9]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const m of fs.readFileSync(new URL("../src/organizations/workplaces.ts", import.meta.url), "utf8").matchAll(/"((?:paused|branch|org)[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
@@ -63,7 +64,7 @@ test("text keys built from server values exist (stock, activity, alerts)", () =>
   for (const p of pages) for (const m of fs.readFileSync(new URL(`../${p.replaceAll("[", "%5B").replaceAll("]", "%5D")}`, import.meta.url), "utf8").matchAll(/"(br[A-Z][a-zA-Z0-9]+)"/g)) assert.ok(m[1] in en, `${p}: ${m[1]}`);
   for (const m of stock.matchAll(/errors\.\w+ = "([a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const m of ws.matchAll(/"(time[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
-  for (const k of ["bagsExpired", "bagsExpireToday", "bagsExpireIn", "chooseBranch", "chooseReason"]) assert.ok(k in en, k);
+  for (const k of ["stockExpired", "expiresToday", "oneDayLeft", "licencePillDays", "batchUsedUp", "chooseBranch", "chooseReason"]) assert.ok(k in en, k);
   for (const m of ws.matchAll(/"(att[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const m of ws.matchAll(/: "(act[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
 });

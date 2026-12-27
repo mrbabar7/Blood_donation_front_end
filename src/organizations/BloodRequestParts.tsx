@@ -7,11 +7,12 @@ import { useLanguage } from "../context/LanguageContext";
 import { F } from "../theme/fonts";
 import { dayMonth, lang } from "../utils/lifecycleTime";
 import type { BloodRequestStep, RequestBag } from "../api/bloodRequests";
-import { BankButton, BankCard, BankText, LineIcon, useBankLook } from "./BankKit";
+import { BankButton, BankCard, BankText, LineIcon, useBankLook, whole } from "./BankKit";
 import { useMoment } from "./BankParts";
 import { NOT_SURE, REQUEST_STEP_KEY, dayAndTime, leftText, timeLeft } from "./bloodRequests";
 import { DISCARD_REASON_KEY, expiryView } from "./bloodStock";
 import { useStockText } from "./BloodStockParts";
+import { pktToday } from "./workspace";
 import { useOptionNames } from "./BloodBankFields";
 
 const REFRESH_MS = 30000;
@@ -44,6 +45,17 @@ export function useBloodText() {
   const names = useOptionNames();
   const component = (key: string) => (key === NOT_SURE ? t("brNotSure") : names.component(key));
   return { component, bags: (n: number) => t(n === 1 ? "brOneBag" : "brBags", { n }), what: (r: { units: number; component: string; heldComponent?: string }) => `${t(r.units === 1 ? "brOneBag" : "brBags", { n: r.units })} · ${component(r.heldComponent || r.component)}` };
+}
+
+/** "Batch RC-118, received 2 Dec" */
+export function useBatchText() {
+  const { t } = useStockText();
+  const { language } = useLanguage();
+  return (b: { reference: string; receivedAt: string }) => {
+    const day = dayAndTime(b.receivedAt)?.day ?? "";
+    const date = day === pktToday() ? t("todayInText") : dayMonth(day, lang(language));
+    return b.reference ? t("batchReceived", { batch: whole(b.reference), date }) : t("receivedOn", { date });
+  };
 }
 
 /** "18 min left to answer", in maroon while it is short. `textKey` says for what. */
@@ -86,7 +98,7 @@ export function Fact({ label, value, tone }: { label: string; value?: string | n
   );
 }
 
-const Box = ({ on }: { on: boolean }) => {
+export const CheckBox = ({ on }: { on: boolean }) => {
   const { c } = useBankLook();
   return <View style={[styles.box, { borderColor: on ? c.maroonInk : c.field, backgroundColor: on ? c.maroon : c.surface }]}>{on && <LineIcon name="check" size={16} color="#FFFFFF" weight={2.6} />}</View>;
 };
@@ -95,7 +107,7 @@ export function CheckRow({ on, label, onPress }: { on: boolean; label: string; o
   const { row } = useBankLook();
   return (
     <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[styles.check, { flexDirection: row }]}>
-      <Box on={on} />
+      <CheckBox on={on} />
       <BankText size="place" style={{ flex: 1 }}>{label}</BankText>
     </Pressable>
   );
@@ -118,7 +130,7 @@ export function BagCard({ bag, what, on, onPress, end }: { bag: RequestBag; what
   const detail = what ? t("brExpiresOf", { what, date }) : bag.reference ? t("brBatchExpires", { batch: bag.reference, date }) : t("brExpires", { date });
   const face = (
     <>
-      {!!onPress && <Box on={!!on} />}
+      {!!onPress && <CheckBox on={!!on} />}
       <View style={{ flex: 1 }}>
         <BankText size="strong">{name}</BankText>
         <BankText size="small" color={expiryView(bag.expiresAt).urgent ? c.maroonInk : c.text}>{detail}</BankText>

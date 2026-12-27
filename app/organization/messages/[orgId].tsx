@@ -10,6 +10,10 @@ import { textStyle } from "../../../src/theme/typography";
 import { useSocket } from "../../../src/context/SocketContext";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import BankBar from "../../../src/organizations/BankBar";
+import BankConversationRow from "../../../src/organizations/BankConversationRow";
+import { BankButton, BankCard, BankHeader, BankText, useBankLook } from "../../../src/organizations/BankKit";
+import { BankChip } from "../../../src/organizations/BankParts";
+import { useMyOrg } from "../../../src/organizations/useMyOrg";
 import { conversationsApi, InboxRow } from "../../../src/api/conversations";
 
 // Conversations with people about this organization's blood requests, trips or hospital
@@ -23,6 +27,8 @@ function StaffMessagesScreen() {
   const socket = useSocket();
   const params = useLocalSearchParams<{ orgId: string; branchId?: string }>();
   const orgId = String(params.orgId);
+  const bank = useMyOrg(orgId)?.type === "bloodbank";
+  const { c } = useBankLook();
   const [rows, setRows] = useState<InboxRow[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -70,9 +76,60 @@ function StaffMessagesScreen() {
     }
   };
 
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services" as any));
+  const open = (item: InboxRow) => router.push({ pathname: "/conversation/[id]", params: { id: item.id, as: "org" } } as any);
+  const refresh = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={async () => {
+        setRefreshing(true);
+        await load();
+        setRefreshing(false);
+      }}
+    />
+  );
+
+  if (bank)
+    return (
+      <View style={{ flex: 1, backgroundColor: c.page }}>
+        <BankHeader title={t("convStaffInboxTitle")} subtitle={t("convStaffInboxSub")} onBack={goBack} />
+        <FlatList
+          data={rows ?? []}
+          keyExtractor={(r) => r.id}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 }}
+          ListHeaderComponent={
+            <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, paddingBottom: 4 }}>
+              <BankChip label={t("convFilterAll")} on={!unreadOnly} onPress={() => setUnreadOnly(false)} />
+              <BankChip label={t("convFilterUnread")} on={unreadOnly} onPress={() => setUnreadOnly(true)} />
+            </View>
+          }
+          renderItem={({ item }) => <BankConversationRow row={item} onPress={() => open(item)} />}
+          onEndReached={more}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={c.maroonInk} /> : null}
+          ListEmptyComponent={
+            <BankCard>
+              {rows ? (
+                <BankText>{t(unreadOnly ? "convStaffNoUnread" : "convStaffEmpty")}</BankText>
+              ) : failed ? (
+                <>
+                  <BankText color={c.ink}>{t("convCouldntLoad")}</BankText>
+                  <BankButton label={t("tryAgain")} onPress={load} />
+                </>
+              ) : (
+                <Skeleton width="70%" height={16} />
+              )}
+            </BankCard>
+          }
+          refreshControl={refresh}
+        />
+        <BankBar orgId={orgId} active="messages" branchId={params.branchId ? String(params.branchId) : null} />
+      </View>
+    );
+
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("convStaffInboxTitle")} subtitle={t("convStaffInboxSub")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services" as any))} />
+      <DetailHeader title={t("convStaffInboxTitle")} subtitle={t("convStaffInboxSub")} onBack={goBack} />
       <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
         <SmallButton label={t("convFilterAll")} variant={unreadOnly ? "outline" : "dark"} height={34} onPress={() => setUnreadOnly(false)} />
         <SmallButton label={t("convFilterUnread")} variant={unreadOnly ? "dark" : "outline"} height={34} onPress={() => setUnreadOnly(true)} />
@@ -95,7 +152,7 @@ function StaffMessagesScreen() {
           contentContainerStyle={{ padding: 16, flexGrow: 1 }}
           renderItem={({ item }) => (
             <View style={{ backgroundColor: d.surface, borderRadius: 14, overflow: "hidden", marginBottom: 8 }}>
-              <StaffConversationRow row={item} onPress={() => router.push({ pathname: "/conversation/[id]", params: { id: item.id, as: "org" } } as any)} />
+              <StaffConversationRow row={item} onPress={() => open(item)} />
             </View>
           )}
           onEndReached={more}
@@ -106,20 +163,9 @@ function StaffMessagesScreen() {
               <Text style={[styles.body, { color: d.text2, textAlign: isRTL ? "right" : "left" }]}>{t(unreadOnly ? "convStaffNoUnread" : "convStaffEmpty")}</Text>
             </Card>
           }
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={async () => {
-                setRefreshing(true);
-                await load();
-                setRefreshing(false);
-              }}
-            />
-          }
+          refreshControl={refresh}
         />
       )}
-      {!rows && <View style={{ flex: 1 }} />}
-      <BankBar orgId={orgId} active="messages" branchId={params.branchId ? String(params.branchId) : null} />
     </View>
   );
 }

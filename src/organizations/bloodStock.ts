@@ -1,6 +1,6 @@
 // What the blood stock pages know without asking the server: names, form checks, and the
 // key that makes a repeated press harmless.
-import type { BagState, StockLine } from "../api/bloodStock";
+import type { BagState, Batch, StockLine } from "../api/bloodStock";
 import { displayDateToIso } from "./wizard";
 
 export const BLOOD_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"] as const;
@@ -23,6 +23,7 @@ export const BAG_STATE_KEY: Record<BagState, string> = {
   discarded: "bagDiscarded",
   transferred: "bagTransferred",
 };
+export const BAG_TONE: Record<BagState, "good" | "info" | "amber" | "plain"> = { free: "good", testing: "info", held: "amber", issued: "plain", expired: "plain", discarded: "plain", transferred: "plain" };
 export const OPERATION_KEY: Record<string, string> = {
   received: "stockReceived",
   cleared: "stockCleared",
@@ -75,13 +76,23 @@ export function groupStock(branches: { stock: StockLine[] }[], group: string) {
 const DAY = 86400000;
 const pktDay = (ms: number) => Math.floor((ms + 5 * 3600000) / DAY);
 
-/** How an expiry reads. With only a date on the label, bags stop being usable as it begins. */
-export function expiryView(expiresAt: string, now: number = Date.now()): { key: "bagsExpired" | "bagsExpireToday" | "bagsExpireIn"; n: number; urgent: boolean } {
+/** How an expiry reads: the days until the date on the label. */
+export function expiryView(expiresAt: string, now: number = Date.now()): { key: "stockExpired" | "expiresToday" | "oneDayLeft" | "licencePillDays"; n: number; urgent: boolean } {
   const at = Date.parse(expiresAt);
-  if (!(at > now)) return { key: "bagsExpired", n: 0, urgent: true };
-  // The last moment they can be used: a second before the expiry begins.
-  const n = pktDay(at - 1000) - pktDay(now);
-  return n <= 0 ? { key: "bagsExpireToday", n: 0, urgent: true } : { key: "bagsExpireIn", n, urgent: n <= 3 };
+  if (!(at > now)) return { key: "stockExpired", n: 0, urgent: true };
+  const n = pktDay(at) - pktDay(now);
+  return { key: n <= 0 ? "expiresToday" : n === 1 ? "oneDayLeft" : "licencePillDays", n: Math.max(0, n), urgent: n <= 3 };
+}
+
+export type BatchMark = { key: string; n: number; tone: "amber" | "good" | "info" | "plain"; icon?: "clock" | "close" };
+/** Where a batch stands, in a word or two. */
+export function batchMark(b: Pick<Batch, "counts" | "expiresAt">, now: number = Date.now()): BatchMark {
+  const { free, held, testing, expired } = b.counts;
+  if (!free && !held && !testing) return expired ? { key: "stockExpired", n: 0, tone: "plain", icon: "close" } : { key: "batchUsedUp", n: 0, tone: "plain" };
+  const at = expiryView(b.expiresAt, now);
+  if (at.urgent) return { key: at.key, n: at.n, tone: "amber", icon: at.key === "stockExpired" ? "close" : "clock" };
+  if (free) return { key: "bagFree", n: 0, tone: "good" };
+  return testing ? { key: "bagTesting", n: 0, tone: "info" } : { key: "bagHeld", n: 0, tone: "plain" };
 }
 
 export type StockForm = {
