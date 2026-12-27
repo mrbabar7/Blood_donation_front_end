@@ -343,6 +343,9 @@ export function missingTextKey(item: MissingItem): string | null {
 }
 
 /** A date and time in the phone's own time zone: "23/12/2026, 15:00". */
+/** "24/12/2026" */
+export const formatDay = (iso: string | null | undefined): string => formatWhen(iso).split(",")[0];
+
 export function formatWhen(iso: string | null | undefined): string {
   const d = iso ? new Date(iso) : null;
   if (!d || Number.isNaN(d.getTime())) return "";

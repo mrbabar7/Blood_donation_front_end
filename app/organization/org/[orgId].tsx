@@ -46,11 +46,11 @@ function DashboardScreen() {
   const { t, tt, isRTL } = useOrgText();
   const router = useRouter();
   const alert = useAlert();
-  const { orgId, view } = useLocalSearchParams<{ orgId: string; view?: string }>();
+  const { orgId, view, branchId: chosenBranch } = useLocalSearchParams<{ orgId: string; view?: string; branchId?: string }>();
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [requests, setRequests] = useState<OrganizationRequest[] | null>(null);
   const [reload, setReload] = useState(0);
-  const [branchId, setBranchId] = useState<string | null>(null);
+  const [branchId, setBranchId] = useState<string | null>(chosenBranch ? String(chosenBranch) : null);
   const [state, setState] = useState<"loading" | "ready" | "failed" | "gone">("loading");
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState("");
@@ -70,7 +70,7 @@ function DashboardScreen() {
   const alertsCoachRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
   const goHome = () =>
-    typeof (router as any).dismissTo === "function" ? (router as any).dismissTo("/organization") : router.replace("/organization");
+    typeof (router as any).dismissTo === "function" ? (router as any).dismissTo("/(tabs)/services") : router.replace("/(tabs)/services");
 
   const load = useCallback(
     async (branch: string | null = branchId) => {

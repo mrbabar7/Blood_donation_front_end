@@ -63,7 +63,7 @@ function RequestScreen() {
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/organization"));
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services"));
 
   const adopt = useCallback((r: OrganizationRequest, resetForm: boolean) => {
     setReq(r);

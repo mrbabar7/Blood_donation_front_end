@@ -132,7 +132,6 @@ export default function SideDrawer({
       badge: unreadCount,
       tone: "red",
     },
-    { label: t("directoriesLabel"), icon: "apartment", to: "/directories" },
     { label: t("callHistoryTitle"), icon: "phone", to: "/(tabs)/calls" },
   ];
   const MANAGE_LINKS: NavItem[] = [

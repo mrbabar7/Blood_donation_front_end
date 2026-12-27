@@ -17,6 +17,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { knownPosition, locateDevice } from "../../src/location/device";
+import { chosenPlace } from "../../src/location/searchPlace";
 import { directoryApi, OrgType } from "../../src/api/directory";
 import BloodFinder from "../../src/organizations/BloodFinder";
 import RequireAuth from "../../src/components/RequireAuth";
@@ -526,7 +527,7 @@ function SharedDirectoryList() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const known = await knownPosition();
+      const known = chosenPlace()?.at ?? (await knownPosition()); // a place chosen on the home comes first
       const here = known ? null : await locateDevice({ ask: "permission" });
       const at = known ?? (here?.ok ? here.fix : null);
       if (alive && at) setPos({ latitude: at.latitude, longitude: at.longitude }); // without one, distances stay hidden

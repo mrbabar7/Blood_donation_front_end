@@ -20,6 +20,9 @@ const SHARED_SERVICES_KEY = "blood_donation_services_mode";
 
 const asRole = (v: unknown): UserRole => (v === "donor" || v === "seeker" ? v : null);
 
+/** Old addresses of the Other Services home, still sent by the server. */
+export const currentLink = (link: string): string => (/^\/(organization|directories)(\?|$)/.test(link) ? "/(tabs)/services" : link);
+
 export const modeOf = (w: Workspace): WorkspaceMode => (w.services ? "services" : w.role);
 
 export const withMode = (w: Workspace, mode: WorkspaceMode): Workspace =>
@@ -27,7 +30,7 @@ export const withMode = (w: Workspace, mode: WorkspaceMode): Workspace =>
 
 /** The screen a signed-in person starts on. */
 export const signedInStart = (mode: WorkspaceMode): string =>
-  mode === "services" ? "/organization" : mode ? "/(tabs)/home" : "/role-select";
+  mode === "services" ? "/(tabs)/services" : mode ? "/(tabs)/home" : "/role-select";
 
 async function readShared(): Promise<Workspace> {
   try {

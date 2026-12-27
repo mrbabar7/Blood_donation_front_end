@@ -257,7 +257,7 @@ function ApplicationWizard() {
   const saveAndExit = async () => {
     if (await saveStep()) {
       if (router.canGoBack()) router.back();
-      else router.replace("/organization");
+      else router.replace("/(tabs)/services");
     }
   };
 

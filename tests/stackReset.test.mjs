@@ -12,14 +12,14 @@ const root = path.resolve(import.meta.dirname, "..");
 const require = createRequire(path.join(root, "x.js"));
 globalThis.__v = { async: new Map() };
 const { resetTo, goToLogin, closeScreensBelow } = await import("../src/navigation/stackReset.ts");
-const { signedInStart, loadWorkspace, saveWorkspace, loginStart, forgetWorkspace, modeOf, withMode } = await import("../src/navigation/workspaceStore.ts");
+const { currentLink, signedInStart, loadWorkspace, saveWorkspace, loginStart, forgetWorkspace, modeOf, withMode } = await import("../src/navigation/workspaceStore.ts");
 
 const TABS = ["home", "requests", "chats", "profile"];
-const SCREENS = ["index", "guest-home", "login", "otp", "phone-login", "role-select", "directories", "(tabs)", "organization/index", "organization/org/[orgId]"];
+const SCREENS = ["index", "guest-home", "login", "otp", "phone-login", "role-select", "(tabs)", "organization/workplaces", "organization/org/[orgId]"];
 const store = { navigationRef: { isReady: () => true, current: null }, redirects: [], getRouteInfo: () => ({ segments: [] }), linking: { config: {} } };
 store.linking.getStateFromPath = (href) => {
   const p = String(href).replace(/^\//, "");
-  const leaf = p.startsWith("(tabs)/") ? { name: "(tabs)", state: { routes: [{ name: p.slice(7) }] } } : { name: p === "organization" ? "organization/index" : p };
+  const leaf = p.startsWith("(tabs)/") ? { name: "(tabs)", state: { routes: [{ name: p.slice(7) }] } } : { name: p };
   return { routes: [{ name: "__root", state: { routes: [leaf] } }] };
 };
 const stubs = {
@@ -90,15 +90,15 @@ test("changing mode ten times leaves exactly one screen open", () => {
     p.do((r) => r.push("/role-select"));
     p.do((r) => resetTo(r, "/(tabs)/home"));
     assert.deepEqual(p.screens(), ["(tabs)"]);
-    p.do((r) => resetTo(r, "/organization"));
-    assert.deepEqual(p.screens(), ["organization/index"]);
-    p.do((r) => resetTo(r, "/(tabs)/home"));
+    p.do((r) => r.push("/organization/workplaces"));
+    p.do((r) => resetTo(r, "/(tabs)/services"));
+    assert.deepEqual(p.screens(), ["(tabs)"]);
   }
   assert.deepEqual(p.screens(), ["(tabs)"]);
 });
 
 test("logout from a tab or from a deeper screen leaves only the guest page", () => {
-  for (const open of [["(tabs)"], ["(tabs)", "directories"], ["organization/index", "organization/org/[orgId]"]]) {
+  for (const open of [["(tabs)"], ["(tabs)", "organization/workplaces", "organization/org/[orgId]"]]) {
     const p = phone(...open);
     p.do((r) => resetTo(r, "/guest-home"));
     assert.deepEqual(p.screens(), ["guest-home"]);
@@ -107,7 +107,7 @@ test("logout from a tab or from a deeper screen leaves only the guest page", () 
 });
 
 test("an ended session shows login with the guest page behind it", () => {
-  for (const open of [["(tabs)"], ["(tabs)", "directories"], ["directories"], ["guest-home", "login", "otp"]]) {
+  for (const open of [["(tabs)"], ["(tabs)", "organization/workplaces"], ["organization/workplaces"], ["guest-home", "login", "otp"]]) {
     const p = phone(...open);
     p.do((r) => goToLogin(r));
     assert.deepEqual(p.screens(), ["guest-home", "login"]);
@@ -115,8 +115,16 @@ test("an ended session shows login with the guest page behind it", () => {
   }
 });
 
+test("leaving an organization's page returns to the tabs, also when it was opened first", () => {
+  for (const open of [["(tabs)", "organization/workplaces", "organization/org/[orgId]"], ["organization/org/[orgId]"]]) {
+    const p = phone(...open);
+    p.do((r) => r.dismissTo("/(tabs)/services"));
+    assert.deepEqual(p.screens(), ["(tabs)"]);
+  }
+});
+
 test("switching from the tabs with Other Services behind them keeps only the tabs", () => {
-  const p = phone("organization/index", "(tabs)");
+  const p = phone("organization/workplaces", "(tabs)");
   p.do(() => closeScreensBelow(store.navigationRef.current));
   p.do((r) => r.navigate("/(tabs)/home"));
   assert.deepEqual(p.screens(), ["(tabs)"]);
@@ -129,7 +137,9 @@ const db = globalThis.__v.async;
 test("the start page follows the mode", () => {
   assert.equal(signedInStart("donor"), "/(tabs)/home");
   assert.equal(signedInStart("seeker"), "/(tabs)/home");
-  assert.equal(signedInStart("services"), "/organization");
+  assert.equal(signedInStart("services"), "/(tabs)/services");
+  for (const old of ["/organization", "/directories", "/organization?x=1"]) assert.equal(currentLink(old), "/(tabs)/services");
+  for (const link of ["/organization/org/1", "/directory/bloodbanks", "/(tabs)/chats"]) assert.equal(currentLink(link), link);
   assert.equal(signedInStart(null), "/role-select");
 });
 
@@ -153,7 +163,7 @@ test("two people on one phone never see each other's mode", async () => {
   await saveWorkspace("u1", { role: "seeker", services: true });
   assert.deepEqual(await loadWorkspace("u2"), { role: null, services: false });
   assert.equal(await loginStart("u2"), "/role-select");
-  assert.equal(await loginStart("u1"), "/organization");
+  assert.equal(await loginStart("u1"), "/(tabs)/services");
 });
 
 test("login: a returning account goes back to its mode; a guest's new pick is confirmed first", async () => {

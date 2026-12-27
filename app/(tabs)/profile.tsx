@@ -968,12 +968,6 @@ export default function Profile() {
                 to: "/reviews",
               },
               {
-                icon: "apartment",
-                color: d.red,
-                label: t("directoriesLabel"),
-                to: "/directories",
-              },
-              {
                 // Other Services: register and manage a blood bank, hospital or ambulance service.
                 icon: "storefront",
                 color: d.red,

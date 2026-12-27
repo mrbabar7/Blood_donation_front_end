@@ -72,7 +72,7 @@ function StaffMessagesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("convStaffInboxTitle")} subtitle={t("convStaffInboxSub")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/organization" as any))} />
+      <DetailHeader title={t("convStaffInboxTitle")} subtitle={t("convStaffInboxSub")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services" as any))} />
       <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
         <SmallButton label={t("convFilterAll")} variant={unreadOnly ? "outline" : "dark"} height={34} onPress={() => setUnreadOnly(false)} />
         <SmallButton label={t("convFilterUnread")} variant={unreadOnly ? "dark" : "outline"} height={34} onPress={() => setUnreadOnly(true)} />

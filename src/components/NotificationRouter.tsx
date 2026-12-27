@@ -24,7 +24,7 @@ import {
 } from "../utils/notificationRouting";
 import { chatSide, isTab, linkSide, NotificationSide, planOpen } from "../utils/notificationPlan";
 import { closeScreensBelow, hasScreensAbove, resetTo } from "../navigation/stackReset";
-import { signedInStart } from "../navigation/workspaceStore";
+import { currentLink, signedInStart } from "../navigation/workspaceStore";
 
 export default function NotificationRouter() {
   const router = useRouter();
@@ -133,7 +133,7 @@ export default function NotificationRouter() {
         outcome === "unavailable" ? apiError(failure).message : t("requestOpenFailedBody"),
       );
       // An organization's chats are not in the person's own list.
-      if (!path.startsWith("/chats") && chatSide(chat.key) === "personal" && !hasScreensAbove(navigation)) await openList();
+      if (!path.startsWith("/chats") && chatSide(chat.key) !== "services" && !hasScreensAbove(navigation)) await openList();
     },
     [alert, markRead, t, open, navigation],
   );
@@ -157,7 +157,8 @@ export default function NotificationRouter() {
         return;
       }
       // A link made by the server: organization alerts, trips, blood requests, account news.
-      const { link, params, role: hint, notificationId } = anyTap;
+      const { params, role: hint, notificationId } = anyTap;
+      const link = currentLink(anyTap.link);
       rememberHandledNotification(notificationId);
       if (notificationId) markRead(notificationId);
       const extra = link === "/(tabs)/requests" ? { ...params, n: String(Date.now()) } : params; // `n` re-opens the list

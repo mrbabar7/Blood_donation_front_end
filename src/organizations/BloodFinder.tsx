@@ -11,6 +11,7 @@ import { inputStyle, textStyle } from "../theme/typography";
 import { directoryApi, type PublicBloodBank } from "../api/directory";
 import { knownPosition, locateDevice } from "../location/device";
 import type { LatLng } from "../location/resolve";
+import { chosenPlace } from "../location/searchPlace";
 import { formatKm } from "../utils/distance";
 import { useStockText } from "./BloodStockParts";
 import { LoadCard, callNumber } from "./BloodRequestParts";
@@ -49,7 +50,7 @@ export default function BloodFinder() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const known = await knownPosition();
+      const known = chosenPlace()?.at ?? (await knownPosition());
       if (alive && known) return setAt(known);
       const here = await locateDevice({ ask: "permission" });
       if (alive) setAt(here.ok ? here.fix : null);
@@ -204,7 +205,7 @@ export default function BloodFinder() {
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("bfTitle")} subtitle={t("bfSubtitle")} onBack={() => (router.canGoBack() ? router.back() : router.replace(guest ? "/guest-home" : "/directories"))} />
+      <DetailHeader title={t("bfTitle")} subtitle={t("bfSubtitle")} onBack={() => (router.canGoBack() ? router.back() : router.replace(guest ? "/guest/directories" : "/(tabs)/services"))} />
       <FlatList
         data={page?.banks ?? []}
         keyExtractor={(b) => b._id}

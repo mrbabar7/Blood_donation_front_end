@@ -1,3 +1,4 @@
+import type { Workplace } from "../organizations/workplaces";
 import { apiClient } from "./client";
 import type {
   ApplicationStatus,
@@ -159,6 +160,8 @@ export type WorkspaceOrganization = {
   branchRoles?: (BranchRole & { permissions: string[] })[];
   permissions: string[];
   mainBranch: { id: string; name: string; licence: { number: string; expiryDate: string } } | null;
+  /** The branches this person works at. */
+  branches: Workplace[];
 };
 
 export type RequestType = "licence_renewal" | "ownership_transfer" | "new_branch";
