@@ -2,6 +2,7 @@
 // what the server saves, one section at a time. No React Native imports, so it is tested
 // with plain Node (tests/organizationRegistration.test.ts).
 import type { OrganizationApplication, SectionName } from "../api/organizations";
+import type { TrackStep } from "./bloodRequests";
 import {
   BLOOD_FORM,
   FORM_FIELD_ITEM,
@@ -114,6 +115,23 @@ export function registrationFormFrom(app: OrganizationApplication): Registration
 }
 
 export type Field = keyof RegistrationForm;
+
+/** Where a blood bank's application stands, from sending it to being open. */
+export function reviewSteps(app: OrganizationApplication): TrackStep[] {
+  const { progress, video } = app.review ?? {};
+  const checked = !!progress && progress.passed >= progress.total;
+  const seen = video?.status === "passed";
+  const steps: TrackStep[] = [
+    { key: app.resubmittedAt ? "bsSentAgain" : "bsSubmitted", state: "done", at: app.resubmittedAt ?? app.submittedAt },
+    { key: "bsChecks", state: checked ? "done" : "next", hint: "bsChecksPassed", values: progress ?? { passed: 0, total: 5 } },
+    { key: "bsVideo", state: seen ? "done" : "next", ...(video?.status === "scheduled" ? { at: video.scheduledAt } : { hint: seen ? "bsVideoDone" : video ? "bsVideoAgain" : "bsVideoHint" }) },
+    { key: "bsApproval", state: "next", hint: "bsApprovalHint" },
+    { key: "bsOpen", state: "next", hint: "bsOpenHint" },
+  ];
+  const now = steps.find((s) => s.state !== "done");
+  if (now) now.state = "now";
+  return steps;
+}
 
 /** The section a form field is saved in. */
 export const sectionOf = (field: Field): SectionName => FORM_FIELD_ITEM[field].section as SectionName;

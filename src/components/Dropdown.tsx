@@ -346,7 +346,7 @@ export default function Dropdown({
                     <Text
                       style={{
                         color:
-                          item === value ? theme.primary : theme.textPrimary,
+                          item === value ? d.teal : theme.textPrimary,
                         fontFamily:
                           item === value
                             ? sansWeight("bold")
@@ -360,7 +360,7 @@ export default function Dropdown({
                       <Icon
                         name="checkmark"
                         size="medium"
-                        color={theme.primary}
+                        color={d.teal}
                       />
                     )}
                   </Pressable>

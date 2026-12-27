@@ -85,7 +85,7 @@ export function BankError({ text }: { text?: string }) {
   return text ? <BankText size="small" color={c.maroonInk} accessibilityLiveRegion="polite" style={{ fontFamily: F.sansSemi }}>{text.includes(" ") ? text : t(text)}</BankText> : null;
 }
 
-export function BankField({ label, hint, icon, error, multiline, ...input }: { label: string; hint?: string; icon?: LineIconName; error?: string } & Pick<React.ComponentProps<typeof TextInput>, "value" | "onChangeText" | "keyboardType" | "maxLength" | "multiline" | "autoFocus">) {
+export function BankField({ label, hint, icon, error, multiline, ...input }: { label: string; hint?: string; icon?: LineIconName; error?: string } & Pick<React.ComponentProps<typeof TextInput>, "value" | "onChangeText" | "keyboardType" | "maxLength" | "multiline" | "autoFocus" | "placeholder" | "autoCapitalize" | "autoCorrect">) {
   const { c, align, row } = useBankLook();
   return (
     <View style={{ gap: 6 }}>
@@ -164,7 +164,7 @@ export function TrackSteps({ steps }: { steps: TrackStep[] }) {
           </View>
           <View style={{ flex: 1 }}>
             <BankText size={s.state === "next" ? "body" : "strong"} style={{ fontSize: 15 }}>{t(s.key)}</BankText>
-            <BankText size="small" color={s.state === "next" ? c.muted : c.text}>{s.seenAt ? t("brSeenAt", { time: moment(s.seenAt, true) }) : s.hint ? t(s.hint) : moment(s.at)}</BankText>
+            <BankText size="small" color={s.state === "next" ? c.muted : c.text}>{s.seenAt ? t("brSeenAt", { time: moment(s.seenAt, true) }) : s.hint ? t(s.hint, s.values) : moment(s.at)}</BankText>
           </View>
         </View>
       ))}

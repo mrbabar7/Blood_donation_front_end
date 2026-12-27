@@ -84,6 +84,7 @@ const LINES = {
   form: "M6 3h8l4 4v14H6z M14 3v4h4",
   calendar: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5",
   close: "M6 6l12 12 M18 6L6 18",
+  camera: "M4 8h4l1.5-2.5h5L16 8h4v11H4z M12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z",
 } as const;
 export type LineIconName = keyof typeof LINES;
 

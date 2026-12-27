@@ -171,7 +171,7 @@ export function dayAndTime(iso: string | null | undefined): { day: string; time:
   return { day: d.toISOString().slice(0, 10), time: clockText(d.getUTCHours() * 60 + d.getUTCMinutes()) };
 }
 
-export type TrackStep = { key: string; state: "done" | "now" | "next"; at?: string | null; hint?: string; seenAt?: string | null };
+export type TrackStep = { key: string; state: "done" | "now" | "next"; at?: string | null; hint?: string; values?: Record<string, number>; seenAt?: string | null };
 type Tracked = { status: string; stage: string; sentAt: string; openedAt: string | null; closedAt: string | null; history: { type: string; at: string }[] };
 
 /** The way from sending to collecting, or how it ended. */
