@@ -101,6 +101,19 @@ export function timeLeft(iso: string | null | undefined, now: number = Date.now(
 export const spanView = (minutes: number): { key: "brSpanMinutes" | "brSpanHours"; n: number } =>
   minutes && minutes % 60 === 0 ? { key: "brSpanHours", n: minutes / 60 } : { key: "brSpanMinutes", n: minutes };
 
+/** Any number of minutes, such as an average: "45 min", "2 h 10 min". */
+export function spanText(minutes: number, t: (key: string, vars?: Record<string, number>) => string): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? t("brSpanHours", { n: h }) : "", m || !h ? t("brSpanMinutes", { n: m }) : ""].filter(Boolean).join(" ");
+}
+/** When the request that has waited longest was sent. */
+export const oldestWaiting = (items: { sentAt: string }[]): string | null => items.reduce<string | null>((a, r) => (!a || r.sentAt < a ? r.sentAt : a), null);
+
+export const REPORT_DAYS = [7, 30, 90] as const;
+/** Why blood wasn't provided, as staff chose it or as the system noted it. */
+export const REPORT_REASON_KEY: Record<string, string> = { ...BLOOD_DECLINE_KEY, no_reply_to_bank: "reportNoReply" };
+
 const HOLD_CHOICES = [30, 60, 120, 240, 360, 720, 1440, 2880, 4320];
 /** Hold times to offer: this bank's usual one, and round ones up to its longest. */
 export const holdChoices = (usual: number, longest: number): number[] =>

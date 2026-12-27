@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097: node runs the .ts files directly
-import { MY_NEXT, MY_STATUS, STAFF_STATUS, askPayload, extendChoices, holdChoices, spanView, statusPill, timeLeft } from "../src/organizations/bloodRequests.ts";
+import { MY_NEXT, MY_STATUS, STAFF_STATUS, askPayload, extendChoices, holdChoices, oldestWaiting, spanText, spanView, statusPill, timeLeft } from "../src/organizations/bloodRequests.ts";
 
 const NOW = Date.parse("2026-12-26T10:00:00Z");
 const at = (min: number) => new Date(NOW + min * 60000).toISOString();
@@ -41,4 +41,11 @@ test("a request is checked before it is sent", () => {
   assert.equal(planned("25/12/2026").errors.neededOn, "brDateRange");
   assert.equal(planned("26/01/2027").errors.neededOn, "brDateRange");
   assert.equal(planned("25/01/2027").payload.neededOn, "2027-01-25");
+});
+
+test("the oldest waiting request, and an average time in words", () => {
+  assert.equal(oldestWaiting([]), null);
+  assert.equal(oldestWaiting([{ sentAt: at(-5) }, { sentAt: at(-40) }, { sentAt: at(-10) }]), at(-40));
+  const t = (key: string, vars?: Record<string, number>) => `${vars?.n}${key === "brSpanHours" ? "h" : "m"}`;
+  assert.deepEqual([0, 45, 60, 130].map((m) => spanText(m, t)), ["0m", "45m", "1h", "2h 10m"]);
 });

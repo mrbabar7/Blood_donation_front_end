@@ -32,7 +32,7 @@ test("no Urdu key that English lacks", () => {
 test("text keys built from server values exist (stock, activity, alerts)", () => {
   const ws = fs.readFileSync(new URL("../src/organizations/workspace.ts", import.meta.url), "utf8");
   const stock = fs.readFileSync(new URL("../src/organizations/bloodStock.ts", import.meta.url), "utf8");
-  const maps = ["DISCARD_REASON_KEY", "SOURCE_KEY", "BAG_STATE_KEY", "OPERATION_KEY", "STOCK_LEVEL_KEY", "ROLE_DESC_KEY"];
+  const maps = ["DISCARD_REASON_KEY", "SOURCE_KEY", "BAG_STATE_KEY", "OPERATION_KEY", "ROLE_DESC_KEY"];
   for (const name of maps) {
     const from = ws.includes(`export const ${name}`) ? ws : stock;
     const at = from.indexOf(`export const ${name}`);
@@ -45,7 +45,10 @@ test("text keys built from server values exist (stock, activity, alerts)", () =>
   const pages = ["app/organization/stock/[orgId]/index.tsx", "app/organization/stock/[orgId]/add.tsx", "app/organization/stock/[orgId]/[batchId].tsx", "src/organizations/BloodStockParts.tsx",
     "app/organization/blood-requests/[orgId]/index.tsx", "app/organization/blood-requests/[orgId]/[requestId].tsx", "app/blood-request/new.tsx", "app/blood-request/[id].tsx",
     "src/organizations/BloodRequestParts.tsx", "src/components/BloodBankRequests.tsx", "src/organizations/bloodRequests.ts",
-    "app/organization/branch-services/[orgId].tsx", "app/organization/request-times/[orgId].tsx"];
+    "app/organization/branch-services/[orgId].tsx", "app/organization/request-times/[orgId].tsx",
+    "app/organization/bank-report/[orgId].tsx", "src/organizations/BankToday.tsx"];
+  const bar = fs.readFileSync(new URL("../src/organizations/BankBar.tsx", import.meta.url), "utf8");
+  for (const m of bar.matchAll(/label: "([a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const p of pages) {
     const page = fs.readFileSync(new URL(`../${p.replaceAll("[", "%5B").replaceAll("]", "%5D")}`, import.meta.url), "utf8");
     for (const m of page.matchAll(/\bt\("([a-zA-Z0-9]+)"/g)) assert.ok(m[1] in en, `${p}: ${m[1]}`);

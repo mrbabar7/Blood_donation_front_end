@@ -12,6 +12,7 @@ import { formatWhen, isoToDisplayDate } from "../../../../src/organizations/wiza
 import { agoView } from "../../../../src/organizations/workspace";
 import { DISCARD_REASON_KEY, OPERATION_KEY, expiryView, groupTotals } from "../../../../src/organizations/bloodStock";
 import { Chips, GroupBag, useStockText } from "../../../../src/organizations/BloodStockParts";
+import BankBar from "../../../../src/organizations/BankBar";
 import { useOptionNames } from "../../../../src/organizations/BloodBankFields";
 
 type List<T> = { items: T[]; hasMore: boolean; page: number };
@@ -255,6 +256,7 @@ function StockScreen() {
           </>
         )}
       </ScrollView>
+      <BankBar orgId={orgId} active="stock" branchId={shownBranch} />
     </View>
   );
 }
