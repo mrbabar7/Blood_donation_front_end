@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo } from "react";
 import {
   View,
   Text,
@@ -9,9 +9,8 @@ import {
   Platform,
   StyleSheet,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as WebBrowser from "expo-web-browser";
 import RequireAuth from "../../../src/components/RequireAuth";
 import {
   Card,
@@ -27,333 +26,54 @@ import Icon from "../../../src/components/Icon";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
-import { useAlert } from "../../../src/context/AlertContext";
-import OrgLocationFields, { PinSet, useBranchPin, type OrgPlace } from "../../../src/organizations/OrgLocationFields";
-import { useRegions } from "../../../src/hooks/useRegions";
+import OrgLocationFields, { PinSet } from "../../../src/organizations/OrgLocationFields";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
-import {
-  organizationsApi,
-  OrganizationApplication,
-  OrganizationConfig,
-  PickedFile,
-  SectionName,
-} from "../../../src/api/organizations";
-import { chooseDocument, takeDocumentPhoto, type PickResult } from "../../../src/organizations/pickFile";
-import { BankLabel, BloodServicesFields, DoctorFields, LicenceKindField, Lock, useOptionNames } from "../../../src/organizations/BloodBankFields";
-import {
-  errorsForForm,
-  mergeSaved,
-  registrationFormFrom,
-  sectionOf,
-  sectionPayload,
-  sectionsOfStep,
-  type RegistrationForm as Form,
-} from "../../../src/organizations/registration";
+import type { OrganizationApplication } from "../../../src/api/organizations";
+import BankApply from "../../../src/organizations/BankApply";
+import { Lock } from "../../../src/organizations/BloodBankFields";
+import { DOC_TEXT, PLACE_FIELDS, useApplicationForm, type ApplicationForm } from "../../../src/organizations/useApplicationForm";
+import type { RegistrationForm as Form } from "../../../src/organizations/registration";
 import {
   DAY_TEXT,
-  BLOOD_FORM,
   DAYS,
   Day,
   DocumentKind,
-  MissingItem,
   WizardStep,
   correctionLabelKey,
   correctionSteps,
   documentOpen,
   documentsOnStep,
-  errorCode,
-  errorMessage,
-  fieldErrors,
-  firstIncompleteStep,
   formatBytes,
   formatClock,
   formatCnicInput,
-  formFieldOpen,
-  isEditableStatus,
   isoToDisplayDate,
-  missingTextKey,
   missingByStep,
   stepForItem,
 } from "../../../src/organizations/wizard";
 
-const STEP_TITLE: Record<WizardStep, OrgTextKey> = {
+const STEP_TITLE: Partial<Record<WizardStep, OrgTextKey>> = {
   organization: "stepOrganization",
   branch: "stepBranch",
   representative: "stepRepresentative",
   documents: "stepDocuments",
-  licence: "stepLicenceDoctor",
-  services: "stepServices",
   review: "stepReview",
 };
 
-const DOC_TEXT: Record<DocumentKind, { title: OrgTextKey; hint: OrgTextKey }> = {
-  licence: { title: "docLicence", hint: "docLicenceHint" },
-  legal_registration: { title: "docLegalRegistration", hint: "docLegalRegistrationHint" },
-  cnic_front: { title: "docCnicFront", hint: "docCnicFrontHint" },
-  cnic_back: { title: "docCnicBack", hint: "docCnicBackHint" },
-  authorization_letter: { title: "docAuthorization", hint: "docAuthorizationHint" },
-};
-
-const placeFields = ["province", "city", "fullAddress", "location"] as const;
-
-function ApplicationWizard() {
+// The form of ambulance services and hospitals. Blood banks have their own (BankApply).
+function OtherApplication({ work, app, form }: { work: ApplicationForm; app: OrganizationApplication; form: Form }) {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
-  const router = useRouter();
-  const alert = useAlert();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [app, setApp] = useState<OrganizationApplication | null>(null);
-  const [config, setConfig] = useState<OrganizationConfig | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [form, setForm] = useState<Form | null>(null);
-  // The sections with something typed that isn't saved yet.
-  const dirty = useRef(new Set<SectionName>());
-  const [chosenStep, setStep] = useState<WizardStep>("organization");
-  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState<Partial<Record<DocumentKind, boolean>>>({});
-  const [failedUploads, setFailedUploads] = useState<
-    Partial<Record<DocumentKind, { file: PickedFile; message: string }>>
-  >({});
-  const [declared, setDeclared] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
+  const {
+    errors, set, setPlace, saving, steps, step, stepIndex, goTo, next, back, saveAndExit,
+    correcting, editableItems, fieldOpen, missingText, legalForms, legalForm, provinces, authority, regions,
+    pinFromCurrentLocation, locating, uploading, failedUploads, upload, chooseFile, takePhoto, viewDocument, removeDocument,
+    declared, setDeclared, submitting, submit,
+  } = work;
 
-  const optionNames = useOptionNames();
-
-  const goStatus = useCallback(
-    () => router.replace({ pathname: "/organization/application/[id]", params: { id: String(id) } }),
-    [router, id],
-  );
-
-  const load = useCallback(async () => {
-    try {
-      const [a, c] = await Promise.all([
-        organizationsApi.get(String(id)),
-        organizationsApi.config().catch(() => null),
-      ]);
-      if (!isEditableStatus(a.status)) {
-        goStatus();
-        return;
-      }
-      setApp(a);
-      setForm(registrationFormFrom(a));
-      dirty.current.clear();
-      setConfig(c);
-      // While corrections are requested, start on the first step with something to change.
-      const first = firstIncompleteStep(a.missing, a.form);
-      const allowed = correctionSteps(a.editableItems, a.form);
-      // Nothing is missing from what was sent back, so "review" alone would skip the changes.
-      setStep(allowed.includes(first) && !(a.editableItems && first === "review") ? first : allowed[0]);
-      setLoadFailed(false);
-    } catch {
-      setLoadFailed(true);
-    }
-  }, [id, goStatus]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const set = <K extends keyof Form>(key: K, value: Form[K]) => {
-    setForm((f) => (f ? { ...f, [key]: value } : f));
-    dirty.current.add(sectionOf(key));
-    setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
-  };
-
-  const setPlace = ({ province, city, fullAddress, location }: OrgPlace) => {
-    setForm((f) => (f ? { ...f, province, city, fullAddress, location } : f));
-    dirty.current.add("branch");
-    setErrors((e) => ({ ...e, province: undefined, city: undefined, fullAddress: undefined, location: undefined }));
-  };
-  const { regions } = useRegions();
-
-  const legalForms = config?.legalForms ?? [];
-  const legalForm = legalForms.find((f) => f.key === form?.legalForm);
-  const provinces = (config?.provinces ?? [{ name: "Punjab", enabled: true }])
-    .filter((p) => p.enabled)
-    .map((p) => p.name);
-  const authority = app?.licence?.authority ?? null;
-  // Blood banks have their own form once the server has it on.
-  const blood = app?.form === BLOOD_FORM;
-  const bloodOptions = config?.bloodBank ?? null;
-  const missing = useMemo(() => missingByStep(app?.missing, app?.form), [app?.missing, app?.form]);
-  const missingText = (m: MissingItem) => {
-    const key = blood ? missingTextKey(m) : null;
-    return key ? t(key as OrgTextKey) : m.message;
-  };
-  // In a draft every step is open; while corrections are requested only the steps
-  // with something sent back (and the review step) are shown.
-  const correcting = app?.status === "changes_requested";
-  const editableItems = app?.editableItems ?? null;
-  const steps = useMemo(() => correctionSteps(app?.editableItems, app?.form), [app?.editableItems, app?.form]);
-  const step = steps.includes(chosenStep) ? chosenStep : steps[0];
-  const stepIndex = Math.max(steps.indexOf(step), 0);
-  const fieldOpen = (field: keyof Form) => formFieldOpen(editableItems, field);
-
-  /** Saves what changed on the current step. Resolves true when it is safe to move on. */
-  const saveStep = async (): Promise<boolean> => {
-    if (!form || !app) return true;
-    const parts = sectionsOfStep(step, app.form).map((section) => ({ section, ...sectionPayload(section, form, app.form) }));
-    const unreadable = Object.entries(Object.assign({}, ...parts.map((p) => p.local)) as Record<string, "invalidTime" | "invalidDate">);
-    if (unreadable.length) {
-      setErrors(Object.fromEntries(unreadable.map(([k, key]) => [k, t(key)])));
-      return false;
-    }
-    const changed = parts.filter((p) => dirty.current.has(p.section));
-    if (!changed.length) return true;
-    setSaving(true);
-    let section = changed[0].section;
-    try {
-      let revision = app.revision;
-      for (const part of changed) {
-        section = part.section;
-        const next = await organizationsApi.saveSection(app.id, section, part.data, revision);
-        revision = next.revision;
-        dirty.current.delete(section);
-        setApp(next);
-        // Only this section is taken from the answer; the rest may not be saved yet.
-        setForm((f) => (f ? mergeSaved(f, next, part.section) : f));
-      }
-      setErrors({});
-      return true;
-    } catch (err) {
-      const code = errorCode(err);
-      if (code === "STALE") {
-        alert(t("staleTitle"), t("staleBody"));
-        await load();
-        return false;
-      }
-      if (code === "NOT_EDITABLE") {
-        goStatus();
-        return false;
-      }
-      const fe = fieldErrors(err);
-      if (Object.keys(fe).length) {
-        setErrors(errorsForForm(section, fe));
-        alert(t("couldntSave"), t("fixHighlighted"));
-      } else {
-        alert(t("couldntSave"), errorMessage(err, t("tryAgain")));
-      }
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const goTo = async (target: WizardStep) => {
-    if (target === step) return;
-    if (await saveStep()) {
-      setErrors({});
-      setStep(target);
-    }
-  };
-
-  const next = () => goTo(steps[Math.min(stepIndex + 1, steps.length - 1)]);
-  const back = () => goTo(steps[Math.max(stepIndex - 1, 0)]);
-
-  const saveAndExit = async () => {
-    if (await saveStep()) {
-      if (router.canGoBack()) router.back();
-      else router.replace("/(tabs)/services");
-    }
-  };
-
-  // ---- map pin ----------------------------------------------------------------
-
-  const { pin: pinFromCurrentLocation, locating } = useBranchPin((at) => set("location", at));
-
-  // ---- documents --------------------------------------------------------------
-
-  const upload = async (kind: DocumentKind, file: PickedFile) => {
-    if (!app) return;
-    setUploading((u) => ({ ...u, [kind]: true }));
-    setFailedUploads((f) => ({ ...f, [kind]: undefined }));
-    try {
-      // Unsaved details of this step are saved first, so nothing typed is lost.
-      if (!(await saveStep())) return;
-      setApp(await organizationsApi.uploadDocument(app.id, kind, file));
-    } catch (err) {
-      setFailedUploads((f) => ({
-        ...f,
-        [kind]: { file, message: errorMessage(err, t("uploadFailed")) },
-      }));
-    } finally {
-      setUploading((u) => ({ ...u, [kind]: false }));
-    }
-  };
-
-  const pick = async (kind: DocumentKind, open: (name: string) => Promise<PickResult>) => {
-    // Saved before the camera or the picker opens: the phone may close the app behind it.
-    if (!(await saveStep())) return;
-    const picked = await open(kind);
-    if (!picked) return;
-    if ("problem" in picked) alert(t(DOC_TEXT[kind].title), t(picked.problem));
-    else await upload(kind, picked.file);
-  };
-  const chooseFile = (kind: DocumentKind) => pick(kind, chooseDocument);
-  const takePhoto = (kind: DocumentKind) => pick(kind, takeDocumentPhoto);
-
-  const viewDocument = async (documentId: string) => {
-    if (!app) return;
-    try {
-      const link = await organizationsApi.documentLink(app.id, documentId);
-      await WebBrowser.openBrowserAsync(link.url);
-    } catch (err) {
-      alert(t("couldntOpenDocument"), errorMessage(err, t("tryAgain")));
-    }
-  };
-
-  const removeDocument = (documentId: string) => {
-    if (!app) return;
-    alert(t("removeDocTitle"), t("removeDocBody"), [
-      { text: t("cancel"), style: "cancel" },
-      {
-        text: t("remove"),
-        style: "destructive",
-        onPress: async () => {
-          try {
-            setApp(await organizationsApi.removeDocument(app.id, documentId));
-          } catch (err) {
-            alert(t("couldntSave"), errorMessage(err, t("tryAgain")));
-          }
-        },
-      },
-    ]);
-  };
-
-  // ---- submit -----------------------------------------------------------------
-
-  const submit = async () => {
-    if (!app || submitting) return;
-    setSubmitting(true);
-    try {
-      await organizationsApi.submit(app.id, app.revision);
-      goStatus();
-    } catch (err) {
-      const code = errorCode(err);
-      alert(t("couldntSubmit"), errorMessage(err, t("tryAgain")));
-      if (code === "STALE" || code === "INCOMPLETE" || code === "INVALID" || code?.startsWith("DUPLICATE")) await load();
-      if (code === "NOT_EDITABLE") goStatus();
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (loadFailed)
-    return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        <DetailHeader title={t("applicationTitle")} onBack={() => router.back()} />
-        <Card style={{ margin: 20, padding: 18 }}>
-          <Text style={[styles.h, { color: d.ink, textAlign: align }]}>{t("couldntLoadApplications")}</Text>
-          <SmallButton label={t("tryAgain")} onPress={load} style={{ marginTop: 12 }} />
-        </Card>
-      </View>
-    );
-  if (!app || !form) return <ScreenLoader />;
-
+  const missing = useMemo(() => missingByStep(app.missing, app.form), [app.missing, app.form]);
   const err = (k: keyof Form) => errors[k];
   const cities = regions.cities[form.province] ?? [];
 
@@ -426,18 +146,6 @@ function ApplicationWizard() {
       </Text>
     </View>
   );
-
-  /** On the new form: the documents asked for beside the facts of this step. */
-  const stepDocuments = (s: WizardStep) => {
-    const kinds = blood ? documentsOnStep(s, app.form, form.isOwner) : [];
-    return kinds.length ? (
-      <>
-        <SectionLabel style={{ marginTop: 24 }}>{t("documentsSection")}</SectionLabel>
-        {privacyNote}
-        {kinds.map(documentCard)}
-      </>
-    ) : null;
-  };
 
   const hoursFields = (
     <>
@@ -568,7 +276,6 @@ function ApplicationWizard() {
           </Lock>
         </>
       )}
-      {stepDocuments("organization")}
     </>
   );
 
@@ -595,7 +302,7 @@ function ApplicationWizard() {
       />
       </Lock>
       <Gap />
-      {placeFields.every(fieldOpen) ? (
+      {PLACE_FIELDS.every(fieldOpen) ? (
         <>
           <Note text={t("punjabOnlyNote")} />
           <OrgLocationFields value={form} onChange={setPlace} errors={errors as Record<string, string>} provinces={provinces} />
@@ -657,12 +364,8 @@ function ApplicationWizard() {
           <FieldError text={err("location")} />
         </>
       )}
-      {!blood && (
-        <>
-          <Gap />
-          {hoursFields}
-        </>
-      )}
+      <Gap />
+      {hoursFields}
     </>
   );
 
@@ -720,11 +423,10 @@ function ApplicationWizard() {
       </Lock>
       <FieldError text={err("isOwner")} />
       {form.isOwner === false && <Note text={t("authorizationNeeded")} />}
-      {stepDocuments("representative")}
     </>
   );
 
-  const licenceFields = (
+  const documentsStep = (
     <>
       <SectionLabel>{t("licenceSection")}</SectionLabel>
       <Card style={[styles.authority, { marginTop: 10 }]}>
@@ -769,34 +471,9 @@ function ApplicationWizard() {
         </Lock>
       </View>
       <FieldError text={err("authorityCode" as keyof Form)} />
-    </>
-  );
-
-  const documentsStep = (
-    <>
-      {licenceFields}
       <SectionLabel style={{ marginTop: 24 }}>{t("documentsSection")}</SectionLabel>
       {privacyNote}
       {documentsOnStep("documents", app.form, app.representative?.isOwner).map(documentCard)}
-    </>
-  );
-
-  const licenceStep = (
-    <>
-      {licenceFields}
-      <Gap />
-      <LicenceKindField value={form.licenceKind} onChange={(v) => set("licenceKind", v)} error={err("licenceKind")} options={bloodOptions} open={fieldOpen("licenceKind")} />
-      {stepDocuments("licence")}
-      <SectionLabel style={{ marginTop: 24 }}>{t("doctorSection")}</SectionLabel>
-      <DoctorFields value={form} onChange={(k, v) => set(k, v)} errors={errors} hint={t("doctorHint")} locked={(f) => !fieldOpen(f)} />
-    </>
-  );
-
-  const servicesStep = (
-    <>
-      <BloodServicesFields value={form} onChange={(k, v) => set(k, v as never)} errors={errors} options={bloodOptions} locked={(f) => !fieldOpen(f)} />
-      <SectionLabel style={{ marginTop: 24, marginBottom: 12 }}>{t("openingHours")}</SectionLabel>
-      {hoursFields}
     </>
   );
 
@@ -812,7 +489,7 @@ function ApplicationWizard() {
   const reviewBlock = (s: WizardStep, children: React.ReactNode) => (
     <Card key={s} style={styles.reviewCard}>
       <View style={[{ flexDirection: rowDir, alignItems: "center", marginBottom: 6 }]}>
-        <Text style={[styles.docTitle, { color: d.ink, flex: 1, textAlign: align }]}>{t(STEP_TITLE[s])}</Text>
+        <Text style={[styles.docTitle, { color: d.ink, flex: 1, textAlign: align }]}>{t(STEP_TITLE[s]!)}</Text>
         {steps.includes(s) && (
           <SmallButton label={t("edit")} icon="editPencil" onPress={() => goTo(s)} height={32} />
         )}
@@ -845,18 +522,9 @@ function ApplicationWizard() {
     documentsOnStep(s, app.form, app.representative?.isOwner).map((k) => (
       <React.Fragment key={k}>{line(DOC_TEXT[k].title, app.documents.some((x) => x.kind === k) ? "✓" : "")}</React.Fragment>
     ));
-  const services = app.services ?? {};
 
   const reviewStep = (
     <>
-      {blood && (
-        <BankLabel
-          name={app.organization.tradingName || app.organization.legalName || t("untitledBloodBank")}
-          city={b.city}
-          licenceNumber={app.licence.number}
-          expiry={isoToDisplayDate(app.licence.expiryDate)}
-        />
-      )}
       <Card tone={allMissing.length ? "danger" : "default"} style={styles.reviewCard}>
         <Text style={[styles.docTitle, { color: d.ink, textAlign: align }]}>
           {allMissing.length ? t("stillNeeded") : t("allComplete")}
@@ -881,7 +549,6 @@ function ApplicationWizard() {
           {line("legalForm", legalForms.find((f) => f.key === app.organization.legalForm)?.label)}
           {line("registrationNumber", app.organization.registrationNumber)}
           {line("registrationAuthority", app.organization.registrationAuthority)}
-          {blood && documentLines("organization")}
         </>,
       )}
       {reviewBlock(
@@ -891,21 +558,9 @@ function ApplicationWizard() {
           {line("branchPhone", b.phone)}
           {line("address", [b.fullAddress, b.city, b.province].filter(Boolean).join(", "))}
           {line("mapPin", b.location ? `${b.location.latitude}, ${b.location.longitude}` : "")}
-          {!blood && hoursLines}
+          {hoursLines}
         </>,
       )}
-      {blood &&
-        reviewBlock(
-          "licence",
-          <>
-            {line("issuedBy", authority ? authority.code : "")}
-            {licenceLines}
-            {line("licenceKind", app.licence.kind ? optionNames.licenceKind(app.licence.kind, bloodOptions) : "")}
-            {line("doctorName", app.doctor?.fullName)}
-            {line("pmdcNumber", app.doctor?.pmdcNumber)}
-            {documentLines("licence")}
-          </>,
-        )}
       {reviewBlock(
         "representative",
         <>
@@ -916,34 +571,16 @@ function ApplicationWizard() {
             "areYouOwner",
             app.representative.isOwner === true ? t("ownerYes") : app.representative.isOwner === false ? t("ownerNo") : "",
           )}
-          {blood && documentLines("representative")}
         </>,
       )}
-      {!blood &&
-        reviewBlock(
-          "documents",
-          <>
-            {line("issuedBy", authority ? authority.code : "")}
-            {licenceLines}
-            {documentLines("documents")}
-          </>,
-        )}
-      {blood &&
-        reviewBlock(
-          "services",
-          <>
-            {line("bloodComponents", (services.components ?? []).map((k) => optionNames.component(k, bloodOptions)).join(", "))}
-            {line("bloodFacilities", (services.facilities ?? []).map((k) => optionNames.facility(k, bloodOptions)).join(", "))}
-            {line(
-              "hospitalBased",
-              services.hospitalBased === true ? services.parentHospital || t("yes") : services.hospitalBased === false ? t("no") : "",
-            )}
-            {line("secondPhone", services.secondPhone)}
-            {line("publicEmail", services.email)}
-            {line("website", services.website)}
-            {hoursLines}
-          </>,
-        )}
+      {reviewBlock(
+        "documents",
+        <>
+          {line("issuedBy", authority ? authority.code : "")}
+          {licenceLines}
+          {documentLines("documents")}
+        </>,
+      )}
       <Pressable
         onPress={() => setDeclared((v) => !v)}
         accessibilityRole="checkbox"
@@ -965,20 +602,18 @@ function ApplicationWizard() {
     </>
   );
 
-  const body: Record<WizardStep, React.ReactNode> = {
+  const body: Partial<Record<WizardStep, React.ReactNode>> = {
     organization: organizationStep,
     branch: branchStep,
     representative: representativeStep,
     documents: documentsStep,
-    licence: licenceStep,
-    services: servicesStep,
     review: reviewStep,
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader
-        title={t(STEP_TITLE[step])}
+        title={t(STEP_TITLE[step]!)}
         subtitle={t("stepOfTemplate", { n: stepIndex + 1, total: steps.length })}
         onBack={saveAndExit}
         right={
@@ -1084,6 +719,26 @@ function Note({ text }: { text: string }) {
       </Text>
     </View>
   );
+}
+
+function ApplicationWizard() {
+  const d = useDesign();
+  const { t, isRTL } = useOrgText();
+  const router = useRouter();
+  const work = useApplicationForm();
+  if (work.loadFailed)
+    return (
+      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+        <DetailHeader title={t("applicationTitle")} onBack={() => router.back()} />
+        <Card style={{ margin: 20, padding: 18 }}>
+          <Text style={[styles.h, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>{t("couldntLoadApplications")}</Text>
+          <SmallButton label={t("tryAgain")} onPress={work.load} style={{ marginTop: 12 }} />
+        </Card>
+      </View>
+    );
+  if (!work.app || !work.form) return <ScreenLoader />;
+  const Look = work.blood ? BankApply : OtherApplication;
+  return <Look work={work} app={work.app} form={work.form} />;
 }
 
 export default function ApplicationWizardScreen() {

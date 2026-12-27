@@ -95,6 +95,8 @@ export type LicenceSection = {
 // What the applicant is told about the review (feature F2). Reviewer notes and the
 // checklist stay with the review team; only outcomes and requests reach the applicant.
 export type ApplicantReview = {
+  /** Blood banks, while under review: how many of the document checks are done. */
+  progress?: { passed: number; total: number };
   video: {
     status: "scheduled" | "passed" | "failed" | "no_show";
     scheduledAt?: string | null;

@@ -1,10 +1,23 @@
+import { createContext, createElement, useContext, type ReactNode } from "react";
 import { useAppTheme } from "./ThemeContext";
+import type { Theme } from "./tokens";
+
+const BloodBankColours = createContext(false);
+
+/** Shared pieces inside this (the location form, lists, buttons) take the Blood Bank's maroon. */
+export const InBloodBank = ({ children }: { children?: ReactNode }) => createElement(BloodBankColours.Provider, { value: true }, children);
+
+export function useDesign() {
+  const { theme } = useAppTheme();
+  const bank = useContext(BloodBankColours);
+  const d = coloursOf(theme);
+  return bank ? { ...d, teal: d.garnetInk, tealTint: d.garnetTint } : d;
+}
 
 // Colours measured directly from the redesign PDF (light mode is an exact
 // match). Dark mode reuses the app's existing dark tokens so the theme switch
 // keeps working.
-export function useDesign() {
-  const { theme } = useAppTheme();
+function coloursOf(theme: Theme) {
   if (theme.mode === "dark") {
     return {
       dark: true,

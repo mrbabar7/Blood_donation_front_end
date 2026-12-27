@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Linking } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import RequireAuth from "../../../src/components/RequireAuth";
 import {
@@ -16,7 +16,7 @@ import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useAlert } from "../../../src/context/AlertContext";
-import { BankLabel } from "../../../src/organizations/BloodBankFields";
+import BankApplicationStatus from "../../../src/organizations/BankApplicationStatus";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import { organizationsApi, OrganizationApplication } from "../../../src/api/organizations";
 import {
@@ -26,7 +26,6 @@ import {
   errorMessage,
   formatBytes,
   formatWhen,
-  isoToDisplayDate,
   statusMeta,
 } from "../../../src/organizations/wizard";
 
@@ -72,9 +71,12 @@ function ApplicationStatus() {
     }
   }, [id, router]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Again after coming back from the form.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   const view = async (documentId: string) => {
     if (!app) return;
@@ -118,19 +120,15 @@ function ApplicationStatus() {
       </View>
     );
   if (!app) return <ScreenLoader />;
+  if (app.form === BLOOD_FORM) return <BankApplicationStatus app={app} onBack={goHome} onWithdraw={withdraw} withdrawing={busy} />;
 
   const review = app.review;
-  const blood = app.form === BLOOD_FORM;
-  const standing = app.type === "bloodbank" ? review?.standing : null;
-  const meta = statusMeta(app.status, review?.organizationStatus, standing);
-  // An expired licence is not a suspension: it has its own words and its own way out.
-  const lapsed = app.status === "approved" && standing === "licence_expired";
-  const paused = app.status === "approved" && standing === "paused";
-  const suspended = app.status === "approved" && !lapsed && review?.organizationStatus === "suspended";
+  const meta = statusMeta(app.status, review?.organizationStatus);
+  const suspended = app.status === "approved" && review?.organizationStatus === "suspended";
   const name = app.organization.tradingName || app.organization.legalName || tt("untitledBloodBank", app.type);
   const underReview = app.status === "submitted" || app.status === "in_review";
   const video = review?.video ?? null;
-  const steps: OrgTextKey[] = ["nextReview", "nextVideo", blood ? "nextDecisionBlood" : "nextDecision", "nextAfter"];
+  const steps: OrgTextKey[] = ["nextReview", "nextVideo", "nextDecision", "nextAfter"];
   // The step the applicant is on: the video step once a call is booked or held.
   const currentStep = video ? 1 : 0;
 
@@ -138,21 +136,13 @@ function ApplicationStatus() {
     submitted: app.resubmittedAt ? t("resubmittedNote") : t("submittedNote"),
     in_review: app.resubmittedAt ? t("resubmittedNote") : t("inReviewNote"),
     changes_requested: t("changesBody"),
-    approved: lapsed
-      ? t("standingLicenceExpired")
-      : paused
-        ? t("standingPaused")
-        : suspended
-          ? tt("suspendedBody", app.type)
-          : blood
-            ? t("approvedBodyBlood")
-            : tt("approvedBody", app.type),
+    approved: tt(suspended ? "suspendedBody" : "approvedBody", app.type),
     rejected: t("rejectedApplyAgain"),
     withdrawn: t("withdrawnNote"),
   };
   const title: Record<string, OrgTextKey | null> = {
     changes_requested: "changesTitle",
-    approved: lapsed ? "licenceExpiredTitle" : paused ? "pausedTitle" : suspended ? "suspendedTitle" : "approvedTitle",
+    approved: suspended ? "suspendedTitle" : "approvedTitle",
     rejected: "rejectedTitle",
   };
 
@@ -187,20 +177,11 @@ function ApplicationStatus() {
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("applicationTitle")} onBack={goHome} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {blood && (
-          <BankLabel
-            name={name}
-            city={app.branch.city}
-            licenceNumber={app.licence.number}
-            expiry={isoToDisplayDate(app.licence.expiryDate)}
-          />
-        )}
         <Card style={styles.card}>
           <View style={[{ flexDirection: rowDir, alignItems: "center", gap: 10 }]}>
             <View style={{ flex: 1 }}>
-              {/* The label above already names a blood bank. */}
-              <Text style={[styles.h, { color: d.ink, textAlign: align }]}>{blood ? t("statusLabel") : name}</Text>
-              {!blood && <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{tt("orgTypeBloodBank", app.type)}</Text>}
+              <Text style={[styles.h, { color: d.ink, textAlign: align }]}>{name}</Text>
+              <Text style={[styles.small, { color: d.text2, textAlign: align }]}>{tt("orgTypeBloodBank", app.type)}</Text>
             </View>
             <StatusPill kind={meta.kind} icon={meta.icon} label={t(meta.labelKey)} />
           </View>

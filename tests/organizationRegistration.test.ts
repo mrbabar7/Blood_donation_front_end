@@ -9,6 +9,7 @@ import {
   errorsForForm,
   mergeSaved,
   registrationFormFrom,
+  reviewSteps,
   sectionOf,
   sectionPayload,
   sectionsOfStep,
@@ -188,3 +189,22 @@ test("pauses and expired branch licences read as sentences in the activity list"
 });
 
 test("the form number matches the server's", () => assert.equal(BLOOD_FORM, 2));
+
+test("the steps of a review: one is under way, and only what is done is ticked", () => {
+  const app = (review: object, more: object = {}) => ({ status: "in_review", submittedAt: "2026-12-24T06:20:00Z", review, ...more }) as never;
+  const states = (a: never) => reviewSteps(a).map((s) => s.state).join(" ");
+  const some = app({ progress: { passed: 4, total: 5 }, video: null });
+  assert.equal(states(some), "done now next next next");
+  assert.deepEqual(reviewSteps(some)[1].values, { passed: 4, total: 5 });
+  assert.equal(states(app({ progress: { passed: 5, total: 5 }, video: null })), "done done now next next");
+  // A call booked before the documents are done shows its time, but the documents come first.
+  const booked = reviewSteps(app({ progress: { passed: 4, total: 5 }, video: { status: "scheduled", scheduledAt: "2026-12-30T10:00:00Z" } }));
+  assert.equal(booked[2].at, "2026-12-30T10:00:00Z");
+  assert.equal(booked[2].hint, undefined);
+  assert.equal(booked[1].state, "now");
+  assert.equal(states(app({ progress: { passed: 5, total: 5 }, video: { status: "passed" } })), "done done done now next");
+  assert.equal(reviewSteps(app({ progress: { passed: 5, total: 5 }, video: { status: "no_show" } }))[2].hint, "bsVideoAgain");
+  const again = reviewSteps(app({}, { resubmittedAt: "2026-12-26T06:20:00Z" }));
+  assert.equal(again[0].key, "bsSentAgain");
+  assert.equal(again[0].at, "2026-12-26T06:20:00Z");
+});
