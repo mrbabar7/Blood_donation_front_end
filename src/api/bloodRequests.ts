@@ -69,6 +69,8 @@ export type StaffRequestList = {
   hasMore: boolean;
   canManage: boolean;
   counts: Record<Exclude<RequestTab, "closed">, number>;
+  /** Requests that ended today. */
+  today: { collected: number; declined: number };
 };
 export type RequestBag = { id: string; number: number; bagNumber: string; component: string; expiresAt: string; batchId: string; reference: string };
 export type StaffRequestDetail = { request: StaffBloodRequest; bags: RequestBag[]; holdMinutes: number; maxHoldMinutes: number; declineReasons: string[] };

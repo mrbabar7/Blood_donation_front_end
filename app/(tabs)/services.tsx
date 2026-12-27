@@ -1,7 +1,7 @@
 // The home of Other Services: find a blood bank, ambulance or hospital, open the
 // organizations the person works at, and register a new one.
 import React, { useCallback, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CoachMarks from "../../src/components/CoachMarks";
@@ -9,7 +9,6 @@ import ModeSwitch from "../../src/components/ModeSwitch";
 import Skeleton from "../../src/components/Skeleton";
 import { useAlert } from "../../src/context/AlertContext";
 import { useLanguage } from "../../src/context/LanguageContext";
-import { useUnreadCount } from "../../src/context/NotificationsContext";
 import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
 import { organizationsApi, workspaceApi, type OrganizationApplication, type OrganizationRequest, type TeamInvitation, type WorkspaceOrganization } from "../../src/api/organizations";
@@ -19,7 +18,8 @@ import { mustChoose, orgLine } from "../../src/organizations/workplaces";
 import ApplicationCard from "../../src/organizations/ApplicationCard";
 import PlaceRow from "../../src/organizations/PlaceRow";
 import ServiceCards from "../../src/organizations/ServiceCards";
-import { BankButton, BankCard, BankLink, BankPill, BankText, LineIcon, OrgInitials, useBankLook } from "../../src/organizations/BankKit";
+import BankBell from "../../src/organizations/BankBell";
+import { BankButton, BankCard, BankLink, BankPill, BankText, OrgInitials, useBankLook } from "../../src/organizations/BankKit";
 
 // Closed applications are on the registration page.
 const SHOWN = ["draft", "submitted", "in_review", "changes_requested", "rejected"];
@@ -31,7 +31,6 @@ export default function OtherServicesHome() {
   const router = useRouter();
   const alert = useAlert();
   const insets = useSafeAreaInsets();
-  const unread = useUnreadCount();
   const [apps, setApps] = useState<OrganizationApplication[] | null>(null);
   const [orgs, setOrgs] = useState<WorkspaceOrganization[]>([]);
   const [incoming, setIncoming] = useState<OrganizationRequest[]>([]);
@@ -82,10 +81,7 @@ export default function OtherServicesHome() {
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <View style={[styles.header, { flexDirection: row, paddingTop: insets.top + 16 }]}>
         <BankText size="page" style={{ flex: 1 }}>{t("servicesModeTitle")}</BankText>
-        <Pressable onPress={() => router.push("/(tabs)/alerts")} accessibilityRole="button" accessibilityLabel={unread ? `${appText("notificationsTitle")}, ${unread}` : appText("notificationsTitle")} style={({ pressed }) => [styles.bell, { opacity: pressed ? 0.6 : 1 }]}>
-          <LineIcon name="bell" color={c.ink} />
-          {unread > 0 && <View style={[styles.dot, { backgroundColor: c.maroon, borderColor: c.page }]} />}
-        </Pressable>
+        <BankBell />
       </View>
       <ScrollView
         {...coachScroll.props}
@@ -183,8 +179,6 @@ export default function OtherServicesHome() {
 
 const styles = StyleSheet.create({
   header: { alignItems: "center", gap: 12, paddingHorizontal: 16, paddingBottom: 4 },
-  bell: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", top: 9, right: 10, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
   content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
   stack: { gap: 16 },
 });

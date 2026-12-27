@@ -58,6 +58,20 @@ export const groupBars = (branches: { stock: StockLine[] }[], component: string)
     return { group, free, held };
   });
 
+/** What expires soon in some branches: one entry for each blood group and component. */
+export function expiringLines(branches: { stock: StockLine[] }[]) {
+  const all = branches.flatMap((b) => b.stock);
+  const components = [...new Set(all.map((s) => s.component))];
+  return components.flatMap((component) => BLOOD_GROUPS.map((group) => ({ component, group, n: groupTotals(all, group, component).expiringSoon }))).filter((x) => x.n > 0);
+}
+
+/** Free and held bags of what a patient can be given for a low blood group: whole blood and red cells. */
+export function groupStock(branches: { stock: StockLine[] }[], group: string) {
+  const all = branches.flatMap((b) => b.stock);
+  const [a, b] = ["whole_blood", "red_cells"].map((x) => groupTotals(all, group, x));
+  return { free: a.free + b.free, held: a.held + b.held };
+}
+
 const DAY = 86400000;
 const pktDay = (ms: number) => Math.floor((ms + 5 * 3600000) / DAY);
 

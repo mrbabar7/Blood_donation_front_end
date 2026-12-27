@@ -197,6 +197,40 @@ export function alertView(a: { code: string; data?: Record<string, any> }): Aler
   }
 }
 
+export type BankAlert = { icon: "clock" | "warning" | "form" | "stock" | "person"; tone: "amber" | "maroon" | "info"; titleKey: string; textKey: string; vars: Record<string, string | number>; action: AlertAction };
+/** A blood bank's alert as a line on its Today page: what it is, and what to know or do. */
+export function bankAlert(a: { code: string; data?: Record<string, any> }, mayRenew: boolean): BankAlert {
+  const d = a.data ?? {};
+  const { action, textKey, vars } = alertView(a);
+  const renew = d.renewalOpen ? "attRenewalSent" : mayRenew ? "attRenewNow" : "attAskToRenew";
+  switch (a.code) {
+    case "STOCK_EXPIRING":
+      return { icon: "clock", tone: "amber", titleKey: d.units === 1 ? "attExpiringOne" : "attExpiring", textKey: "", vars: { n: d.units ?? 0 }, action };
+    case "STOCK_LOW": {
+      const [empty, low] = [d.empty ?? [], d.low ?? []];
+      const n = empty.length + low.length;
+      const both = empty.length && low.length;
+      return { icon: "warning", tone: "maroon", titleKey: n > 1 ? "attLowMany" : low.length ? "attLowOne" : "attOutOne", textKey: n === 1 ? "attGroupStock" : both ? "attOutAndLow" : low.length ? "attLowGroups" : "attOutGroups", vars: { n, group: [...empty, ...low][0] ?? "", empty: empty.join(", "), low: low.join(", ") }, action };
+    }
+    case "STOCK_NEVER_SET":
+      return { icon: "stock", tone: "amber", titleKey: "attNoStock", textKey: "attNoStockText", vars: {}, action };
+    case "STOCK_STALE":
+      return { icon: "stock", tone: "amber", titleKey: "attStale", textKey: "attStaleText", vars: { n: d.days ?? 0 }, action };
+    case "LICENCE_EXPIRED":
+      return { icon: "form", tone: "maroon", titleKey: "attLicenceExpired", textKey: renew, vars: {}, action };
+    case "LICENCE_EXPIRING":
+      return { icon: "form", tone: "info", titleKey: "attLicence", textKey: renew, vars: { n: d.days ?? 0 }, action };
+    case "RENEWAL_NOT_SENT":
+      return { icon: "form", tone: "amber", titleKey: "attRenewalDraft", textKey: "attRenewalDraftText", vars: {}, action };
+    case "BRANCH_PAUSED":
+      return { icon: "warning", tone: "amber", titleKey: "attPaused", textKey: d.by === "platform" ? "attPausedByTeam" : "attPausedByOwner", vars: {}, action };
+    case "NO_TEAM":
+      return { icon: "person", tone: "info", titleKey: "attNoTeam", textKey: "attNoTeamText", vars: {}, action };
+    default:
+      return { icon: "warning", tone: "maroon", titleKey: textKey, textKey: "", vars, action };
+  }
+}
+
 /** Text key and values for one activity feed entry. */
 export function activityView(a: { type: string; actorName?: string; actorType?: string; data?: Record<string, any> }): {
   textKey: string;

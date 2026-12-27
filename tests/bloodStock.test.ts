@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097: node runs the .ts file directly
-import { actionKeys, emptyStockForm, expiryView, groupBars, groupTotals, splitBagNumbers, stockPayload } from "../src/organizations/bloodStock.ts";
+import { actionKeys, emptyStockForm, expiringLines, expiryView, groupBars, groupStock, groupTotals, splitBagNumbers, stockPayload } from "../src/organizations/bloodStock.ts";
 
 const today = "2026-12-22";
 const ok = { ...emptyStockForm(), bloodGroup: "O+", component: "red_cells", units: "2", collectedOn: "20/12/2026", expiresOn: "25/01/2027", reference: " B-1 " };
@@ -54,4 +54,12 @@ test("the bars on Today add up one component over the branches", () => {
   const bars = groupBars([{ stock: [line("O+", "red_cells", 4, 1), line("O+", "plasma", 7, 0)] }, { stock: [line("O+", "red_cells", 2, 0), line("A-", "red_cells", 0, 3)] }], "red_cells");
   assert.equal(bars.length, 8);
   assert.deepEqual(bars.filter((b) => b.free || b.held), [{ group: "O+", free: 6, held: 1 }, { group: "A-", free: 0, held: 3 }]);
+});
+
+test("what expires soon and what is left of a low group are read from the stock", () => {
+  const line = (bloodGroup: string, component: string, free: number, held: number, expiringSoon: number) => ({ bloodGroup, component, free, held, testing: 0, expiringSoon });
+  const branches = [{ stock: [line("O+", "platelets", 6, 0, 4), line("B-", "red_cells", 2, 2, 1), line("B-", "whole_blood", 1, 0, 0), line("B-", "plasma", 9, 0, 0)] }, { stock: [line("O+", "platelets", 2, 0, 2)] }];
+  assert.deepEqual(expiringLines(branches), [{ component: "platelets", group: "O+", n: 6 }, { component: "red_cells", group: "B-", n: 1 }]);
+  assert.deepEqual(groupStock(branches, "B-"), { free: 3, held: 2 }, "plasma doesn't count: the level is about whole blood and red cells");
+  assert.deepEqual(expiringLines([]), []);
 });

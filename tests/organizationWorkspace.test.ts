@@ -63,7 +63,7 @@ test("daysUntil counts whole days", () => {
 });
 
 // @ts-ignore TS5097: node runs the .ts file directly
-import { activityView, agoView, alertView } from "../src/organizations/workspace.ts";
+import { activityView, agoView, alertView, bankAlert } from "../src/organizations/workspace.ts";
 
 test("alerts map to text and the right action", () => {
   assert.equal(alertView({ code: "LICENCE_EXPIRING", data: { days: 9, renewalOpen: false } }).action, "renew");
@@ -158,4 +158,16 @@ test("the bar of a blood bank shows the pages a role allows, at any branch", () 
   const mixed = { permissions: ["org.view"], branchRoles: [{ permissions: ["inventory.view"] }, { permissions: ["reservations.view", "reservations.manage", "inventory.view"] }] };
   assert.deepEqual(permissionsAnywhere(mixed), ["inventory.view", "reservations.view", "reservations.manage"]);
   assert.deepEqual(permissionsAnywhere({ permissions: ["a"], branchRoles: [] }), ["a"]);
+});
+
+test("a blood bank's alerts say what happened and who can act", () => {
+  const one = bankAlert({ code: "STOCK_LOW", data: { empty: [], low: ["B-"] } }, true);
+  assert.deepEqual([one.titleKey, one.textKey, one.vars.group, one.action], ["attLowOne", "attGroupStock", "B-", "stock"]);
+  assert.equal(bankAlert({ code: "STOCK_LOW", data: { empty: ["B-"], low: [] } }, true).titleKey, "attOutOne");
+  const many = bankAlert({ code: "STOCK_LOW", data: { empty: ["B-"], low: ["O-", "A-"] } }, true);
+  assert.deepEqual([many.titleKey, many.textKey, many.vars.n, many.vars.low], ["attLowMany", "attOutAndLow", 3, "O-, A-"]);
+  assert.equal(bankAlert({ code: "LICENCE_EXPIRING", data: { days: 67 } }, true).textKey, "attRenewNow");
+  assert.equal(bankAlert({ code: "LICENCE_EXPIRING", data: { days: 67 } }, false).textKey, "attAskToRenew");
+  assert.equal(bankAlert({ code: "LICENCE_EXPIRED", data: { renewalOpen: true } }, true).textKey, "attRenewalSent");
+  assert.equal(bankAlert({ code: "FROM_THE_FUTURE" }, true).titleKey, "alertOther");
 });

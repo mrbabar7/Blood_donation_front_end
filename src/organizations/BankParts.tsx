@@ -121,9 +121,9 @@ export function UnitStepper({ value, max, onChange }: { value: number; max: numb
   );
 }
 
-export function BankNote({ text, icon, tone = "info" }: { text: string; icon: LineIconName; tone?: "info" | "warn" }) {
+export function BankNote({ text, icon, tone = "info" }: { text: string; icon: LineIconName; tone?: "info" | "warn" | "good" }) {
   const { c, row } = useBankLook();
-  const [bg, ink] = tone === "warn" ? [c.amberTint, c.amberInk] : [c.infoTint, c.infoInk];
+  const [bg, ink] = tone === "warn" ? [c.amberTint, c.amberInk] : tone === "good" ? [c.goodTint, c.openInk] : [c.infoTint, c.infoInk];
   return (
     <View style={[styles.note, { flexDirection: row, backgroundColor: bg }]}>
       <LineIcon name={icon} size={20} color={ink} />

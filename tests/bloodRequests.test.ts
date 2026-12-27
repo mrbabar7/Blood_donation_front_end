@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097: node runs the .ts files directly
-import { MY_ENDING, MY_STATUS, STAFF_STATUS, askPayload, dayAndTime, extendChoices, holdChoices, lastDay, leftText, oldestWaiting, spanText, spanView, statusPill, timeLeft, trackSteps, unitsFrom } from "../src/organizations/bloodRequests.ts";
+import { MY_ENDING, MY_STATUS, STAFF_STATUS, askPayload, dayAndTime, extendChoices, holdChoices, lastDay, leftText, oldestWaiting, spanText, spanView, staffMark, statusPill, timeLeft, trackSteps, unitsFrom, waitedFor } from "../src/organizations/bloodRequests.ts";
 
 const NOW = Date.parse("2026-12-26T10:00:00Z");
 const at = (min: number) => new Date(NOW + min * 60000).toISOString();
@@ -22,6 +22,18 @@ test("the time left never promises more than there is", () => {
   assert.deepEqual(timeLeft(at(119), NOW), { key: "brHoursLeft", n: 1, soon: false });
   assert.deepEqual(timeLeft(at(49 * 60), NOW), { key: "brDaysLeft", n: 2, soon: false });
   assert.equal(timeLeft(null), null);
+});
+
+test("staff see a short mark and how long a request has waited", () => {
+  assert.deepEqual(staffMark("sent"), { labelKey: "brTabWaiting", tone: "amber" });
+  assert.equal(staffMark("ready").tone, "good");
+  assert.equal(staffMark("not_answered").labelKey, "brTabClosed");
+  assert.equal(staffMark("from_the_future").labelKey, "brTabClosed");
+  assert.deepEqual(waitedFor(at(0), NOW), { key: "brMinutesLeft", n: 1 });
+  assert.deepEqual(waitedFor(at(-12), NOW), { key: "brMinutesLeft", n: 12 });
+  assert.deepEqual(waitedFor(at(-125), NOW), { key: "brHoursLeft", n: 2 });
+  assert.deepEqual(waitedFor(at(-3 * 1440), NOW), { key: "brDaysLeft", n: 3 });
+  assert.equal(waitedFor(null), null);
 });
 
 test("hold and extension times stay within the bank's limits", () => {

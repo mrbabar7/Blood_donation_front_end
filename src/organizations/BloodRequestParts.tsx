@@ -1,19 +1,18 @@
 // Pieces shared by the blood request pages, for staff and for the person who asks.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { SmallButton } from "../components/DesignKit";
-import Icon from "../components/Icon";
 import Skeleton from "../components/Skeleton";
-import { useDesign } from "../theme/redesign";
-import { textStyle } from "../theme/typography";
+import { useLanguage } from "../context/LanguageContext";
+import { F } from "../theme/fonts";
+import { dayMonth, lang } from "../utils/lifecycleTime";
 import type { BloodRequestStep, RequestBag } from "../api/bloodRequests";
-import { BankButton, BankCard, BankText } from "./BankKit";
-import { NOT_SURE, REQUEST_STEP_KEY, timeLeft } from "./bloodRequests";
+import { BankButton, BankCard, BankText, LineIcon, useBankLook } from "./BankKit";
+import { useMoment } from "./BankParts";
+import { NOT_SURE, REQUEST_STEP_KEY, dayAndTime, leftText, timeLeft } from "./bloodRequests";
 import { DISCARD_REASON_KEY, expiryView } from "./bloodStock";
 import { useStockText } from "./BloodStockParts";
 import { useOptionNames } from "./BloodBankFields";
-import { formatWhen } from "./wizard";
 
 const REFRESH_MS = 30000;
 
@@ -47,27 +46,14 @@ export function useBloodText() {
   return { component, bags: (n: number) => t(n === 1 ? "brOneBag" : "brBags", { n }), what: (r: { units: number; component: string; heldComponent?: string }) => `${t(r.units === 1 ? "brOneBag" : "brBags", { n: r.units })} · ${component(r.heldComponent || r.component)}` };
 }
 
-export function TimeLeft({ until, prefix }: { until: string | null; prefix?: string }) {
-  const d = useDesign();
-  const { t, align } = useStockText();
-  const left = timeLeft(until);
-  if (!left) return null;
-  return (
-    <Text style={[styles.meta, { color: left.soon ? d.red : d.text2, textAlign: align }]}>
-      {prefix ? `${prefix} ` : ""}
-      {t(left.key, { n: left.n })}
-    </Text>
-  );
-}
-
-/** The blood group as on a bag's label. */
-export function GroupLabel({ group, big }: { group: string; big?: boolean }) {
-  const d = useDesign();
-  return (
-    <View style={[styles.group, big && styles.groupBig, { backgroundColor: d.garnet }]}>
-      <Text style={[big ? styles.groupTextBig : styles.groupText]}>{group}</Text>
-    </View>
-  );
+/** "18 min left to answer", in maroon while it is short. `textKey` says for what. */
+export function TimeLeft({ until, textKey }: { until: string | null; textKey: string }) {
+  const { c } = useBankLook();
+  const { t } = useStockText();
+  const at = timeLeft(until);
+  const left = leftText(until, t);
+  if (!at || !left) return null;
+  return <BankText size="small" color={at.soon ? c.maroonInk : c.text} style={at.soon && { fontFamily: F.sansSemi }}>{left.over ? left.text : t(textKey, { left: left.text })}</BankText>;
 }
 
 export function LoadCard({ state, gone, failed, onRetry }: { state: "loading" | "failed" | "gone"; gone: string; failed?: string; onRetry: () => void }) {
@@ -90,82 +76,120 @@ export function LoadCard({ state, gone, failed, onRetry }: { state: "loading" | 
 }
 
 export function Fact({ label, value, tone }: { label: string; value?: string | null; tone?: string }) {
-  const d = useDesign();
-  const { align, row } = useStockText();
+  const { c, row } = useBankLook();
   if (!value) return null;
   return (
-    <View style={[styles.fact, { flexDirection: row }]}>
-      <Text style={[styles.meta, { color: d.text2, marginTop: 0, flex: 1, textAlign: align }]}>{label}</Text>
-      <Text style={[styles.factValue, { color: tone ?? d.ink, flex: 1.6, textAlign: align }]}>{value}</Text>
+    <View style={{ flexDirection: row, gap: 12 }}>
+      <BankText style={{ flex: 1 }}>{label}</BankText>
+      <BankText size="place" color={tone ?? c.ink} style={{ flex: 1.6, fontSize: 14 }}>{value}</BankText>
     </View>
   );
 }
 
-export function CheckRow({ on, label, detail, onPress, disabled }: { on: boolean; label: string; detail?: string; onPress: () => void; disabled?: boolean }) {
-  const d = useDesign();
-  const { align, row } = useStockText();
+const Box = ({ on }: { on: boolean }) => {
+  const { c } = useBankLook();
+  return <View style={[styles.box, { borderColor: on ? c.maroonInk : c.field, backgroundColor: on ? c.maroon : c.surface }]}>{on && <LineIcon name="check" size={16} color="#FFFFFF" weight={2.6} />}</View>;
+};
+
+export function CheckRow({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  const { row } = useBankLook();
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: on, disabled: !!disabled }}
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      style={[styles.check, { flexDirection: row, opacity: disabled ? 0.45 : 1 }]}
-    >
-      <View style={[styles.box, { borderColor: on ? d.garnetInk : d.muted, backgroundColor: on ? d.garnet : "transparent" }]}>{on && <Icon symbol="check" size={14} color="#FFFFFF" />}</View>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.body, { color: d.ink, textAlign: align }]}>{label}</Text>
-        {!!detail && <Text style={[styles.meta, { color: d.text2, marginTop: 0, textAlign: align }]}>{detail}</Text>}
-      </View>
+    <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[styles.check, { flexDirection: row }]}>
+      <Box on={on} />
+      <BankText size="place" style={{ flex: 1 }}>{label}</BankText>
     </Pressable>
   );
 }
 
+/** "Unit RC-118-04" */
+export const useBagName = () => {
+  const { t } = useStockText();
+  return (b: RequestBag) => t("brUnitName", { n: b.bagNumber || b.number });
+};
+
+/** One bag: its number, batch and expiry. With `onPress` it can be chosen. */
+export function BagCard({ bag, what, on, onPress, end }: { bag: RequestBag; what?: string; on?: boolean; onPress?: () => void; end?: React.ReactNode }) {
+  const { c, row } = useBankLook();
+  const { t } = useStockText();
+  const { language } = useLanguage();
+  const name = useBagName()(bag);
+  const at = dayAndTime(bag.expiresAt);
+  const date = at ? dayMonth(at.day, lang(language)) : "";
+  const detail = what ? t("brExpiresOf", { what, date }) : bag.reference ? t("brBatchExpires", { batch: bag.reference, date }) : t("brExpires", { date });
+  const face = (
+    <>
+      {!!onPress && <Box on={!!on} />}
+      <View style={{ flex: 1 }}>
+        <BankText size="strong">{name}</BankText>
+        <BankText size="small" color={expiryView(bag.expiresAt).urgent ? c.maroonInk : c.text}>{detail}</BankText>
+      </View>
+    </>
+  );
+  return (
+    <View style={[styles.bag, { flexDirection: row, backgroundColor: c.surface, borderColor: on ? c.maroonInk : c.line }]}>
+      {onPress ? (
+        <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: !!on }} accessibilityLabel={`${name}, ${detail}`} style={({ pressed }) => [styles.face, { flexDirection: row, opacity: pressed ? 0.7 : 1 }]}>
+          {face}
+        </Pressable>
+      ) : (
+        <View style={[styles.face, { flexDirection: row }]}>{face}</View>
+      )}
+      {end}
+    </View>
+  );
+}
+
 const SHOWN = 8;
-/** Bags to tick. `max` stops choosing more than were asked for. */
-export function BagPicker({ bags, chosen, onChange, max = Infinity, more }: { bags: RequestBag[]; chosen: string[]; onChange: (ids: string[]) => void; max?: number; more?: boolean }) {
-  const d = useDesign();
-  const { t, align, start } = useStockText();
-  const { component } = useBloodText();
+/** Bags to tick. With `max` already chosen, another one takes the place of the last; `onReport` tells of a bad one. */
+export function BagPicker({ bags, chosen, onChange, max = Infinity, more, what, onReport }: { bags: RequestBag[]; chosen: string[]; onChange: (ids: string[]) => void; max?: number; more?: boolean; what?: (b: RequestBag) => string | undefined; onReport?: (b: RequestBag) => void }) {
+  const { c } = useBankLook();
+  const { t } = useStockText();
+  const name = useBagName();
   const [all, setAll] = useState(false);
   // A chosen bag never hides behind "Show all".
   const shown = all ? bags : bags.filter((b, i) => i < SHOWN || chosen.includes(b.id));
   return (
-    <View>
+    <>
       {shown.map((b) => {
         const on = chosen.includes(b.id);
-        const exp = expiryView(b.expiresAt);
         return (
-          <CheckRow
+          <BagCard
             key={b.id}
+            bag={b}
+            what={what?.(b)}
             on={on}
-            disabled={!on && chosen.length >= max}
-            label={bagName(b, t)}
-            detail={[component(b.component), b.reference, t(exp.key, { n: exp.n })].filter(Boolean).join(" · ")}
-            onPress={() => onChange(on ? chosen.filter((x) => x !== b.id) : [...chosen, b.id])}
+            onPress={() => onChange(on ? chosen.filter((x) => x !== b.id) : [...chosen.slice(0, max - 1), b.id])}
+            end={
+              onReport ? (
+                <Pressable onPress={() => onReport(b)} accessibilityRole="button" accessibilityLabel={t("brReportBag", { bag: name(b) })} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                  <BankText size="link" color={c.maroonInk}>{t("brReport")}</BankText>
+                </Pressable>
+              ) : (
+                <BankText size="link" color={on ? c.maroonInk : c.muted}>{on ? t("brSelected") : max < Infinity ? t("brFree") : ""}</BankText>
+              )
+            }
           />
         );
       })}
-      {shown.length < bags.length && <SmallButton label={t("brShowAllBags", { n: bags.length })} height={36} onPress={() => setAll(true)} style={{ alignSelf: start, marginTop: 6 }} />}
-      {all && more && <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{t("brMoreBags")}</Text>}
-    </View>
+      {shown.length < bags.length && <BankButton label={t("brShowAllBags", { n: bags.length })} onPress={() => setAll(true)} />}
+      {all && more && <BankText size="small">{t("brMoreBags")}</BankText>}
+    </>
   );
 }
-export const bagName = (b: RequestBag, t: (key: string, vars?: Record<string, string | number>) => string) => b.bagNumber || t("bagNumberShort", { n: b.number });
 
-/** What happened, newest first. Staff also see who did it and what they wrote. */
-export function Steps({ steps, staff }: { steps: BloodRequestStep[]; staff?: boolean }) {
-  const d = useDesign();
-  const { t, align } = useStockText();
+/** What happened, newest first, with who did it and what they wrote. */
+export function Steps({ steps }: { steps: BloodRequestStep[] }) {
+  const { c } = useBankLook();
+  const { t } = useStockText();
+  const moment = useMoment();
   return (
     <>
       {[...steps].reverse().map((s, i) => (
-        <View key={`${s.at}-${s.type}-${i}`} style={{ paddingVertical: 6 }}>
-          <Text style={[styles.body, { color: d.ink, textAlign: align }]}>{t(REQUEST_STEP_KEY[s.type] ?? "actOther")}</Text>
-          <Text style={[styles.meta, { color: d.text2, marginTop: 0, textAlign: align }]}>
-            {[formatWhen(s.at), staff && s.by === "staff" ? s.byName || t("someone") : "", staff && s.type !== "declined" && s.type !== "not_answered" && s.type !== "bank_closed" ? freeText(s.reason, t) : "", staff ? s.note : ""].filter(Boolean).join(" · ")}
-          </Text>
+        <View key={`${s.at}-${s.type}-${i}`} style={{ gap: 1 }}>
+          <BankText size="place">{t(REQUEST_STEP_KEY[s.type] ?? "actOther")}</BankText>
+          <BankText size="small" color={c.muted}>
+            {[moment(s.at), s.by === "staff" ? s.byName || t("someone") : "", ["declined", "not_answered", "bank_closed"].includes(s.type) ? "" : freeText(s.reason, t), s.note].filter(Boolean).join(" · ")}
+          </BankText>
         </View>
       ))}
     </>
@@ -175,14 +199,8 @@ export function Steps({ steps, staff }: { steps: BloodRequestStep[]; staff?: boo
 const freeText = (reason: string | undefined, t: (key: string) => string) => (reason ? (DISCARD_REASON_KEY[reason] ? t(DISCARD_REASON_KEY[reason]) : reason) : "");
 
 const styles = StyleSheet.create({
-  body: { ...textStyle("body") },
-  meta: { ...textStyle("bodySmall"), marginTop: 4 },
-  group: { minWidth: 48, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  groupBig: { minWidth: 72, height: 60, borderRadius: 16 },
-  groupText: { ...textStyle("label", "bold"), color: "#FFFFFF" },
-  groupTextBig: { ...textStyle("h3"), color: "#FFFFFF" },
-  fact: { gap: 10, paddingVertical: 5, alignItems: "flex-start" },
-  factValue: { ...textStyle("body", "semibold") },
   check: { alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 6 },
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  box: { width: 26, height: 26, borderRadius: 7, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  bag: { alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14 },
+  face: { flex: 1, alignItems: "center", gap: 12, minHeight: 66, paddingVertical: 10 },
 });

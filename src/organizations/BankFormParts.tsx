@@ -115,6 +115,31 @@ export function BankDateField({ label, value, onChange, past = false, error }: {
   );
 }
 
+/** A sheet to choose one of a few things. `children` come after them. */
+export function BankSheetPick({ title, options, value, onSelect, onClose, children }: { title: string; options: { id: string; label: string; text?: string }[]; value: string; onSelect: (id: string) => void; onClose: () => void; children?: React.ReactNode }) {
+  const { c, row } = useBankLook();
+  return (
+    <LifecycleSheet visible onClose={onClose} testID="bank-pick">
+      <BankText size="header">{title}</BankText>
+      <BankCard style={{ gap: 0, paddingVertical: 4 }}>
+        {options.map((o, i) => {
+          const on = o.id === value;
+          return (
+            <Pressable key={o.id} onPress={() => { onClose(); if (!on) onSelect(o.id); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={[o.label, o.text].filter(Boolean).join(", ")} style={({ pressed }) => [styles.option, { flexDirection: row, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, opacity: pressed ? 0.7 : 1 }]}>
+              <View style={{ flex: 1 }}>
+                <BankText size="place" color={on ? c.maroonInk : c.ink}>{o.label}</BankText>
+                {!!o.text && <BankText size="small">{o.text}</BankText>}
+              </View>
+              {on && <LineIcon name="check" size={20} color={c.maroonInk} weight={2.4} />}
+            </Pressable>
+          );
+        })}
+      </BankCard>
+      {children}
+    </LifecycleSheet>
+  );
+}
+
 /** A page that couldn't be loaded, with a way to try again. */
 export function LoadFailed({ title, text, onBack, onRetry }: { title: string; text: string; onBack: () => void; onRetry: () => void }) {
   const { c } = useBankLook();
@@ -247,5 +272,6 @@ const styles = StyleSheet.create({
   choice: { minHeight: 44, alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
   field: { minHeight: 50, alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14 },
   tile: { width: 52, height: 64, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  option: { minHeight: 54, alignItems: "center", gap: 12, paddingVertical: 8 },
   replace: { minHeight: 44, justifyContent: "center", paddingHorizontal: 2 },
 });

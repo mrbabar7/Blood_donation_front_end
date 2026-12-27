@@ -46,7 +46,7 @@ test("text keys built from server values exist (stock, activity, alerts)", () =>
     "app/organization/blood-requests/[orgId]/index.tsx", "app/organization/blood-requests/[orgId]/[requestId].tsx", "app/blood-request/new.tsx", "app/blood-request/[id].tsx",
     "src/organizations/BloodRequestParts.tsx", "src/components/BloodBankRequests.tsx", "src/organizations/bloodRequests.ts",
     "app/organization/branch-services/[orgId].tsx", "app/organization/request-times/[orgId].tsx",
-    "app/organization/bank-report/[orgId].tsx", "src/organizations/BankToday.tsx",
+    "app/organization/bank-report/[orgId].tsx", "src/organizations/BankToday.tsx", "src/organizations/BankHome.tsx",
     "app/(tabs)/services.tsx", "app/organization/register.tsx", "app/organization/workplaces.tsx", "src/organizations/workplaces.ts", "src/organizations/ApplicationCard.tsx", "src/organizations/MyServiceRequests.tsx", "src/organizations/PlaceRow.tsx",
     "src/organizations/BankParts.tsx", "src/organizations/BankFormParts.tsx", "src/organizations/BankApply.tsx", "src/organizations/BankAnswers.tsx", "src/organizations/BankApplicationStatus.tsx", "src/organizations/BloodBankFields.tsx", "app/organization/answers/[id].tsx", "src/organizations/BloodFinder.tsx", "src/organizations/BloodFinderParts.tsx", "src/organizations/BloodBankPage.tsx"];
   const words = fs.readFileSync(new URL("../src/organizations/finder.ts", import.meta.url), "utf8");
@@ -64,5 +64,6 @@ test("text keys built from server values exist (stock, activity, alerts)", () =>
   for (const m of stock.matchAll(/errors\.\w+ = "([a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const m of ws.matchAll(/"(time[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const k of ["bagsExpired", "bagsExpireToday", "bagsExpireIn", "chooseBranch", "chooseReason"]) assert.ok(k in en, k);
+  for (const m of ws.matchAll(/"(att[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
   for (const m of ws.matchAll(/: "(act[A-Z][a-zA-Z]+)"/g)) assert.ok(m[1] in en, m[1]);
 });

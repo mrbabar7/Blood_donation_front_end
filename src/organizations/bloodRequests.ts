@@ -81,6 +81,19 @@ export const REQUEST_STEP_KEY: Record<string, string> = {
 export const statusPill = (side: "staff" | "mine", status: string): Pill =>
   (side === "staff" ? STAFF_STATUS : MY_STATUS)[status as BloodRequestStatus] ?? pill("neutral", "info", "actOther");
 
+/** The short mark staff see on a request: at the end of its line and in the header. */
+const STAFF_MARK: Record<string, { labelKey: string; tone: "amber" | "info" | "good" | "plain" }> = {
+  sent: { labelKey: "brTabWaiting", tone: "amber" },
+  checking: { labelKey: "brChecking", tone: "amber" },
+  needs_info: { labelKey: "brTabAsked", tone: "info" },
+  held: { labelKey: "brTabHeld", tone: "amber" },
+  ready: { labelKey: "brTabReady", tone: "good" },
+  collected: { labelKey: "brCollected", tone: "good" },
+  cancelled: { labelKey: "brCancelled", tone: "plain" },
+  not_provided: { labelKey: "brDeclined", tone: "plain" },
+};
+export const staffMark = (status: string) => STAFF_MARK[status] ?? { labelKey: "brTabClosed", tone: "plain" as const };
+
 /** The time left until `iso`, in the largest unit that still says something. */
 export function timeLeft(iso: string | null | undefined, now: number = Date.now()): { key: "brTimeUp" | "brMinutesLeft" | "brHoursLeft" | "brDaysLeft"; n: number; soon: boolean } | null {
   const at = iso ? Date.parse(iso) : NaN;
@@ -111,6 +124,16 @@ export function spanText(minutes: number, t: (key: string, vars?: Record<string,
 }
 /** When the request that has waited longest was sent. */
 export const oldestWaiting = (items: { sentAt: string }[]): string | null => items.reduce<string | null>((a, r) => (!a || r.sentAt < a ? r.sentAt : a), null);
+
+/** How long something has waited, in the largest unit that says something. */
+export function waitedFor(iso: string | null | undefined, now: number = Date.now()): { key: "brMinutesLeft" | "brHoursLeft" | "brDaysLeft"; n: number } | null {
+  const at = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(at)) return null;
+  const minutes = Math.max(1, Math.floor((now - at) / 60000));
+  if (minutes < 60) return { key: "brMinutesLeft", n: minutes };
+  if (minutes < 48 * 60) return { key: "brHoursLeft", n: Math.floor(minutes / 60) };
+  return { key: "brDaysLeft", n: Math.floor(minutes / 1440) };
+}
 
 export const REPORT_DAYS = [7, 30, 90] as const;
 /** Why blood wasn't provided, as staff chose it or as the system noted it. */
