@@ -3,7 +3,7 @@ import { conversationsApi, ConversationKind, Side } from "../api/conversations";
 import { errorMessage } from "../organizations/wizard";
 
 /**
- * Opens (or creates) the conversation about one reservation, trip or hospital request
+ * Opens (or creates) the conversation about one blood request, trip or hospital request
  * and moves to it. The server decides whether this person may talk about it; a refusal
  * comes back as a readable message for an alert.
  */

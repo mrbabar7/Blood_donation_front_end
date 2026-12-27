@@ -13,14 +13,14 @@ const base = { tab: false, mode: "seeker", role: "seeker", source: "push", deep:
 
 test("organization alerts belong to Other Services", () => {
   for (const l of [
-    "/organization", `/organization/reservations/${ID}?id=${ID}`, `/organization/dispatch/${ID}?id=${ID}`, `/organization/drive/${ID}`,
+    "/organization", `/organization/blood-requests/${ID}?id=${ID}&branchId=${ID}`, `/organization/dispatch/${ID}?id=${ID}`, `/organization/drive/${ID}`,
     `/organization/care-requests/${ID}?id=${ID}`, `/organization/fleet/${ID}`, `/organization/request/${ID}`, `/organization/application/${ID}`,
     `/organization/team/${ID}`, `/organization/branches/${ID}`, `/organization/org/${ID}`, `/conversation/${ID}?as=org`,
   ]) assert.equal(linkSide(l), "services", l);
 });
 
 test("the requester's own items belong to Donor or Seeker, and general pages to no mode", () => {
-  for (const l of [`/ambulance-trip/${ID}`, `/hospital-request/${ID}`, `/conversation/${ID}`, "/(tabs)/home", "/(tabs)/profile", "/directory/bloodbanks?group=O%2B", `/donor-profile/${ID}`])
+  for (const l of [`/blood-request/${ID}`, `/ambulance-trip/${ID}`, `/hospital-request/${ID}`, `/conversation/${ID}`, "/(tabs)/home", "/(tabs)/profile", "/directory/bloodbanks?group=O%2B", `/donor-profile/${ID}`])
     assert.equal(linkSide(l), "personal", l);
   assert.equal(linkSide("/(tabs)/requests"), "seeker");
   assert.equal(linkSide("/(tabs)/requests", "donor"), "donor");
@@ -42,7 +42,7 @@ test("a personal alert leaves Other Services for the right side", () => {
   assert.equal(planOpen({ ...base, side: "personal", mode: "donor", hint: "seeker" }).mode, null);
 });
 
-test("a reservation answer opens the Seeker's list from Donor mode", () => {
+test("an alert about the requests list opens the Seeker's list from Donor mode", () => {
   assert.deepEqual(planOpen({ ...base, side: "seeker", tab: true, mode: "donor", role: "donor" }), { mode: "seeker", ask: false });
   assert.deepEqual(planOpen({ ...base, side: "seeker", tab: true, mode: "seeker", deep: true }), { mode: null, ask: true });
 });
@@ -67,7 +67,7 @@ test("today's push and inbox formats are all queued", () => {
   assert.equal(enqueueNotificationTap({ link: `/organization/dispatch/${ID}?id=${ID}`, notificationId: NOTE }, "push"), true);
   assert.equal(takeNextNotificationTap(), undefined, "the same tap arriving twice opens once");
   assert.equal((one({ link: "/reviews", params: JSON.stringify({ a: "1" }) }) as any).params.a, "1");
-  assert.equal((one({ type: "reservation_update" }) as any).link, "/(tabs)/requests");
+  assert.equal((one({ link: `/blood-request/${ID}` }) as any).link, `/blood-request/${ID}`);
   assert.equal((one({ engine: "v2", event: "send_limit_open", link: "/(tabs)/requests", role: "seeker", notificationId: "e".repeat(24) }) as any).role, "seeker");
   assert.deepEqual((one({ type: "service_chat", link: `/conversation/${ID}?as=org` }) as any).chat, { key: `o_${ID}` });
   assert.equal((one({ engine: "v2", cardId: ID, role: "donor" }) as any).card.role, "donor");

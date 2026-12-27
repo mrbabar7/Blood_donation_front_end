@@ -59,10 +59,11 @@ test("a notification without a Request Lifecycle card is not routed as a request
   assert.equal(takeNextNotificationTap(), undefined);
 });
 
-test("a blood bank reservation opens the Requests tab, not a request card", () => {
+test("a blood bank request opens its own page, not a request card", () => {
   clearPendingNotificationTaps();
-  assert.equal(enqueueNotificationTap({ type: "reservation_update", role: "seeker", requestId: CARD, requestType: "reservation", notificationId: "f".repeat(24) }, "inbox"), true);
-  assert.deepEqual(takeNextNotificationTap(), { kind: "link", link: "/(tabs)/requests", role: "seeker", notificationId: "f".repeat(24), source: "inbox" });
+  const link = `/blood-request/${CARD}`;
+  assert.equal(enqueueNotificationTap({ link, notificationId: "f".repeat(24) }, "inbox"), true);
+  assert.deepEqual(takeNextNotificationTap(), { kind: "link", link, notificationId: "f".repeat(24), source: "inbox" });
   assert.equal(requestsListTarget().pathname, "/(tabs)/requests");
   assert.equal(enqueueNotificationTap({ type: "something_else" }, "inbox"), false);
 });

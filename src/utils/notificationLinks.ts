@@ -13,6 +13,7 @@ const KNOWN_ROUTE_PREFIXES = [
   "/call/", "/chat/", "/directory/", "/donor-profile/",
   "/organization", "/organization/",
   "/ambulance-trip/", "/ambulance-trips", "/ambulance-request/",
+  "/blood-request/",
   "/hospital-request/", "/hospital-requests", "/hospital/",
   "/conversation/",
 ];

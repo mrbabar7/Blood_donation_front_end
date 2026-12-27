@@ -1,9 +1,9 @@
 import { apiClient } from "./client";
 
-// Opening a conversation about one blood reservation, ambulance trip or hospital request,
+// Opening a conversation about one blood request, ambulance trip or hospital request,
 // an organization's shared inbox, and blocked organizations (routes/conversationRouter.js).
 // The conversations themselves are in src/api/chats.ts.
-export type ConversationKind = "bloodbank_reservation" | "ambulance_trip" | "hospital_request";
+export type ConversationKind = "bloodbank_request" | "ambulance_trip" | "hospital_request";
 export type Side = "user" | "org";
 export type WriteBlock = "VIEW_ONLY" | "ORGANIZATION_SUSPENDED" | "CLOSED" | "BLOCKED" | "CHAT_MUTED" | "CLOSED_BY_PLATFORM";
 

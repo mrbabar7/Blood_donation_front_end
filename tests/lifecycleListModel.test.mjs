@@ -90,7 +90,7 @@ test("the old request screens, their endpoints and the engine switch are gone", 
   const gone = /REQUEST_LIFECYCLE_V2|fetchRequestEngine|fetchEngineState|useDonorRequests|\/seeker\/(send-request|cancel-request|complete|my-requests)|\/donors\/(accept|reject|mark-donated|start-donation|cannot-donate|my-requests)|blood_request_status_updated/;
   assert.deepEqual(files.filter((f) => gone.test(read(f))), []);
   assert.match(read("app/(tabs)/requests.tsx"), /<LifecycleRequestsView/);
-  assert.match(read("src/components/LifecycleRequestsView.tsx"), /<BloodBankReservations tab=\{tab\}/, "blood bank reservations stay on the Requests screen");
+  assert.match(read("src/components/LifecycleRequestsView.tsx"), /<BloodBankRequests tab=\{tab\}/, "requests to blood banks stay on the Requests screen");
 });
 
 test("Step 9: Help on every card, Report a Problem only when the server allows it, strings in both languages", () => {

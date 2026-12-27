@@ -8,7 +8,7 @@ import type { LcCardView } from "../utils/lifecycleCardModel";
 // named by its key: r_<blood request card>, s_<service conversation> as the person who
 // asked, o_<service conversation> as the organization's staff.
 
-export type ChatKind = "blood_request" | "bloodbank_reservation" | "ambulance_trip" | "hospital_request";
+export type ChatKind = "blood_request" | "bloodbank_request" | "ambulance_trip" | "hospital_request";
 export type MessageType = "text" | "image" | "location" | "deleted";
 export type ChatLocation = { latitude: number; longitude: number; label: string; isLive: boolean; expiresAt: string | null };
 export type ReplyQuote =

@@ -78,13 +78,15 @@ test("campaign and appointment deadlines are shown", () => {
 });
 
 test("service chats show their own request, for the person and for the staff", () => {
-  const v = contextView(service("bloodbank_reservation", "confirmed", { summary: { holdUntil: at(4) } }), NOW, en, "en");
+  const v = contextView(service("bloodbank_request", "held", { summary: { holdUntil: at(4) } }), NOW, en, "en");
   assert.equal(plain(v.title), "Blood bank · O+ blood, 2 units");
-  assert.equal(v.intro, "You are chatting with City Blood Bank about your Blood reservation.");
+  assert.equal(v.intro, "You are chatting with City Blood Bank about your Blood request.");
   assert.match(v.timer!.text, /Held until 22 Dec, 1:00 PM/);
-  const staff = contextView(service("bloodbank_reservation", "confirmed", {}, "o_1"), NOW, en, "en");
-  assert.equal(staff.intro, "You are answering as City Blood Bank about this person's Blood reservation.");
-  const ended = contextView(service("bloodbank_reservation", "expired", { open: false, summary: { holdUntil: at(-4) } }), NOW, en, "en");
+  assert.equal(v.status.text, "Held for you");
+  const staff = contextView(service("bloodbank_request", "held", {}, "o_1"), NOW, en, "en");
+  assert.equal(staff.intro, "You are answering as City Blood Bank about this person's Blood request.");
+  assert.equal(staff.status.text, "Held, not ready yet");
+  const ended = contextView(service("bloodbank_request", "not_collected", { open: false, summary: { holdUntil: at(-4) } }), NOW, en, "en");
   assert.equal(ended.timer, null);
 });
 

@@ -28,7 +28,7 @@ export const senderRoleKey = (role: string) =>
 
 /** Text key of what the conversation is about, for lists. */
 export const kindKey = (k: ConversationKind | string) =>
-  ({ bloodbank_reservation: "convKindReservation", ambulance_trip: "convKindTrip", hospital_request: "convKindHospital" } as Record<string, string>)[k] ?? "convKindReservation";
+  ({ bloodbank_request: "convKindBloodRequest", ambulance_trip: "convKindTrip", hospital_request: "convKindHospital" } as Record<string, string>)[k] ?? "convKindBloodRequest";
 
 /** Inbox preview for the last message: its text, or a key for a photo or location. */
 export function previewOf(last: { text: string; type: string; side: string } | null | undefined): { key: string | null; text: string } {
@@ -49,10 +49,9 @@ export function contextRoute(path: string): { pathname: string; params: Record<s
     const [k, v = ""] = part.split("=");
     params[decodeURIComponent(k)] = decodeURIComponent(v);
   }
-  const m = p.match(/^\/organization\/(reservations|dispatch|care-requests)\/([a-f0-9]{24})$/);
+  const m = p.match(/^\/organization\/(blood-requests|dispatch|care-requests)\/([a-f0-9]{24})$/);
   if (m) return { pathname: `/organization/${m[1]}/[orgId]`, params: { orgId: m[2], ...params } };
-  const t = p.match(/^\/(ambulance-trip|hospital-request)\/([a-f0-9]{24})$/);
+  const t = p.match(/^\/(ambulance-trip|hospital-request|blood-request)\/([a-f0-9]{24})$/);
   if (t) return { pathname: `/${t[1]}/[id]`, params: { id: t[2], ...params } };
-  if (p === "/reservations") return { pathname: "/(tabs)/requests", params };
   return null;
 }

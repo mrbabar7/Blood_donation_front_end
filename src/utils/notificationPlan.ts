@@ -19,7 +19,7 @@ export function linkSide(link: string, role?: unknown): NotificationSide {
   const [path, query = ""] = link.split("?");
   if (path === "/organization" || path.startsWith("/organization/")) return "services";
   if (path.startsWith("/conversation/")) return /(^|&)as=org(&|$)/.test(query) ? "services" : "personal";
-  // Only the requester's list is ever sent as a plain link (reservations, "you can send again").
+  // Only the requester's list is ever sent as a plain link ("you can send again").
   if (path === "/(tabs)/requests") return asRole(role) ?? "seeker";
   if (ANY_SIDE.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p))) return "any";
   return "personal";
