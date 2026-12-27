@@ -67,7 +67,7 @@ const keyed = (key: string) => ({ headers: { "Idempotency-Key": key } });
 export const bloodStockApi = {
   overview: (orgId: string) => apiClient.get<StockOverview>(base(orgId)).then((r) => r.data),
 
-  batches: (orgId: string, params: { branchId: string; bloodGroup?: string; component?: string; show?: "current" | "all"; page?: number }) =>
+  batches: (orgId: string, params: { branchId: string; bloodGroup?: string; component?: string; show?: "current" | "expiring" | "all"; q?: string; page?: number }) =>
     apiClient.get<{ items: Batch[]; page: number; hasMore: boolean }>(`${base(orgId)}/batches`, { params }).then((r) => r.data),
 
   batch: (orgId: string, batchId: string) => apiClient.get<{ batch: Batch; units: Bag[] }>(`${base(orgId)}/batches/${batchId}`).then((r) => r.data),

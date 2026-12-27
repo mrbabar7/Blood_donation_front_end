@@ -66,9 +66,10 @@ export function useFullDay() {
   return (iso: string | null | undefined) => (iso ? `${dayMonth(iso.slice(0, 10), lang(language))} ${iso.slice(0, 4)}` : "");
 }
 
-/** A day on a document. `past` is for one that is over (the day of issue), otherwise it lies ahead.
+/** A day on a document or a bag. `past` is for one that is over (the day of issue), otherwise it lies
+ *  ahead, up to `span` years away; today counts only with `today`.
  *  The value is DD/MM/YYYY, as the forms keep it. */
-export function BankDateField({ label, value, onChange, past = false, error }: { label: string; value: string; onChange: (v: string) => void; past?: boolean; error?: string }) {
+export function BankDateField({ label, value, onChange, past = false, today: withToday = false, span = past ? 30 : 20, error }: { label: string; value: string; onChange: (v: string) => void; past?: boolean; today?: boolean; span?: number; error?: string }) {
   const { c, row } = useBankLook();
   const { t } = useOrgText();
   const fullDay = useFullDay();
@@ -76,9 +77,11 @@ export function BankDateField({ label, value, onChange, past = false, error }: {
   const iso = displayDateToIso(value) || "";
   const [year, setYear] = useState<number | null>(null);
   const thisYear = Number(today.slice(0, 4));
-  const years = Array.from({ length: past ? 31 : 21 }, (_, i) => (past ? thisYear - i : thisYear + i));
+  const years = Array.from({ length: span + 1 }, (_, i) => (past ? thisYear - i : thisYear + i));
   const close = () => setYear(null);
-  const month = (iso || today).slice(5, 7);
+  // The month of the day chosen before, or else the one closest to today.
+  const known = iso || today;
+  const month = known.startsWith(String(year)) ? known.slice(5, 7) : past ? "12" : "01";
   const first = past ? `${years[years.length - 1]}-01` : today.slice(0, 7);
   const last = past ? today.slice(0, 7) : `${years[years.length - 1]}-12`;
   const start = [first, `${year}-${month}`, last].sort()[1];
@@ -103,7 +106,7 @@ export function BankDateField({ label, value, onChange, past = false, error }: {
             maxMonth={last}
             dayTestID="bank-day"
             accent={c.maroon}
-            dayLook={(day) => ({ selected: day === iso, disabled: past ? day > today : day <= today })}
+            dayLook={(day) => ({ selected: day === iso, disabled: past ? day > today : withToday ? day < today : day <= today })}
             onDay={(day) => {
               onChange(isoToDisplayDate(day));
               close();

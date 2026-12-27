@@ -100,23 +100,23 @@ export function BankField({ label, hint, icon, error, multiline, ...input }: { l
   );
 }
 
-/** Minus, the number of units, plus. */
-export function UnitStepper({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
+/** Minus, the number of units, plus. With `text` it steps through anything else in order. */
+export function UnitStepper({ value, min = 1, max, onChange, text, id = "units", less, more }: { value: number; min?: number; max: number; onChange: (n: number) => void; text?: string; id?: string; less?: string; more?: string }) {
   const { c, row } = useBankLook();
   const { t: appText } = useLanguage();
-  const button = (sign: string, to: number, label: string, id: string) => {
-    const off = to < 1 || to > max;
+  const button = (sign: string, to: number, label: string, testID: string) => {
+    const off = to < min || to > max;
     return (
-      <Pressable testID={id} onPress={() => onChange(to)} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} style={({ pressed }) => [styles.step, { backgroundColor: c.surface, borderColor: c.line, opacity: off ? 0.4 : pressed ? 0.7 : 1 }]}>
+      <Pressable testID={testID} onPress={() => onChange(to)} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} style={({ pressed }) => [styles.step, { backgroundColor: c.surface, borderColor: c.line, opacity: off ? 0.4 : pressed ? 0.7 : 1 }]}>
         <BankText size="strong" style={{ textAlign: "center" }} maxFontSizeMultiplier={1.1}>{sign}</BankText>
       </Pressable>
     );
   };
   return (
     <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
-      {button("\u2212", value - 1, appText("newFewerUnits"), "units-minus")}
-      <BankText accessibilityLiveRegion="polite" style={styles.units} color={c.ink} maxFontSizeMultiplier={1.1}>{value}</BankText>
-      {button("+", value + 1, appText("newMoreUnits"), "units-plus")}
+      {button("\u2212", value - 1, less ?? appText("newFewerUnits"), `${id}-minus`)}
+      <BankText testID={id} accessibilityLiveRegion="polite" style={text === undefined ? styles.units : styles.stepText} color={c.ink} maxFontSizeMultiplier={1.1}>{text ?? value}</BankText>
+      {button("+", value + 1, more ?? appText("newMoreUnits"), `${id}-plus`)}
     </View>
   );
 }
@@ -186,6 +186,7 @@ const styles = StyleSheet.create({
   lines: { minHeight: 90, textAlignVertical: "top" },
   step: { width: 50, height: 50, borderWidth: 1, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   units: { width: 44, fontFamily: F.display, fontSize: 22, lineHeight: 30, textAlign: "center" },
+  stepText: { flex: 1, fontFamily: F.display, fontSize: 18, lineHeight: 26, textAlign: "center" },
   note: { alignItems: "flex-start", gap: 10, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12 },
   dot: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },

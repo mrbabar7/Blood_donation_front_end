@@ -1,206 +1,34 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React from "react";
 import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
+import { useLocalSearchParams } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton, StatusPill } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
 import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
-import { useAlert } from "../../../src/context/AlertContext";
 import { useOrgText } from "../../../src/i18n/organizationTranslations";
-import { organizationsApi, workspaceApi, BloodBankOptions, OrganizationRequest, RequestFileKind, WorkspaceOrganization } from "../../../src/api/organizations";
-import {
-  displayDateToIso,
-  errorCode,
-  errorMessage,
-  fieldErrors,
-  formatBytes,
-  formatCnicInput,
-  isoToDisplayDate,
-} from "../../../src/organizations/wizard";
-import { FILE_LABEL_KEY, can, requestActions, requestMeta, requestTypeKey } from "../../../src/organizations/workspace";
-import { chooseDocument, takeDocumentPhoto } from "../../../src/organizations/pickFile";
+import { formatBytes, formatCnicInput, isoToDisplayDate } from "../../../src/organizations/wizard";
+import { FILE_LABEL_KEY, formatClockRange, requestMeta, requestTypeKey } from "../../../src/organizations/workspace";
+import BankOrgRequest from "../../../src/organizations/BankOrgRequest";
 import BranchFields from "../../../src/organizations/BranchFields";
-import { BloodServicesFields, DoctorFields, LicenceKindField, useOptionNames } from "../../../src/organizations/BloodBankFields";
-import { doctorFormFrom, doctorPayload, servicesFormFrom, servicesPayload } from "../../../src/organizations/registration";
-import { BranchForm, branchFormFrom, branchPayload, formatClockRange } from "../../../src/organizations/workspace";
-
-const BRANCH_FIELDS: (keyof BranchForm)[] = ["name", "phone", "province", "city", "fullAddress", "location", "open24h", "opensAt", "closesAt", "operatingDays"];
+import { useOrgRequest, type OrgRequestWork } from "../../../src/organizations/useOrgRequest";
 
 // One licence renewal, ownership transfer or new branch: fill in and send a renewal or a
 // new branch, accept or
 // decline a transfer offered to you, or follow either to its decision.
-function RequestScreen() {
+function RequestScreen({ work }: { work: OrgRequestWork }) {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
-  const router = useRouter();
-  const alert = useAlert();
-  const { id, branch } = useLocalSearchParams<{ id: string; branch?: string }>();
-  const [req, setReq] = useState<OrganizationRequest | null>(null);
-  const [org, setOrg] = useState<WorkspaceOrganization | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  // licence renewal fields
-  const [number, setNumber] = useState("");
-  const [issueDate, setIssueDate] = useState("");
-  const [expiryDate, setExpiryDate] = useState("");
-  const [dirty, setDirty] = useState(false);
-  const [branchForm, setBranchForm] = useState<BranchForm>(branchFormFrom(null));
-  // Blood banks, once the server has the new form on.
-  const [options, setOptions] = useState<BloodBankOptions | null>(null);
-  const [kind, setKind] = useState("");
-  const [doctor, setDoctor] = useState(doctorFormFrom(null));
-  const [services, setServices] = useState(servicesFormFrom(null));
-  const names = useOptionNames();
-  // acceptance fields
-  const [fullName, setFullName] = useState("");
-  const [designation, setDesignation] = useState("");
-  const [cnic, setCnic] = useState("");
-  const [declared, setDeclared] = useState(false);
+  const { branch } = useLocalSearchParams<{ branch?: string }>();
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
-
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services"));
-
-  const adopt = useCallback((r: OrganizationRequest, resetForm: boolean) => {
-    setReq(r);
-    if (resetForm) {
-      const lic = r.type === "new_branch" ? r.data.licence ?? {} : r.data;
-      setNumber(lic.number ?? "");
-      setIssueDate(isoToDisplayDate(lic.issueDate));
-      setExpiryDate(isoToDisplayDate(lic.expiryDate));
-      if (r.type === "new_branch") setBranchForm(branchFormFrom(r.data.branch));
-      setKind(lic.kind ?? "");
-      setDoctor(doctorFormFrom(r.data.doctor));
-      setServices(servicesFormFrom(r.data.services));
-      setDirty(false);
-    }
-  }, []);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await workspaceApi.get(String(id));
-      adopt(r, true);
-      if (!r.youAreNewOwner) {
-        const [orgs, config] = await Promise.all([
-          workspaceApi.organizations().catch(() => []),
-          r.type === "ownership_transfer" ? null : organizationsApi.config().catch(() => null),
-        ]);
-        const mine = orgs.find((o) => o.id === r.organizationId) ?? null;
-        setOrg(mine);
-        setOptions(mine?.type === "bloodbank" ? config?.bloodBank ?? null : null);
-      }
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, [id, adopt]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const run = async (label: string, fn: () => Promise<OrganizationRequest>, failTitle: string, resetForm = false) => {
-    setBusy(label);
-    setErrors({});
-    try {
-      const next = await fn();
-      adopt(next, resetForm);
-      return next;
-    } catch (err) {
-      const fields = fieldErrors(err);
-      setErrors(fields);
-      if (errorCode(err) === "STALE") {
-        alert(failTitle, t("requestChanged"));
-        load();
-      } else if (!Object.keys(fields).length) {
-        alert(failTitle, errorMessage(err, t("tryAgain")));
-      }
-      return null;
-    } finally {
-      setBusy("");
-    }
-  };
-
-  /** Saves unsaved licence fields; returns the latest request, or null when it failed. */
-  const saveRenewal = async (): Promise<OrganizationRequest | null> => {
-    if (!req) return null;
-    const issue = displayDateToIso(issueDate);
-    const expiry = displayDateToIso(expiryDate);
-    const local: Record<string, string> = {};
-    if (issue === null) local.issueDate = t("invalidDate");
-    if (expiry === null) local.expiryDate = t("invalidDate");
-    const licence = { number: number.trim(), issueDate: issue ?? "", expiryDate: expiry ?? "" };
-    let body: Record<string, unknown> = options ? { ...licence, kind, doctor: doctorPayload(doctor) } : licence;
-    if (req.type === "new_branch") {
-      const b = branchPayload(branchForm, BRANCH_FIELDS);
-      Object.assign(local, b.errors);
-      // Blank fields stay unsaved in a draft; the server says what is missing on sending.
-      const branch = Object.fromEntries(Object.entries(b.payload).filter(([, v]) => v !== "" && v !== null && !(Array.isArray(v) && !v.length)));
-      const lic = Object.fromEntries(Object.entries(licence).filter(([, v]) => v !== ""));
-      body = { branch, licence: lic };
-      if (options) body = { branch, licence: { ...lic, kind }, services: servicesPayload(services), doctor: doctorPayload(doctor) };
-    }
-    if (Object.keys(local).length) {
-      setErrors(local);
-      return null;
-    }
-    if (!dirty) return req;
-    return run("save", () => workspaceApi.update(req.id, body, req.revision), t("couldntSave"), true);
-  };
-
-  const upload = async (kind: RequestFileKind, how: "file" | "photo") => {
-    if (!req) return;
-    const picked = how === "file" ? await chooseDocument(kind) : await takeDocumentPhoto(kind);
-    if (!picked) return;
-    if ("problem" in picked) {
-      alert(t(FILE_LABEL_KEY[kind]), t(picked.problem));
-      return;
-    }
-    if (kind === "licence" && dirty && !(await saveRenewal())) return;
-    await run(`upload:${kind}`, () => workspaceApi.uploadFile(req.id, kind, picked.file), t("uploadFailed"));
-  };
-
-  const viewFile = async (fileId: string) => {
-    if (!req) return;
-    try {
-      const link = await workspaceApi.fileLink(req.id, fileId);
-      await WebBrowser.openBrowserAsync(link.url);
-    } catch (err) {
-      alert(t("couldntOpenDocument"), errorMessage(err, t("tryAgain")));
-    }
-  };
-
-  const submit = async () => {
-    const latest = await saveRenewal();
-    if (!latest) return;
-    await run("submit", () => workspaceApi.submit(latest.id, latest.revision), t("couldntSend"));
-  };
-
-  const cancelRequest = () =>
-    req &&
-    alert(t("cancelRequestTitle"), t("cancelRequestBody"), [
-      { text: t("keepIt"), style: "cancel" },
-      { text: t("cancelRequest"), style: "destructive", onPress: () => run("cancel", () => workspaceApi.cancel(req.id), t("couldntCancel")) },
-    ]);
-
-  const accept = () =>
-    req &&
-    run(
-      "accept",
-      () => workspaceApi.accept(req.id, { fullName: fullName.trim(), designation: designation.trim(), cnic, declarationAccepted: declared, revision: req.revision }),
-      t("couldntAccept"),
-    );
-
-  const decline = () =>
-    req &&
-    alert(t("declineTitle"), t("declineBody"), [
-      { text: t("cancel"), style: "cancel" },
-      { text: t("decline"), style: "destructive", onPress: () => run("decline", () => workspaceApi.decline(req.id), t("couldntDecline")) },
-    ]);
+  const {
+    req, failed, load, busy, errors, actions, newBranch, renewal, shownKinds, uploadable, unfinished, goBack,
+    number, setNumber, issueDate, setIssueDate, expiryDate, setExpiryDate, dirty, setDirty, branchForm, setBranchForm,
+    fullName, setFullName, designation, setDesignation, cnic, setCnic, declared, setDeclared,
+    saveRenewal, upload, viewFile, submit, cancelRequest, accept, decline,
+  } = work;
 
   if (failed)
     return (
@@ -215,19 +43,7 @@ function RequestScreen() {
   if (!req) return <ScreenLoader />;
 
   const meta = requestMeta(req.status, req.youAreNewOwner);
-  const actions = requestActions(req, {
-    canRenew: can(org, req.type === "new_branch" ? "branch.manage" : "licence.renew"),
-    isOwner: org?.role === "owner",
-    startedIt: req.youStartedIt,
-  });
-  const newBranch = req.type === "new_branch";
-  const renewal = req.type === "licence_renewal" || newBranch; // both carry a licence the requester fills in
-  const kinds: RequestFileKind[] = renewal ? ["licence"] : ["cnic_front", "cnic_back", "ownership_document"];
-  const shownKinds = kinds.filter(
-    (k) => k !== "ownership_document" || req.startedByPlatform || req.files.some((f) => f.kind === k),
-  );
   const missing = new Set(req.missingFiles.map((m) => m.kind));
-  const uploadable = renewal ? actions.edit : actions.uploadAsTarget;
   const line = (label: string, value?: string | null) =>
     value ? (
       <View style={[styles.kv, { flexDirection: rowDir }]}>
@@ -247,7 +63,7 @@ function RequestScreen() {
           </View>
           <Text style={[styles.body, { color: d.text2, textAlign: align }]}>
             {newBranch
-              ? t(req.status === "draft" ? (options ? "newBranchDraftBodyBlood" : "newBranchDraftBody") : req.status === "submitted" ? (options ? "newBranchSubmittedBodyBlood" : "newBranchSubmittedBody") : req.status === "approved" ? "newBranchApprovedBody" : "requestClosedBody")
+              ? t(req.status === "draft" ? "newBranchDraftBody" : req.status === "submitted" ? "newBranchSubmittedBody" : req.status === "approved" ? "newBranchApprovedBody" : "requestClosedBody")
               : renewal
               ? t(req.status === "draft" ? "renewalDraftBody" : req.status === "submitted" ? "renewalSubmittedBody" : req.status === "approved" ? "renewalApprovedBody" : "requestClosedBody")
               : req.youAreNewOwner
@@ -277,24 +93,6 @@ function RequestScreen() {
           </Card>
         )}
 
-        {newBranch && options && (
-          <Card style={styles.card}>
-            <Text style={[styles.label, { color: d.muted, textAlign: align }]}>{t("servicesSection")}</Text>
-            {actions.edit ? (
-              <BloodServicesFields value={services} onChange={(k, v) => { setServices((s) => ({ ...s, [k]: v })); setDirty(true); }} errors={errors} options={options} />
-            ) : (
-              <>
-                {line(t("bloodComponents"), services.components.map((k) => names.component(k, options)).join(", "))}
-                {line(t("bloodFacilities"), services.facilities.map((k) => names.facility(k, options)).join(", "))}
-                {line(t("parentHospital"), services.parentHospital)}
-                {line(t("secondPhone"), services.secondPhone)}
-                {line(t("publicEmail"), services.email)}
-                {line(t("website"), services.website)}
-              </>
-            )}
-          </Card>
-        )}
-
         {renewal && (
           <Card style={styles.card}>
             <Text style={[styles.label, { color: d.muted, textAlign: align }]}>{newBranch ? t("licenceSection") : t("renewedLicence")}</Text>
@@ -309,19 +107,6 @@ function RequestScreen() {
                     <FormField label={t("expiryDate")} placeholder={t("dateHint")} value={expiryDate} onChangeText={(v) => { setExpiryDate(v); setDirty(true); }} keyboardType="numbers-and-punctuation" maxLength={10} error={errors.expiryDate} />
                   </View>
                 </View>
-                {options && (
-                  <>
-                    <View style={{ height: 14 }} />
-                    <LicenceKindField value={kind} onChange={(v) => { setKind(v); setDirty(true); }} error={errors.kind} options={options} />
-                    <Text style={[styles.label, { color: d.muted, textAlign: align, marginTop: 20, marginBottom: 0 }]}>{t("doctorSection")}</Text>
-                    <DoctorFields
-                      value={doctor}
-                      onChange={(k, v) => { setDoctor((x) => ({ ...x, [k]: v })); setDirty(true); }}
-                      errors={{ doctorName: errors.fullName, pmdcNumber: errors.pmdcNumber }}
-                      hint={t(newBranch ? "doctorHint" : "doctorRenewalHint")}
-                    />
-                  </>
-                )}
                 {dirty && <SmallButton label={t("save")} loading={busy === "save"} onPress={() => { saveRenewal(); }} style={{ marginTop: 12, alignSelf: isRTL ? "flex-end" : "flex-start" }} />}
               </>
             ) : (
@@ -329,9 +114,6 @@ function RequestScreen() {
                 {line(t("licenceNumber"), newBranch ? req.data.licence?.number : req.data.number)}
                 {line(t("issueDate"), isoToDisplayDate(newBranch ? req.data.licence?.issueDate : req.data.issueDate))}
                 {line(t("expiryDate"), isoToDisplayDate(newBranch ? req.data.licence?.expiryDate : req.data.expiryDate))}
-                {options && line(t("licenceKind"), kind ? names.licenceKind(kind, options) : "")}
-                {options && line(t("doctorName"), doctor.doctorName)}
-                {options && line(t("pmdcNumber"), doctor.pmdcNumber)}
               </>
             )}
           </Card>
@@ -415,7 +197,7 @@ function RequestScreen() {
             label={t("sendForReview")}
             onPress={submit}
             loading={busy === "submit"}
-            disabled={req.missingFiles.length > 0 || !number.trim() || !issueDate || !expiryDate || !!busy}
+            disabled={unfinished || !!busy}
             style={{ marginTop: 4 }}
           />
         )}
@@ -427,10 +209,16 @@ function RequestScreen() {
   );
 }
 
+function RequestPage() {
+  const { id, branch } = useLocalSearchParams<{ id: string; branch?: string }>();
+  const work = useOrgRequest(String(id));
+  return work.req?.organizationType === "bloodbank" ? <BankOrgRequest work={work} branch={branch} /> : <RequestScreen work={work} />;
+}
+
 export default function RequestDetailScreen() {
   return (
     <RequireAuth redirectTo="/login">
-      <RequestScreen />
+      <RequestPage />
     </RequireAuth>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../../src/components/RequireAuth";
 import Skeleton from "../../../../src/components/Skeleton";
@@ -15,6 +15,7 @@ import { BLOOD_DECLINE_KEY, NOT_SURE, extendChoices, holdChoices, spanView, staf
 import { DISCARD_REASON_KEY, actionKeys } from "../../../../src/organizations/bloodStock";
 import { groupSign } from "../../../../src/organizations/finder";
 import { useStockText } from "../../../../src/organizations/BloodStockParts";
+import { useBackStep } from "../../../../src/organizations/useBackStep";
 import { BagCard, BagPicker, Fact, LoadCard, Steps, TimeLeft, callNumber, useBloodText, useLive } from "../../../../src/organizations/BloodRequestParts";
 import { COMPONENT_TEXT } from "../../../../src/organizations/BloodBankFields";
 import { BankButton, BankCard, BankHeader, BankPill, BankText, HeaderButton, useBankLook, whole } from "../../../../src/organizations/BankKit";
@@ -124,21 +125,14 @@ function RequestScreen() {
     setForm({ ...freshForm(data), ...(a === "extend" ? { minutes: extendChoices(r, data.maxHoldMinutes)[0] ?? 0 } : {}), ...part });
     setOpened(a);
   };
-  const close = useCallback(() => {
+  const close = () => {
     if (busy) return;
     setErrors({});
     setOpened(null);
     if (data) setForm(freshForm(data));
-  }, [busy, data]);
+  };
   // Going back from a step returns to the request, not to the list.
-  useEffect(() => {
-    if (!opened) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      close();
-      return true;
-    });
-    return () => sub.remove();
-  }, [opened, close]);
+  useBackStep(!!opened, close);
 
   const send = async (a: StaffAction, body: Record<string, unknown>) => {
     if (busy) return;

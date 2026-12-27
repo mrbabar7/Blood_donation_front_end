@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097: node runs the .ts file directly
-import { actionKeys, emptyStockForm, expiringLines, expiryView, groupBars, groupStock, groupTotals, splitBagNumbers, stockPayload } from "../src/organizations/bloodStock.ts";
+import { actionKeys, batchMark, emptyStockForm, expiringLines, expiryView, groupBars, groupStock, groupTotals, splitBagNumbers, stockPayload } from "../src/organizations/bloodStock.ts";
 
 const today = "2026-12-22";
 const ok = { ...emptyStockForm(), bloodGroup: "O+", component: "red_cells", units: "2", collectedOn: "20/12/2026", expiresOn: "25/01/2027", reference: " B-1 " };
@@ -24,12 +24,23 @@ test("new bags are checked like the server checks them", () => {
   assert.deepEqual(splitBagNumbers(" \n ,"), []);
 });
 
-test("an expiry reads by the last day the bags can be used, in Pakistan time", () => {
+test("an expiry reads by the days until the date on the label, in Pakistan time", () => {
   const now = Date.parse("2026-12-22T06:00:00Z"); // 11:00 on 22 December in Pakistan
-  assert.deepEqual(expiryView("2026-12-22T05:00:00Z", now), { key: "bagsExpired", n: 0, urgent: true });
-  assert.equal(expiryView("2026-12-22T19:00:00Z", now).key, "bagsExpireToday", "dated 23 December: usable until midnight");
-  assert.deepEqual(expiryView("2026-12-25T19:00:00Z", now), { key: "bagsExpireIn", n: 3, urgent: true });
-  assert.equal(expiryView("2026-12-26T19:00:00Z", now).urgent, false);
+  assert.deepEqual(expiryView("2026-12-22T05:00:00Z", now), { key: "stockExpired", n: 0, urgent: true });
+  assert.equal(expiryView("2026-12-22T13:30:00Z", now).key, "expiresToday", "a label with a time");
+  assert.equal(expiryView("2026-12-22T19:00:00Z", now).key, "oneDayLeft", "dated 23 December: usable until midnight");
+  assert.deepEqual(expiryView("2026-12-24T19:00:00Z", now), { key: "licencePillDays", n: 3, urgent: true });
+  assert.equal(expiryView("2026-12-25T19:00:00Z", now).urgent, false);
+});
+
+test("a batch says where it stands in a word or two", () => {
+  const now = Date.parse("2026-12-22T06:00:00Z");
+  const mark = (counts: object, expiresAt = "2027-01-20T19:00:00Z") => batchMark({ expiresAt, counts: { testing: 0, free: 0, held: 0, issued: 0, expired: 0, discarded: 0, transferred: 0, ...counts } }, now);
+  assert.deepEqual([mark({ free: 14, held: 1 }).key, mark({ free: 14, held: 1 }).tone], ["bagFree", "good"]);
+  assert.deepEqual([mark({ testing: 3 }).key, mark({ testing: 3 }).tone], ["bagTesting", "info"]);
+  assert.equal(mark({ held: 2 }).key, "bagHeld");
+  assert.deepEqual(mark({ held: 1 }, "2026-12-24T19:00:00Z"), { key: "licencePillDays", n: 3, tone: "amber", icon: "clock" });
+  assert.deepEqual([mark({ expired: 2 }, "2026-12-21T19:00:00Z").key, mark({ issued: 2 }).key], ["stockExpired", "batchUsedUp"]);
 });
 
 test("totals of one blood group, for one component or all", () => {

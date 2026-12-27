@@ -1,11 +1,11 @@
 // The bar under the main pages of a blood bank: Today, requests, stock, messages and the
 // rest. Each member sees the pages their roles allow. Other organizations have no bar.
-import React, { useCallback, useState } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
-import { workspaceApi } from "../api/organizations";
+import React from "react";
+import { useRouter } from "expo-router";
 import type { LineIconName } from "./BankKit";
 import { useStockText } from "./BloodStockParts";
 import BottomTabs from "./BottomTabs";
+import { useMyOrg } from "./useMyOrg";
 import { bankPages, permissionsAnywhere, type BankPage } from "./workspace";
 
 const PAGES: Record<BankPage, { icon: LineIconName; label: string }> = {
@@ -15,28 +15,13 @@ const PAGES: Record<BankPage, { icon: LineIconName; label: string }> = {
   messages: { icon: "chat", label: "barMessages" },
   more: { icon: "more", label: "barMore" },
 };
-// The pages of each bank, kept so the bar doesn't blink between them.
-const known = new Map<string, BankPage[]>();
 
 export default function BankBar({ orgId, active, branchId }: { orgId: string; active: BankPage; branchId?: string | null }) {
   const { t } = useStockText();
   const router = useRouter();
-  const [pages, setPages] = useState(known.get(orgId) ?? null);
-
-  useFocusEffect(
-    useCallback(() => {
-      workspaceApi
-        .organizations()
-        .then((list) => {
-          const org = list.find((o) => o.id === orgId);
-          const next = org?.type === "bloodbank" ? bankPages(permissionsAnywhere(org)) : [];
-          known.set(orgId, next);
-          setPages(next);
-        })
-        .catch(() => {});
-    }, [orgId]),
-  );
-  if (!pages?.length) return null;
+  const org = useMyOrg(orgId);
+  const pages = org?.type === "bloodbank" ? bankPages(permissionsAnywhere(org)) : [];
+  if (!pages.length) return null;
 
   const open = (page: BankPage) => {
     if (page === active) return;

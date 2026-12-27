@@ -1,21 +1,22 @@
 import React, { useCallback, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
-import { Card, DetailHeader, SectionLabel } from "../../../src/components/DesignKit";
-import { useDesign } from "../../../src/theme/redesign";
-import { textStyle } from "../../../src/theme/typography";
 import { workspaceApi } from "../../../src/api/organizations";
 import { staffBloodRequestApi, type BankReport } from "../../../src/api/bloodRequests";
 import { errorCode } from "../../../src/organizations/wizard";
 import { REPORT_DAYS, REPORT_REASON_KEY, spanText } from "../../../src/organizations/bloodRequests";
-import { Chips, useStockText } from "../../../src/organizations/BloodStockParts";
+import { BankSheetPick } from "../../../src/organizations/BankFormParts";
+import { BankCard, BankHeader, BankText, HeaderButton, useBankLook } from "../../../src/organizations/BankKit";
+import { BankChoice } from "../../../src/organizations/BankParts";
+import { groupSign } from "../../../src/organizations/finder";
+import { useStockText } from "../../../src/organizations/BloodStockParts";
 import { Fact, LoadCard } from "../../../src/organizations/BloodRequestParts";
 
 // How the bank did over the last days: requests and how they ended, and the bags.
 function ReportScreen() {
-  const d = useDesign();
-  const { t, align, row } = useStockText();
+  const { c, row } = useBankLook();
+  const { t } = useStockText();
   const router = useRouter();
   const params = useLocalSearchParams<{ orgId: string; branchId?: string }>();
   const orgId = String(params.orgId);
@@ -25,6 +26,7 @@ function ReportScreen() {
   const [data, setData] = useState<BankReport | null>(null);
   const [state, setState] = useState<"loading" | "failed" | "gone">("loading");
   const [refreshing, setRefreshing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const wanted = useRef("");
 
   const load = useCallback(async () => {
@@ -53,63 +55,71 @@ function ReportScreen() {
 
   const r = data?.requests;
   const most = Math.max(1, ...(r?.groups ?? []).map((g) => g.n));
+  const facts = (lines: [string, string | number, boolean?][]) => (
+    <BankCard>
+      {lines.map(([label, value, bad]) => <Fact key={label} label={label} value={String(value)} tone={bad ? c.maroonInk : undefined} />)}
+    </BankCard>
+  );
+  const tile = (label: string, value: string) => (
+    <BankCard style={styles.tile}>
+      <BankText size="page" style={{ fontSize: 22 }}>{value}</BankText>
+      <BankText size="small">{label}</BankText>
+    </BankCard>
+  );
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("reportTitle")} onBack={goBack} />
+    <View style={{ flex: 1, backgroundColor: c.page }}>
+      <BankHeader title={t("reportTitle")} subtitle={branches.length > 1 ? branches.find((b) => b.id === branchId)?.name ?? t("allBranches") : undefined} onBack={goBack} right={branches.length > 1 && <HeaderButton icon="down" label={t("switchBranch")} onPress={() => setChoosing(true)} />} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
-        <Chips options={REPORT_DAYS.map((n) => ({ id: String(n), label: t("lastDays", { n }) }))} value={String(days)} onSelect={(n) => Number(n) !== days && pick(() => setDays(Number(n)))} />
-        {branches.length > 1 && <Chips options={[{ id: "", label: t("allBranches") }, ...branches.map((b) => ({ id: b.id, label: b.name }))]} value={branchId} onSelect={(id) => id !== branchId && pick(() => setBranchId(id))} />}
-        <View style={{ height: 18 }} />
+        <BankChoice options={REPORT_DAYS.map((n) => ({ id: String(n), label: t("lastDays", { n }) }))} value={String(days)} onSelect={(n) => Number(n) !== days && pick(() => setDays(Number(n)))} />
         {!data || !r ? (
           <LoadCard state={state} gone={t("brNotYours")} failed={t("couldntLoadReport")} onRetry={() => { setState("loading"); load(); }} />
         ) : (
           <>
-            <SectionLabel style={styles.section}>{t("barRequests")}</SectionLabel>
-            <Card style={styles.card}>
-              <Fact label={t("reportReceived")} value={String(r.received)} />
-              <Fact label={t("reportAnswerTime")} value={r.medianAnswerMinutes === null ? t("reportNoAnswers") : spanText(r.medianAnswerMinutes, t)} />
-              {r.medianAnswerMinutes !== null && <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{t("reportAnswerHint")}</Text>}
-            </Card>
-            <Card style={styles.card}>
-              <Fact label={t("brCollected")} value={String(r.collected)} />
-              <Fact label={t("brNotProvided")} value={String(r.notProvided)} />
-              <Fact label={t("brNotAnswered")} value={String(r.notAnswered)} tone={r.notAnswered ? d.red : undefined} />
-              <Fact label={t("brNotCollected")} value={String(r.notCollected)} />
-              <Fact label={t("brCancelled")} value={String(r.cancelled)} />
-              <Fact label={t("reportOpen")} value={String(r.open)} />
-            </Card>
+            <BankText size="section">{t("barRequests")}</BankText>
+            <View style={{ flexDirection: row, gap: 8 }}>
+              {tile(t("reportReceived"), String(r.received))}
+              {tile(t("reportAnswerTime"), r.medianAnswerMinutes === null ? "\u2013" : spanText(r.medianAnswerMinutes, t))}
+            </View>
+            <BankText size="small">{t(r.medianAnswerMinutes === null ? "reportNoAnswers" : "reportAnswerHint")}</BankText>
+            {facts([
+              [t("brCollected"), r.collected],
+              [t("brNotProvided"), r.notProvided],
+              [t("brNotAnswered"), r.notAnswered, r.notAnswered > 0],
+              [t("brNotCollected"), r.notCollected],
+              [t("brCancelled"), r.cancelled],
+              [t("reportOpen"), r.open],
+            ])}
             {r.notProvidedReasons.length > 0 && (
               <>
-                <SectionLabel style={styles.section}>{t("reportWhyNot")}</SectionLabel>
-                <Card style={styles.card}>
-                  {r.notProvidedReasons.map((x) => <Fact key={x.key} label={t(REPORT_REASON_KEY[x.key] ?? "discardOther")} value={String(x.n)} />)}
-                </Card>
+                <BankText size="section">{t("reportWhyNot")}</BankText>
+                {facts(r.notProvidedReasons.map((x) => [t(REPORT_REASON_KEY[x.key] ?? "discardOther"), x.n]))}
               </>
             )}
             {r.groups.length > 0 && (
               <>
-                <SectionLabel style={styles.section}>{t("reportGroups")}</SectionLabel>
-                <Card style={styles.card}>
+                <BankText size="section">{t("reportGroups")}</BankText>
+                <BankCard style={{ gap: 14 }}>
                   {r.groups.map((g) => (
                     <View key={g.key} style={[styles.bar, { flexDirection: row }]} accessible accessibilityLabel={`${g.key}: ${g.n}`}>
-                      <Text style={[styles.group, { color: d.ink, textAlign: align }]}>{g.key}</Text>
-                      <View style={[styles.track, { flexDirection: row, backgroundColor: d.track }]}><View style={{ width: `${(100 * g.n) / most}%`, backgroundColor: d.garnet }} /></View>
-                      <Text style={[styles.count, { color: d.ink }]}>{g.n}</Text>
+                      <BankText size="strong" style={{ width: 40 }}>{groupSign(g.key)}</BankText>
+                      <View style={[styles.track, { flexDirection: row, backgroundColor: c.plainTint }]}><View style={{ width: `${(100 * g.n) / most}%`, backgroundColor: c.maroon }} /></View>
+                      <BankText size="small" style={styles.count}>{g.n}</BankText>
                     </View>
                   ))}
-                </Card>
+                </BankCard>
               </>
             )}
-            <SectionLabel style={styles.section}>{t("reportBags")}</SectionLabel>
-            <Card style={styles.card}>
-              <Fact label={t("reportBagsIn")} value={String(data.bags.received)} />
-              <Fact label={t("reportBagsOut")} value={String(data.bags.issued)} />
-              <Fact label={t("reportBagsDiscarded")} value={String(data.bags.discarded)} />
-              <Fact label={t("reportBagsExpired")} value={String(data.bags.expired)} tone={data.bags.expired ? d.red : undefined} />
-            </Card>
+            <BankText size="section">{t("reportBags")}</BankText>
+            {facts([
+              [t("reportBagsIn"), data.bags.received],
+              [t("reportBagsOut"), data.bags.issued],
+              [t("reportBagsDiscarded"), data.bags.discarded],
+              [t("reportBagsExpired"), data.bags.expired, data.bags.expired > 0],
+            ])}
           </>
         )}
       </ScrollView>
+      {choosing && <BankSheetPick title={t("switchBranch")} options={[{ id: "", label: t("allBranches") }, ...branches.map((b) => ({ id: b.id, label: b.name }))]} value={branchId} onSelect={(id) => pick(() => setBranchId(id))} onClose={() => setChoosing(false)} />}
     </View>
   );
 }
@@ -123,12 +133,9 @@ export default function BankReportRoute() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 48 },
-  section: { marginTop: 8, marginBottom: 10 },
-  card: { marginBottom: 12, padding: 18 },
-  meta: { ...textStyle("bodySmall"), marginTop: 4 },
-  bar: { alignItems: "center", gap: 10, minHeight: 32 },
-  group: { ...textStyle("label", "bold"), width: 38 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
+  tile: { flex: 1, gap: 2, padding: 14 },
+  bar: { alignItems: "center", gap: 12, minHeight: 20 },
   track: { flex: 1, height: 12, borderRadius: 6, overflow: "hidden" },
-  count: { ...textStyle("label", "semibold"), width: 36, textAlign: "center" },
+  count: { width: 30, textAlign: "center" },
 });

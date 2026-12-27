@@ -1,152 +1,28 @@
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
-import { Card, DetailHeader, FormField, LargeButton, SectionLabel, SmallButton, StatusPill, Toggle } from "../../../src/components/DesignKit";
+import { Card, DetailHeader, FormField, LargeButton, SectionLabel, SmallButton, StatusPill } from "../../../src/components/DesignKit";
 import Icon from "../../../src/components/Icon";
 import Skeleton from "../../../src/components/Skeleton";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
-import { useAlert } from "../../../src/context/AlertContext";
 import { useOrgText } from "../../../src/i18n/organizationTranslations";
-import { workspaceApi, Dashboard, Team, TeamMember } from "../../../src/api/organizations";
-import { errorCode, errorMessage, fieldErrors } from "../../../src/organizations/wizard";
 import { ROLE_DESC_KEY, accessDraftFrom, accessPayload, accessSummary, roleLabelKey, type AccessDraft } from "../../../src/organizations/workspace";
-import { Chips } from "../../../src/organizations/BloodStockParts";
+import BankTeam from "../../../src/organizations/BankTeam";
+import { useOrgTeam, type OrgTeam } from "../../../src/organizations/useOrgTeam";
 
 // The organization's team (F4): members with their roles and branches, waiting
 // invitations, and inviting, changing or removing people. The server decides who may
 // do what; this screen only offers what the member is allowed.
-function TeamScreen() {
+function TeamScreen({ work }: { work: OrgTeam }) {
   const d = useDesign();
   const { t, tt, isRTL } = useOrgText();
-  const router = useRouter();
-  const alert = useAlert();
-  const { orgId } = useLocalSearchParams<{ orgId: string }>();
-  const [team, setTeam] = useState<Team | null>(null);
-  const [branches, setBranches] = useState<Dashboard["branches"]>([]);
-  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [busy, setBusy] = useState("");
-  const [inviting, setInviting] = useState(false);
-  const [contact, setContact] = useState("");
-  const [invite, setInvite] = useState<AccessDraft>(accessDraftFrom());
-  const [inviteErrors, setInviteErrors] = useState<Record<string, string>>({});
-  const [editing, setEditing] = useState<string | null>(null);
-  const [edit, setEdit] = useState<AccessDraft>(accessDraftFrom());
-  const limited = (team?.yourBranchIds ?? []).length > 0;
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
   const start = isRTL ? "flex-end" : "flex-start";
-
-  const load = useCallback(async () => {
-    try {
-      const [tm, dash] = await Promise.all([workspaceApi.team(String(orgId)), workspaceApi.dashboard(String(orgId)).catch(() => null)]);
-      setTeam(tm);
-      if (dash) setBranches(dash.branches);
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, [orgId]);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
-
-  const failedAlert = (title: string, err: unknown) => {
-    if (errorCode(err) === "STALE") {
-      alert(title, t("teamChanged"));
-      load();
-    } else alert(title, errorMessage(err, t("tryAgain")));
-  };
-
-  const sendInvite = async () => {
-    const access = accessPayload(invite, limited);
-    if (busy || !access) return;
-    setBusy("invite");
-    setInviteErrors({});
-    try {
-      await workspaceApi.invite(String(orgId), { contact: contact.trim(), ...access });
-      setInviting(false);
-      setContact("");
-      setInvite(accessDraftFrom());
-      await load();
-      alert(t("inviteSentTitle"), t("inviteSentBody"));
-    } catch (err) {
-      const fields = fieldErrors(err);
-      setInviteErrors(fields);
-      if (!Object.keys(fields).length) failedAlert(t("couldntInvite"), err);
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const saveEdit = async (m: TeamMember) => {
-    const access = accessPayload(edit, limited);
-    if (busy || !access) return;
-    setBusy(`edit:${m.id}`);
-    try {
-      await workspaceApi.updateMember(String(orgId), m.id, access);
-      setEditing(null);
-      await load();
-    } catch (err) {
-      failedAlert(t("couldntSave"), err);
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const removeMember = (m: TeamMember) =>
-    alert(t("removeMemberTitle", { name: m.name }), t("removeMemberBody"), [
-      { text: t("cancel"), style: "cancel" },
-      {
-        text: t("remove"),
-        style: "destructive",
-        onPress: async () => {
-          setBusy(`remove:${m.id}`);
-          try {
-            await workspaceApi.removeMember(String(orgId), m.id);
-            await load();
-          } catch (err) {
-            failedAlert(t("couldntRemove"), err);
-          } finally {
-            setBusy("");
-          }
-        },
-      },
-    ]);
-
-  const cancelInvite = async (id: string) => {
-    setBusy(`cancel:${id}`);
-    try {
-      await workspaceApi.cancelInvitation(String(orgId), id);
-      await load();
-    } catch (err) {
-      failedAlert(t("couldntCancel"), err);
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const leave = () =>
-    alert(t("leaveTitle"), t("leaveBody"), [
-      { text: t("cancel"), style: "cancel" },
-      {
-        text: t("leaveOrganization"),
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await workspaceApi.leave(String(orgId));
-            typeof (router as any).dismissTo === "function" ? (router as any).dismissTo("/(tabs)/services") : router.replace("/(tabs)/services");
-          } catch (err) {
-            failedAlert(t("couldntLeave"), err);
-          }
-        },
-      },
-    ]);
+  const { team, branches, pickable, limited, failed, load, busy, inviting, setInviting, contact, setContact, invite, setInvite, inviteErrors, sendInvite, editing, setEditing, edit, setEdit, saveEdit, removeMember, cancelInvite, leave, goBack } = work;
 
   // Choices: one per role, and branches (only when there is more than one, or the
   // manager is limited to some).
@@ -173,7 +49,6 @@ function TeamScreen() {
     </View>
   );
 
-  const pickable = limited ? branches.filter((b) => team!.yourBranchIds.includes(b.id)) : branches;
   const BranchPicker = ({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) =>
     pickable.length > 1 || limited ? (
       <View style={{ marginTop: 14 }}>
@@ -209,36 +84,13 @@ function TeamScreen() {
     ) : null;
 
   const roleName = (role: string) => t(roleLabelKey(role));
-  // The role and the branches of one person: the same role everywhere, or one for each branch.
+  // The role and the branches of one person.
   const accessFields = (value: AccessDraft, onChange: (next: AccessDraft) => void) => (
     <>
-      {team?.perBranchRoles && pickable.length > 1 && (
-        <View style={[styles.row, { flexDirection: rowDir, marginTop: 14 }]}>
-          <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }]}>{t("perBranchRoles")}</Text>
-          <Toggle value={value.perBranch} onChange={(perBranch) => onChange({ ...value, perBranch })} />
-        </View>
-      )}
-      {value.perBranch ? (
-        pickable.map((b) => (
-          <View key={b.id} style={{ marginTop: 14 }}>
-            <Chips
-              label={b.name}
-              options={[{ id: "", label: t("noAccess") }, ...(team?.assignableRoles ?? []).map((r) => ({ id: r as string, label: roleName(r) }))]}
-              value={value.branchRoles[b.id] ?? ""}
-              onSelect={(role) => onChange({ ...value, branchRoles: { ...value.branchRoles, [b.id]: role } })}
-            />
-          </View>
-        ))
-      ) : (
-        <>
-          <RolePicker value={value.role} onChange={(role) => onChange({ ...value, role })} />
-          <BranchPicker value={value.branchIds} onChange={(branchIds) => onChange({ ...value, branchIds })} />
-        </>
-      )}
+      <RolePicker value={value.role} onChange={(role) => onChange({ ...value, role })} />
+      <BranchPicker value={value.branchIds} onChange={(branchIds) => onChange({ ...value, branchIds })} />
     </>
   );
-
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace({ pathname: "/organization/org/[orgId]", params: { orgId: String(orgId) } }));
 
   if (failed && !team)
     return (
@@ -283,7 +135,6 @@ function TeamScreen() {
                     <FormField label={t("inviteContact")} value={contact} onChangeText={setContact} autoCapitalize="none" keyboardType="email-address" maxLength={120} error={inviteErrors.contact} />
                     {accessFields(invite, setInvite)}
                     {inviteErrors.role ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{inviteErrors.role}</Text> : null}
-                    {inviteErrors.branchRoles ? <Text style={[styles.meta, { color: d.red, textAlign: align }]}>{inviteErrors.branchRoles}</Text> : null}
                     <View style={[styles.actions, { flexDirection: rowDir }]}>
                       <SmallButton label={t("cancel")} onPress={() => setInviting(false)} />
                       <SmallButton label={t("sendInvite")} variant="primary" loading={busy === "invite"} disabled={contact.trim().length < 5 || !accessPayload(invite, limited)} onPress={sendInvite} />
@@ -380,10 +231,16 @@ function TeamScreen() {
   );
 }
 
+function TeamPage() {
+  const { orgId } = useLocalSearchParams<{ orgId: string }>();
+  const work = useOrgTeam(String(orgId));
+  return work.bank ? <BankTeam work={work} /> : <TeamScreen work={work} />;
+}
+
 export default function TeamRoute() {
   return (
     <RequireAuth redirectTo="/login">
-      <TeamScreen />
+      <TeamPage />
     </RequireAuth>
   );
 }

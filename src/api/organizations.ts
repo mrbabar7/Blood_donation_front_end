@@ -177,6 +177,7 @@ export type OrganizationRequest = {
   revision: number;
   organizationId: string;
   organizationName: string;
+  organizationType?: OrganizationType | "";
   branchId: string | null;
   requestedByName: string;
   startedByPlatform: boolean;
