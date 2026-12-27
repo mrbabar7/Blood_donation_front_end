@@ -2,6 +2,8 @@
 // imports here, so the rules can be tested with plain Node:
 //   node --experimental-strip-types --test tests/organizationWizard.test.ts
 
+import type { PickedFile } from "../api/organizations";
+
 export type WizardStep =
   | "organization"
   | "branch"
@@ -380,12 +382,34 @@ export function mimeFromName(name: string | null | undefined): string | null {
   return null;
 }
 
+export type FileProblem = "orgFileTooLarge" | "orgFileWrongType" | "orgFileEmpty" | "orgFileUnreadable";
+
+/** What a file really is, by its first bytes, as the server decides it. Null: none of the types we take. */
+export function typeFromBytes(b: ArrayLike<number>): string | null {
+  const is = (at: number, ...bytes: number[]) => bytes.every((x, i) => b[at + i] === x);
+  if (is(0, 0x25, 0x50, 0x44, 0x46, 0x2d)) return "application/pdf";
+  if (is(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (is(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (is(0, 0x52, 0x49, 0x46, 0x46) && is(8, 0x57, 0x45, 0x42, 0x50)) return "image/webp";
+  return null;
+}
+
+export const isImage = (mimeType?: string): boolean => !!mimeType && mimeType.startsWith("image/");
+
+const BAD_FILE: Record<string, FileProblem> = { FILE_TOO_LARGE: "orgFileTooLarge", BAD_FILE_TYPE: "orgFileWrongType", FILE_REQUIRED: "orgFileUnreadable", BAD_FILE: "orgFileUnreadable", BAD_UPLOAD: "orgFileUnreadable" };
+/** Why the server refused the file itself, so only another file can help. Null: sending it again can work. */
+export const badFile = (err: unknown): FileProblem | null => BAD_FILE[errorCode(err) ?? ""] ?? ((err as any)?.response?.status === 413 ? "orgFileTooLarge" : null);
+
+/** A file that wasn't taken. `file` is kept only when sending the same one again can work. */
+export type FailedUpload = { message: string; name: string; file?: PickedFile };
+
 /** A reason key when a picked file can't be uploaded, or null when it can. */
 export function fileProblem(file: {
   size?: number | null;
   mimeType?: string | null;
   name?: string | null;
-}): "orgFileTooLarge" | "orgFileWrongType" | null {
+}): FileProblem | null {
+  if (file.size === 0) return "orgFileEmpty";
   const type = file.mimeType || mimeFromName(file.name);
   if (!type || !ALLOWED_DOCUMENT_TYPES.includes(type)) return "orgFileWrongType";
   if (file.size != null && file.size > MAX_DOCUMENT_BYTES) return "orgFileTooLarge";

@@ -1,11 +1,12 @@
 // A blood bank's licence renewal, new branch or ownership transfer: filled in and sent, accepted
 // or declined by the new owner, and followed to its decision.
 import React from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useOrgText, type OrgTextKey } from "../i18n/organizationTranslations";
 import BankBranchFields from "./BankBranchFields";
 import { REQUEST_TONE } from "./BankBranches";
 import { BankDateField, BankDocument, useFullDay } from "./BankFormParts";
+import BankForm from "./BankForm";
 import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, useBankLook } from "./BankKit";
 import { BankError, BankField, BankFooter, BankNote } from "./BankParts";
 import { BloodServicesFields, DoctorFields, LicenceKindField, useOptionNames } from "./BloodBankFields";
@@ -102,7 +103,11 @@ export default function BankOrgRequest({ work, branch }: { work: OrgRequestWork;
             hint={t("notUploaded")}
             doc={file}
             busy={busy === `upload:${k}`}
-            onRetry={() => {}}
+            progress={work.progress}
+            failed={work.failedUploads[k]}
+            picture={busy === `upload:${k}` || (file && work.previews[k]?.fileId === file.id) ? work.previews[k]?.uri : undefined}
+            onRetry={() => { const again = work.failedUploads[k]?.file; if (again) work.send(k, again); }}
+            onClear={() => work.clearFailed(k)}
             onView={() => file && work.viewFile(file.id)}
             onChoose={uploadable && !busy ? () => work.upload(k, "file") : undefined}
             onPhoto={() => work.upload(k, "photo")}
@@ -113,75 +118,72 @@ export default function BankOrgRequest({ work, branch }: { work: OrgRequestWork;
     </>
   );
 
+  const footer = actions.accept ? (
+    <BankFooter>
+      <View style={{ flexDirection: row, gap: 12 }}>
+        <BankButton kind="plain" label={t("decline")} loading={busy === "decline"} disabled={!!busy} onPress={work.decline} />
+        <BankButton kind="primary" label={t("acceptOwnership")} loading={busy === "accept"} disabled={!work.declared || req.missingFiles.length > 0 || !!busy} onPress={work.accept} style={{ flex: 1 }} />
+      </View>
+    </BankFooter>
+  ) : actions.submit ? (
+    <BankFooter>
+      <View style={{ gap: 8 }}>
+        {Object.keys(errors).length > 0 ? <BankError text="checkMarkedFields" /> : unfinished ? <BankText size="small">{t("beforeSending" as OrgTextKey)}</BankText> : null}
+        <View style={{ flexDirection: row, gap: 12 }}>
+          {dirty && <BankButton kind="plain" label={t("save")} loading={busy === "save"} disabled={!!busy} onPress={() => { work.saveRenewal(); }} />}
+          <BankButton kind="primary" label={t("sendForReview")} loading={busy === "submit"} disabled={unfinished || !!busy} onPress={work.submit} style={{ flex: 1 }} />
+        </View>
+      </View>
+    </BankFooter>
+  ) : null;
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BankHeader title={t(requestTypeKey(req.type))} subtitle={[req.organizationName, branch].filter(Boolean).join(comma)} onBack={work.goBack} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <BankForm footer={footer}>
+        <BankCard>
+          <View style={{ alignItems: isRTL ? "flex-end" : "flex-start" }}>
+            <BankPill tone={REQUEST_TONE[req.status] ?? "plain"} label={t(requestMeta(req.status, req.youAreNewOwner).labelKey)} />
+          </View>
+          <BankText color={c.ink}>{body()}</BankText>
+        </BankCard>
+        {!!req.decision?.note && <BankNote tone="warn" icon="form" text={t("reviewerNote", { note: req.decision.note })} />}
+        {branchPart}
+        {licencePart}
+        {req.type === "ownership_transfer" && (
           <BankCard>
-            <View style={{ alignItems: isRTL ? "flex-end" : "flex-start" }}>
-              <BankPill tone={REQUEST_TONE[req.status] ?? "plain"} label={t(requestMeta(req.status, req.youAreNewOwner).labelKey)} />
-            </View>
-            <BankText color={c.ink}>{body()}</BankText>
+            <Fact label={t("fromLabel")} value={req.requestedByName} />
+            <Fact label={t("toLabel")} value={req.targetName} />
+            <Fact label={t("transferNote")} value={req.data.note} />
+            {!req.youAreNewOwner && <Fact label={t("stayAsManager")} value={t(req.data.formerOwnerStays ? "yes" : "no")} />}
+            {req.youAreNewOwner && !actions.accept && <Fact label={t("fullName")} value={req.data.newOwner?.fullName} />}
           </BankCard>
-          {!!req.decision?.note && <BankNote tone="warn" icon="form" text={t("reviewerNote", { note: req.decision.note })} />}
-          {branchPart}
-          {licencePart}
-          {req.type === "ownership_transfer" && (
-            <BankCard>
-              <Fact label={t("fromLabel")} value={req.requestedByName} />
-              <Fact label={t("toLabel")} value={req.targetName} />
-              <Fact label={t("transferNote")} value={req.data.note} />
-              {!req.youAreNewOwner && <Fact label={t("stayAsManager")} value={t(req.data.formerOwnerStays ? "yes" : "no")} />}
-              {req.youAreNewOwner && !actions.accept && <Fact label={t("fullName")} value={req.data.newOwner?.fullName} />}
-            </BankCard>
-          )}
-          {documents}
-          {renewal && actions.edit && (
-            <>
-              <BankText size="section">{t("doctorSection")}</BankText>
-              <DoctorFields value={doctor} onChange={(k, v) => { work.setDoctor((x) => ({ ...x, [k]: v })); setDirty(true); }} errors={{ doctorName: errors.fullName, pmdcNumber: errors.pmdcNumber }} hint={t(newBranch ? "doctorHint" : "doctorRenewalHint")} />
-            </>
-          )}
-          {actions.accept && (
-            <>
-              <BankText size="section">{t("yourDetails")}</BankText>
-              <BankField label={t("fullName")} value={work.fullName} onChangeText={work.setFullName} maxLength={120} error={errors.fullName} />
-              <BankField label={t("designation")} value={work.designation} onChangeText={work.setDesignation} maxLength={80} error={errors.designation} />
-              <BankField label={t("cnic")} placeholder="35202-1234567-1" value={work.cnic} onChangeText={(v) => work.setCnic(formatCnicInput(v))} keyboardType="number-pad" maxLength={15} error={errors.cnic} />
-              <Pressable onPress={() => work.setDeclared((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: work.declared }} accessibilityLabel={t("acceptDeclaration", { org: req.organizationName })} style={[styles.agree, { flexDirection: row, backgroundColor: work.declared ? c.maroonTint : c.surface, borderColor: work.declared ? c.maroonInk : c.line }]}>
-                <CheckBox on={work.declared} />
-                <BankText color={c.ink} style={{ flex: 1 }}>{t("acceptDeclaration", { org: req.organizationName })}</BankText>
-              </Pressable>
-              <BankError text={errors.declarationAccepted} />
-            </>
-          )}
-          {actions.cancel && <BankLink label={t("cancelRequest")} icon="close" loading={busy === "cancel"} onPress={work.cancelRequest} />}
-        </ScrollView>
-        {actions.accept ? (
-          <BankFooter>
-            <View style={{ flexDirection: row, gap: 12 }}>
-              <BankButton kind="plain" label={t("decline")} loading={busy === "decline"} disabled={!!busy} onPress={work.decline} />
-              <BankButton kind="primary" label={t("acceptOwnership")} loading={busy === "accept"} disabled={!work.declared || req.missingFiles.length > 0 || !!busy} onPress={work.accept} style={{ flex: 1 }} />
-            </View>
-          </BankFooter>
-        ) : actions.submit ? (
-          <BankFooter>
-            <View style={{ gap: 8 }}>
-              {Object.keys(errors).length > 0 ? <BankError text="checkMarkedFields" /> : unfinished ? <BankText size="small">{t("beforeSending" as OrgTextKey)}</BankText> : null}
-              <View style={{ flexDirection: row, gap: 12 }}>
-                {dirty && <BankButton kind="plain" label={t("save")} loading={busy === "save"} disabled={!!busy} onPress={() => { work.saveRenewal(); }} />}
-                <BankButton kind="primary" label={t("sendForReview")} loading={busy === "submit"} disabled={unfinished || !!busy} onPress={work.submit} style={{ flex: 1 }} />
-              </View>
-            </View>
-          </BankFooter>
-        ) : null}
-      </KeyboardAvoidingView>
+        )}
+        {documents}
+        {renewal && actions.edit && (
+          <>
+            <BankText size="section">{t("doctorSection")}</BankText>
+            <DoctorFields value={doctor} onChange={(k, v) => { work.setDoctor((x) => ({ ...x, [k]: v })); setDirty(true); }} errors={{ doctorName: errors.fullName, pmdcNumber: errors.pmdcNumber }} hint={t(newBranch ? "doctorHint" : "doctorRenewalHint")} />
+          </>
+        )}
+        {actions.accept && (
+          <>
+            <BankText size="section">{t("yourDetails")}</BankText>
+            <BankField label={t("fullName")} value={work.fullName} onChangeText={work.setFullName} maxLength={120} error={errors.fullName} />
+            <BankField label={t("designation")} value={work.designation} onChangeText={work.setDesignation} maxLength={80} error={errors.designation} />
+            <BankField label={t("cnic")} placeholder="35202-1234567-1" value={work.cnic} onChangeText={(v) => work.setCnic(formatCnicInput(v))} keyboardType="number-pad" maxLength={15} error={errors.cnic} />
+            <Pressable onPress={() => work.setDeclared((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: work.declared }} accessibilityLabel={t("acceptDeclaration", { org: req.organizationName })} style={[styles.agree, { flexDirection: row, backgroundColor: work.declared ? c.maroonTint : c.surface, borderColor: work.declared ? c.maroonInk : c.line }]}>
+              <CheckBox on={work.declared} />
+              <BankText color={c.ink} style={{ flex: 1 }}>{t("acceptDeclaration", { org: req.organizationName })}</BankText>
+            </Pressable>
+            <BankError text={errors.declarationAccepted} />
+          </>
+        )}
+        {actions.cancel && <BankLink label={t("cancelRequest")} icon="close" loading={busy === "cancel"} onPress={work.cancelRequest} />}
+      </BankForm>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
   agree: { alignItems: "flex-start", gap: 12, borderWidth: 1, borderRadius: 14, padding: 14 },
 });

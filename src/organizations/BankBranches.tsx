@@ -1,14 +1,15 @@
 // A blood bank's branches: where each one stands, its licence and hours, and what its owner or
 // manager can do with it. Changing, pausing and closing are steps of their own.
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import Skeleton from "../components/Skeleton";
 import type { OrgBranch } from "../api/organizations";
 import { useOrgText } from "../i18n/organizationTranslations";
 import BankBranchFields from "./BankBranchFields";
 import { LoadFailed, useFullDay } from "./BankFormParts";
-import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, LineIcon, useBankLook, whole, type BankTone, type LineIconName } from "./BankKit";
+import BankForm from "./BankForm";
+import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, LineIcon, useBankLook, whole, PAGE_END, type BankTone, type LineIconName } from "./BankKit";
 import { BankField, BankFooter, BankNote } from "./BankParts";
 import { openMap } from "./BloodRequestParts";
 import { useBackStep } from "./useBackStep";
@@ -47,33 +48,33 @@ export default function BankBranches({ orgId, work }: { orgId: string; work: Org
   if (branch) {
     const edit = !!editing;
     const tooShort = reason.trim().length < 5;
+    const footer = (
+      <BankFooter>
+        {edit ? (
+          <BankButton kind="primary" label={t("save")} loading={busy === `save:${branch.id}`} onPress={() => save(branch)} />
+        ) : pausing ? (
+          <BankButton kind="primary" label={t("pauseBranch")} disabled={tooShort} loading={busy === `pause:${branch.id}`} onPress={() => setPause(branch, true)} />
+        ) : (
+          <BankButton kind="primary" label={t("closeBranch")} disabled={tooShort} loading={busy === `close:${branch.id}`} onPress={() => confirmClose(branch)} />
+        )}
+      </BankFooter>
+    );
     return (
       <View style={{ flex: 1, backgroundColor: c.page }}>
         <BankHeader title={t(edit ? "editBranch" : pausing ? "pauseBranch" : "closeBranch")} subtitle={branch.name} onBack={leave} />
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            {edit && form ? (
-              <>
-                <BankNote icon="shield" text={t("verifiedFieldsNote")} />
-                <BankBranchFields form={form} onChange={setForm} errors={errors} />
-              </>
-            ) : (
-              <>
-                <BankNote tone="warn" icon="warning" text={t(pausing ? "pauseBranchBody" : "closeBranchBodyBlood")} />
-                <BankField label={t(pausing ? "pauseReason" : "closeReason")} hint={t("reasonHint")} value={reason} onChangeText={setReason} multiline maxLength={500} />
-              </>
-            )}
-          </ScrollView>
-          <BankFooter>
-            {edit ? (
-              <BankButton kind="primary" label={t("save")} loading={busy === `save:${branch.id}`} onPress={() => save(branch)} />
-            ) : pausing ? (
-              <BankButton kind="primary" label={t("pauseBranch")} disabled={tooShort} loading={busy === `pause:${branch.id}`} onPress={() => setPause(branch, true)} />
-            ) : (
-              <BankButton kind="primary" label={t("closeBranch")} disabled={tooShort} loading={busy === `close:${branch.id}`} onPress={() => confirmClose(branch)} />
-            )}
-          </BankFooter>
-        </KeyboardAvoidingView>
+        <BankForm footer={footer}>
+          {edit && form ? (
+            <>
+              <BankNote icon="shield" text={t("verifiedFieldsNote")} />
+              <BankBranchFields form={form} onChange={setForm} errors={errors} />
+            </>
+          ) : (
+            <>
+              <BankNote tone="warn" icon="warning" text={t(pausing ? "pauseBranchBody" : "closeBranchBodyBlood")} />
+              <BankField label={t(pausing ? "pauseReason" : "closeReason")} hint={t("reasonHint")} value={reason} onChangeText={setReason} multiline maxLength={500} />
+            </>
+          )}
+        </BankForm>
       </View>
     );
   }
@@ -142,7 +143,7 @@ export default function BankBranches({ orgId, work }: { orgId: string; work: Org
         ) : (
           <>
             {data.pendingBranches.map((p) => (
-              <Pressable key={p.requestId} onPress={() => router.push({ pathname: "/organization/request/[id]", params: { id: p.requestId } })} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+              <Pressable key={p.requestId} onPress={() => router.push({ pathname: "/organization/request/[id]", params: { id: p.requestId, type: "bloodbank" } })} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
                 <BankCard>
                   <View style={{ flexDirection: row, alignItems: "flex-start", gap: 12 }}>
                     <View style={{ flex: 1, gap: 1 }}>
@@ -170,6 +171,6 @@ export default function BankBranches({ orgId, work }: { orgId: string; work: Org
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   half: { flexGrow: 1, flexBasis: "45%", paddingHorizontal: 8 },
 });

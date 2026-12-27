@@ -2,20 +2,21 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import RequireAuth from "../../../src/components/RequireAuth";
-import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useAlert } from "../../../src/context/AlertContext";
 import { useOrgText } from "../../../src/i18n/organizationTranslations";
 import { organizationsApi, type OrganizationApplication, type OrganizationConfig } from "../../../src/api/organizations";
 import BankAnswers from "../../../src/organizations/BankAnswers";
 import { LoadFailed } from "../../../src/organizations/BankFormParts";
-import { BankHeader, BankText, useBankLook } from "../../../src/organizations/BankKit";
+import { BankHeader, BankLoading, BankText, useBankLook, PAGE_END } from "../../../src/organizations/BankKit";
 import { errorMessage } from "../../../src/organizations/wizard";
 
 function AnswersScreen() {
   const { c } = useBankLook();
   const { t } = useOrgText();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const alert = useAlert();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -48,11 +49,11 @@ function AnswersScreen() {
   };
 
   if (failed) return <LoadFailed title={t("bsAnswersTitle")} text={t("couldntLoadApplications")} onBack={back} onRetry={load} />;
-  if (!app) return <ScreenLoader />;
+  if (!app) return <BankLoading title={t("bsAnswersTitle")} onBack={back} />;
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BankHeader title={t("bsAnswersTitle")} subtitle={app.organization.tradingName || app.organization.legalName} onBack={back} />
-      <ScrollView contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: insets.bottom + PAGE_END }}>
         <BankAnswers app={app} config={config} onView={view} />
         <BankText size="small">{t("documentsPrivate")}</BankText>
       </ScrollView>

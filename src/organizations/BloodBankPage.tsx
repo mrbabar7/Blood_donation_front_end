@@ -10,7 +10,7 @@ import { knownPosition } from "../location/device";
 import { chosenPlace } from "../location/searchPlace";
 import { F } from "../theme/fonts";
 import { formatKm } from "../utils/distance";
-import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, HeaderButton, LineIcon, useBankLook, type LineIconName } from "./BankKit";
+import { BankButton, BankCard, BankHeader, BankLink, BankPill, BankText, HeaderButton, LineIcon, useBankLook, PAGE_END, type LineIconName } from "./BankKit";
 import { BankChoice, BankFooter } from "./BankParts";
 import { useStockText } from "./BloodStockParts";
 import { LoadCard, callNumber, openMap } from "./BloodRequestParts";
@@ -184,7 +184,7 @@ export default function BloodBankPage() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   grid: { flexWrap: "wrap", gap: 8 },
   cell: { width: "22%", flexGrow: 1, borderRadius: 11, overflow: "hidden" },
   cellGroup: { fontFamily: F.display, fontSize: 17, lineHeight: 23, textAlign: "center", paddingTop: 9, paddingBottom: 7 },

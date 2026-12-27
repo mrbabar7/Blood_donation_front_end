@@ -202,6 +202,27 @@ export type OrganizationRequest = {
 
 export type PickedFile = { uri: string; name: string; mimeType: string };
 
+/** How much of a file has left the phone, 0 to 1. Not called when the phone can't tell. */
+export type OnProgress = (part: number) => void;
+const progressOf = (tell?: OnProgress) => ({
+  onUploadProgress: (e: { loaded: number; total?: number }) => {
+    if (tell && e.total) tell(Math.min(1, e.loaded / e.total));
+  },
+});
+
+// Set when one of the person's applications changed, so a list drawn before that isn't shown again.
+let changed = false;
+const change = <T,>(result: T): T => {
+  changed = true;
+  return result;
+};
+/** Whether an application has changed since this was last asked. */
+export function applicationsChanged(): boolean {
+  const was = changed;
+  changed = false;
+  return was;
+}
+
 const base = "/organizations";
 
 export const organizationsApi = {
@@ -218,7 +239,7 @@ export const organizationsApi = {
   create: (type: OrganizationType) =>
     apiClient
       .post<{ application: OrganizationApplication }>(`${base}/applications`, { type })
-      .then((r) => r.data.application),
+      .then((r) => change(r.data.application)),
 
   get: (id: string) =>
     apiClient
@@ -231,9 +252,9 @@ export const organizationsApi = {
         `${base}/applications/${id}/sections/${section}`,
         { data, revision },
       )
-      .then((r) => r.data.application),
+      .then((r) => change(r.data.application)),
 
-  uploadDocument: (id: string, kind: DocumentKind, file: PickedFile) => {
+  uploadDocument: (id: string, kind: DocumentKind, file: PickedFile, onProgress?: OnProgress) => {
     const form = new FormData();
     // React Native's FormData takes a { uri, name, type } file descriptor.
     form.append("file", { uri: file.uri, name: file.name, type: file.mimeType } as any);
@@ -245,9 +266,10 @@ export const organizationsApi = {
           headers: { "Content-Type": "multipart/form-data" },
           transformRequest: (body) => body,
           timeout: 60000,
+          ...progressOf(onProgress),
         },
       )
-      .then((r) => r.data.application);
+      .then((r) => change(r.data.application));
   },
 
   removeDocument: (id: string, documentId: string) =>
@@ -255,12 +277,13 @@ export const organizationsApi = {
       .delete<{ application: OrganizationApplication }>(
         `${base}/applications/${id}/documents/${documentId}`,
       )
-      .then((r) => r.data.application),
+      .then((r) => change(r.data.application)),
 
-  documentLink: (id: string, documentId: string) =>
+  /** `preview` is for showing the picture in the page; the server doesn't log it as opened. */
+  documentLink: (id: string, documentId: string, preview = false) =>
     apiClient
       .get<{ link: { url: string; expiresInSeconds: number; mimeType: string } }>(
-        `${base}/applications/${id}/documents/${documentId}/link`,
+        `${base}/applications/${id}/documents/${documentId}/link${preview ? "?preview=1" : ""}`,
       )
       .then((r) => r.data.link),
 
@@ -270,14 +293,14 @@ export const organizationsApi = {
         `${base}/applications/${id}/submit`,
         { declarationAccepted: true, revision },
       )
-      .then((r) => r.data.application),
+      .then((r) => change(r.data.application)),
 
   withdraw: (id: string) =>
     apiClient
       .post<{ application: OrganizationApplication }>(`${base}/applications/${id}/withdraw`)
-      .then((r) => r.data.application),
+      .then((r) => change(r.data.application)),
 
-  discard: (id: string) => apiClient.delete(`${base}/applications/${id}`),
+  discard: (id: string) => apiClient.delete(`${base}/applications/${id}`).then(change),
 };
 
 export type StockLevel = "high" | "medium" | "low" | "none";
@@ -529,7 +552,7 @@ export const workspaceApi = {
       .put<{ request: OrganizationRequest }>(`${base}/requests/${id}`, { ...data, revision })
       .then((r) => r.data.request),
 
-  uploadFile: (id: string, kind: RequestFileKind, file: PickedFile) => {
+  uploadFile: (id: string, kind: RequestFileKind, file: PickedFile, onProgress?: OnProgress) => {
     const form = new FormData();
     form.append("file", { uri: file.uri, name: file.name, type: file.mimeType } as any);
     return apiClient
@@ -537,6 +560,7 @@ export const workspaceApi = {
         headers: { "Content-Type": "multipart/form-data" },
         transformRequest: (body) => body,
         timeout: 60000,
+        ...progressOf(onProgress),
       })
       .then((r) => r.data.request);
   },

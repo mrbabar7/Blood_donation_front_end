@@ -39,7 +39,7 @@ export default function ApplicationCard({ app, onChanged }: { app: OrganizationA
   };
 
   const draft = app.status === "draft";
-  const open = () => router.push({ pathname: draft ? "/organization/apply/[id]" : "/organization/application/[id]", params: { id: app.id } });
+  const open = () => router.push({ pathname: draft ? "/organization/apply/[id]" : "/organization/application/[id]", params: { id: app.id, type: app.type, called: name } });
   const discard = () =>
     alert(t("discardTitle"), t("discardBody"), [
       { text: t("cancel"), style: "cancel" },

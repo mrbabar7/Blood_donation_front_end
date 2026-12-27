@@ -13,7 +13,7 @@ import type { ActivityItem, Dashboard, DashboardAlert, OrganizationRequest } fro
 import BankBar from "./BankBar";
 import BankBell from "./BankBell";
 import { BankSheetPick, useFullDay } from "./BankFormParts";
-import { BankButton, BankCard, BankPill, BankRow, BankText, LineIcon, OrgInitials, useBankLook, type BankTone, type LineIconName } from "./BankKit";
+import { BankButton, BankCard, BankPill, BankRow, BankText, LineIcon, OrgInitials, useBankLook, PAGE_END, type BankTone, type LineIconName } from "./BankKit";
 import { BankField, BankNote } from "./BankParts";
 import BankToday from "./BankToday";
 import { useStockText } from "./BloodStockParts";
@@ -232,5 +232,5 @@ export default function BankHome({ page, dash, requests, branchId, reload, busy,
 const styles = StyleSheet.create({
   header: { alignItems: "center", gap: 8, paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1 },
   name: { flex: 1, alignItems: "center", gap: 10, minHeight: 44 },
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
 });

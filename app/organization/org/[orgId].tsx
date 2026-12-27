@@ -115,7 +115,7 @@ function DashboardScreen() {
   // With several branches, the page says which one a renewal is for.
   const openRequest = (id: string, forBranch?: string | null) => {
     const branch = dash && dash.branches.length > 1 ? dash.branches.find((b) => b.id === forBranch)?.name : undefined;
-    router.push({ pathname: "/organization/request/[id]", params: { id, ...(branch ? { branch } : {}) } });
+    router.push({ pathname: "/organization/request/[id]", params: { id, type: dash?.organization.type, ...(branch ? { branch } : {}) } });
   };
   const openTeam = () => router.push({ pathname: "/organization/team/[orgId]", params: { orgId: String(orgId) } });
   const openBranches = () => router.push({ pathname: "/organization/branches/[orgId]", params: { orgId: String(orgId) } });

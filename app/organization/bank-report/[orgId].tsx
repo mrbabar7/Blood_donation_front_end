@@ -7,7 +7,7 @@ import { staffBloodRequestApi, type BankReport } from "../../../src/api/bloodReq
 import { errorCode } from "../../../src/organizations/wizard";
 import { REPORT_DAYS, REPORT_REASON_KEY, spanText } from "../../../src/organizations/bloodRequests";
 import { BankSheetPick } from "../../../src/organizations/BankFormParts";
-import { BankCard, BankHeader, BankText, HeaderButton, useBankLook } from "../../../src/organizations/BankKit";
+import { BankCard, BankHeader, BankText, HeaderButton, useBankLook, PAGE_END } from "../../../src/organizations/BankKit";
 import { BankChoice } from "../../../src/organizations/BankParts";
 import { groupSign } from "../../../src/organizations/finder";
 import { useStockText } from "../../../src/organizations/BloodStockParts";
@@ -133,7 +133,7 @@ export default function BankReportRoute() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   tile: { flex: 1, gap: 2, padding: 14 },
   bar: { alignItems: "center", gap: 12, minHeight: 20 },
   track: { flex: 1, height: 12, borderRadius: 6, overflow: "hidden" },

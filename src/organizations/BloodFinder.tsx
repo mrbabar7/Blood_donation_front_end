@@ -15,7 +15,7 @@ import { choosePlace, chosenPlace } from "../location/searchPlace";
 import { F } from "../theme/fonts";
 import { inputStyle } from "../theme/typography";
 import { formatKm } from "../utils/distance";
-import { BankButton, BankCard, BankHeader, BankText, HeaderButton, LineIcon, useBankLook } from "./BankKit";
+import { BankButton, BankCard, BankHeader, BankText, HeaderButton, LineIcon, useBankLook, PAGE_END } from "./BankKit";
 import { BagBox, BankChip, BankChoice, BankNote, GroupGrid, UnitStepper } from "./BankParts";
 import { useStockText } from "./BloodStockParts";
 import PlaceRow from "./PlaceRow";
@@ -274,7 +274,7 @@ function FarNote({ title, body, children }: { title: string; body: string; child
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   search: { alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, minHeight: 50 },
   searchInput: { ...inputStyle("body", "medium"), flex: 1, minWidth: 0, paddingVertical: 10 },
   chips: { flexWrap: "wrap", gap: 8 },

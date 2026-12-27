@@ -9,7 +9,7 @@ import {
   Platform,
   StyleSheet,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RequireAuth from "../../../src/components/RequireAuth";
 import {
@@ -23,13 +23,15 @@ import {
 } from "../../../src/components/DesignKit";
 import Dropdown from "../../../src/components/Dropdown";
 import Icon from "../../../src/components/Icon";
-import ScreenLoader from "../../../src/components/ScreenLoader";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import OrgLocationFields, { PinSet } from "../../../src/organizations/OrgLocationFields";
 import { useOrgText, OrgTextKey } from "../../../src/i18n/organizationTranslations";
 import type { OrganizationApplication } from "../../../src/api/organizations";
 import BankApply from "../../../src/organizations/BankApply";
+import { LoadFailed } from "../../../src/organizations/BankFormParts";
+import { BankLoading } from "../../../src/organizations/BankKit";
+import OtherLoading from "../../../src/organizations/OtherLoading";
 import { Lock } from "../../../src/organizations/BloodBankFields";
 import { DOC_TEXT, PLACE_FIELDS, useApplicationForm, type ApplicationForm } from "../../../src/organizations/useApplicationForm";
 import type { RegistrationForm as Form } from "../../../src/organizations/registration";
@@ -69,7 +71,7 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
   const {
     errors, set, setPlace, saving, steps, step, stepIndex, goTo, next, back, saveAndExit,
     correcting, editableItems, fieldOpen, missingText, legalForms, legalForm, provinces, authority, regions,
-    pinFromCurrentLocation, locating, uploading, failedUploads, upload, chooseFile, takePhoto, viewDocument, removeDocument,
+    pinFromCurrentLocation, locating, uploading, failedUploads, clearFailed, upload, chooseFile, takePhoto, viewDocument, removeDocument,
     declared, setDeclared, submitting, submit,
   } = work;
 
@@ -109,7 +111,14 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
         </View>
         {!busy && (
           <View style={[styles.docActions, { flexDirection: rowDir }]}>
-            {doc ? (
+            {failed ? (
+              <>
+                {!!failed.file && <SmallButton label={t("tryAgain")} variant="primary" onPress={() => upload(kind, failed.file!)} height={34} />}
+                <SmallButton label={t("chooseAnotherFile")} variant={failed.file ? undefined : "primary"} onPress={() => chooseFile(kind)} height={34} />
+                <SmallButton label={t("takePhoto")} onPress={() => takePhoto(kind)} height={34} />
+                <SmallButton label={t(doc ? "keepUploadedFile" : "remove")} onPress={() => clearFailed(kind)} height={34} />
+              </>
+            ) : doc ? (
               <>
                 <SmallButton label={t("viewLabel")} icon="visibility" onPress={() => viewDocument(doc.id)} height={34} />
                 {canChange && (
@@ -124,8 +133,6 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
                   <SmallButton label={t("remove")} variant="dangerOutline" onPress={() => removeDocument(doc.id)} height={34} />
                 )}
               </>
-            ) : failed ? (
-              <SmallButton label={t("tryAgain")} variant="primary" onPress={() => upload(kind, failed.file)} height={34} />
             ) : (
               <>
                 <SmallButton label={t("chooseFile")} variant="primary" onPress={() => chooseFile(kind)} height={34} />
@@ -725,18 +732,23 @@ function ApplicationWizard() {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
   const router = useRouter();
+  const { type } = useLocalSearchParams<{ type?: string }>();
   const work = useApplicationForm();
+  // The list says which kind it is before the application is here, so the page starts with its own header.
+  const blood = work.app ? work.blood : !type || type === "bloodbank";
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/services"));
+  if (work.loadFailed && blood) return <LoadFailed title={t("applyTitle")} text={t("couldntLoadApplications")} onBack={leave} onRetry={work.load} />;
   if (work.loadFailed)
     return (
       <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        <DetailHeader title={t("applicationTitle")} onBack={() => router.back()} />
+        <DetailHeader title={t("applicationTitle")} onBack={leave} />
         <Card style={{ margin: 20, padding: 18 }}>
           <Text style={[styles.h, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>{t("couldntLoadApplications")}</Text>
           <SmallButton label={t("tryAgain")} onPress={work.load} style={{ marginTop: 12 }} />
         </Card>
       </View>
     );
-  if (!work.app || !work.form) return <ScreenLoader />;
+  if (!work.app || !work.form) return blood ? <BankLoading title={t("applyTitle")} onBack={leave} /> : <OtherLoading title={t("applicationTitle")} onBack={leave} />;
   const Look = work.blood ? BankApply : OtherApplication;
   return <Look work={work} app={work.app} form={work.form} />;
 }

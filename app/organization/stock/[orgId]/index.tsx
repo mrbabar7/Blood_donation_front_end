@@ -10,7 +10,7 @@ import { bloodStockApi, type Batch, type StockOperation, type StockOverview } fr
 import { dayMonth, lang } from "../../../../src/utils/lifecycleTime";
 import BankBar from "../../../../src/organizations/BankBar";
 import { BankSheetPick } from "../../../../src/organizations/BankFormParts";
-import { BankButton, BankCard, BankHeader, BankPill, BankRow, BankText, HeaderButton, useBankLook, whole } from "../../../../src/organizations/BankKit";
+import { BankButton, BankCard, BankHeader, BankPill, BankRow, BankText, HeaderButton, useBankLook, whole, PAGE_END } from "../../../../src/organizations/BankKit";
 import { BankChip, BankField, BankNote, useMoment } from "../../../../src/organizations/BankParts";
 import { useOptionNames } from "../../../../src/organizations/BloodBankFields";
 import { useBatchText, useBloodText } from "../../../../src/organizations/BloodRequestParts";
@@ -326,7 +326,7 @@ export default function StockRoute() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   group: { width: 50, fontFamily: F.display, fontSize: 22, lineHeight: 30 },
   grid: { flexWrap: "wrap", gap: 12 },
   tile: { flexBasis: "45%", flexGrow: 1 },

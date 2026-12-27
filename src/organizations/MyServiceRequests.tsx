@@ -6,7 +6,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BloodBankRequests from "../components/BloodBankRequests";
 import { useOrgText } from "../i18n/organizationTranslations";
-import { BankText, LineIcon, useBankLook } from "./BankKit";
+import { BankText, LineIcon, useBankLook, PAGE_END } from "./BankKit";
 
 const TABS = [["active", "requestsActive"], ["history", "requestsHistory"]] as const;
 const OTHER = [["ambulance", "myAmbulanceRequests", "/ambulance-trips"], ["hospital", "myHospitalRequests", "/hospital-requests"]] as const;
@@ -50,7 +50,7 @@ export default function MyServiceRequests() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   track: { gap: 4, borderWidth: 1, borderRadius: 15, padding: 4 },
   tab: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   link: { alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, minHeight: 60 },

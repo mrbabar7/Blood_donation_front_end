@@ -6,12 +6,11 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CoachMarks from "../../src/components/CoachMarks";
 import ModeSwitch from "../../src/components/ModeSwitch";
-import Skeleton from "../../src/components/Skeleton";
 import { useAlert } from "../../src/context/AlertContext";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useCoachScroll } from "../../src/hooks/useCoachScroll";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
-import { organizationsApi, workspaceApi, type OrganizationApplication, type OrganizationRequest, type TeamInvitation, type WorkspaceOrganization } from "../../src/api/organizations";
+import { applicationsChanged, organizationsApi, workspaceApi, type OrganizationApplication, type OrganizationRequest, type TeamInvitation, type WorkspaceOrganization } from "../../src/api/organizations";
 import { accessSummary, daysUntil, requestMeta, roleLabelKey, standingView } from "../../src/organizations/workspace";
 import { errorMessage } from "../../src/organizations/wizard";
 import { mustChoose, orgLine } from "../../src/organizations/workplaces";
@@ -19,7 +18,7 @@ import ApplicationCard from "../../src/organizations/ApplicationCard";
 import PlaceRow from "../../src/organizations/PlaceRow";
 import ServiceCards from "../../src/organizations/ServiceCards";
 import BankBell from "../../src/organizations/BankBell";
-import { BankButton, BankCard, BankLink, BankPill, BankText, OrgInitials, useBankLook } from "../../src/organizations/BankKit";
+import { BankButton, BankCard, BankLink, BankPill, BankText, LoadingCards, OrgInitials, useBankLook, PAGE_END } from "../../src/organizations/BankKit";
 
 // Closed applications are on the registration page.
 const SHOWN = ["draft", "submitted", "in_review", "changes_requested", "rejected"];
@@ -54,6 +53,8 @@ export default function OtherServicesHome() {
   }, []);
   useFocusEffect(
     useCallback(() => {
+      // What was here before a registration was started, changed or sent isn't true any more.
+      if (applicationsChanged()) setApps(null);
       load();
     }, [load]),
   );
@@ -119,17 +120,11 @@ export default function OtherServicesHome() {
               <BankPill tone="amber" label={t(requestMeta(r.status, true).labelKey)} />
             </View>
             <BankText>{t("incomingSummary", { name: r.requestedByName })}</BankText>
-            <BankButton label={t("viewLabel")} onPress={() => router.push({ pathname: "/organization/request/[id]", params: { id: r.id } })} />
+            <BankButton label={t("viewLabel")} onPress={() => router.push({ pathname: "/organization/request/[id]", params: { id: r.id, type: r.organizationType || "other" } })} />
           </BankCard>
         ))}
 
         <View ref={orgsRef} collapsable={false} style={styles.stack}>
-          {loading && (
-            <BankCard>
-              <Skeleton width="60%" height={16} />
-              <Skeleton width="85%" height={12} />
-            </BankCard>
-          )}
           {failed && (
             <BankCard>
               <BankText size="strong">{t("couldntLoadApplications")}</BankText>
@@ -158,7 +153,9 @@ export default function OtherServicesHome() {
               </BankCard>
             );
           })}
-          {shownApps.length > 0 && <BankText size="section">{t("yourApplications")}</BankText>}
+          {(loading || shownApps.length > 0 || (!failed && !orgs.length)) && <BankText size="section">{t("yourApplications")}</BankText>}
+          {loading && <LoadingCards count={2} />}
+          {!loading && !failed && !shownApps.length && !orgs.length && <BankText>{t("noApplicationsYet")}</BankText>}
           {shownApps.map((a) => <ApplicationCard key={a.id} app={a} onChanged={load} />)}
           <BankLink icon="plus" label={t("registerOrganization")} onPress={() => router.push("/organization/register")} />
         </View>
@@ -179,6 +176,6 @@ export default function OtherServicesHome() {
 
 const styles = StyleSheet.create({
   header: { alignItems: "center", gap: 12, paddingHorizontal: 16, paddingBottom: 4 },
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20 },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
   stack: { gap: 16 },
 });

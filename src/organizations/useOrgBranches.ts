@@ -123,7 +123,7 @@ export function useOrgBranches(orgId: string) {
     setBusy("add");
     try {
       const r = await workspaceApi.startNewBranch(orgId);
-      router.push({ pathname: "/organization/request/[id]", params: { id: r.id } });
+      router.push({ pathname: "/organization/request/[id]", params: { id: r.id, type } });
     } catch (err) {
       alert(t("couldntStartRequest"), errorMessage(err, t("tryAgain")));
     } finally {

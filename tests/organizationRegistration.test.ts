@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
+  cantBeSaved,
   doctorPayload,
   errorsForForm,
   mergeSaved,
@@ -15,6 +16,8 @@ import {
   sectionsOfStep,
   servicesFormFrom,
   servicesPayload,
+  stepChanged,
+  stepProblems,
   // @ts-ignore TS5097: node runs the .ts file directly
 } from "../src/organizations/registration.ts";
 import {
@@ -23,17 +26,22 @@ import {
   DOCUMENT_ORDER,
   FORM_FIELD_ITEM,
   WIZARD_STEPS,
+  badFile,
   correctionLabelKey,
   correctionSteps,
   documentsOnStep,
+  fileProblem,
   firstIncompleteStep,
   formFieldOpen,
   missingByStep,
   missingTextKey,
   statusMeta,
   stepForItem,
+  typeFromBytes,
   // @ts-ignore TS5097
 } from "../src/organizations/wizard.ts";
+// @ts-ignore TS5097
+import { scrollToShow } from "../src/organizations/keyboardScroll.ts";
 // @ts-ignore TS5097
 import { activityView, standingView } from "../src/organizations/workspace.ts";
 
@@ -207,4 +215,88 @@ test("the steps of a review: one is under way, and only what is done is ticked",
   const again = reviewSteps(app({}, { resubmittedAt: "2026-12-26T06:20:00Z" }));
   assert.equal(again[0].key, "bsSentAgain");
   assert.equal(again[0].at, "2026-12-26T06:20:00Z");
+});
+
+// ---- what a step still needs -------------------------------------------------------------
+
+const ALL = ["legal_registration", "licence", "cnic_front", "cnic_back", "authorization_letter"] as const;
+const needs = (step: any, over: object = {}, more: object = {}) => {
+  const f = { ...registrationFormFrom(application()), registrationNumber: "TR-1", registrationAuthority: "Registrar", designation: "Director", cnic: "35202-1234567-1", expiryDate: "01/01/2090", ...over };
+  const out = stepProblems(step, f as any, { documents: [...ALL], registrationRequired: true, today: "2026-12-27", ...more });
+  return Object.fromEntries(Object.entries(out).map(([k, p]: any) => [k, p.key]));
+};
+
+test("a complete step needs nothing, and optional fields never stand in the way", () => {
+  for (const step of BLOOD_STEPS) assert.deepEqual(needs(step), {}, step);
+  assert.deepEqual(needs("organization", { tradingName: "" }), {});
+  assert.deepEqual(needs("licence", { licenceKind: "", doctorName: "", pmdcNumber: "" }), {});
+  assert.deepEqual(needs("services", { facilities: [], hospitalBased: null, parentHospital: "", secondPhone: "", email: "", website: "" }), {});
+});
+
+test("each step names what is missing or wrong", () => {
+  assert.deepEqual(needs("organization", { legalName: " ", legalForm: "", registrationNumber: "#1", registrationAuthority: "x" }, { documents: [] }), { legalName: "needFill", legalForm: "needChoose", registrationNumber: "badReference", registrationAuthority: "badLength", legal_registration: "needDocument" });
+  assert.deepEqual(needs("organization", { registrationNumber: "", registrationAuthority: "" }, { registrationRequired: false }), {});
+  assert.deepEqual(needs("branch", { branchName: "", phone: "123", province: "", city: "", fullAddress: "abc", location: null }), { branchName: "needFill", phone: "badPhone", province: "needChoose", city: "needChoose", fullAddress: "badLength", location: "needChoose" });
+  assert.deepEqual(needs("licence", { issueDate: "28/12/2026", expiryDate: "27/12/2026" }), { issueDate: "badIssueDate", expiryDate: "licenceExpired" });
+  assert.deepEqual(needs("licence", { doctorName: "", pmdcNumber: "1" }), { doctorName: "needFill", pmdcNumber: "badLength" });
+  assert.deepEqual(needs("representative", { fullName: "Al", cnic: "123", isOwner: null }), { fullName: "badLength", cnic: "badCnic", isOwner: "needChoose" });
+  assert.deepEqual(needs("services", { components: [], parentHospital: "", email: "name@bank", website: "bank", opensAt: "25:00", closesAt: "", operatingDays: [] }), { components: "needChoose", parentHospital: "needFill", email: "badEmail", website: "badWebsite", opensAt: "invalidTime", closesAt: "needFill", operatingDays: "needChoose" });
+  assert.deepEqual(needs("services", { opensAt: "09:00", closesAt: "9:00" }), { closesAt: "missingHoursSame" });
+  assert.deepEqual(needs("services", { open24h: true, opensAt: "", closesAt: "" }), {});
+});
+
+test("documents count once the server has them; the letter only for someone who isn't the owner", () => {
+  const without = { documents: ["cnic_front", "cnic_back"] };
+  assert.deepEqual(needs("representative", { isOwner: true }, without), {});
+  assert.deepEqual(needs("representative", { isOwner: false }, without), { authorization_letter: "needDocument" });
+  assert.deepEqual(needs("representative", {}, { uploading: { cnic_back: true } }), { cnic_back: "needWait" });
+});
+
+test("while corrections are asked for, only what may change is asked for", () => {
+  assert.deepEqual(needs("organization", { legalName: "", registrationNumber: "" }, { open: (f: string) => f === "legalName" }), { legalName: "needFill" });
+});
+
+test("a blank can be saved in a draft, something wrong can't", () => {
+  assert.equal(cantBeSaved({ phone: { key: "needFill" }, licence: { key: "needDocument" } }), false);
+  assert.equal(cantBeSaved({ phone: { key: "badPhone" } }), true);
+});
+
+test("a value put back isn't a change", () => {
+  const f = registrationFormFrom(application());
+  assert.equal(stepChanged("organization", f, { ...f, legalName: "  Punjab  Blood Trust" }, 2), false);
+  assert.equal(stepChanged("organization", f, { ...f, legalName: "Punjab" }, 2), true);
+  assert.equal(stepChanged("organization", f, { ...f, phone: "1" }, 2), false, "another step's field");
+  assert.equal(stepChanged("services", f, { ...f, opensAt: "9:00" }, 2), false, "the same time");
+  assert.equal(stepChanged("services", f, { ...f, opensAt: "9:0" }, 2), true, "half a time still counts as typed");
+  assert.equal(stepChanged("services", f, { ...f, components: [] }, 2), true);
+});
+
+// ---- files -------------------------------------------------------------------------------
+
+test("a file is known by what is in it, not by its name", () => {
+  const bytes = (...b: number[]) => Uint8Array.from(b);
+  assert.equal(typeFromBytes(bytes(0x25, 0x50, 0x44, 0x46, 0x2d)), "application/pdf");
+  assert.equal(typeFromBytes(bytes(0xff, 0xd8, 0xff, 0xe0)), "image/jpeg");
+  assert.equal(typeFromBytes(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)), "image/png");
+  assert.equal(typeFromBytes(bytes(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50)), "image/webp");
+  assert.equal(typeFromBytes(bytes(0x50, 0x4b, 3, 4)), null);
+  assert.equal(typeFromBytes(bytes()), null);
+  assert.equal(fileProblem({ name: "a.pdf", mimeType: "application/pdf", size: 0 }), "orgFileEmpty");
+});
+
+test("only a file the server refused asks for another one", () => {
+  const err = (code?: string, status = 400) => ({ response: { status, data: { code } } });
+  assert.equal(badFile(err("BAD_FILE_TYPE")), "orgFileWrongType");
+  assert.equal(badFile(err("BAD_FILE")), "orgFileUnreadable");
+  assert.equal(badFile(err(undefined, 413)), "orgFileTooLarge");
+  assert.equal(badFile(err("STORAGE_DOWN", 503)), null);
+  assert.equal(badFile(new Error("Network Error")), null);
+});
+
+test("the page moves only when an input isn't seen whole above the keyboard", () => {
+  const page = { offset: 100, top: 80, height: 400 };
+  assert.equal(scrollToShow({ ...page, y: 200, tall: 50 }), null);
+  assert.equal(scrollToShow({ ...page, y: 450, tall: 50 }), 176, "behind the keyboard");
+  assert.equal(scrollToShow({ ...page, y: 90, tall: 50 }), 70, "above the top");
+  assert.equal(scrollToShow({ ...page, y: 400, tall: 900 }), 380, "a tall one keeps its first line in view");
 });
