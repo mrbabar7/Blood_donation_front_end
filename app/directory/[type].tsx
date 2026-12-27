@@ -18,10 +18,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { knownPosition, locateDevice } from "../../src/location/device";
 import { directoryApi, OrgType } from "../../src/api/directory";
-import { workspaceApi } from "../../src/api/organizations";
-
-const BLOOD_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
-import { useAuth } from "../../src/context/AuthContext";
+import BloodFinder from "../../src/organizations/BloodFinder";
 import RequireAuth from "../../src/components/RequireAuth";
 import { useGuestLayout } from "../../src/components/GuestLayout";
 import { useLanguage } from "../../src/context/LanguageContext";
@@ -34,7 +31,6 @@ import { orgTypeMeta } from "../../src/constants/orgTypeMeta";
 import { CARE_FILTERS, careFilterLabel, careFilterParams } from "../../src/organizations/hospitalFilters";
 import { getOpenStatus } from "../../src/utils/openStatus";
 import { haversineKm, formatKm } from "../../src/utils/distance";
-import { timeAgo } from "../../src/utils/timeAgo";
 import { useDesign } from "../../src/theme/redesign";
 import { BUTTON_RADIUS } from "../../src/theme/tokens";
 import { textStyle, inputStyle } from "../../src/theme/typography";
@@ -61,11 +57,6 @@ type Entry = {
   isVerified?: boolean;
   image?: string;
   updatedAt?: string;
-  stock?: { bloodGroup: string; level: string }[];
-  stockUpdatedAt?: string | null;
-  // Verified blood banks (F2 onwards): the organization and branch behind the listing.
-  organizationId?: string | null;
-  branchId?: string | null;
   // Structured hours + coordinates saved by the registration form; `distanceKm`
   // is added by the server (or computed on-device) once the phone's position is known.
   open24h?: boolean;
@@ -128,18 +119,6 @@ function Stripes({ d }: { d: DesignTokens }) {
   );
 }
 
-// Per-level colours for the stock chips: high = green, medium = amber, low = red.
-const levelStyle = (level: string, d: DesignTokens) =>
-  level === "high"
-    ? { bg: d.okBg, border: d.okBorder, text: d.okText }
-    : level === "medium"
-      ? { bg: d.warnBg, border: d.warnBorder, text: d.warnText }
-      : {
-          bg: d.redTint,
-          border: d.dark ? d.red + "55" : "#F1CFCB",
-          text: d.red,
-        };
-
 // Extracted + memoized so FlatList only re-renders the one row whose expanded
 // state actually changed, not every visible card, on every tap.
 const EntryCard = React.memo(function EntryCard({
@@ -147,27 +126,19 @@ const EntryCard = React.memo(function EntryCard({
   type,
   open,
   onToggle,
-  isOwner,
   d,
   router,
   t,
   isRTL,
-  onReserve,
   guest,
   onLoginRequired,
-  highlightGroup,
-  pos,
 }: {
-  highlightGroup: string | null;
-  pos: Coords | null;
   guest: boolean;
   onLoginRequired: () => void;
-  onReserve: (entry: Entry) => void;
   entry: Entry;
   type: OrgType;
   open: boolean;
   onToggle: () => void;
-  isOwner: boolean;
   d: DesignTokens;
   router: ReturnType<typeof useRouter>;
   t: (key: any) => string;
@@ -219,30 +190,6 @@ const EntryCard = React.memo(function EntryCard({
     timeColor = d.muted;
   }
 
-  const stock = (type === "bloodbanks" ? (entry.stock ?? []) : [])
-    .filter((s) => s.level !== "none")
-    // The blood group being searched for comes first.
-    .sort((a, b) => Number(b.bloodGroup === highlightGroup) - Number(a.bloodGroup === highlightGroup));
-
-  // Other public branches of the same organization, loaded when the card opens.
-  const [otherBranches, setOtherBranches] = useState<Entry[] | null>(null);
-  useEffect(() => {
-    if (!open || type !== "bloodbanks" || !entry.organizationId || otherBranches) return;
-    let alive = true;
-    directoryApi
-      .bloodBank(entry._id, pos ? { lat: pos.latitude, lng: pos.longitude } : null)
-      .then((r) => alive && setOtherBranches((r.otherBranches ?? []) as Entry[]))
-      .catch(() => alive && setOtherBranches([]));
-    return () => {
-      alive = false;
-    };
-  }, [open, type, entry._id, entry.organizationId, pos, otherBranches]);
-  const levelWord = (l: string) =>
-    l === "high"
-      ? t("levelHigh")
-      : l === "medium"
-        ? t("levelMedium")
-        : t("levelLow");
   const hasDirections = !!entry.address || hasCoords(entry.location);
   const addressLine =
     entry.distanceKm != null
@@ -286,11 +233,7 @@ const EntryCard = React.memo(function EntryCard({
           )}
           <View style={[styles.photoTop, { flexDirection: rowDir }]}>
             <View style={[styles.badge, { backgroundColor: d.surface }]}>
-              {type === "bloodbanks" ? (
-                <Icon symbol="bloodtype" size="medium" color={d.red} />
-              ) : (
-                <Icon name={meta.icon} size="medium" color={meta.color} />
-              )}
+              <Icon name={meta.icon} size="medium" color={meta.color} />
             </View>
             {entry.isVerified && (
               <View
@@ -360,60 +303,6 @@ const EntryCard = React.memo(function EntryCard({
             </Text>
           </View>
 
-          {stock.length > 0 && (
-            <>
-              {open && (
-                <View
-                  style={[
-                    styles.stockHead,
-                    { flexDirection: rowDir, borderTopColor: d.divider },
-                  ]}
-                >
-                  <Text style={[styles.stockLabel, { color: d.muted }]}>
-                    {t("dtBloodStock").toUpperCase()}
-                  </Text>
-                  {!!(entry.stockUpdatedAt ?? entry.updatedAt) && (
-                    <Text style={[styles.stockUpdated, { color: d.muted }]}>
-                      {t("dtUpdated").replace(
-                        "{when}",
-                        timeAgo((entry.stockUpdatedAt ?? entry.updatedAt)!, t),
-                      )}
-                    </Text>
-                  )}
-                </View>
-              )}
-              <View
-                style={[
-                  styles.chips,
-                  { flexDirection: rowDir },
-                  !open && { marginTop: 14 },
-                ]}
-              >
-                {stock.map((s) => {
-                  const c = levelStyle(s.level, d);
-                  const picked = s.bloodGroup === highlightGroup;
-                  return (
-                    <View
-                      key={s.bloodGroup}
-                      style={[
-                        styles.chip,
-                        { backgroundColor: c.bg, borderColor: picked ? c.text : c.border, borderWidth: picked ? 2 : StyleSheet.hairlineWidth },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          ...textStyle("body", "semibold"),
-                          color: c.text,
-                        }}
-                      >
-                        {s.bloodGroup.replace("-", "−")} {levelWord(s.level)}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </>
-          )}
         </View>
       </Pressable>
 
@@ -484,19 +373,6 @@ const EntryCard = React.memo(function EntryCard({
           </View>
 
           {/* Type-specific actions keep their place under the contact row. */}
-          {type === "bloodbanks" && !isOwner && !!entry.branchId && (
-            <Pressable
-              onPress={() => (guest ? onLoginRequired() : onReserve(entry))}
-              accessibilityRole="button"
-              style={[styles.wideBtn, { backgroundColor: d.red, overflow: "hidden" }]}
-            >
-              <LinearGradient pointerEvents="none" colors={["#EA5D72", d.red]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
-              <Icon symbol="bloodtype" size="medium" tone="white" />
-              <Text style={[styles.actionText, { color: "#FFFFFF" }]}>
-                {t("reserveBloodAction")}
-              </Text>
-            </Pressable>
-          )}
           {type === "hospitals" && (
             <Pressable
               onPress={() => (guest ? onLoginRequired() : router.push({ pathname: "/hospital/[listingId]", params: { listingId: entry._id, name: entry.name } }))}
@@ -519,47 +395,6 @@ const EntryCard = React.memo(function EntryCard({
               <LinearGradient pointerEvents="none" colors={["#EA5D72", d.red]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
               <Icon name="medkit-outline" size="medium" tone="white" />
               <Text style={[styles.actionText, { color: "#FFFFFF" }]}>{orgT("requestAmbulance")}</Text>
-            </Pressable>
-          )}
-          {type === "bloodbanks" && open && otherBranches && otherBranches.length > 0 && (
-            <View style={{ marginTop: 12 }}>
-              <Text style={[styles.stockLabel, { color: d.muted, textAlign: align }]}>{t("dtOtherBranches").toUpperCase()}</Text>
-              {otherBranches.map((b) => (
-                <Pressable
-                  key={b._id}
-                  onPress={() =>
-                    Linking.openURL(
-                      `https://maps.google.com/?q=${hasCoords(b.location) ? `${b.location!.latitude},${b.location!.longitude}` : encodeURIComponent(b.addressDetails?.fullAddress ?? b.name)}`,
-                    )
-                  }
-                  accessibilityRole="button"
-                  style={{ flexDirection: rowDir, alignItems: "center", paddingVertical: 6, gap: 8 }}
-                >
-                  <Icon name="location-outline" size="small" tone="secondary" />
-                  <Text style={{ ...textStyle("body"), color: d.ink, flex: 1, textAlign: align }} numberOfLines={1}>
-                    {b.name}
-                    {b.addressDetails?.city ? ` · ${b.addressDetails.city}` : ""}
-                  </Text>
-                  {typeof b.distanceKm === "number" && <Text style={{ ...textStyle("body"), color: d.muted }}>{b.distanceKm} km</Text>}
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {type === "bloodbanks" && isOwner && !!entry.organizationId && (
-            <Pressable
-              onPress={() =>
-                router.push({
-                  pathname: "/organization/stock/[orgId]",
-                  params: { orgId: entry.organizationId!, ...(entry.branchId ? { branchId: entry.branchId } : {}) },
-                })
-              }
-              accessibilityRole="button"
-              style={[styles.wideBtn, { backgroundColor: d.amber }]}
-            >
-              <Icon name="cube-outline" size="medium" tone="white" />
-              <Text style={[styles.actionText, { color: "#FFFFFF" }]}>
-                {t("dtManageInventory")}
-              </Text>
             </Pressable>
           )}
         </View>
@@ -640,23 +475,27 @@ function FilterChip({
   );
 }
 
+// Blood banks have their own finder; hospitals and ambulances share the list below.
 export function DirectoryListScreen() {
+  const { type } = useLocalSearchParams<{ type: OrgType }>();
+  return type === "bloodbanks" ? <BloodFinder /> : <SharedDirectoryList />;
+}
+
+function SharedDirectoryList() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const { t: orgT } = useOrgText();
   const router = useRouter();
-  const { user } = useAuth();
   // Non-null only inside <GuestLayout> (the /guest/directory flow).
   const guestLayout = useGuestLayout();
   const guest = !!guestLayout;
   const requireLogin = guestLayout?.requireLogin ?? noop;
-  const { type, q, group } = useLocalSearchParams<{ type: OrgType; q?: string; group?: string }>();
+  const { type, q } = useLocalSearchParams<{ type: OrgType; q?: string }>();
   const orgLabel: string =
     {
-      bloodbanks: t("orgTypeBloodbanks"),
       hospitals: t("orgTypeHospitals"),
       ambulances: t("orgTypeAmbulances"),
-    }[type] ?? "";
+    }[type as string] ?? "";
 
   const [entries, setEntries] = useState<Entry[]>([]);
   const [query, setQuery] = useState(typeof q === "string" ? q : "");
@@ -680,37 +519,8 @@ export function DirectoryListScreen() {
   const [pos, setPos] = useState<Coords | null>(null);
   const [geoTick, setGeoTick] = useState(0);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  // Blood banks: show only those with this blood group in stock (from a request's group,
-  // or picked here).
-  const [bloodGroup, setBloodGroup] = useState<string | null>(
-    typeof group === "string" && BLOOD_GROUPS.includes(group) ? group : null,
-  );
   // Hospitals: a service offered, or a type of bed free now.
   const [careFilter, setCareFilter] = useState<string | null>(null);
-  // Organizations this person works for: their own branches offer "Manage inventory".
-  const [myOrgIds, setMyOrgIds] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    if (guest || type !== "bloodbanks") return;
-    let alive = true;
-    workspaceApi
-      .organizations()
-      .then(
-        (list) =>
-          alive &&
-          setMyOrgIds(
-            new Set(
-              list
-                .filter((o) => o.permissions.includes("*") || o.permissions.includes("inventory.view"))
-                .map((o) => o.id),
-            ),
-          ),
-      )
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [guest, type]);
-
   // The phone's position, if the person allows it — powers the km on every card
   // and the "Nearest" chip. Denied/unavailable just means no distances.
   useEffect(() => {
@@ -739,10 +549,9 @@ export function DirectoryListScreen() {
       ...(pos ? { lat: pos.latitude, lng: pos.longitude } : {}),
       ...(pos && nearest ? { sort: "nearest" as const } : {}),
       ...(debouncedQuery ? { search: debouncedQuery } : {}),
-      ...(type === "bloodbanks" && bloodGroup ? { bloodGroup } : {}),
       ...(type === "hospitals" && careFilter ? careFilterParams(careFilter) : {}),
     }),
-    [pos, nearest, debouncedQuery, bloodGroup, careFilter, type],
+    [pos, nearest, debouncedQuery, careFilter, type],
   );
 
   // First page: replaces the list (initial load, type / search / filter change, retry).
@@ -750,7 +559,7 @@ export function DirectoryListScreen() {
     const epoch = ++epochRef.current;
     // When only the phone position arrived (distances get added) keep what is on
     // screen instead of flashing the skeleton again.
-    const key = `${type}|${debouncedQuery}|${bloodGroup}|${careFilter}|${nearest}`;
+    const key = `${type}|${debouncedQuery}|${careFilter}|${nearest}`;
     const soft = key === lastKeyRef.current;
     lastKeyRef.current = key;
     loadingMoreRef.current = false;
@@ -889,7 +698,7 @@ export function DirectoryListScreen() {
   };
   const openCount = useMemo(() => entries.filter(isOpen).length, [entries]);
 
-  // Search and the O+ filter are applied by the server (so paging stays correct);
+  // Search is applied by the server (so paging stays correct);
   // "Open now" / "Verified" narrow the rows loaded so far.
   const filtered = useMemo(() => {
     const list = withDist.filter((e) => {
@@ -928,21 +737,15 @@ export function DirectoryListScreen() {
         onToggle={() =>
           setExpanded((prev) => (prev === item._id ? null : item._id))
         }
-        isOwner={!guest && (type === "bloodbanks" ? !!item.organizationId && myOrgIds.has(item.organizationId) : user?.userId === item.user)}
-        highlightGroup={bloodGroup}
-        pos={pos}
         guest={guest}
         onLoginRequired={requireLogin}
         d={d}
         router={router}
         t={t}
         isRTL={isRTL}
-        onReserve={(e) =>
-          router.push({ pathname: "/blood-request/new", params: { branchId: String(e.branchId), bankName: e.name, ...(bloodGroup ? { group: bloodGroup } : {}) } })
-        }
       />
     ),
-    [type, expanded, user?.userId, d, router, t, isRTL, guest, requireLogin, myOrgIds, bloodGroup, pos],
+    [type, expanded, d, router, t, isRTL, guest, requireLogin],
   );
 
   // N = total listings matching the search (from the server). The open-now count is
@@ -1055,23 +858,6 @@ export function DirectoryListScreen() {
               ))}
             </ScrollView>
           )}
-          {type === "bloodbanks" && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.filterRow, { flexDirection: isRTL ? "row-reverse" : "row", marginTop: 8 }]}
-            >
-              {[null, ...BLOOD_GROUPS].map((g) => (
-                <FilterChip
-                  key={g ?? "any"}
-                  d={d}
-                  label={g ? g.replace("-", "−") : t("dtAnyGroup")}
-                  on={bloodGroup === g}
-                  onPress={() => setBloodGroup(g)}
-                />
-              ))}
-            </ScrollView>
-          )}
         </View>
       </View>
 
@@ -1151,7 +937,7 @@ export function DirectoryListScreen() {
                   textAlign: isRTL ? "right" : "left",
                 }}
               >
-                {type === "bloodbanks" && bloodGroup ? t("dtNoGroupMatch").replace("{group}", bloodGroup) : t("noEntriesYet")}
+                {t("noEntriesYet")}
               </Text>
             </Card>
             )
@@ -1165,12 +951,12 @@ export function DirectoryListScreen() {
 // Signed-in route (/directory/[type]). A signed-out visitor who lands here via
 // a deep link is sent to the Guest Directory equivalent instead.
 export default function DirectoryList() {
-  const { type, q } = useLocalSearchParams<{ type: OrgType; q?: string }>();
+  const { type, q, group, component } = useLocalSearchParams<{ type: OrgType; q?: string; group?: string; component?: string }>();
   return (
     <RequireAuth
       redirectTo={{
         pathname: "/guest/directory/[type]",
-        params: { type, ...(q ? { q } : {}) },
+        params: { type, ...(q ? { q } : {}), ...(group ? { group } : {}), ...(component ? { component } : {}) },
       }}
     >
       <DirectoryListScreen />
@@ -1242,26 +1028,6 @@ const styles = StyleSheet.create({
   name: { ...textStyle("h3") },
   meta: { ...textStyle("bodyLarge", "regular") },
 
-  stockHead: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderTopWidth: 1,
-    marginTop: 16,
-    paddingTop: 14,
-  },
-  stockLabel: {
-    ...textStyle("label", "medium", "mono"),
-  },
-  stockUpdated: { ...textStyle("body") },
-  chips: { flexWrap: "wrap", gap: 8, marginTop: 10, marginBottom: 6 },
-  chip: {
-    height: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 
   expanded: {
     marginHorizontal: 18,

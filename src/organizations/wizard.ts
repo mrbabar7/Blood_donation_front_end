@@ -405,3 +405,5 @@ export function errorCode(err: any): string | null {
   const code = err?.response?.data?.code;
   return typeof code === "string" ? code : null;
 }
+
+export const DAY_TEXT = { Mon: "dayMon", Tue: "dayTue", Wed: "dayWed", Thu: "dayThu", Fri: "dayFri", Sat: "daySat", Sun: "daySun" } as const;

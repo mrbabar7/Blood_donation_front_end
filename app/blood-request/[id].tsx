@@ -11,7 +11,7 @@ import { bloodRequestApi, type MyBloodRequest } from "../../src/api/bloodRequest
 import { newIdempotencyKey } from "../../src/api/requests";
 import { errorCode, errorMessage, fieldErrors, formatWhen, isoToDisplayDate } from "../../src/organizations/wizard";
 import { formatClockRange } from "../../src/organizations/workspace";
-import { CLOSED_REASON_KEY, MY_NEXT, phoneLooksRight, statusPill } from "../../src/organizations/bloodRequests";
+import { NOT_SURE, CLOSED_REASON_KEY, MY_NEXT, phoneLooksRight, statusPill } from "../../src/organizations/bloodRequests";
 import { actionKeys } from "../../src/organizations/bloodStock";
 import { useStockText } from "../../src/organizations/BloodStockParts";
 import { Fact, GroupLabel, LoadCard, Steps, TimeLeft, callNumber, openMap, useBloodText, useLive } from "../../src/organizations/BloodRequestParts";
@@ -126,7 +126,7 @@ function RequestScreen() {
               </>
             )}
             {failedToGet && (
-              <SmallButton label={t("brFindOther")} variant="primary" height={44} onPress={() => router.push({ pathname: "/directory/[type]", params: { type: "bloodbanks", group: r.bloodGroup } })} style={{ alignSelf: start, marginTop: 14 }} />
+              <SmallButton label={t("brFindOther")} variant="primary" height={44} onPress={() => router.push({ pathname: "/directory/[type]", params: { type: "bloodbanks", group: r.bloodGroup, ...(r.component === NOT_SURE ? {} : { component: r.component }) } })} style={{ alignSelf: start, marginTop: 14 }} />
             )}
           </Card>
 

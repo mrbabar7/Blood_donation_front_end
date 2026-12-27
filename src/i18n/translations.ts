@@ -127,7 +127,6 @@ export const translations = {
     contactHours: "Mon–Sat, 9 AM – 7 PM PKT",
     contactNotMonitored:
       "This form isn't monitored in real time. For an active emergency, call the hospital desk.",
-    reserveBloodAction: "Request blood",
     regUnder2Min: "Under 2 minutes · 1 of 2",
     regAboutYou: "About you",
     regAgeHint: "18–65 can donate",
@@ -737,9 +736,6 @@ export const translations = {
     // Manage ambulance
 
     // Manage stock
-    levelHigh: "High",
-    levelMedium: "Medium",
-    levelLow: "Low",
 
     // Request actions (rating / confirmation dialogs)
     cancelLabel: "Cancel",
@@ -1955,12 +1951,6 @@ export const translations = {
     dtListedOpen: "{n} listed · {m} open now",
     dtOpenNow: "Open now",
     dtVerified: "Verified",
-    dtAnyGroup: "Any blood group",
-    dtOtherBranches: "Other branches",
-    dtManageInventory: "Manage inventory",
-    dtNoGroupMatch: "No verified blood bank shows {group} in stock right now. Try another group, or call a blood bank to ask.",
-    dtBloodStock: "Blood stock",
-    dtUpdated: "updated {when}",
     dtCollapse: "Collapse",
     dtContact: "Contact & directions",
     dtFacilityPhoto: "Facility photo",
@@ -2257,7 +2247,6 @@ export const translations = {
     contactHours: "پیر تا ہفتہ، صبح 9 تا شام 7 بجے PKT",
     contactNotMonitored:
       "یہ فارم حقیقی وقت میں نہیں دیکھا جاتا۔ فعال ہنگامی صورتحال میں ہسپتال کے ڈیسک کو کال کریں۔",
-    reserveBloodAction: "خون کی درخواست کریں",
     regUnder2Min: "2 منٹ سے کم · 1 از 2",
     regAboutYou: "آپ کے بارے میں",
     regAgeHint: "18–65 سال کے افراد عطیہ دے سکتے ہیں",
@@ -2868,9 +2857,6 @@ export const translations = {
     // Manage ambulance
 
     // Manage stock
-    levelHigh: "زیادہ",
-    levelMedium: "درمیانہ",
-    levelLow: "کم",
 
     // Request actions (rating / confirmation dialogs)
     cancelLabel: "منسوخ کریں",
@@ -4091,12 +4077,6 @@ export const translations = {
     dtListedOpen: "{n} درج · {m} کھلے ہیں",
     dtOpenNow: "ابھی کھلا",
     dtVerified: "تصدیق شدہ",
-    dtAnyGroup: "کوئی بھی بلڈ گروپ",
-    dtOtherBranches: "دوسری شاخیں",
-    dtManageInventory: "انوینٹری سنبھالیں",
-    dtNoGroupMatch: "اس وقت کسی تصدیق شدہ بلڈ بینک کے اسٹاک میں {group} نہیں دکھایا گیا۔ کوئی اور گروپ آزمائیں، یا بلڈ بینک کو فون کر کے پوچھیں۔",
-    dtBloodStock: "خون کا اسٹاک",
-    dtUpdated: "{when} اپ ڈیٹ ہوا",
     dtCollapse: "سمیٹیں",
     dtContact: "رابطہ اور سمت",
     dtFacilityPhoto: "ادارے کی تصویر",

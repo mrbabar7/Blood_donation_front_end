@@ -50,6 +50,7 @@ import {
   type RegistrationForm as Form,
 } from "../../../src/organizations/registration";
 import {
+  DAY_TEXT,
   BLOOD_FORM,
   DAYS,
   Day,
@@ -91,16 +92,6 @@ const DOC_TEXT: Record<DocumentKind, { title: OrgTextKey; hint: OrgTextKey }> = 
   cnic_front: { title: "docCnicFront", hint: "docCnicFrontHint" },
   cnic_back: { title: "docCnicBack", hint: "docCnicBackHint" },
   authorization_letter: { title: "docAuthorization", hint: "docAuthorizationHint" },
-};
-
-const DAY_TEXT: Record<Day, OrgTextKey> = {
-  Mon: "dayMon",
-  Tue: "dayTue",
-  Wed: "dayWed",
-  Thu: "dayThu",
-  Fri: "dayFri",
-  Sat: "daySat",
-  Sun: "daySun",
 };
 
 const placeFields = ["province", "city", "fullAddress", "location"] as const;

@@ -26,9 +26,9 @@ function AskScreen() {
   const router = useRouter();
   const alert = useAlert();
   const { user } = useAuth() as any;
-  const params = useLocalSearchParams<{ branchId: string; bankName?: string; group?: string }>();
+  const params = useLocalSearchParams<{ branchId: string; bankName?: string; group?: string; component?: string }>();
   const [form, setForm] = useState<AskForm>({
-    bloodGroup: params.group ? String(params.group) : "", component: "", units: 1, urgency: "", neededOn: "",
+    bloodGroup: params.group ? String(params.group) : "", component: params.component ? String(params.component) : "", units: 1, urgency: "", neededOn: "",
     contactPhone: String(user?.phone ?? ""), contactName: String(user?.name ?? ""), hospital: "", consent: false,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
