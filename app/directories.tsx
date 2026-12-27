@@ -296,10 +296,12 @@ function DirectoriesScreen() {
                 <Pressable
                   key={result.type + result._id}
                   onPress={() =>
-                    router.push({
-                      pathname: "/directory/[type]",
-                      params: { type: result.type, q: query.trim() },
-                    })
+                    result.type === "bloodbanks"
+                      ? router.push({ pathname: "/blood-bank/[id]", params: { id: result._id } })
+                      : router.push({
+                          pathname: "/directory/[type]",
+                          params: { type: result.type, q: query.trim() },
+                        })
                   }
                   accessibilityRole="button"
                   style={({ pressed }) => [

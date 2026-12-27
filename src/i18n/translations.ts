@@ -325,7 +325,7 @@ export const translations = {
     orgTypeHospitals: "Hospitals",
     orgTypeAmbulances: "Ambulances",
     orgDescBloodbanks:
-      "Live stock levels, contact & directions for verified blood banks.",
+      "See which verified blood banks may have your blood group, and ask for it.",
     orgDescHospitals:
       "Emergency contacts and locations for verified hospitals nearby.",
     orgDescAmbulances: "Book or live-track a verified ambulance in your area.",
@@ -2444,7 +2444,7 @@ export const translations = {
     orgTypeHospitals: "ہسپتال",
     orgTypeAmbulances: "ایمبولینسز",
     orgDescBloodbanks:
-      "تصدیق شدہ بلڈ بینکس کے لیے لائیو اسٹاک لیول، رابطہ اور راستہ۔",
+      "دیکھیں کن تصدیق شدہ بلڈ بینکوں میں آپ کا بلڈ گروپ ہو سکتا ہے، اور درخواست بھیجیں۔",
     orgDescHospitals: "قریبی تصدیق شدہ ہسپتالوں کے ہنگامی رابطے اور مقامات۔",
     orgDescAmbulances:
       "اپنے علاقے میں تصدیق شدہ ایمبولینس بک یا لائیو ٹریک کریں۔",
