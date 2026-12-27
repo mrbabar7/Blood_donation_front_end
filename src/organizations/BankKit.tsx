@@ -15,12 +15,12 @@ export function useBankLook() {
     ? {
         page: d.canvas, surface: d.surface, ink: d.ink, text: d.text2, muted: d.muted, line: d.border,
         maroon: d.garnet, maroonInk: d.garnetInk, maroonTint: d.garnetTint, maroonLine: "#8A1C3B",
-        amberTint: d.warnBg, amberInk: d.warnText, greenTint: d.okBg, greenInk: d.okText, plainTint: d.canvasAlt, slate: "#3E5450",
+        amberTint: d.warnBg, amberInk: d.warnText, greenTint: d.okBg, greenInk: d.okText, plainTint: d.canvasAlt, slate: "#3E5450", openInk: d.okText, goodTint: d.okBg, infoTint: d.infoBg, infoInk: d.infoText, field: d.border,
       }
     : {
         page: "#F6F8F7", surface: "#FFFFFF", ink: "#122C28", text: "#4C625E", muted: "#5E7571", line: "#D3DEDA",
         maroon: "#8A1C3B", maroonInk: "#8A1C3B", maroonTint: "#FBEDF1", maroonLine: "#EBC9D3",
-        amberTint: "#FDF3DC", amberInk: "#8A5605", greenTint: "#E3F5F0", greenInk: "#0A7A66", plainTint: "#EEF2F0", slate: "#3E5450",
+        amberTint: "#FDF3DC", amberInk: "#8A5605", greenTint: "#E3F5F0", greenInk: "#0A7A66", plainTint: "#EEF2F0", slate: "#3E5450", openInk: "#0F5B3C", goodTint: "#E2F4EA", infoTint: "#ECEEFB", infoInk: "#2F3FA8", field: "#9FB1AC",
       };
   return {
     c: colors,
@@ -76,17 +76,25 @@ const LINES = {
   chat: "M4 5h16v11H9l-5 4z",
   person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7",
   check: "M5 12.5l4.5 4.5L19 7.5",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M16.5 16.5L21 21",
+  phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M8.5 12l2.5 2.5 4.5-5",
+  down: "M6 9l6 6 6-6",
+  more: "M5 12h.01 M12 12h.01 M19 12h.01",
+  form: "M6 3h8l4 4v14H6z M14 3v4h4",
+  calendar: "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5",
+  close: "M6 6l12 12 M18 6L6 18",
 } as const;
 export type LineIconName = keyof typeof LINES;
 
 /** A line icon. The arrows turn around in Urdu. */
-export function LineIcon({ name, size = 24, color }: { name: LineIconName; size?: number; color: string }) {
+export function LineIcon({ name, size = 24, color, weight = 1.8 }: { name: LineIconName; size?: number; color: string; weight?: number }) {
   const { isRTL } = useBankLook();
   const turn = isRTL && (name === "next" || name === "back");
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={turn ? { transform: [{ scaleX: -1 }] } : undefined}>
       <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Path d={LINES[name]} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={LINES[name]} stroke={color} strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </View>
   );
@@ -110,15 +118,27 @@ export function BankHeader({ title, subtitle, onBack, right }: { title: string; 
   );
 }
 
+/** A button in the header, next to the title. */
+export function HeaderButton({ icon, label, onPress, maroon = false }: { icon: LineIconName; label: string; onPress: () => void; maroon?: boolean }) {
+  const { c } = useBankLook();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.6 : 1 }]}>
+      <LineIcon name={icon} color={maroon ? c.maroonInk : c.ink} weight={icon === "more" ? 3 : 1.8} />
+    </Pressable>
+  );
+}
+
 export function BankCard({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const { c } = useBankLook();
   return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }, style]}>{children}</View>;
 }
 
-export function BankButton({ label, onPress, kind = "outline", loading = false, disabled = false, style, accessibilityLabel }: {
+/** `primary` is the main step, `outline` a maroon second one, `plain` anything else. */
+export function BankButton({ label, onPress, kind = "outline", icon, loading = false, disabled = false, style, accessibilityLabel }: {
   label: string;
   onPress: () => void;
-  kind?: "primary" | "outline";
+  kind?: "primary" | "outline" | "plain";
+  icon?: LineIconName;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -126,7 +146,7 @@ export function BankButton({ label, onPress, kind = "outline", loading = false, 
 }) {
   const { c, row } = useBankLook();
   const off = disabled || loading;
-  const ink = kind === "primary" ? "#FFFFFF" : c.maroonInk;
+  const ink = kind === "primary" ? "#FFFFFF" : kind === "plain" ? c.ink : c.maroonInk;
   return (
     <Pressable
       onPress={onPress}
@@ -134,9 +154,9 @@ export function BankButton({ label, onPress, kind = "outline", loading = false, 
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: off, busy: loading }}
-      style={({ pressed }) => [styles.button, { flexDirection: row, backgroundColor: kind === "primary" ? c.maroon : c.surface, borderColor: kind === "primary" ? c.maroon : c.maroonLine, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}
+      style={({ pressed }) => [styles.button, { flexDirection: row, backgroundColor: kind === "primary" ? c.maroon : c.surface, borderColor: kind === "primary" ? c.maroon : kind === "plain" ? c.line : c.maroonLine, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}
     >
-      {loading && <ActivityIndicator size="small" color={ink} />}
+      {loading ? <ActivityIndicator size="small" color={ink} /> : icon ? <LineIcon name={icon} size={19} color={ink} /> : null}
       <BankText size="strong" color={ink} style={{ textAlign: "center", flexShrink: 1 }}>{label}</BankText>
     </Pressable>
   );
@@ -153,12 +173,13 @@ export function BankLink({ label, onPress, icon, loading = false }: { label: str
   );
 }
 
-export type BankTone = "amber" | "green" | "plain" | "maroon";
-export function BankPill({ label, tone = "plain" }: { label: string; tone?: BankTone }) {
-  const { c } = useBankLook();
-  const look = { amber: [c.amberTint, c.amberInk], green: [c.greenTint, c.greenInk], maroon: [c.maroonTint, c.maroonInk], plain: [c.plainTint, c.text] }[tone];
+export type BankTone = "amber" | "good" | "green" | "plain" | "maroon";
+export function BankPill({ label, tone = "plain", icon }: { label: string; tone?: BankTone; icon?: LineIconName }) {
+  const { c, row } = useBankLook();
+  const look = { amber: [c.amberTint, c.amberInk], good: [c.goodTint, c.openInk], green: [c.greenTint, c.greenInk], maroon: [c.maroonTint, c.maroonInk], plain: [c.plainTint, c.text] }[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: look[0] }]}>
+    <View style={[styles.pill, { flexDirection: row, backgroundColor: look[0] }]}>
+      {!!icon && <LineIcon name={icon} size={14} color={look[1]} weight={2.2} />}
       <BankText size="pill" color={look[1]}>{label}</BankText>
     </View>
   );
@@ -181,6 +202,6 @@ const styles = StyleSheet.create({
   card: { gap: 12, borderWidth: 1, borderRadius: 16, padding: 16 },
   button: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, alignItems: "center", justifyContent: "center", gap: 8 },
   link: { minHeight: 44, alignItems: "center", gap: 8 },
-  pill: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  pill: { alignItems: "center", gap: 5, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   initials: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
 });

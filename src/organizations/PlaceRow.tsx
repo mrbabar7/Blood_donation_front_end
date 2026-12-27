@@ -10,7 +10,8 @@ import { choosePlace, findCities, type SearchPlace } from "../location/searchPla
 import { inputStyle } from "../theme/typography";
 import { BankButton, BankText, LineIcon, useBankLook } from "./BankKit";
 
-export default function PlaceRow() {
+/** `near` reads "Near Lahore, Punjab", for lists sorted by distance. */
+export default function PlaceRow({ near = false }: { near?: boolean }) {
   const { c, row } = useBankLook();
   const { t } = useOrgText();
   const { label } = useSearchPlace();
@@ -19,7 +20,7 @@ export default function PlaceRow() {
     <>
       <View style={[styles.row, { flexDirection: row }]}>
         <LineIcon name="pin" size={18} color={c.maroonInk} />
-        <BankText size="place" style={{ flex: 1 }} color={label ? c.ink : c.text}>{label || t("placeNotChosen")}</BankText>
+        <BankText size="place" style={{ flex: 1 }} color={label ? c.ink : c.text}>{label ? (near ? t("placeNear", { place: label }) : label) : t("placeNotChosen")}</BankText>
         <Pressable onPress={() => setOpen(true)} hitSlop={14} accessibilityRole="button" accessibilityLabel={t("placeChangeLabel")}>
           <BankText size="link" color={c.maroonInk}>{t(label ? "placeChange" : "placeChoose")}</BankText>
         </Pressable>

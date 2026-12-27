@@ -1,31 +1,24 @@
 // What the blood bank finder and a bank's own page share.
 import React, { useCallback, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useDesign } from "../theme/redesign";
-import { textStyle } from "../theme/typography";
 import { useGuestLayout } from "../components/GuestLayout";
 import { useLanguage } from "../context/LanguageContext";
 import { timeAgo } from "../utils/timeAgo";
 import { workspaceApi } from "../api/organizations";
 import type { PublicBloodBank } from "../api/directory";
+import { BankPill } from "./BankKit";
 import { useStockText } from "./BloodStockParts";
 import { availabilityOf } from "./finder";
 import { can, permissionsAnywhere } from "./workspace";
 
+const TONE = { ok: "good", warn: "amber", off: "plain" } as const;
 export function AvailabilityPill({ value }: { value?: string | null }) {
-  const d = useDesign();
   const { t } = useStockText();
   const a = availabilityOf(value);
-  const c = a.kind === "ok" ? { bg: d.okBg, text: d.okText } : a.kind === "warn" ? { bg: d.warnBg, text: d.warnText } : { bg: d.track, text: d.text2 };
-  return (
-    <View style={[styles.pill, { backgroundColor: c.bg }]}>
-      <Text style={[styles.pillText, { color: c.text }]}>{t(a.key)}</Text>
-    </View>
-  );
+  return <BankPill label={t(a.key)} tone={TONE[a.kind]} />;
 }
 
-/** "Updated 25 min ago", or that nobody has kept the stock up to date. */
+/** "Counted 25 min ago", or that nobody has counted the stock yet. */
 export function useUpdatedText() {
   const { t: appText } = useLanguage();
   const { t } = useStockText();
@@ -50,15 +43,11 @@ export function useBankActions() {
   return {
     signedIn,
     worksAt: (b: PublicBloodBank) => mine.includes(String(b.organizationId)),
-    ask: (b: PublicBloodBank, group: string, component: string) =>
-      signedIn(() => router.push({ pathname: "/blood-request/new", params: { branchId: b.branchId, bankName: b.name, ...(group ? { group, component } : {}) } })),
+    /** `level` is what this bank shows for that blood, for the top of the form. */
+    ask: (b: PublicBloodBank, { group, component, units = 1, level }: { group: string; component: string; units?: number; level?: string }) =>
+      signedIn(() => router.push({ pathname: "/blood-request/new", params: { branchId: b.branchId, bankName: b.name, units, ...(group ? { group, component, ...(level ? { level } : {}) } : {}) } })),
     openStock: (b: PublicBloodBank) => router.push({ pathname: "/organization/stock/[orgId]", params: { orgId: b.organizationId, branchId: b.branchId } }),
-    openBank: (b: PublicBloodBank, group: string, component: string) =>
-      router.push({ pathname: (guest ? "/guest/blood-bank/[id]" : "/blood-bank/[id]") as "/blood-bank/[id]", params: { id: b._id, ...(group ? { group, component } : {}) } }),
+    openBank: (b: PublicBloodBank, group: string, component: string, units = 1) =>
+      router.push({ pathname: (guest ? "/guest/blood-bank/[id]" : "/blood-bank/[id]") as "/blood-bank/[id]", params: { id: b._id, units, ...(group ? { group, component } : {}) } }),
   };
 }
-
-const styles = StyleSheet.create({
-  pill: { borderRadius: 9, paddingHorizontal: 10, paddingVertical: 4 },
-  pillText: { ...textStyle("bodySmall", "semibold") },
-});

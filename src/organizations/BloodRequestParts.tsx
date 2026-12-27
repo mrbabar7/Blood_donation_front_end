@@ -2,12 +2,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { Card, SmallButton } from "../components/DesignKit";
+import { SmallButton } from "../components/DesignKit";
 import Icon from "../components/Icon";
 import Skeleton from "../components/Skeleton";
 import { useDesign } from "../theme/redesign";
 import { textStyle } from "../theme/typography";
 import type { BloodRequestStep, RequestBag } from "../api/bloodRequests";
+import { BankButton, BankCard, BankText } from "./BankKit";
 import { NOT_SURE, REQUEST_STEP_KEY, timeLeft } from "./bloodRequests";
 import { DISCARD_REASON_KEY, expiryView } from "./bloodStock";
 import { useStockText } from "./BloodStockParts";
@@ -38,7 +39,7 @@ export function openMap({ location, address }: { location: { latitude: number | 
   Linking.openURL(Platform.OS === "ios" ? `maps:0,0?q=${at}` : `geo:0,0?q=${at}`).catch(() => Linking.openURL(web).catch(() => {}));
 }
 
-/** "2 bags · Red cells", with "Not sure" when the person left it to the bank. */
+/** "2 units · Red cells", with "Not sure" when the person left it to the bank. */
 export function useBloodText() {
   const { t } = useStockText();
   const names = useOptionNames();
@@ -70,22 +71,21 @@ export function GroupLabel({ group, big }: { group: string; big?: boolean }) {
 }
 
 export function LoadCard({ state, gone, failed, onRetry }: { state: "loading" | "failed" | "gone"; gone: string; failed?: string; onRetry: () => void }) {
-  const d = useDesign();
-  const { t, align, start } = useStockText();
+  const { t } = useStockText();
   return (
-    <Card style={styles.card}>
+    <BankCard>
       {state === "loading" ? (
         <>
-          <Skeleton width="50%" height={18} style={{ marginBottom: 10 }} />
+          <Skeleton width="50%" height={18} />
           <Skeleton width="90%" height={60} />
         </>
       ) : (
         <>
-          <Text style={[styles.title, { color: d.ink, textAlign: align }]}>{state === "gone" ? gone : failed ?? t("brCouldntLoad")}</Text>
-          {state === "failed" && <SmallButton label={t("tryAgain")} onPress={onRetry} style={{ marginTop: 12, alignSelf: start }} />}
+          <BankText size="card">{state === "gone" ? gone : failed ?? t("brCouldntLoad")}</BankText>
+          {state === "failed" && <BankButton label={t("tryAgain")} onPress={onRetry} />}
         </>
       )}
-    </Card>
+    </BankCard>
   );
 }
 
@@ -175,8 +175,6 @@ export function Steps({ steps, staff }: { steps: BloodRequestStep[]; staff?: boo
 const freeText = (reason: string | undefined, t: (key: string) => string) => (reason ? (DISCARD_REASON_KEY[reason] ? t(DISCARD_REASON_KEY[reason]) : reason) : "");
 
 const styles = StyleSheet.create({
-  card: { marginBottom: 12, padding: 18 },
-  title: { ...textStyle("h4") },
   body: { ...textStyle("body") },
   meta: { ...textStyle("bodySmall"), marginTop: 4 },
   group: { minWidth: 48, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },

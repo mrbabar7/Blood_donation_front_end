@@ -36,6 +36,7 @@ export default function LifecycleMonth({
   caption,
   testID,
   dayTestID,
+  accent,
 }: {
   /** The month shown first: any day of it. */
   start: string;
@@ -48,6 +49,8 @@ export default function LifecycleMonth({
   caption?: string;
   testID?: string;
   dayTestID: string;
+  /** The colour of a chosen day, where it isn't the app's teal. */
+  accent?: string;
 }) {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
@@ -104,7 +107,7 @@ export default function LifecycleMonth({
               onPress={() => onDay(k)}
               style={{ width: CELL, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: look.inRange && !look.selected ? d.tealTint : "transparent" }}
             >
-              <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: look.selected ? d.teal : "transparent" }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: look.selected ? accent ?? d.teal : "transparent" }}>
                 <AppText
                   variant="body"
                   weight={look.selected ? "semibold" : "regular"}
