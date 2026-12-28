@@ -255,9 +255,9 @@ function DispatchScreen() {
             {left > 0 ? t("answerWithin", { time: clock(left) }) : t("expiringNow")}
           </Text>
         )}
-        <Pressable onPress={() => openMap(trip.pickup)} accessibilityRole="link" style={[styles.place, { flexDirection: rowDir }]}>
+        <Pressable onPress={() => openMap(trip.pickup)} disabled={!trip.pickup.address} accessibilityRole={trip.pickup.address ? "link" : undefined} style={[styles.place, { flexDirection: rowDir }]}>
           <Icon symbol="locationOn" size={16} color={d.teal} />
-          <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }]}>{trip.pickup.address}</Text>
+          <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }]}>{trip.pickup.address || t("addressRemoved")}</Text>
         </Pressable>
         {trip.destination ? (
           <View style={[styles.place, { flexDirection: rowDir }]}>

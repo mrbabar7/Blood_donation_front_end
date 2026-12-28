@@ -3,6 +3,7 @@
 // Run with:  node --experimental-strip-types --import ./tests/mocks/chat/register.mjs --test tests/deletedAccount.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
+import { endedElsewhere } from "../src/utils/sessionEnd.ts";
 import { readFileSync } from "node:fs";
 import { DELETED_ACCOUNT, isDeletedAccount, shownName } from "../src/utils/deletedAccount.ts";
 import { chatText, chatTextIn } from "../src/i18n/chatTranslations.ts";
@@ -53,4 +54,9 @@ test("the delete-account texts say that the messages stay with the other person"
   }
   assert.doesNotMatch(translations.en.deleteAccountShortBody, /removes[^.]*chats/);
   assert.match(read("src/components/DeleteAccountModal.tsx"), /deleteAccountBulletChats/);
+});
+
+test("a phone signs out at once when the session was ended somewhere else, not by its own doing", () => {
+  for (const reason of ["account_closed", "admin_ban", "password_changed"]) assert.equal(endedElsewhere(reason), true, reason);
+  for (const reason of ["logout", "account_deleted", undefined, null]) assert.equal(endedElsewhere(reason), false, String(reason));
 });
