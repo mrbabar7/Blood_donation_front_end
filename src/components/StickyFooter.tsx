@@ -1,59 +1,37 @@
-// Keeps the send button in reach under a donor list that goes on loading: the sheet or
-// screen puts <StickyFooterOutlet/> below its ScrollView inside <StickyFooterScope>, and
-// <StickyFooter> anywhere inside shows its content there. Without a scope it stays in place.
-import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
+// Keeps the main button in reach under content that scrolls: the sheet or screen puts
+// <StickyFooterOutlet/> below its ScrollView inside <StickyFooterScope>, and <StickyFooter>
+// anywhere inside shows its content there. Without a scope it stays in place.
+import React from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useKeyboardShown } from "../hooks/useKeyboardShown";
 import { useDesign } from "../theme/redesign";
+import { createSlot } from "./slot";
 
-type Slot = { node: React.ReactNode; set: (n: React.ReactNode) => void; listen: (f: (n: React.ReactNode) => void) => () => void };
-const Ctx = createContext<Slot | null>(null);
+const footer = createSlot();
+export const StickyFooterScope = footer.Scope;
 
-const makeSlot = (): Slot => {
-  const listeners = new Set<(n: React.ReactNode) => void>();
-  const slot: Slot = {
-    node: null,
-    set: (n) => {
-      slot.node = n;
-      listeners.forEach((f) => f(n));
-    },
-    listen: (f) => {
-      listeners.add(f);
-      return () => void listeners.delete(f);
-    },
-  };
-  return slot;
-};
-
-export function StickyFooterScope({ children }: { children: React.ReactNode }) {
-  const [slot] = useState(makeSlot);
-  return <Ctx.Provider value={slot}>{children}</Ctx.Provider>;
+/** `padding` is the space on both sides; a sheet is wider spaced than a screen. */
+export function StickyFooterOutlet({ padding }: { padding?: number }) {
+  const node = footer.useFilled();
+  return node ? <FooterBar testID="lc-sticky-footer" padding={padding}>{node}</FooterBar> : <BottomInset />;
 }
 
-export function StickyFooterOutlet() {
-  const slot = useContext(Ctx);
-  const [node, setNode] = useState<React.ReactNode>(slot?.node ?? null);
-  useLayoutEffect(() => {
-    setNode(slot?.node ?? null);
-    return slot?.listen(setNode);
-  }, [slot]);
-  return node ? <FooterBar testID="lc-sticky-footer">{node}</FooterBar> : null;
+/** Clear of the phone's own buttons; the open keyboard already covers those. */
+export function BottomInset() {
+  const { bottom } = useSafeAreaInsets();
+  return <View style={{ height: useKeyboardShown() ? 0 : bottom }} />;
 }
 
 /** The bar at the bottom of a screen that keeps its main button in reach. */
-export function FooterBar({ children, testID }: { children: React.ReactNode; testID?: string }) {
+export function FooterBar({ children, testID, padding = 16 }: { children: React.ReactNode; testID?: string; padding?: number }) {
   const d = useDesign();
-  const insets = useSafeAreaInsets();
   return (
-    <View testID={testID} style={{ backgroundColor: d.surface, borderTopWidth: 1, borderTopColor: d.border, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom }}>
+    <View testID={testID} style={{ backgroundColor: d.surface, borderTopWidth: 1, borderTopColor: d.divider, paddingHorizontal: padding, paddingTop: 12, paddingBottom: 12 }}>
       {children}
+      <BottomInset />
     </View>
   );
 }
 
-export default function StickyFooter({ children }: { children: React.ReactNode }) {
-  const slot = useContext(Ctx);
-  useLayoutEffect(() => slot?.set(children));
-  useEffect(() => () => slot?.set(null), [slot]);
-  return slot ? null : <>{children}</>;
-}
+export default footer.Fill;

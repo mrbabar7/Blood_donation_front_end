@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../src/components/RequireAuth";
 import LifecycleMonth from "../../src/components/LifecycleMonth";
-import LifecycleSheet from "../../src/components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../../src/components/BottomSheet";
 import { useAlert } from "../../src/context/AlertContext";
 import { useAuth } from "../../src/context/AuthContext";
 import { useLanguage } from "../../src/context/LanguageContext";
@@ -131,8 +131,8 @@ function AskScreen() {
       </BankForm>
 
       {calendar && (
-        <LifecycleSheet visible onClose={() => setCalendar(false)} testID="needed-on">
-          <BankText size="header">{t("brWhen")}</BankText>
+        <BottomSheet visible onClose={() => setCalendar(false)} testID="needed-on">
+          <SheetTitle>{t("brWhen")}</SheetTitle>
           <LifecycleMonth
             start={form.neededOn || today}
             minMonth={today.slice(0, 7)}
@@ -145,7 +145,7 @@ function AskScreen() {
               setCalendar(false);
             }}
           />
-        </LifecycleSheet>
+        </BottomSheet>
       )}
     </View>
   );

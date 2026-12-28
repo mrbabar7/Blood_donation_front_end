@@ -1,5 +1,6 @@
 import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useRouter } from "expo-router";
 import AppText from "../src/components/AppText";
 import { DetailHeader } from "../src/components/DesignKit";
@@ -52,6 +53,7 @@ export default function Team() {
         <AppText variant="body" style={{ color: d.text2, textAlign: align }}>{t("teamTagline")}</AppText>
         <SettingsSection title={t("teamLeadershipTitle")}>{people(LEADERSHIP)}</SettingsSection>
         <SettingsSection title={t("teamSupportTitle")}>{people(SUPPORT)}</SettingsSection>
+        <BottomInset />
       </ScrollView>
     </View>
   );

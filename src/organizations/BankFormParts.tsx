@@ -6,7 +6,7 @@ import { Image } from "expo-image";
 import Dropdown from "../components/Dropdown";
 import { Toggle } from "../components/DesignKit";
 import LifecycleMonth from "../components/LifecycleMonth";
-import LifecycleSheet from "../components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import { useLanguage } from "../context/LanguageContext";
 import { useOrgText } from "../i18n/organizationTranslations";
 import { InBloodBank } from "../theme/redesign";
@@ -95,8 +95,8 @@ export function BankDateField({ label, value, onChange, past = false, today: wit
       </Pressable>
       <BankError text={error} />
       {year !== null && (
-        <LifecycleSheet visible onClose={close} testID="bank-date">
-          <BankText size="header">{label}</BankText>
+        <BottomSheet visible onClose={close} testID="bank-date">
+          <SheetTitle>{label}</SheetTitle>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: "row" }}>
             {years.map((y) => <BankChip key={y} label={String(y)} on={y === year} onPress={() => setYear(y)} />)}
           </ScrollView>
@@ -113,7 +113,7 @@ export function BankDateField({ label, value, onChange, past = false, today: wit
               close();
             }}
           />
-        </LifecycleSheet>
+        </BottomSheet>
       )}
     </View>
   );
@@ -123,8 +123,8 @@ export function BankDateField({ label, value, onChange, past = false, today: wit
 export function BankSheetPick({ title, options, value, onSelect, onClose, children }: { title: string; options: { id: string; label: string; text?: string }[]; value: string; onSelect: (id: string) => void; onClose: () => void; children?: React.ReactNode }) {
   const { c, row } = useBankLook();
   return (
-    <LifecycleSheet visible onClose={onClose} testID="bank-pick">
-      <BankText size="header">{title}</BankText>
+    <BottomSheet visible onClose={onClose} testID="bank-pick">
+      <SheetTitle>{title}</SheetTitle>
       <BankCard style={{ gap: 0, paddingVertical: 4 }}>
         {options.map((o, i) => {
           const on = o.id === value;
@@ -140,7 +140,7 @@ export function BankSheetPick({ title, options, value, onSelect, onClose, childr
         })}
       </BankCard>
       {children}
-    </LifecycleSheet>
+    </BottomSheet>
   );
 }
 
@@ -283,13 +283,13 @@ export function BankDocument({ title, hint, doc, busy = false, progress, failed,
       {!!problem && <BankLink label={t(doc ? "keepUploadedFile" : "remove")} icon={doc ? undefined : "close"} onPress={onClear} />}
       {!busy && !problem && <BankError text={error} />}
       {asking && (
-        <LifecycleSheet visible onClose={leave()} testID="bank-document">
-          <BankText size="header">{title}</BankText>
+        <BottomSheet visible onClose={leave()} testID="bank-document">
+          <SheetTitle>{title}</SheetTitle>
           <BankButton icon="form" label={t("chooseFile")} onPress={leave(onChoose)} />
           <BankButton icon="camera" label={t("takePhoto")} onPress={leave(onPhoto)} />
           <BankButton kind="plain" label={t("viewLabel")} onPress={leave(onView)} />
           {!!onRemove && <BankLink label={t("remove")} icon="close" onPress={leave(onRemove)} />}
-        </LifecycleSheet>
+        </BottomSheet>
       )}
     </BankCard>
   );

@@ -5,9 +5,10 @@ import { Pressable, StyleSheet, View, type TextInput } from "react-native";
 import AppText from "../components/AppText";
 import { OtpBoxes } from "../components/AuthKit";
 import { FormField, LargeButton } from "../components/DesignKit";
-import LifecycleSheet, { SheetTitle } from "../components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import { apiError } from "../api/client";
 import { userApi } from "../api/user";
+import StickyFooter from "../components/StickyFooter";
 import { useLanguage } from "../context/LanguageContext";
 import { useDesign } from "../theme/redesign";
 import { CODE_LENGTH, codeAfter, contactProblem, emailOf, emptyCode, mobileOf, passwordProblem, type ContactKind, type PasswordFields, type PasswordProblem } from "./accountRules";
@@ -24,14 +25,12 @@ function Body({ children, tone = "muted" }: { children: string; tone?: "muted" |
   );
 }
 
-/** Cancel beside the main action. */
-function Actions({ label, busy, onPress, onCancel }: { label: string; busy: boolean; onPress: () => void; onCancel: () => void }) {
-  const { t, isRTL } = useLanguage();
+/** The main action, always in reach above the keyboard. */
+function Action({ label, busy, onPress, disabled }: { label: string; busy: boolean; onPress: () => void; disabled?: boolean }) {
   return (
-    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 10, marginTop: 6 }}>
-      <LargeButton label={t("cancelLabel")} variant="outline" disabled={busy} onPress={onCancel} style={{ flex: 1 }} />
-      <LargeButton label={label} loading={busy} onPress={onPress} style={{ flex: 1.3 }} />
-    </View>
+    <StickyFooter>
+      <LargeButton label={label} loading={busy} disabled={disabled} onPress={onPress} />
+    </StickyFooter>
   );
 }
 
@@ -70,13 +69,12 @@ export function NameSheet({ visible, onClose, name, onSaved }: SheetProps & { na
       setBusy(false);
     }
   };
-  const close = () => !busy && onClose();
   return (
-    <LifecycleSheet testID="name-sheet" hasInput visible={visible} onClose={close}>
+    <BottomSheet testID="name-sheet" visible={visible} busy={busy} onClose={onClose}>
       <SheetTitle>{t("fullNameLabel")}</SheetTitle>
       <FormField label={t("fullNameLabel")} value={typed} error={error} editable={!busy} autoComplete="name" onChangeText={(v) => (setTyped(v), setError(undefined))} onSubmitEditing={save} returnKeyType="done" />
-      <Actions label={t("saveChanges")} busy={busy} onPress={save} onCancel={close} />
-    </LifecycleSheet>
+      <Action label={t("saveChanges")} busy={busy} onPress={save} />
+    </BottomSheet>
   );
 }
 
@@ -158,9 +156,8 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
     if (value) boxes.current[empty < 0 ? CODE_LENGTH - 1 : value.length > 1 ? empty : Math.min(at + 1, CODE_LENGTH - 1)]?.focus();
   };
 
-  const close = () => !busy && onClose();
   return (
-    <LifecycleSheet testID={`${kind}-sheet`} hasInput visible={visible} onClose={close}>
+    <BottomSheet testID={`${kind}-sheet`} visible={visible} busy={!!busy} onClose={onClose}>
       {sentTo ? (
         <>
           <SheetTitle>{t("accCodeTitle")}</SheetTitle>
@@ -171,7 +168,7 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
           </View>
           {!!error && <Body tone="error">{error}</Body>}
           {again && <Body tone="ok">{t("accCodeAgain")}</Body>}
-          <LargeButton label={t("accVerify")} loading={busy === "verify"} disabled={!!busy && busy !== "verify"} onPress={verify} style={{ marginTop: 4 }} />
+          <Action label={t("accVerify")} busy={busy === "verify"} disabled={!!busy && busy !== "verify"} onPress={verify} />
           <View>
             <LinkButton label={t("resendVerificationCode")} disabled={!!busy} onPress={resend} />
             <LinkButton label={t(words.other)} disabled={!!busy} onPress={restart} />
@@ -193,10 +190,10 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
             autoCapitalize="none"
             autoCorrect={false}
           />
-          <Actions label={t("accSendCode")} busy={busy === "send"} onPress={send} onCancel={close} />
+          <Action label={t("accSendCode")} busy={busy === "send"} onPress={send} />
         </>
       )}
-    </LifecycleSheet>
+    </BottomSheet>
   );
 }
 
@@ -237,15 +234,14 @@ export function PasswordSheet({ visible, onClose, onSaved }: SheetProps & { onSa
       setProblem(null);
     },
   });
-  const close = () => !busy && onClose();
   return (
-    <LifecycleSheet testID="password-sheet" hasInput visible={visible} onClose={close}>
+    <BottomSheet testID="password-sheet" visible={visible} busy={!!busy} onClose={onClose}>
       <SheetTitle>{t("changePasswordButton")}</SheetTitle>
       <FormField label={t("currentPasswordLabel")} autoComplete="current-password" {...field("current")} />
       <FormField label={t("newPasswordLabel")} autoComplete="new-password" {...field("next")} />
       <FormField label={t("confirmNewPasswordLabel")} autoComplete="new-password" {...field("again")} />
-      <LargeButton label={t("changePasswordButton")} loading={busy} onPress={save} style={{ marginTop: 6 }} />
-    </LifecycleSheet>
+      <Action label={t("changePasswordButton")} busy={busy} onPress={save} />
+    </BottomSheet>
   );
 }
 

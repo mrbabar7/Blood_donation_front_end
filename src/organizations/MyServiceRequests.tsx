@@ -2,6 +2,7 @@
 // ambulance and hospital requests.
 import React, { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { BottomInset } from "../components/StickyFooter";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BloodBankRequests from "../components/BloodBankRequests";
@@ -44,6 +45,7 @@ export default function MyServiceRequests() {
             </Pressable>
           ))}
         </View>
+        <BottomInset />
       </ScrollView>
     </View>
   );

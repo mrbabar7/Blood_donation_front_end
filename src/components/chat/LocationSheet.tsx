@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
+import AppButton from "../AppButton";
 import AppText from "../AppText";
 import LifecycleButton from "../LifecycleButton";
-import LifecycleSheet, { SheetTitle } from "../LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../BottomSheet";
+import StickyFooter from "../StickyFooter";
 import { useDesign } from "../../theme/redesign";
 import { useChatText } from "../../i18n/chatTranslations";
 import { useLocationProblem } from "../../hooks/useLocationProblem";
@@ -59,7 +61,7 @@ export default function LocationSheet({ branch, canLive, onSend, onClose }: { br
   };
 
   return (
-    <LifecycleSheet visible onClose={onClose} testID="chat-location">
+    <BottomSheet visible onClose={onClose} testID="chat-location">
       <SheetTitle>{t(branch ? "chatShareLocation" : "chatLocationTitle")}</SheetTitle>
       {point ? (
         <>
@@ -74,7 +76,6 @@ export default function LocationSheet({ branch, canLive, onSend, onClose }: { br
             </AppText>
           </View>
           <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t(branch ? "chatLocationBranchNote" : "chatLocationNote")}</AppText>
-          <LifecycleButton testID="chat-location-send" kind="primary" label={t(branch ? "chatLocationSendBranch" : "chatLocationSend")} disabled={naming} onPress={() => send()} />
           {canLive && !branch ? (
             <View style={{ gap: 8, marginTop: 4 }}>
               <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("chatLocationLive")}</AppText>
@@ -85,6 +86,9 @@ export default function LocationSheet({ branch, canLive, onSend, onClose }: { br
               </View>
             </View>
           ) : null}
+          <StickyFooter>
+            <AppButton testID="chat-location-send" label={t(branch ? "chatLocationSendBranch" : "chatLocationSend")} disabled={naming} onPress={() => send()} />
+          </StickyFooter>
         </>
       ) : (
         <View style={{ height: 190, alignItems: "center", justifyContent: "center", gap: 10 }}>
@@ -92,6 +96,6 @@ export default function LocationSheet({ branch, canLive, onSend, onClose }: { br
           <AppText variant="bodySmall" style={{ color: d.text2 }}>{t("chatLocationFinding")}</AppText>
         </View>
       )}
-    </LifecycleSheet>
+    </BottomSheet>
   );
 }

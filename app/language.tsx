@@ -1,5 +1,6 @@
 import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useRouter } from "expo-router";
 import AppText from "../src/components/AppText";
 import { DetailHeader } from "../src/components/DesignKit";
@@ -36,6 +37,7 @@ export default function LanguageScreen() {
             </SettingsCard>
           </View>
         )}
+        <BottomInset />
       </ScrollView>
     </View>
   );

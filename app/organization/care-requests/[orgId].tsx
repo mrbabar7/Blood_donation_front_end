@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
+import { View, Text, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import MessageProviderButton from "../../../src/components/chat/MessageProviderButton";
 import RequireAuth from "../../../src/components/RequireAuth";
@@ -251,7 +252,7 @@ function CareRequestsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("careRequestsTitle")} onBack={() => (router.canGoBack() ? router.back() : router.replace({ pathname: "/organization/org/[orgId]", params: { orgId } }))} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+      <KeyboardFormView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         <View style={[styles.tabs, { flexDirection: rowDir }]}>
           {(["open", "closed"] as const).map((k) => (
             <Pressable key={k} onPress={() => { setFilter(k); setList(null); setPanel(null); }} accessibilityRole="tab" accessibilityState={{ selected: filter === k }} style={[styles.tab, { borderBottomColor: filter === k ? d.red : "transparent" }]}>
@@ -296,7 +297,7 @@ function CareRequestsScreen() {
             }}
           />
         ) : null}
-      </ScrollView>
+      </KeyboardFormView>
     </View>
   );
 }

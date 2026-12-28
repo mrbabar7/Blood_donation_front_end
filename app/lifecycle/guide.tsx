@@ -3,6 +3,7 @@
 // Center, from a card's Help, and once from the first request sent or received.
 import React, { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { BottomInset } from "../../src/components/StickyFooter";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../src/components/AuthKit";
 import AppText from "../../src/components/AppText";
@@ -78,6 +79,7 @@ export default function HowRequestsWork() {
           {last ? null : <LifecycleButton label={tr("lc2GuideSkip")} onPress={close} testID="lc-guide-skip" style={{ flex: 1 }} />}
           <LifecycleButton kind="primary" label={tr(last ? "lc2GuideDone" : "lc2GuideNext")} onPress={() => (last ? close() : setAt(at + 1))} testID="lc-guide-next" style={{ flex: 1 }} />
         </View>
+        <BottomInset />
       </ScrollView>
     </View>
   );

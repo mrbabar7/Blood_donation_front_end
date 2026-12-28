@@ -14,6 +14,7 @@ import {
   Platform,
   UIManager,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { knownPosition, locateDevice } from "../../src/location/device";
@@ -487,6 +488,7 @@ function SharedDirectoryList() {
   const { t, isRTL } = useLanguage();
   const { t: orgT } = useOrgText();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   // Non-null only inside <GuestLayout> (the /guest/directory flow).
   const guestLayout = useGuestLayout();
   const guest = !!guestLayout;
@@ -893,7 +895,7 @@ function SharedDirectoryList() {
           data={filtered}
           keyExtractor={(e) => e._id}
           renderItem={renderItem}
-          contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 40 + insets.bottom }}
           showsVerticalScrollIndicator={false}
           initialNumToRender={6}
           maxToRenderPerBatch={6}

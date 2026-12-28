@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, TextInput, ScrollView, KeyboardAvoidingView, Platform, Pressable } from "react-native";
+import { View, Text, TextInput, Pressable } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
+import KeyboardScroll from "../src/components/KeyboardScroll";
+import KeyboardSafeView from "../src/components/KeyboardSafeView";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { authApi } from "../src/api/auth";
 import { apiError } from "../src/api/client";
@@ -84,8 +87,8 @@ export default function Otp() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={t("confirmYourEmail")} onBack={() => router.back()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 21, paddingBottom: 32 }}>
+      <KeyboardSafeView>
+        <KeyboardScroll contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 21, paddingBottom: 32 }}>
           <AuthTitle title={t("enterCodeWeEmailed")}>
             <AuthSubtitle>
               {t("sentToLabel")} <Mono>{email ?? ""}</Mono>
@@ -155,8 +158,9 @@ export default function Otp() {
               <Text style={{ ...textStyle("label", "semibold"), color: d.teal }}>{t("changeEmail")}</Text>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <BottomInset />
+        </KeyboardScroll>
+      </KeyboardSafeView>
     </View>
   );
 }

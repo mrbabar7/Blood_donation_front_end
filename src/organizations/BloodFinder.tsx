@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import LifecycleSheet from "../components/LifecycleSheet";
+import StickyFooter from "../components/StickyFooter";
+import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import { useGuestLayout } from "../components/GuestLayout";
 import { ServicesPageBar } from "../components/ServicesTabBar";
 import { directoryApi, type PublicBloodBank } from "../api/directory";
@@ -236,23 +237,23 @@ export default function BloodFinder() {
       <ServicesPageBar from="services" />
 
       {sheet && (
-        <LifecycleSheet visible onClose={close} testID="finder-sheet">
+        <BottomSheet visible onClose={close} testID="finder-sheet">
           {sheet === "component" && <BankChoice label={t("brWhatNeeded")} options={Object.keys(COMPONENT_TEXT).map((x) => ({ id: x, label: names.component(x) }))} value={component} onSelect={(x) => { setComponent(x); close(); }} />}
           {sheet === "units" && (
             <>
-              <BankText size="header">{t("brUnits")}</BankText>
+              <SheetTitle>{t("brUnits")}</SheetTitle>
               <UnitStepper value={units} max={MAX_REQUEST_UNITS} onChange={setUnits} />
-              <BankButton label={t("bfDone")} kind="primary" onPress={close} />
+              <StickyFooter><BankButton label={t("bfDone")} kind="primary" onPress={close} /></StickyFooter>
             </>
           )}
           {sheet === "filters" && (
             <>
-              <BankText size="header">{t("bfFilters")}</BankText>
+              <SheetTitle>{t("bfFilters")}</SheetTitle>
               <CheckRow on={openNow} label={t("bfOpenNow")} onPress={() => setOpenNow((v) => !v)} />
-              <BankButton label={t("bfDone")} kind="primary" onPress={close} />
+              <StickyFooter><BankButton label={t("bfDone")} kind="primary" onPress={close} /></StickyFooter>
             </>
           )}
-        </LifecycleSheet>
+        </BottomSheet>
       )}
     </View>
   );

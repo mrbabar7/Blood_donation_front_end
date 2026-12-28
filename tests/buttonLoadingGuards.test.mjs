@@ -13,7 +13,7 @@ const requireMode = read("src/components/RequireMode.tsx");
 test("AppButton: inline spinner, loadingLabel, stable height, busy a11y, RTL, press lock", () => {
   assert.match(appButton, /ActivityIndicator/);
   assert.match(appButton, /loadingLabel/);
-  assert.match(appButton, /height = 56/);
+  assert.match(appButton, /height = 54/);
   assert.match(appButton, /busy: isLoading/);
   assert.match(appButton, /row-reverse/);
   assert.match(appButton, /createPressLock/);
@@ -21,17 +21,18 @@ test("AppButton: inline spinner, loadingLabel, stable height, busy a11y, RTL, pr
 });
 
 test("AppButton never fades a loading button (no blur-only feedback)", () => {
-  assert.match(appButton, /disabled && !isLoading \? 0\.5/);
+  assert.match(appButton, /const off = disabled && !isLoading;/);
+  assert.doesNotMatch(appButton, /opacity:/);
   assert.doesNotMatch(appButton, /opacity:\s*isLoading\s*\?/);
   assert.doesNotMatch(appButton, /(?<!!)isLoading\s*\?\s*0\.\d/);
 });
 
-test("shared Button keeps `loading`, adds isLoading/loadingLabel, inline spinner, press lock", () => {
+test("the other main buttons are AppButton under their own names, so they share its lock and spinner", () => {
   assert.match(button, /loading\?: boolean/);
-  assert.match(button, /isLoading\?: boolean/);
   assert.match(button, /loadingLabel\?: string/);
-  assert.match(button, /createPressLock/);
-  assert.doesNotMatch(button, /\(disabled \|\| loading\) && \{ opacity: 0\.5 \}/);
+  assert.match(button, /<AppButton [^>]*isLoading=\{loading\}/);
+  assert.match(read("src/components/DesignKit.tsx"), /export function LargeButton[\s\S]{0,1200}<AppButton/);
+  assert.match(read("src/components/AuthKit.tsx"), /export function PrimaryButton[\s\S]{0,1200}<AppButton/);
 });
 
 test("Login + Sign Up submit and Google use AppButton bound to the real async state", () => {

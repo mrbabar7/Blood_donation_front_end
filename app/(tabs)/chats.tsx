@@ -6,7 +6,7 @@ import CoachMarks from "../../src/components/CoachMarks";
 import { DetailHeader } from "../../src/components/DesignKit";
 import Icon from "../../src/components/Icon";
 import LifecycleButton from "../../src/components/LifecycleButton";
-import LifecycleSheet from "../../src/components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../../src/components/BottomSheet";
 import Skeleton from "../../src/components/Skeleton";
 import ChatListRow from "../../src/components/chat/ChatListRow";
 import { ConfirmBody, isMuted, MuteChoices } from "../../src/components/chat/ConversationSheets";
@@ -293,10 +293,10 @@ export default function Chats() {
       </View>
 
       {menu && m ? (
-        <LifecycleSheet visible onClose={closeMenu} error={menuError} testID="chat-row-menu">
+        <BottomSheet visible onClose={closeMenu} error={menuError} testID="chat-row-menu">
           {menu.step === "menu" ? (
             <>
-              <AppText variant="h4" weight="semibold" numberOfLines={1} style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>{nameOf(m.other.name)}</AppText>
+              <SheetTitle>{nameOf(m.other.name)}</SheetTitle>
               {m.state.archived ? null : <SheetRow testID="row-pin" icon={m.state.pinned ? "pin" : "pin-outline"} title={t(m.state.pinned ? "chatUnpin" : "chatPin")} onPress={() => patch(m, { pinned: !m.state.pinned })} />}
               {isMuted(m.state, now)
                 ? <SheetRow icon="notifications-outline" title={t("chatUnmute")} onPress={() => patch(m, { mute: "off" })} />
@@ -314,7 +314,7 @@ export default function Chats() {
                 offerUndo(m.key, "removed");
               })} />
           )}
-        </LifecycleSheet>
+        </BottomSheet>
       ) : null}
       <CoachMarks
         active={state === "ready"}

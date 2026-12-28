@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import LifecycleSheet from "../components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import { useGuestLayout } from "../components/GuestLayout";
 import { directoryApi, type BloodBankDetails, type PublicBloodBank } from "../api/directory";
 import { knownPosition } from "../location/device";
@@ -174,10 +174,10 @@ export default function BloodBankPage() {
         )}
       </BankFooter>
       {more && (
-        <LifecycleSheet visible onClose={() => setMore(false)} testID="bank-more">
-          <BankText size="header">{bank.name}</BankText>
+        <BottomSheet visible onClose={() => setMore(false)} testID="bank-more">
+          <SheetTitle>{bank.name}</SheetTitle>
           {others.map((x) => <BankLink key={x.label} label={x.label} onPress={() => { setMore(false); x.open(); }} />)}
-        </LifecycleSheet>
+        </BottomSheet>
       )}
     </View>
   );

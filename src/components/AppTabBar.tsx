@@ -98,7 +98,7 @@ export default function AppTabBar({
         style={[
           styles.badge,
           {
-            backgroundColor: name === "requests" ? "#9A6207" : "#D12B45",
+            backgroundColor: name === "requests" ? "#9A6207" : "#C4223B",
             borderColor: d.surface,
           },
         ]}

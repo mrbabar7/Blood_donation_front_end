@@ -157,6 +157,6 @@ test("every place that finds donors pages through this one list", () => {
   for (const f of ["LifecycleAddDonor", "LifecycleFindDonor", "LifecycleFillUnits"]) assert.match(read(`src/components/${f}.tsx`), /<LifecycleDonorSelect/, f);
   assert.match(read("app/lifecycle/new.tsx"), /<LifecycleDonorSelect/);
   // The screens that scroll around such a list let it load by itself
-  for (const f of ["app/lifecycle/new.tsx", "app/lifecycle/card/[cardId].tsx", "src/components/LifecycleSheet.tsx"]) assert.match(read(f), /<NearEndScope>/, f);
+  for (const f of ["app/lifecycle/new.tsx", "app/lifecycle/card/[cardId].tsx", "src/components/BottomSheet.tsx"]) assert.match(read(f), /<(near\.)?NearEndScope>/, f);
   assert.doesNotMatch(read("src/api/seeker.ts"), /seeker\/search/);
 });

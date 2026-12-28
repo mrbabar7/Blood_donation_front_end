@@ -8,7 +8,10 @@
 //   Streak        a campaign of 2 to 20 Units, one donor per Unit
 //   Appointment   a set date, with one or more Units
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { BackHandler, Pressable, ScrollView, TextInput, View } from "react-native";
+import { FooterBar } from "../../src/components/StickyFooter";
+import KeyboardScroll from "../../src/components/KeyboardScroll";
+import KeyboardSafeView from "../../src/components/KeyboardSafeView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthHeader } from "../../src/components/AuthKit";
@@ -237,9 +240,9 @@ export default function NewLifecycleRequest() {
           </View>
         </ScrollView>
         {marked ? (
-          <View style={{ borderTopWidth: 1, borderTopColor: d.divider, backgroundColor: d.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom }}>
+          <FooterBar>
             <LifecycleButton testID="lc-method-continue" kind="primary" label={tr("newContinueWith", { type: tr(METHOD_LOOK[marked].name) })} onPress={() => setMethod(marked)} style={{ minHeight: 50 }} />
-          </View>
+          </FooterBar>
         ) : null}
       </View>
     );
@@ -469,8 +472,8 @@ export default function NewLifecycleRequest() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <AuthHeader title={tr(METHOD_LOOK[method].name)} onBack={back} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView ref={scroll} {...scrollProps} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <KeyboardSafeView>
+        <KeyboardScroll ref={scroll} {...scrollProps} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}>
           <View testID={`lc-step-${step}`} accessible accessibilityLabel={tr("newStepOf", { n: at + 1, name: tr(STEPS[at].label) })} style={{ flexDirection: row, gap: 6 }}>
             {STEPS.map((x, i) => (
               <View key={x.key} style={{ flex: 1, gap: 4 }}>
@@ -482,8 +485,8 @@ export default function NewLifecycleRequest() {
           <NearEndScope>
             <FadeUp key={step} style={{ gap: 14 }}>{step === "details" ? details : step === "donors" ? donors : review}</FadeUp>
           </NearEndScope>
-        </ScrollView>
-        <View style={{ borderTopWidth: 1, borderTopColor: d.divider, backgroundColor: d.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 6 }}>
+        </KeyboardScroll>
+        <FooterBar>
           {step === "review" ? (
             <LifecycleButton
               testID="lc-send"
@@ -496,12 +499,12 @@ export default function NewLifecycleRequest() {
             />
           ) : (
             <>
-              {next.why ? <AppText testID="lc-next-why" variant="caption" style={{ color: d.muted, textAlign: "center" }}>{next.why}</AppText> : null}
+              {next.why ? <AppText testID="lc-next-why" variant="caption" style={{ color: d.muted, textAlign: "center", marginBottom: 6 }}>{next.why}</AppText> : null}
               <LifecycleButton testID="lc-next-step" kind="primary" label={next.label} disabled={!!next.why} onPress={next.go} style={{ minHeight: 50 }} />
             </>
           )}
-        </View>
-      </KeyboardAvoidingView>
+        </FooterBar>
+      </KeyboardSafeView>
     </View>
   );
 }

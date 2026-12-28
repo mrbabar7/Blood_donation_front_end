@@ -1,12 +1,12 @@
 // Find Another Donor (UI/UX H.4, I.3): one suggested donor for the same Unit of a
-// campaign or an appointment, shown inside a LifecycleSheet.
+// campaign or an appointment, shown inside a BottomSheet.
 import React, { useEffect, useState } from "react";
 import AppText from "./AppText";
 import LifecycleButton from "./LifecycleButton";
 import LifecycleDonorSelect from "./LifecycleDonorSelect";
 import LifecycleSendLimit from "./LifecycleSendLimit";
 import StickyFooter from "./StickyFooter";
-import { SheetTitle } from "./LifecycleSheet";
+import { SheetTitle } from "./BottomSheet";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { PickedDonor } from "../utils/donorSelection";

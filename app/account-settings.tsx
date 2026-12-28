@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import AppText from "../src/components/AppText";
@@ -182,6 +183,7 @@ export default function AccountSettings() {
         />
         <PasswordSheet visible={sheet === "password"} onClose={close} onSaved={() => saved({}, t("passwordChangedTitle"))} />
         <DeleteAccountModal visible={sheet === "delete"} loading={deleting} onCancel={close} onConfirm={confirmDeleteAccount} />
+        <BottomInset />
       </ScrollView>
     );
   };

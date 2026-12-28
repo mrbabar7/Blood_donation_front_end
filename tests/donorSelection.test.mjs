@@ -106,5 +106,7 @@ test("the send button stays in reach while a donor list goes on loading", async 
   const fs = await import("node:fs");
   const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   for (const f of ["LifecycleFillUnits", "LifecycleFindDonor", "LifecycleAddDonor"]) assert.match(read(`src/components/${f}.tsx`), /<StickyFooter>/, f);
-  for (const f of ["src/components/LifecycleSheet.tsx", "app/lifecycle/card/[cardId].tsx"]) assert.match(read(f), /<\/ScrollView>\s*<StickyFooterOutlet \/>/, f);
+  // Below the list, not inside the part that scrolls
+  assert.match(read("app/lifecycle/card/[cardId].tsx"), /<\/ScrollView>\s*<StickyFooterOutlet \/>/);
+  assert.match(read("src/components/BottomSheet.tsx"), /<\/KeyboardScroll>[\s\S]*<StickyFooterOutlet [^>]*\/>\s*<\/Animated\.View>/);
 });

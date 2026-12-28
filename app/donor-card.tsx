@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useRouter } from "expo-router";
 import QRCode from "react-native-qrcode-svg";
 import ViewShot from "react-native-view-shot";
@@ -44,6 +45,7 @@ function DonorCardScreen() {
         ) : (
           <DonorInvitation onRegister={() => router.replace("/(tabs)/profile")} />
         )}
+        <BottomInset />
       </ScrollView>
     </View>
   );

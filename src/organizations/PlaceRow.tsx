@@ -1,7 +1,7 @@
 // "Lahore, Punjab · Change": where services are searched from, with the sheet to change it.
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import LifecycleSheet from "../components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import { useOrgText } from "../i18n/organizationTranslations";
 import { useRegions } from "../hooks/useRegions";
 import { useSearchPlace } from "../hooks/useSearchPlace";
@@ -56,8 +56,8 @@ function PlaceSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <LifecycleSheet visible onClose={onClose} error={problem} testID="place-sheet">
-      <BankText size="header">{t("placeTitle")}</BankText>
+    <BottomSheet visible onClose={onClose} error={problem} testID="place-sheet">
+      <SheetTitle>{t("placeTitle")}</SheetTitle>
       <BankButton label={t("placeHere")} onPress={here} loading={locating} />
       <TextInput
         value={typed}
@@ -77,7 +77,7 @@ function PlaceSheet({ onClose }: { onClose: () => void }) {
         ))}
         {!cities.length && <BankText>{t("placeNone")}</BankText>}
       </View>
-    </LifecycleSheet>
+    </BottomSheet>
   );
 }
 

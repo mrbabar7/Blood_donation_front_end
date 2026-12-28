@@ -2,6 +2,7 @@
 // first. Every attempt keeps its own final status; a new one never replaces it.
 import React from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
+import { BottomInset } from "./StickyFooter";
 import AppText from "./AppText";
 import { AuthHeader } from "./AuthKit";
 import { useDesign } from "../theme/redesign";
@@ -62,6 +63,7 @@ export default function LifecycleUnitHistory({ title, attempts, onClose, onOpenC
               </View>
             );
           })}
+          <BottomInset />
         </ScrollView>
       </View>
     </Modal>

@@ -1,25 +1,21 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
   Pressable,
   StyleSheet,
   TextInput,
-  TextInputProps,
-  Animated,
-  Easing,
-  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLanguage } from "../context/LanguageContext";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { MaterialSymbolName } from "../theme/materialSymbolPaths";
-import { textStyle, inputStyle } from "../theme/typography";
+import { textStyle } from "../theme/typography";
+import AppButton from "./AppButton";
 import Icon from "./Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import { cardDepth } from "../theme/depth";
-import { BUTTON_RADIUS } from "../theme/tokens";
 
 // Shared pieces for the auth flow screens (phone OTP, email OTP, forgot /
 // reset password). Every size, colour and font here was measured from the
@@ -296,160 +292,24 @@ export function Banner({
   );
 }
 
-/** 52px teal primary button, optional spinner state ("Signing you in…"). */
+/** The main button of a sign-in step; `spinnerLabel` replaces the label while it works. */
 export function PrimaryButton({
   label,
   onPress,
-  loading,
+  loading = false,
   spinnerLabel,
   disabled,
 }: {
   label: string;
-  onPress?: () => void;
+  onPress?: () => unknown;
   loading?: boolean;
   spinnerLabel?: string;
   disabled?: boolean;
 }) {
-  const d = useDesign();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled || loading}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.primary,
-        {
-          backgroundColor: d.buttonBottom,
-          opacity: disabled ? 0.5 : 1,
-        },
-        pressed ? { transform: [{ scale: 0.98 }] } : null,
-      ]}
-    >
-      <LinearGradient
-        pointerEvents="none"
-        colors={[d.buttonTop, d.buttonBottom]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: BUTTON_RADIUS }]}
-      />
-      {loading && spinnerLabel ? (
-        <>
-          <Spinner />
-          <Text style={[styles.primaryLabel, { marginLeft: 10 }]}>
-            {spinnerLabel}
-          </Text>
-        </>
-      ) : loading ? (
-        <ActivityIndicator color="#FFFFFF" />
-      ) : (
-        <Text style={styles.primaryLabel}>{label}</Text>
-      )}
-    </Pressable>
-  );
+  return <AppButton label={label} onPress={onPress} isLoading={loading} loadingLabel={spinnerLabel} disabled={disabled} />;
 }
 
-/** 22px ring: faint track + white arc, rotating. */
-export function Spinner({ size = 22 }: { size?: number }) {
-  const spin = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(spin, {
-        toValue: 1,
-        duration: 900,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, []);
-  const rotate = spin.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
-  });
-  return (
-    <Animated.View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        borderWidth: 2.5,
-        borderColor: "#7FBFBB",
-        borderTopColor: "#FFFFFF",
-        transform: [{ rotate }],
-      }}
-    />
-  );
-}
-
-type FieldProps = TextInputProps & {
-  label: string;
-  icon: MaterialSymbolName;
-  secureToggle?: boolean;
-};
-
-/** Labelled 52px field: leading icon, optional show/hide eye (eye-off = hidden). */
-export function AuthField({
-  label,
-  icon,
-  secureToggle,
-  style,
-  ...rest
-}: FieldProps) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  const [focused, setFocused] = useState(false);
-  const [hidden, setHidden] = useState(true);
-  return (
-    <View>
-      <Text
-        style={[
-          styles.fieldLabel,
-          { color: d.ink, textAlign: isRTL ? "right" : "left" },
-        ]}
-      >
-        {label}
-      </Text>
-      <View
-        style={[
-          styles.fieldWrap,
-          {
-            borderColor: focused ? d.teal : d.border,
-            backgroundColor: d.surface,
-            flexDirection: isRTL ? "row-reverse" : "row",
-          },
-        ]}
-      >
-        <Icon symbol={icon} size="medium" tone="secondary" />
-        <TextInput
-          placeholderTextColor={d.muted}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          secureTextEntry={secureToggle ? hidden : rest.secureTextEntry}
-          style={[
-            styles.fieldInput,
-            { color: d.ink, textAlign: isRTL ? "right" : "left" },
-            style,
-          ]}
-          {...rest}
-        />
-        {secureToggle && (
-          <Pressable
-            onPress={() => setHidden((h) => !h)}
-            hitSlop={10}
-            accessibilityRole="button"
-          >
-            <Icon
-              symbol={hidden ? "visibilityOff" : "visibility"}
-              size="medium"
-              tone="secondary"
-            />
-          </Pressable>
-        )}
-      </View>
-    </View>
-  );
-}
+export { default as AuthField } from "./Field";
 
 /** 12px Plex Sans/Mono link-style text button, e.g. "Back to login". */
 export function LinkText({
@@ -510,27 +370,4 @@ const styles = StyleSheet.create({
   },
   bannerText: { flex: 1, ...textStyle("label", "regular") },
   bannerTextOk: { flex: 1, ...textStyle("body", "medium") },
-  primary: {
-    height: 56,
-    borderRadius: BUTTON_RADIUS,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryLabel: { ...textStyle("bodyLarge", "semibold"), color: "#FFFFFF" },
-  fieldLabel: { ...textStyle("label", "semibold"), marginBottom: 6 },
-  fieldWrap: {
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 14,
-    alignItems: "center",
-    paddingHorizontal: 14,
-  },
-  fieldInput: {
-    flex: 1,
-    height: "100%",
-    ...inputStyle("bodyLarge", "regular"),
-    marginHorizontal: 10,
-    paddingVertical: 0,
-  },
 });

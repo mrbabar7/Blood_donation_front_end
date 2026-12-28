@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, RefreshControl, StyleSheet, Linking, Platform } from "react-native";
+import { View, Text, RefreshControl, StyleSheet, Linking, Platform } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import MessageProviderButton from "../../../src/components/chat/MessageProviderButton";
@@ -150,7 +151,7 @@ function DriveScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("driveTitle")} onBack={goBack} />
-      <ScrollView
+      <KeyboardFormView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -258,7 +259,7 @@ function DriveScreen() {
             )}
           </>
         )}
-      </ScrollView>
+      </KeyboardFormView>
     </View>
   );
 }

@@ -12,7 +12,6 @@ import {
   SectionList,
   RefreshControl,
   Image,
-  Modal,
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
@@ -42,6 +41,7 @@ import { useAlert } from "../context/AlertContext";
 import { startVoiceCall } from "../utils/callActions";
 import { parseMissedParams } from "../services/callNotificationLogic";
 import { useDesign } from "../theme/redesign";
+import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import { BUTTON_RADIUS } from "../theme/tokens";
 import { F } from "../theme/fonts";
 import { textStyle, textScale } from "../theme/typography";
@@ -870,27 +870,10 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
       />
 
       {/* Details / long-press action sheet */}
-      <Modal
-        visible={!!sheet}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSheet(null)}
-        statusBarTranslucent
-      >
-        <Pressable
-          style={[styles.backdrop, { backgroundColor: d.scrim }]}
-          onPress={() => setSheet(null)}
-          accessibilityLabel={t("closeLabel")}
-        />
+      <BottomSheet visible={!!sheet} onClose={() => setSheet(null)} testID="call-details">
+        <SheetTitle>{t("callDetailsTitle")}</SheetTitle>
         {sheet && sheetItem && sheetInfo && (
-          <View
-            style={[
-              styles.sheet,
-              { backgroundColor: d.surface, paddingBottom: insets.bottom + 16 },
-            ]}
-          >
-            <View style={[styles.grabber, { backgroundColor: d.border }]} />
-
+          <View>
             <View
               style={{
                 flexDirection: isRTL ? "row-reverse" : "row",
@@ -1017,7 +1000,7 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
             )}
           </View>
         )}
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }
@@ -1221,24 +1204,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 22,
-  },
-  backdrop: { ...StyleSheet.absoluteFillObject },
-  sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 18,
-    paddingTop: 10,
-  },
-  grabber: {
-    alignSelf: "center",
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 16,
   },
   detailBox: { borderWidth: 1, borderRadius: 16, overflow: "hidden" },
   sheetBtn: {

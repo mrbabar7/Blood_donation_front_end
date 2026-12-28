@@ -1,5 +1,8 @@
 import React, { useRef, useState } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, Linking, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, Pressable, StyleSheet, Linking } from "react-native";
+import { BottomInset } from "../../src/components/StickyFooter";
+import KeyboardScroll from "../../src/components/KeyboardScroll";
+import KeyboardSafeView from "../../src/components/KeyboardSafeView";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton } from "../../src/components/DesignKit";
@@ -129,8 +132,8 @@ function RequestScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("requestAmbulance")} subtitle={params.name ? String(params.name) : undefined} onBack={() => (router.canGoBack() ? router.back() : router.replace("/directory/ambulances"))} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardSafeView>
+        <KeyboardScroll contentContainerStyle={styles.content}>
           <Pressable onPress={() => Linking.openURL("tel:1122")} accessibilityRole="button" style={[styles.banner, { flexDirection: rowDir, backgroundColor: d.redTint, borderColor: d.red }]}>
             <Icon name="call" size="medium" color={d.red} />
             <Text style={[styles.bannerText, { color: d.ink, textAlign: align }]}>{t("call1122First")}</Text>
@@ -159,8 +162,9 @@ function RequestScreen() {
 
           <Text style={[styles.meta, { color: d.muted, textAlign: align, marginBottom: 12 }]}>{t("requestPrivacyNote")}</Text>
           <LargeButton label={t("sendRequest")} onPress={submit} loading={busy} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <BottomInset />
+        </KeyboardScroll>
+      </KeyboardSafeView>
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { miscApi } from "../src/api/misc";
@@ -54,6 +55,7 @@ export default function About() {
         <AppText variant="label" weight="regular" style={{ color: d.muted, textAlign: "center" }}>
           {t("abVersion").replace("{v}", Constants.expoConfig?.version ?? "1.0")}
         </AppText>
+        <BottomInset />
       </ScrollView>
     </View>
   );

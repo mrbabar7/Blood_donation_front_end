@@ -24,7 +24,7 @@ import { ActiveCtx } from "./motion";
 
 type Mode = "seeker" | "donor";
 const TEAL = "#0A7A66";
-const RED = "#D12B45";
+const RED = "#C4223B";
 const THUMB_EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 
 // ---------------------------------------------------------------- switch

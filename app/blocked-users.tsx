@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useFocusEffect, useRouter } from "expo-router";
 import { apiError } from "../src/api/client";
 import { userApi, type BlockedUser } from "../src/api/user";
@@ -82,6 +83,7 @@ export default function BlockedUsers() {
             )}
           </SettingsCard>
           <BlockedOrganizations />
+          <BottomInset />
         </ScrollView>
       )}
     </View>

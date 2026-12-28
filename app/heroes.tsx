@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { heroesApi, type Hero } from "../src/api/heroes";
 import AppText from "../src/components/AppText";
@@ -21,6 +22,7 @@ export default function Heroes() {
   const d = useDesign();
   const { t, isRTL } = useChatText();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const rowDir = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
 
@@ -144,7 +146,7 @@ export default function Heroes() {
         data={items}
         keyExtractor={(h) => h._id}
         renderItem={({ item, index }) => <HeroRow hero={item} first={index === 0} last={index === items.length - 1} onPress={() => open(item)} />}
-        contentContainerStyle={styles.page}
+        contentContainerStyle={[styles.page, { paddingBottom: 40 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

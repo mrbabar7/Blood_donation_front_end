@@ -4,9 +4,10 @@
 // The bar has its own band above the tab bar, clear of its raised button, so it never
 // covers Home content. It never opens by itself and shows only what the server returns.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, PanResponder, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { PanResponder, Pressable, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import AppText from "./AppText";
+import BottomSheet, { SheetTitle } from "./BottomSheet";
 import FadeUp from "./FadeUp";
 import LifecycleButton from "./LifecycleButton";
 import Icon from "./Icon";
@@ -25,7 +26,6 @@ import CoachMarks from "./CoachMarks";
 import { dockCoachTarget } from "./coachTargets";
 import { isGuided, onGuided } from "../utils/coachProgress";
 import { useReleaseAll } from "../hooks/useReleaseAll";
-import { useReduceMotion } from "../hooks/useReduceMotion";
 import { useRequestUpdates } from "../hooks/useRequestUpdates";
 
 const REFRESH_MS = 60 * 1000;
@@ -85,20 +85,6 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
       }),
     [isRTL],
   );
-  // The sheet closes when its top is dragged down and opens fully when dragged up (F)
-  const [tall, setTall] = useState(false);
-  const still = useReduceMotion();
-  const sheetPan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
-        onPanResponderRelease: (_e, g) => {
-          if (g.dy > 60) setOpen(false);
-          else if (g.dy < -30) setTall(true);
-        },
-      }),
-    [],
-  );
   const dock = summary ? dockContent(summary, Date.now(), items[at] || null, tr, lang(language)) : null;
   if (!dock || !summary) return null;
 
@@ -143,7 +129,6 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
               accessibilityHint={items.length > 1 ? tr("lc2DockSwipeHint") : undefined}
               accessibilityState={{ expanded: open }}
               onPress={() => {
-                setTall(false);
                 setOpen(true);
               }}
               {...pan.panHandlers}
@@ -195,51 +180,38 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
         />
       ) : null}
 
-      <Modal visible={open} transparent animationType={still ? "none" : "slide"} onRequestClose={() => setOpen(false)}>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} height="85%" testID="lc-dock-sheet">
+        <SheetTitle>{tr("lc2YourActiveRequests")}</SheetTitle>
         {/* Its own alerts, so a confirmation opens above the sheet and not behind it */}
         <AlertProvider>
-          <Pressable testID="lc-dock-scrim" style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setOpen(false)} />
-          <View style={{ height: narrow && !tall ? "60%" : "85%", backgroundColor: d.canvasAlt, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
-            <View {...sheetPan.panHandlers}>
-              <View style={{ alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: d.dot, marginTop: 10 }} />
-              <View style={{ flexDirection: row, alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
-                <View style={{ flex: 1 }}>
-                  <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>{tr("lc2YourActiveRequests")}</AppText>
-                  <AppText variant="caption" style={{ color: d.muted, textAlign: isRTL ? "right" : "left" }}>
-                    {tr("lc2ActiveNeedYou").replace("{n}", String(summary.activeCount)).replace("{m}", String(summary.needsYouCount))}
-                  </AppText>
-                </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={tr("lc2Close")} onPress={() => setOpen(false)} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: d.border, backgroundColor: d.surface, alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="chevron-down" size={20} color={d.ink} />
-                </Pressable>
-              </View>
-            </View>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 16 }}>
-              {summary.commitment ? section("lc2YourCommitment", [summary.commitment], undefined, "full") : null}
-              {section("lc2GroupNeedsYou", summary.groups.needs_you, undefined, donorLive)}
-              {section("lc2GroupInProgress", summary.groups.in_progress, undefined, donorLive)}
-              {section(
-                role === "donor" && summary.commitment ? "lc2GroupOnHoldCommitted" : "lc2GroupOnHold",
-                held,
-                canReleaseAll ? (
-                  <ReleaseAll onDone={load} />
-                ) : undefined,
-                donorLive,
-              )}
-              {canReleaseAll ? (
-                <AppText variant="caption" style={{ color: d.muted }}>{tr("lc2ReleaseNote")}</AppText>
-              ) : null}
-              <LifecycleButton
-                label={tr("lc2OpenAllInRequests")}
-                onPress={() => {
-                  setOpen(false);
-                  router.push({ pathname: "/(tabs)/requests", params: { lcTab: "active", n: String(Date.now()) } } as any);
-                }}
-              />
-            </ScrollView>
+          <AppText variant="body" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
+            {tr("lc2ActiveNeedYou").replace("{n}", String(summary.activeCount)).replace("{m}", String(summary.needsYouCount))}
+          </AppText>
+          <View style={{ gap: 16 }}>
+          {summary.commitment ? section("lc2YourCommitment", [summary.commitment], undefined, "full") : null}
+          {section("lc2GroupNeedsYou", summary.groups.needs_you, undefined, donorLive)}
+          {section("lc2GroupInProgress", summary.groups.in_progress, undefined, donorLive)}
+          {section(
+            role === "donor" && summary.commitment ? "lc2GroupOnHoldCommitted" : "lc2GroupOnHold",
+            held,
+            canReleaseAll ? (
+              <ReleaseAll onDone={load} />
+            ) : undefined,
+            donorLive,
+          )}
+          {canReleaseAll ? (
+            <AppText variant="caption" style={{ color: d.muted }}>{tr("lc2ReleaseNote")}</AppText>
+          ) : null}
+          <LifecycleButton
+            label={tr("lc2OpenAllInRequests")}
+            onPress={() => {
+              setOpen(false);
+              router.push({ pathname: "/(tabs)/requests", params: { lcTab: "active", n: String(Date.now()) } } as any);
+            }}
+          />
           </View>
         </AlertProvider>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }

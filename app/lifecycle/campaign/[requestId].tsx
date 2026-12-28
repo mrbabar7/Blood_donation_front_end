@@ -5,6 +5,7 @@
 // allowed; each action is sent once with its own Idempotency-Key and the version seen.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { BottomInset } from "../../../src/components/StickyFooter";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import ScreenLoader from "../../../src/components/ScreenLoader";
@@ -408,6 +409,7 @@ export default function CampaignScreen() {
           <AppText variant="caption" weight="bold" style={{ color: d.ink, textAlign: align }}>{t("lc2TreeTitle")}</AppText>
           <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("lc2TreeBody")}</AppText>
         </View>
+        <BottomInset />
       </ScrollView>
 
       <CoachMarks

@@ -2,6 +2,7 @@
 // organization needs an account.
 import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { BottomInset } from "../../src/components/StickyFooter";
 import { useRouter } from "expo-router";
 import GuestLayout, { useGuestLayout } from "../../src/components/GuestLayout";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
@@ -21,6 +22,7 @@ function GuestServices() {
         <PlaceRow />
         <ServiceCards onOpen={(type) => router.push({ pathname: "/guest/directory/[type]", params: { type } })} />
         <BankLink icon="plus" label={t("registerOrganization")} onPress={() => guest?.requireLogin()} />
+        <BottomInset />
       </ScrollView>
     </View>
   );

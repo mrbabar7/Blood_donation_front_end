@@ -17,10 +17,11 @@ import LifecycleFindDonor from "../../../src/components/LifecycleFindDonor";
 import LifecycleLiveCard from "../../../src/components/LifecycleLiveCard";
 import LifecycleSentBanner from "../../../src/components/LifecycleSentBanner";
 import LifecycleMessage from "../../../src/components/LifecycleMessage";
-import LifecycleSheet, { SheetTitle } from "../../../src/components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../../../src/components/BottomSheet";
 import LifecycleUnitHistory, { attemptsText } from "../../../src/components/LifecycleUnitHistory";
 import { useNow } from "../../../src/hooks/useNow";
 import { useRequestUpdates } from "../../../src/hooks/useRequestUpdates";
+import StickyFooter, { BottomInset } from "../../../src/components/StickyFooter";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
 import type { TranslationKey } from "../../../src/i18n/translations";
@@ -240,22 +241,25 @@ export default function AppointmentScreen() {
           );
         })}
         {a.multiUnit ? small(t("lc2ApptUnitsRule")) : null}
+        <BottomInset />
       </ScrollView>
 
-      <LifecycleSheet visible={!!sheet} onClose={() => setSheet(null)} error={error} testID="lc-appt-sheet">
+      <BottomSheet visible={!!sheet} onClose={() => setSheet(null)} error={error} testID="lc-appt-sheet">
         {sheet === "date" ? (
           <>
             <SheetTitle>{t("lc2ApptChangeDate")}</SheetTitle>
             <LifecycleAppointmentCalendar value={newDate ?? a.date} onChange={setNewDate} />
             {small(t("lc2ApptChangeDateHint"))}
-            <LifecycleButton
-              testID="lc-appt-newdate-send"
-              kind="primary"
-              label={newDate && newDate !== a.date ? tr("lc2ApptChangeTo", { date: shortDay(newDate, l) }) : t("lc2ApptPickNewDate")}
-              disabled={!newDate || newDate === a.date}
-              busy={busy === "date"}
-              onPress={() => { if (newDate) changeDate(newDate); }}
-            />
+            <StickyFooter>
+              <LifecycleButton
+                testID="lc-appt-newdate-send"
+                kind="primary"
+                label={newDate && newDate !== a.date ? tr("lc2ApptChangeTo", { date: shortDay(newDate, l) }) : t("lc2ApptPickNewDate")}
+                disabled={!newDate || newDate === a.date}
+                busy={busy === "date"}
+                onPress={() => { if (newDate) changeDate(newDate); }}
+              />
+            </StickyFooter>
           </>
         ) : null}
         {sheet === "fill" ? (
@@ -276,7 +280,7 @@ export default function AppointmentScreen() {
             onSend={(donorId) => sendFind(finding, donorId)}
           />
         ) : null}
-      </LifecycleSheet>
+      </BottomSheet>
 
       <LifecycleUnitHistory title={history?.title ?? ""} attempts={history?.attempts ?? null} onClose={() => setHistory(null)} onOpenCard={openCard} />
     </View>

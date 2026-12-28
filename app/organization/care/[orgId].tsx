@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
+import { View, Text, Pressable, RefreshControl, StyleSheet } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton, StatusPill, Toggle } from "../../../src/components/DesignKit";
@@ -302,7 +303,7 @@ function CareScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("careTitle")} onBack={goBack} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+      <KeyboardFormView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         {failed && !data ? (
           <Card style={styles.card}>
             <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{t("couldntLoadCare")}</Text>
@@ -410,7 +411,7 @@ function CareScreen() {
             )}
           </>
         )}
-      </ScrollView>
+      </KeyboardFormView>
     </View>
   );
 }
