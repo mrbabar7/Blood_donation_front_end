@@ -434,8 +434,6 @@ export const translations = {
     pushNotificationsDesc: "Get notified when you receive a request, or when one of your requests changes.",
 
     // Donor Card
-    registerDonorFirst:
-      "Register as a donor first to get your digital donor card.",
     digitalDonorCard: "Digital Donor Card",
     preparingLabel: "Preparing…",
     shareCard: "Share card",
@@ -473,7 +471,6 @@ export const translations = {
       "You've already posted a review. You can edit or delete it instead.",
     rvCouldntUpdate: "Couldn't update review",
     rvCouldntDelete: "Couldn't delete review",
-    editDonorProfileHeader: "Edit Donor Profile",
 
     // Post Request
     fullNameLabel: "Full name",
@@ -655,24 +652,14 @@ export const translations = {
     missingPasswordFieldsBody: "Please fill in both password fields.",
     passwordsDontMatch: "New passwords don't match.",
     passwordChangedTitle: "Password changed",
-    dangerZoneSection: "Danger zone",
 
     // Edit Profile
-    savedTitle: "Saved",
-    profileUpdatedBody: "Your profile has been updated.",
     saveChanges: "Save changes",
-    liveLocationUpdateDesc:
-      "Update your live location and we'll refill your province and city for you.",
     deleteDonorProfileButton: "Delete donor profile",
-    deleteDonorProfileTitle: "Delete donor profile",
     deleteDonorProfileBody:
-      "This removes your donor profile — you'll stop appearing in searches and won't receive new requests. Your account itself stays active, and you can register as a donor again anytime. This can't be undone.",
+      "Your donor card and donor details will be deleted, and any open requests you have will end. This can't be undone.",
     couldntDeleteProfile: "Couldn't delete profile",
-    donorProfileDeletedTitle: "Profile deleted",
     donorProfileDeletedBody: "Your donor profile has been deleted.",
-    notDonorYetDesc:
-      "You haven't registered as a blood donor yet. Register now to start saving lives and track your donations.",
-    becomeDonorButton: "Become a Blood Donor",
 
     // Directory listing detail
     verifiedBadge: "VERIFIED",
@@ -1736,9 +1723,8 @@ export const translations = {
     addAddressPromptBody:
       "You'll need a saved address before you can send a direct request to a donor.",
     manageAddressesLabel: "Manage addresses",
-    myAddressesTitle: "My Addresses",
-    addAddressTitle: "Add Address",
-    editAddressTitle: "Edit Address",
+    addAddressTitle: "Add address",
+    editAddressTitle: "Edit address",
     primaryLabel: "Primary",
     setAsPrimaryAction: "Set as primary",
     deleteAddressTitle: "Delete address",
@@ -1880,21 +1866,12 @@ export const translations = {
     fsUseCurrent: "Use my current location instead",
     fsUsingCurrent: "Using your current location · Turn off",
     fsMaxDistance: "Max distance",
-    dcTitle: "Digital donor card",
-    dcIntro:
-      "Show this card to hospital staff to verify your donor status. It works offline.",
-    dcVerifiedCard: "Verified donor card",
-    dcDonor: "Donor",
-    dcGroup: "Group",
     dcDonorId: "Donor ID",
     dcCity: "City",
-    dcLastVerified: "Last verified {date}",
     dcDonationsRecorded: "Donations recorded",
     dcCardIssued: "Card issued",
-    dcSaveToPhone: "Save to phone",
     dcShowLargeQr: "Show large QR",
     dcSaved: "Card saved to your photos.",
-    dcSaveFailed: "Couldn't save the card. Please try again.",
     dcPermission: "Allow photo access to save the card to your phone.",
     dcNextEligible: "Eligible again from {date}",
     rvTitle: "Reviews",
@@ -2066,18 +2043,13 @@ export const translations = {
     locErrCityGone: "This city isn't on the list of this province. Choose another one.",
     locErrLine: "Enter the address",
     locErrLineCode: "This is a map code, not an address. Enter the house, street, village or area.",
-    locPreview: "How it will look",
     locNotSet: "No location set yet",
-    addrLiveChip: "From live location",
-    addrPinChip: "Position saved",
     addrContact: "Who should be called?",
     addrWhere: "Where is it?",
-    addrUpdate: "Update address",
     addrOnMap: "Or pick the exact spot on the map",
     addrOnMapHint: "Tap the map to fill in the address from that spot.",
     addrFixFields: "Please check the fields marked in red.",
     addrIntro: "Requests use your primary address unless you choose another.",
-    addrUseNew: "Add another address",
     menuLabel: "Menu",
     profRegisteredDonor: "Registered donor",
     profViewCard: "View card",
@@ -2140,6 +2112,24 @@ export const translations = {
     privDeleteHint: "Opens in Account settings",
     blockedLoadFailed: "Couldn't load your blocked users",
     unblockedToast: "{name} is unblocked",
+    // Digital Donor Card, Edit donor profile, Manage addresses
+    dcScan: "Scan at the hospital desk",
+    dcTapLarger: "Tap to show it larger.",
+    dcGiveNow: "You can give blood now.",
+    dcSwitchedOff: "Your availability is switched off, so seekers can't request you.",
+    dcShowStaff: "Show this card to hospital staff to confirm your donor registration.",
+    dcSaveFailedTitle: "Couldn't save the card",
+    dcPermissionTitle: "Photo access is off",
+    edContact: "Contact",
+    edSaved: "Your donor profile is saved",
+    edDeleteHint: "You'll stop appearing in searches and won't receive new requests. Your account stays active, and you can register again anytime.",
+    phoneNotValid: "Enter a valid phone number.",
+    addrSaved: "Address saved",
+    addrDeleted: "Address deleted",
+    leaveTitle: "Leave without saving?",
+    leaveBody: "Your changes will be lost.",
+    leaveStay: "Keep editing",
+    leaveGo: "Leave",
   },
   ur: {
     appTagline: "خون کا عطیہ دیں · زندگی بچائیں",
@@ -2569,8 +2559,6 @@ export const translations = {
     pushNotificationsDesc: "جب آپ کو کوئی درخواست ملے، یا آپ کی کسی درخواست میں تبدیلی ہو تو مطلع ہوں۔",
 
     // Donor Card
-    registerDonorFirst:
-      "اپنا ڈیجیٹل عطیہ دہندہ کارڈ حاصل کرنے کے لیے پہلے بطور عطیہ دہندہ رجسٹر کریں۔",
     digitalDonorCard: "ڈیجیٹل عطیہ دہندہ کارڈ",
     preparingLabel: "تیار کیا جا رہا ہے…",
     shareCard: "کارڈ شیئر کریں",
@@ -2608,7 +2596,6 @@ export const translations = {
       "آپ پہلے ہی جائزہ پوسٹ کر چکے ہیں۔ آپ اسے ترمیم یا حذف کر سکتے ہیں۔",
     rvCouldntUpdate: "جائزہ اپ ڈیٹ نہیں ہو سکا",
     rvCouldntDelete: "جائزہ حذف نہیں ہو سکا",
-    editDonorProfileHeader: "عطیہ دہندہ پروفائل میں ترمیم",
 
     // Post Request
     fullNameLabel: "پورا نام",
@@ -2791,24 +2778,14 @@ export const translations = {
     missingPasswordFieldsBody: "براہ کرم دونوں پاس ورڈ فیلڈز پُر کریں۔",
     passwordsDontMatch: "نئے پاس ورڈز مماثل نہیں ہیں۔",
     passwordChangedTitle: "پاس ورڈ تبدیل ہو گیا",
-    dangerZoneSection: "خطرناک زون",
 
     // Edit Profile
-    savedTitle: "محفوظ ہو گیا",
-    profileUpdatedBody: "آپ کی پروفائل اپڈیٹ ہو گئی ہے۔",
     saveChanges: "تبدیلیاں محفوظ کریں",
-    liveLocationUpdateDesc:
-      "اپنا لائیو مقام اپڈیٹ کریں اور ہم آپ کا صوبہ اور شہر خود بھر دیں گے۔",
     deleteDonorProfileButton: "عطیہ دہندہ پروفائل حذف کریں",
-    deleteDonorProfileTitle: "عطیہ دہندہ پروفائل حذف کریں",
     deleteDonorProfileBody:
-      "اس سے آپ کی عطیہ دہندہ پروفائل حذف ہو جائے گی — آپ تلاش میں نظر آنا بند ہو جائیں گے اور نئی درخواستیں موصول نہیں ہوں گی۔ آپ کا اکاؤنٹ فعال رہے گا اور آپ جب چاہیں دوبارہ عطیہ دہندہ کے طور پر رجسٹر ہو سکتے ہیں۔ اسے واپس نہیں لایا جا سکتا۔",
+      "آپ کا عطیہ دہندہ کارڈ اور تفصیلات حذف ہو جائیں گی، اور آپ کی جاری درخواستیں ختم ہو جائیں گی۔ اسے واپس نہیں لایا جا سکتا۔",
     couldntDeleteProfile: "پروفائل حذف نہیں ہو سکی",
-    donorProfileDeletedTitle: "پروفائل حذف ہو گئی",
     donorProfileDeletedBody: "آپ کی عطیہ دہندہ پروفائل حذف کر دی گئی ہے۔",
-    notDonorYetDesc:
-      "آپ نے ابھی تک بطور خون کا عطیہ دہندہ رجسٹریشن نہیں کروائی۔ زندگیاں بچانا شروع کرنے اور اپنے عطیات کو ٹریک کرنے کے لیے ابھی رجسٹر کریں۔",
-    becomeDonorButton: "خون کا عطیہ دہندہ بنیں",
 
     // Directory listing detail
     verifiedBadge: "تصدیق شدہ",
@@ -3874,7 +3851,6 @@ export const translations = {
     addAddressPromptBody:
       "کسی عطیہ دہندہ کو براہ راست درخواست بھیجنے سے پہلے آپ کو ایک محفوظ شدہ پتہ درکار ہوگا۔",
     manageAddressesLabel: "پتے منظم کریں",
-    myAddressesTitle: "میرے پتے",
     addAddressTitle: "پتہ شامل کریں",
     editAddressTitle: "پتہ میں ترمیم کریں",
     primaryLabel: "بنیادی",
@@ -4020,21 +3996,12 @@ export const translations = {
     fsUseCurrent: "اس کے بجائے میرا موجودہ مقام استعمال کریں",
     fsUsingCurrent: "آپ کا موجودہ مقام استعمال ہو رہا ہے · بند کریں",
     fsMaxDistance: "زیادہ سے زیادہ فاصلہ",
-    dcTitle: "ڈیجیٹل عطیہ دہندہ کارڈ",
-    dcIntro:
-      "اپنی حیثیت کی تصدیق کے لیے یہ کارڈ ہسپتال کے عملے کو دکھائیں۔ یہ آف لائن بھی کام کرتا ہے۔",
-    dcVerifiedCard: "تصدیق شدہ عطیہ دہندہ کارڈ",
-    dcDonor: "عطیہ دہندہ",
-    dcGroup: "گروپ",
     dcDonorId: "عطیہ دہندہ آئی ڈی",
     dcCity: "شہر",
-    dcLastVerified: "آخری تصدیق {date}",
     dcDonationsRecorded: "درج شدہ عطیات",
     dcCardIssued: "کارڈ جاری ہونے کی تاریخ",
-    dcSaveToPhone: "فون میں محفوظ کریں",
     dcShowLargeQr: "بڑا QR دکھائیں",
     dcSaved: "کارڈ آپ کی تصاویر میں محفوظ ہو گیا۔",
-    dcSaveFailed: "کارڈ محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
     dcPermission:
       "کارڈ فون میں محفوظ کرنے کے لیے تصاویر تک رسائی کی اجازت دیں۔",
     dcNextEligible: "{date} سے دوبارہ اہل",
@@ -4208,18 +4175,13 @@ export const translations = {
     locErrCityGone: "یہ شہر اس صوبے کی فہرست میں نہیں ہے۔ کوئی اور منتخب کریں۔",
     locErrLine: "پتہ درج کریں",
     locErrLineCode: "یہ نقشے کا کوڈ ہے، پتہ نہیں۔ مکان، گلی، گاؤں یا علاقہ لکھیں۔",
-    locPreview: "یہ ایسا نظر آئے گا",
     locNotSet: "ابھی کوئی مقام مقرر نہیں",
-    addrLiveChip: "لائیو مقام سے",
-    addrPinChip: "مقام محفوظ ہے",
     addrContact: "کس کو کال کی جائے؟",
     addrWhere: "یہ کہاں ہے؟",
-    addrUpdate: "پتہ اپ ڈیٹ کریں",
     addrOnMap: "یا نقشے پر درست جگہ منتخب کریں",
     addrOnMapHint: "اس جگہ کا پتہ بھرنے کے لیے نقشے پر دبائیں۔",
     addrFixFields: "براہ کرم سرخ نشان والے خانے دیکھیں۔",
     addrIntro: "درخواستوں میں آپ کا بنیادی پتہ استعمال ہوتا ہے، جب تک آپ کوئی اور منتخب نہ کریں۔",
-    addrUseNew: "ایک اور پتہ شامل کریں",
     menuLabel: "مینو",
     profRegisteredDonor: "رجسٹرڈ عطیہ دہندہ",
     profViewCard: "کارڈ دیکھیں",
@@ -4282,6 +4244,24 @@ export const translations = {
     privDeleteHint: "اکاؤنٹ کی ترتیبات میں کھلتا ہے",
     blockedLoadFailed: "بلاک کیے گئے صارفین لوڈ نہیں ہو سکے",
     unblockedToast: "{name} کو اَن بلاک کر دیا گیا",
+    // Digital Donor Card, Edit donor profile, Manage addresses
+    dcScan: "ہسپتال کے ڈیسک پر اسکین کریں",
+    dcTapLarger: "بڑا دیکھنے کے لیے دبائیں۔",
+    dcGiveNow: "آپ ابھی خون دے سکتے ہیں۔",
+    dcSwitchedOff: "آپ کی دستیابی بند ہے، اس لیے طلب گار آپ کو درخواست نہیں بھیج سکتے۔",
+    dcShowStaff: "اپنی عطیہ دہندہ رجسٹریشن کی تصدیق کے لیے یہ کارڈ ہسپتال کے عملے کو دکھائیں۔",
+    dcSaveFailedTitle: "کارڈ محفوظ نہیں ہو سکا",
+    dcPermissionTitle: "تصاویر تک رسائی بند ہے",
+    edContact: "رابطہ",
+    edSaved: "آپ کی عطیہ دہندہ پروفائل محفوظ ہو گئی",
+    edDeleteHint: "آپ تلاش میں نظر نہیں آئیں گے اور نئی درخواستیں نہیں ملیں گی۔ آپ کا اکاؤنٹ فعال رہے گا اور آپ جب چاہیں دوبارہ رجسٹر ہو سکتے ہیں۔",
+    phoneNotValid: "درست فون نمبر لکھیں۔",
+    addrSaved: "پتہ محفوظ ہو گیا",
+    addrDeleted: "پتہ حذف ہو گیا",
+    leaveTitle: "محفوظ کیے بغیر واپس جائیں؟",
+    leaveBody: "آپ کی تبدیلیاں ضائع ہو جائیں گی۔",
+    leaveStay: "ترمیم جاری رکھیں",
+    leaveGo: "واپس جائیں",
   },
 } as const;
 

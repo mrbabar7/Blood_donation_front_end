@@ -31,18 +31,22 @@ export function StickyFooterScope({ children }: { children: React.ReactNode }) {
 }
 
 export function StickyFooterOutlet() {
-  const d = useDesign();
-  const insets = useSafeAreaInsets();
   const slot = useContext(Ctx);
   const [node, setNode] = useState<React.ReactNode>(slot?.node ?? null);
   useLayoutEffect(() => {
     setNode(slot?.node ?? null);
     return slot?.listen(setNode);
   }, [slot]);
-  if (!node) return null;
+  return node ? <FooterBar testID="lc-sticky-footer">{node}</FooterBar> : null;
+}
+
+/** The bar at the bottom of a screen that keeps its main button in reach. */
+export function FooterBar({ children, testID }: { children: React.ReactNode; testID?: string }) {
+  const d = useDesign();
+  const insets = useSafeAreaInsets();
   return (
-    <View testID="lc-sticky-footer" style={{ backgroundColor: d.surface, borderTopWidth: 1, borderTopColor: d.border, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom }}>
-      {node}
+    <View testID={testID} style={{ backgroundColor: d.surface, borderTopWidth: 1, borderTopColor: d.border, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom }}>
+      {children}
     </View>
   );
 }

@@ -1,503 +1,170 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  ActivityIndicator,
-  StyleSheet,
-  Animated,
-} from "react-native";
+import React, { useCallback, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useDesign } from "../src/theme/redesign";
-import Dropdown from "../src/components/Dropdown";
-import BloodDrop from "../src/components/BloodDrop";
-import Icon from "../src/components/Icon";
-import {
-  Card,
-  DetailHeader,
-  FormField,
-  LargeButton,
-} from "../src/components/DesignKit";
+import AppText from "../src/components/AppText";
+import BloodGroupPicker from "../src/components/BloodGroupPicker";
+import { Card, DetailHeader, FormField, LargeButton, SmallButton } from "../src/components/DesignKit";
+import DonorTypePicker from "../src/components/DonorTypePicker";
 import KeyboardFormView from "../src/components/KeyboardFormView";
-import { donorApi } from "../src/api/donor";
-import { apiError } from "../src/api/client";
-import { useLanguage } from "../src/context/LanguageContext";
-import { useAlert } from "../src/context/AlertContext";
 import LocationFields from "../src/components/location/LocationFields";
-import { useLocationForm } from "../src/hooks/useLocationForm";
-import { placeErrors } from "../src/location/form";
-import ScreenLoader from "../src/components/ScreenLoader";
-import { textStyle } from "../src/theme/typography";
 import RequireAuth from "../src/components/RequireAuth";
 import RequireMode from "../src/components/RequireMode";
-import DonorTypePicker, {
-  DonorTypeValue,
-} from "../src/components/DonorTypePicker";
-
-const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+import ScreenLoader from "../src/components/ScreenLoader";
+import { SettingsCard, SettingsFailed, SettingsHeading, settingsPage } from "../src/components/SettingsKit";
+import { FooterBar } from "../src/components/StickyFooter";
+import { apiError } from "../src/api/client";
+import { donorApi } from "../src/api/donor";
+import { useAlert } from "../src/context/AlertContext";
+import { useLanguage } from "../src/context/LanguageContext";
+import { useToast } from "../src/context/ToastContext";
+import { useLeaveGuard } from "../src/hooks/useLeaveGuard";
+import { useLocationForm } from "../src/hooks/useLocationForm";
+import { useDonorTypeText } from "../src/i18n/donorTypeStrings";
+import { placeErrors } from "../src/location/form";
+import { donorChanges, editOf, editProblems, placeOfDonor, type DonorEdit, type MyDonor } from "../src/profile/donorDetails";
+import { DonorInvitation } from "../src/profile/ProfileSections";
+import { phoneFrom, phonePrefix, phoneTyped } from "../src/profile/registrationRules";
+import { useMyDonor } from "../src/profile/useMyDonor";
+import { useDesign } from "../src/theme/redesign";
 
 function EditProfileScreen() {
   const d = useDesign();
+  const { t } = useLanguage();
+  const router = useRouter();
+  const mine = useMyDonor();
+  const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile")), [router]);
+  if (mine.status === "registered") return <EditForm donor={mine.donor} leave={leave} />;
+  return (
+    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <DetailHeader title={t("editDonorProfile")} onBack={leave} />
+      {mine.status === "loading" ? (
+        <ScreenLoader />
+      ) : (
+        <ScrollView contentContainerStyle={settingsPage}>
+          {mine.status === "failed" ? (
+            <SettingsCard>
+              <SettingsFailed testID="edit-donor-failed" title={t("profLoadFailedTitle")} body={t("profLoadFailedBody")} onRetry={mine.reload} />
+            </SettingsCard>
+          ) : (
+            <DonorInvitation onRegister={() => router.replace("/(tabs)/profile")} />
+          )}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+function EditForm({ donor, leave }: { donor: MyDonor; leave: () => void }) {
+  const d = useDesign();
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
+  const toast = useToast();
   const router = useRouter();
-  const [form, setForm] = useState({
-    fullName: "",
-    mobileNumber: "",
-    bloodType: "",
-  });
-  const place = useLocationForm({ withLine: false });
-  const [savedPlace, setSavedPlace] = useState<{ province: string; city: string } | null>(null);
-  const [placeChecked, setPlaceChecked] = useState(false);
-  const placeProblems = placeErrors(place.value, place.regions, { saved: savedPlace });
-  const [loading, setLoading] = useState(true);
-  const [registered, setRegistered] = useState<boolean | null>(null);
+  const donorText = useDonorTypeText();
+  const [edit, setEdit] = useState<DonorEdit>(() => editOf(donor));
+  const place = useLocationForm({ withLine: false, initial: () => placeOfDonor(donor) });
+  const [checked, setChecked] = useState(false); // problems are marked after the first try to save
   const [saving, setSaving] = useState(false);
-  const [donorKind, setDonorKind] = useState<DonorTypeValue>({
-    donorType: "VOLUNTARY",
-    compensationRange: null,
-  });
   const [deleting, setDeleting] = useState(false);
+  const busy = saving || deleting;
 
-  // Staggered section entrance: restrained motion, with native-driver transforms only.
-  const intro = useRef(new Animated.Value(0)).current;
-  const personal = useRef(new Animated.Value(0)).current;
-  const donor = useRef(new Animated.Value(0)).current;
-  const location = useRef(new Animated.Value(0)).current;
-  const actions = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.stagger(
-      80,
-      [intro, personal, donor, location, actions].map((v) =>
-        Animated.spring(v, {
-          toValue: 1,
-          useNativeDriver: true,
-          damping: 18,
-          stiffness: 125,
-          mass: 0.8,
-        }),
-      ),
-    ).start();
-  }, [intro, personal, donor, location, actions]);
-  const enter = (v: Animated.Value) => ({
-    opacity: v,
-    transform: [
-      {
-        translateY: v.interpolate({ inputRange: [0, 1], outputRange: [17, 0] }),
-      },
-      { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) },
-    ],
-  });
-
-  useEffect(() => {
-    donorApi
-      .checkStatus()
-      .then((res) => {
-        setRegistered(!!res.data.registered);
-        if (res.data.registered) {
-          const donorData = res.data.donor;
-          setForm({
-            fullName: donorData.fullName ?? "",
-            mobileNumber: donorData.mobileNumber ?? "",
-            bloodType: donorData.bloodType ?? "",
-          });
-          const at = donorData.location;
-          const coords = typeof at?.latitude === "number" && typeof at?.longitude === "number" ? { latitude: at.latitude, longitude: at.longitude } : null;
-          const saved = { province: donorData.province ?? "", city: donorData.district ?? "" };
-          setSavedPlace(saved);
-          // A donor only has a position when it was taken from their phone
-          place.reset({ ...saved, addressLine: "", coords, source: coords ? "live" : null });
-          setDonorKind({
-            donorType:
-              donorData.donorType === "COMPENSATION"
-                ? "COMPENSATION"
-                : "VOLUNTARY",
-            compensationRange: donorData.compensationRange ?? null,
-          });
-        }
-      })
-      .catch(() => setRegistered(false))
-      .finally(() => setLoading(false));
-  }, []);
+  const set = (patch: Partial<DonorEdit>) => setEdit((e) => ({ ...e, ...patch }));
+  const changes = donorChanges(donor, edit, place.value);
+  const problems = editProblems(donor, edit);
+  const placeProblems = placeErrors(place.value, place.regions, { saved: { province: donor.province ?? "", city: donor.district ?? "" } });
+  const invalid = Object.keys(problems).length + Object.keys(placeProblems).length > 0;
+  const { back, gesture } = useLeaveGuard({ dirty: !!changes, busy, leave });
 
   const save = async () => {
-    if (Object.keys(placeProblems).length) {
-      setPlaceChecked(true);
-      return alert(t("missingLocationTitle"), t("selectProvinceCity"));
-    }
+    setChecked(true);
+    if (invalid) return;
+    if (!changes) return leave();
     setSaving(true);
     try {
-      await donorApi.updateProfile({
-        ...form,
-        province: place.value.province,
-        district: place.value.city,
-        // Without a position the old one is cleared: it belongs to the place before
-        location: place.value.coords ?? { latitude: null, longitude: null },
-        donorType: donorKind.donorType,
-        compensationRange:
-          donorKind.donorType === "COMPENSATION"
-            ? donorKind.compensationRange
-            : null,
-      });
-      alert(t("savedTitle"), t("profileUpdatedBody"));
-      router.back();
-    } catch (err: any) {
+      await donorApi.updateProfile(changes);
+      toast(t("edSaved"));
+      leave();
+    } catch (err) {
       alert(t("couldntSave"), apiError(err).message);
     } finally {
       setSaving(false);
     }
   };
 
-  const deleteProfile = () => {
-    alert(t("deleteDonorProfileTitle"), t("deleteDonorProfileBody"), [
-      { text: t("cancel"), style: "cancel" },
-      {
-        text: t("delete"),
-        style: "destructive",
-        onPress: async () => {
-          setDeleting(true);
-          try {
-            await donorApi.deleteProfile();
-            alert(t("donorProfileDeletedTitle"), t("donorProfileDeletedBody"));
-            router.replace("/(tabs)/profile");
-          } catch (err: any) {
-            alert(t("couldntDeleteProfile"), apiError(err).message);
-          } finally {
-            setDeleting(false);
-          }
-        },
-      },
-    ]);
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await donorApi.deleteProfile();
+      toast(t("donorProfileDeletedBody"));
+      router.replace("/(tabs)/profile");
+    } catch (err) {
+      alert(t("couldntDeleteProfile"), apiError(err).message);
+    } finally {
+      setDeleting(false);
+    }
   };
+  const askToRemove = () =>
+    alert(t("deleteDonorProfileButton"), t("deleteDonorProfileBody"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("delete"), style: "destructive", onPress: remove },
+    ]);
 
   const align = isRTL ? "right" : "left";
-  const rowDir = isRTL ? "row-reverse" : "row";
-  const goBack = () =>
-    router.canGoBack() ? router.back() : router.replace("/(tabs)/profile");
-  const pickerLabel = (label: string) => (
-    <Text
-      style={{
-        ...textStyle("label", "semibold"),
-        color: d.ink,
-        marginBottom: 8,
-        textAlign: align,
-      }}
-    >
-      {label}
-    </Text>
-  );
-  const sectionHeading = (symbol: string, title: string, subtitle?: string) => (
-    <View style={[styles.sectionHeading, { flexDirection: rowDir }]}>
-      <View style={styles.sectionIcon}>
-        <Icon symbol={symbol} size="medium" color="#C62835" />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text
-          style={{
-            ...textStyle("body", "bold"),
-            color: d.ink,
-            textAlign: align,
-          }}
-        >
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text
-            style={{
-              ...textStyle("caption"),
-              color: d.muted,
-              marginTop: 2,
-              textAlign: align,
-            }}
-          >
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-
-  if (loading)
-    return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        <DetailHeader title={t("editDonorProfileHeader")} onBack={goBack} />
-        <ScreenLoader />
-      </View>
-    );
-
-  if (registered === false) {
-    return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        <DetailHeader title={t("editDonorProfileHeader")} onBack={goBack} />
-        <KeyboardFormView
-          style={{ flex: 1, backgroundColor: d.canvasAlt }}
-          contentContainerStyle={{
-            padding: 17,
-            paddingBottom: 48,
-            flexGrow: 1,
-            justifyContent: "center",
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          <Animated.View style={enter(intro)}>
-            <Card premium style={styles.conversionCard}>
-              <View style={styles.conversionHalo}>
-                <BloodDrop width={48} />
-              </View>
-              <Text
-                style={{
-                  ...textStyle("h3", "bold"),
-                  color: d.ink,
-                  marginBottom: 9,
-                  textAlign: "center",
-                }}
-              >
-                {t("becomeDonorTitle")}
-              </Text>
-              <Text
-                style={{
-                  ...textStyle("bodySmall"),
-                  color: d.text2,
-                  textAlign: "center",
-                  marginBottom: 22,
-                  lineHeight: 21,
-                }}
-              >
-                {t("notDonorYetDesc")}
-              </Text>
-              <LargeButton
-                premium
-                label={t("becomeDonorButton")}
-                onPress={() => router.replace("/(tabs)/profile")}
-                style={{ alignSelf: "stretch" }}
-              />
-            </Card>
-          </Animated.View>
-        </KeyboardFormView>
-      </View>
-    );
-  }
-
+  const error = (key?: Parameters<typeof t>[0]) => (checked && key ? t(key) : undefined);
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("editDonorProfileHeader")} onBack={goBack} />
+      {gesture}
+      <DetailHeader title={t("editDonorProfile")} onBack={back} />
       <KeyboardFormView
-        style={{ flex: 1, backgroundColor: d.canvasAlt }}
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 13,
-          paddingBottom: 110,
-        }}
+        style={{ backgroundColor: d.canvasAlt }}
+        contentContainerStyle={settingsPage}
         showsVerticalScrollIndicator={false}
+        footer={
+          <FooterBar>
+            {checked && invalid ? <AppText testID="edit-fix" accessibilityLiveRegion="polite" variant="label" weight="semibold" style={{ color: d.red, textAlign: align, marginBottom: 8 }}>{t("addrFixFields")}</AppText> : null}
+            <LargeButton label={t("saveChanges")} loading={saving} disabled={deleting || place.busy} onPress={save} />
+          </FooterBar>
+        }
       >
-        <Animated.View style={enter(intro)}>
-          <View
-            style={[
-              styles.hero,
-              { backgroundColor: d.surface, borderColor: d.borderSoft },
-            ]}
-          >
-            <View pointerEvents="none" style={styles.heroOrb} />
-            <View style={[styles.heroTop, { flexDirection: rowDir }]}>
-              <View style={styles.heroMark}>
-                <BloodDrop width={31} />
-              </View>
-              <View style={{ flex: 1, marginHorizontal: 12 }}>
-                <Text
-                  style={{
-                    ...textStyle("h3", "bold"),
-                    color: d.ink,
-                    textAlign: align,
-                  }}
-                >
-                  {t("editDonorProfileHeader")}
-                </Text>
-                <Text
-                  style={{
-                    ...textStyle("bodySmall"),
-                    color: d.muted,
-                    marginTop: 4,
-                    lineHeight: 19,
-                    textAlign: align,
-                  }}
-                >
-                  {t("liveLocationUpdateDesc")}
-                </Text>
-              </View>
-              <View style={styles.verifiedBadge}>
-                <Icon symbol="verified" size="medium" color="#FFFFFF" />
-              </View>
-            </View>
-            <View
-              style={[
-                styles.heroFooter,
-                { flexDirection: rowDir, borderTopColor: d.borderSoft },
-              ]}
-            >
-              <View style={styles.heroDot} />
-              <Text
-                style={{ ...textStyle("caption", "semibold"), color: d.text2 }}
-              >
-                {t("bloodGroupLabel2")}: {form.bloodType || "—"}
-              </Text>
-              <View style={styles.heroDivider} />
-              <Text
-                style={{ ...textStyle("caption", "medium"), color: d.muted }}
-              >
-                {place.value.province ? `${place.cityLabel(place.value.province, place.value.city)}, ${place.provinceLabel(place.value.province)}` : "—"}
-              </Text>
-            </View>
-          </View>
-        </Animated.View>
-
-        <Animated.View style={enter(personal)}>
-          {sectionHeading("person", t("fullNameLabel"), t("mobileNumberLabel"))}
-          <Card premium style={styles.premiumCard}>
-            <View style={styles.field}>
-              <FormField
-                premium
-                label={t("fullNameLabel")}
-                value={form.fullName}
-                onChangeText={(v) => setForm({ ...form, fullName: v })}
-                placeholder={t("fullNameLabel")}
-              />
-            </View>
-            <View style={styles.field}>
-              <FormField
-                premium
-                label={t("mobileNumberLabel")}
-                value={form.mobileNumber}
-                onChangeText={(v) => setForm({ ...form, mobileNumber: v })}
-                keyboardType="phone-pad"
-                placeholder="03XX XXXXXXX"
-              />
-            </View>
-            <View>
-              {pickerLabel(t("bloodGroupLabel2"))}
-              <View style={styles.dropdownShell}>
-                <Dropdown
-                  premium
-                  compact
-                  label={t("bloodGroupLabel2")}
-                  value={form.bloodType || null}
-                  options={BLOOD_GROUPS}
-                  onSelect={(v) => setForm({ ...form, bloodType: v })}
-                />
-              </View>
-            </View>
+        <View pointerEvents={busy ? "none" : "auto"}>
+          <SettingsHeading>{t("edContact")}</SettingsHeading>
+          <Card style={styles.card}>
+            <FormField label={t("fullNameLabel")} value={edit.fullName} error={error(problems.fullName)} autoComplete="name" onChangeText={(fullName) => set({ fullName })} />
+            <FormField label={t("mobileNumberLabel")} prefix={phonePrefix(edit.mobileNumber)} value={phoneTyped(edit.mobileNumber)} error={error(problems.mobileNumber)} onChangeText={(v) => set({ mobileNumber: phoneFrom(v) })} keyboardType="phone-pad" placeholder="300 1234567" />
           </Card>
-        </Animated.View>
 
-        <Animated.View style={enter(donor)}>
-          <View style={{ marginTop: 20 }}>
-            {sectionHeading("volunteerActivism", t("donorType"))}
+          <View style={styles.section}>
+            <SettingsHeading>{t("bloodGroupLabel2")}</SettingsHeading>
+            <BloodGroupPicker value={edit.bloodType || null} onChange={(bloodType) => set({ bloodType })} />
           </View>
-          <Card premium style={[styles.premiumCard, { padding: 16 }]}>
-            <DonorTypePicker
-              premium
-              value={donorKind}
-              onChange={setDonorKind}
-            />
-          </Card>
-        </Animated.View>
 
-        <Animated.View style={enter(location)}>
-          <View style={{ marginTop: 20 }}>
-            {sectionHeading(
-              "locationOn",
-              t("provinceLabel") + " / " + t("districtCityLabel"),
-              t("liveLocationUpdateDesc"),
-            )}
+          <View style={styles.section}>
+            <SettingsHeading>{donorText("donorTypeQuestion")}</SettingsHeading>
+            <DonorTypePicker value={edit} onChange={set} />
           </View>
-          <Card premium style={styles.premiumCard}>
-            <LocationFields form={place} errors={placeChecked ? placeProblems : undefined} title={null} />
-          </Card>
-        </Animated.View>
 
-        <Animated.View style={enter(actions)}>
-          <View style={styles.actions}>
-            <LargeButton
-              premium
-              label={t("saveChanges")}
-              onPress={save}
-              disabled={saving || deleting || place.busy}
-              icon={
-                saving ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Icon symbol="checkCircle" size="medium" color="#FFFFFF" />
-                )
-              }
-              style={styles.saveButton}
-            />
-            <LargeButton
-              premium
-              label={t("cancel")}
-              variant="outline"
-              onPress={goBack}
-              disabled={saving || deleting}
-              style={styles.cancelButton}
-            />
+          <View style={styles.section}>
+            <SettingsHeading>{t("lc2Location")}</SettingsHeading>
+            <LocationFields form={place} errors={checked ? placeProblems : undefined} title={null} />
           </View>
-          <Card premium tone="danger" style={styles.dangerCard}>
-            <View style={[styles.dangerHeader, { flexDirection: rowDir }]}>
-              <View style={styles.dangerIcon}>
-                <Icon symbol="warning" size="medium" color="#C43D4B" />
-              </View>
-              <View style={{ flex: 1, marginHorizontal: 10 }}>
-                <Text
-                  style={{
-                    ...textStyle("body", "bold"),
-                    color: d.ink,
-                    textAlign: align,
-                  }}
-                >
-                  {t("dangerZoneSection")}
-                </Text>
-                <Text
-                  style={{
-                    ...textStyle("caption"),
-                    color: d.muted,
-                    marginTop: 3,
-                    textAlign: align,
-                  }}
-                >
-                  {t("deleteDonorProfileButton")}
-                </Text>
-              </View>
-            </View>
-            <Text
-              style={{
-                ...textStyle("bodySmall"),
-                color: d.text2,
-                marginTop: 13,
-                marginBottom: 16,
-                lineHeight: 20,
-                textAlign: align,
-              }}
-            >
-              {t("deleteDonorProfileBody")}
-            </Text>
-            <LargeButton
-              premium
-              label={t("deleteDonorProfileButton")}
-              variant="red"
-              height={50}
-              onPress={deleteProfile}
-              disabled={deleting || saving}
-              icon={
-                deleting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Icon symbol="deleteForever" size="medium" color="#FFFFFF" />
-                )
-              }
-            />
-          </Card>
-        </Animated.View>
+
+          <View style={styles.section}>
+            <SettingsHeading>{t("deleteDonorProfileButton")}</SettingsHeading>
+            <Card style={styles.card}>
+              <AppText variant="body" style={{ color: d.text2, textAlign: align }}>{t("edDeleteHint")}</AppText>
+              <SmallButton label={t("deleteDonorProfileButton")} variant="dangerOutline" height={50} loading={deleting} disabled={saving} onPress={askToRemove} />
+            </Card>
+          </View>
+        </View>
       </KeyboardFormView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { padding: 16, borderRadius: 20, gap: 14 },
+  section: { marginTop: 24 },
+});
 
 export default function EditProfile() {
   return (
@@ -508,127 +175,3 @@ export default function EditProfile() {
     </RequireAuth>
   );
 }
-
-const styles = StyleSheet.create({
-  hero: {
-    borderWidth: 1,
-    borderRadius: 30,
-    padding: 16,
-    overflow: "hidden",
-    marginBottom: 20,
-    shadowColor: "#7B1E2B",
-    shadowOpacity: 0.07,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 3,
-  },
-  heroOrb: {
-    position: "absolute",
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: "#C62835",
-    opacity: 0.045,
-    top: -105,
-    right: -45,
-  },
-  heroTop: { alignItems: "center", paddingBottom: 15 },
-  heroMark: {
-    width: 57,
-    height: 57,
-    borderRadius: 18,
-    backgroundColor: "#FCEBEC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  verifiedBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: "#169B78",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heroFooter: {
-    borderTopWidth: 1,
-    paddingTop: 12,
-    alignItems: "center",
-    gap: 7,
-  },
-  heroDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#C62835" },
-  heroDivider: {
-    width: 1,
-    height: 14,
-    backgroundColor: "#D8DDE3",
-    marginHorizontal: 4,
-  },
-  sectionHeading: {
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 9,
-    paddingHorizontal: 2,
-  },
-  sectionIcon: {
-    width: 39,
-    height: 39,
-    borderRadius: 13,
-    backgroundColor: "#FCEBEC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  premiumCard: {
-    padding: 18,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: "#F0D5DA",
-    shadowColor: "#172033",
-    shadowOpacity: 0.055,
-    shadowRadius: 13,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 2,
-  },
-  field: { marginBottom: 17 },
-  dropdownShell: { borderRadius: 28, overflow: "hidden" },
-  actions: { marginTop: 22, gap: 11 },
-  saveButton: {
-    borderRadius: 30,
-    minHeight: 58,
-    shadowColor: "#B82032",
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-  cancelButton: { borderRadius: 30, minHeight: 56 },
-  dangerCard: {
-    padding: 18,
-    marginTop: 25,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: "#F0C7CB",
-  },
-  dangerHeader: { alignItems: "center" },
-  dangerIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: "#FCEBEC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  conversionCard: {
-    alignItems: "center",
-    paddingVertical: 32,
-    paddingHorizontal: 22,
-    borderRadius: 24,
-  },
-  conversionHalo: {
-    width: 82,
-    height: 82,
-    borderRadius: 27,
-    backgroundColor: "#FCEBEC",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 17,
-  },
-});
