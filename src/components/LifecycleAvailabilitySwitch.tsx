@@ -2,9 +2,10 @@
 // Off = no new requests and hidden from discovery; existing cards continue, and the donor is reminded about them.
 // The server refuses to turn it off while the donor is committed.
 import React, { useCallback, useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import AppText from "./AppText";
+import { Toggle } from "./DesignKit";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import { useAlert } from "../context/AlertContext";
@@ -58,17 +59,17 @@ export default function LifecycleAvailabilitySwitch({
   return (
     <View
       testID="lc-availability"
-      style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, paddingVertical: 11 }}
+      style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12, minHeight: 68, paddingHorizontal: 16, paddingVertical: 14 }}
     >
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>
           {tr("lc2SwitchTitle")}
         </AppText>
-        <AppText variant="caption" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
+        <AppText variant="bodySmall" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
           {tr(value ? "lc2SwitchOnHint" : "lc2SwitchOffHint")}
         </AppText>
       </View>
-      <Switch value={value} disabled={saving} onValueChange={change} accessibilityLabel={tr("lc2SwitchTitle")} trackColor={{ true: d.teal, false: d.dot }} thumbColor="#FFFFFF" />
+      <Toggle value={value} disabled={saving} onChange={change} label={tr("lc2SwitchTitle")} />
     </View>
   );
 }

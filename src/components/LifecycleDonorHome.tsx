@@ -6,9 +6,9 @@ import React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import AppText from "./AppText";
-import { HomePanel, HomeRow, HomeTitle } from "./HomeKit";
+import { HomeCounts, HomeNotice, HomePanel, HomeRow, HomeTitle } from "./HomeKit";
+import LineIcon from "./LineIcon";
 import Skeleton from "./Skeleton";
-import LifecycleMessage from "./LifecycleMessage";
 import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -25,7 +25,8 @@ const TILES = [
   { key: "completed", labelKey: "lc2TileCompleted", tab: "history", chip: "completed" },
 ] as const;
 
-export default function LifecycleDonorHome() {
+/** `quietError`: the page already says that it couldn't be loaded, and offers to try again. */
+export default function LifecycleDonorHome({ quietError = false }: { quietError?: boolean }) {
   const summary = useLifecycleHome("donor");
   const failed = useLifecycleHomeFailed("donor");
   const d = useDesign();
@@ -33,8 +34,9 @@ export default function LifecycleDonorHome() {
   const { t, isRTL, language } = useLanguage();
   const tr = (k: string) => t(k as TranslationKey);
   if (!summary || !summary.tiles) {
+    if (failed && quietError) return null;
     return failed ? (
-      <LifecycleMessage testID="lc-donor-home-failed" symbol="error" title={tr("lc2HomeFailed")} action={{ label: tr("retryLabel"), onPress: reloadHome }} />
+      <HomeNotice testID="lc-donor-home-failed" tone="warn" icon={{ line: "offline" }} title={tr("lc2HomeFailed")} actions={[{ label: tr("retryLabel"), onPress: reloadHome }]} />
     ) : (
       <View testID="lc-donor-home-loading" style={{ gap: 10 }}>
         <Skeleton width="45%" height={18} />
@@ -73,7 +75,7 @@ export default function LifecycleDonorHome() {
   const quiet = !commitment && !needs.length && !waiting.length;
 
   return (
-    <View style={{ gap: 14 }} testID="lc-donor-home">
+    <View style={{ gap: 12 }} testID="lc-donor-home">
       {commitment ? (
         <View testID="lc-home-commitment">
           <HomeTitle title={tr("lc2YourCommitment")} />
@@ -82,30 +84,13 @@ export default function LifecycleDonorHome() {
       ) : null}
       <View>
         <HomeTitle title={tr("homeDonorRequests")} />
-        <HomePanel style={{ flexDirection: row, paddingVertical: 4 }}>
-          {TILES.map((x, i) => {
-            const n = summary.tiles![x.key];
-            const hot = x.key === "needs_reply" && n > 0;
-            return (
-              <Pressable
-                key={x.key}
-                testID={`lc-tile-${x.key}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${tr(x.labelKey)} ${n}`}
-                onPress={() => go(x.tab, x.chip)}
-                style={({ pressed }) => ({ flex: 1, alignItems: "center", paddingHorizontal: 4, paddingVertical: 10, gap: 2, opacity: pressed ? 0.6 : 1, [isRTL ? "borderRightWidth" : "borderLeftWidth"]: i ? 1 : 0, borderColor: d.divider })}
-              >
-                <AppText variant="h3" weight="bold" style={{ color: hot ? d.red : d.ink }}>{n}</AppText>
-                <AppText variant="caption" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ color: d.text2, textAlign: "center" }}>{tr(x.labelKey)}</AppText>
-              </Pressable>
-            );
-          })}
-        </HomePanel>
+        <HomeCounts items={TILES.map((x) => ({ id: `lc-tile-${x.key}`, n: summary.tiles![x.key], label: tr(x.labelKey), hot: x.key === "needs_reply", onPress: () => go(x.tab, x.chip) }))} />
       </View>
       {quiet ? (
-        <HomePanel testID="lc-home-quiet">
-          <HomeRow icon={{ symbol: "taskAlt" }} title={tr("homeDonorQuietTitle")} line={tr("homeDonorQuietBody")} />
-        </HomePanel>
+        <View testID="lc-home-quiet" accessible style={{ flexDirection: row, alignItems: "flex-start", gap: 10, paddingHorizontal: 4 }}>
+          <LineIcon name="done" size={20} color={d.teal} />
+          <AppText variant="bodySmall" style={{ flex: 1, color: d.text2, textAlign: align }}>{`${tr("homeDonorQuietTitle")}${isRTL ? "۔" : "."} ${tr("homeDonorQuietBody")}`}</AppText>
+        </View>
       ) : null}
       {section("lc2SectionNeedsReply", needs, "lc-needs-reply")}
       {section("lc2SectionWaitingOnSeeker", waiting, "lc-waiting-seeker")}

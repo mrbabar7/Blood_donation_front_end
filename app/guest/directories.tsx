@@ -8,7 +8,7 @@ import GuestLayout, { useGuestLayout } from "../../src/components/GuestLayout";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
 import PlaceRow from "../../src/organizations/PlaceRow";
 import ServiceCards from "../../src/organizations/ServiceCards";
-import { BankHeader, BankLink, useBankLook } from "../../src/organizations/BankKit";
+import { AppGreen, BankHeader, BankLink, useBankLook } from "../../src/organizations/BankKit";
 
 function GuestServices() {
   const { c } = useBankLook();
@@ -31,7 +31,9 @@ function GuestServices() {
 export default function GuestDirectories() {
   return (
     <GuestLayout>
-      <GuestServices />
+      <AppGreen.Provider value>
+        <GuestServices />
+      </AppGreen.Provider>
     </GuestLayout>
   );
 }

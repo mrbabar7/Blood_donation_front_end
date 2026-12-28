@@ -11,7 +11,6 @@ import KeyboardFormView from "./KeyboardFormView";
 import RoundButton from "./RoundButton";
 import { CODE_LENGTH, codeFrom } from "../account/accountRules";
 import type { AuthNotice } from "../auth/problems";
-import { APP_NAME } from "../constants/brand";
 import { useLanguage } from "../context/LanguageContext";
 import { clock } from "../hooks/useCountdown";
 import { useDesign } from "../theme/redesign";
@@ -42,7 +41,7 @@ export function AuthHeader({ title, onBack }: { title: string; onBack: () => voi
 export function AuthPage({ title, onBack, children }: { title?: string; onBack?: () => void; children: React.ReactNode }) {
   const d = useDesign();
   const insets = useSafeAreaInsets();
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       {onBack ? (
@@ -51,7 +50,7 @@ export function AuthPage({ title, onBack, children }: { title?: string; onBack?:
         <View style={{ paddingTop: insets.top }}>
           <View style={[styles.brand, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
             <BrandMark size={36} />
-            <AppText variant="h3" weight="semibold" style={[styles.brandName, { color: d.ink }]}>{APP_NAME}</AppText>
+            <AppText variant="h3" weight="semibold" style={[styles.brandName, { color: d.ink }]}>{t("appName")}</AppText>
           </View>
         </View>
       )}

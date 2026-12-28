@@ -47,6 +47,8 @@ function coloursOf(theme: Theme) {
       glow: theme.glow, buttonTop: theme.buttonTop, buttonBottom: theme.buttonBottom, buttonEdge: theme.buttonEdge,
       logoTop: theme.logoTop, logoBottom: theme.logoBottom, canvas: theme.bg,
       btn: "#5FD2AC", btnPressed: "#8FE3C6", btnInk: "#06231B", btnOff: "#26312F", btnOffInk: "#93AAA8",
+      // The welcome card on Home
+      heroCard: "#0E3B33", heroDeep: "#08261F", heroText: "#B9D8D0", heroPill: "#5FD2AC", heroPillInk: "#06231B",
       field: "#61726F", redPressed: "#F7A3B0", errorInk: "#F2A6B2",
     };
   }
@@ -80,6 +82,8 @@ function coloursOf(theme: Theme) {
     logoTop: "#2EC4AA", logoBottom: "#1EA891", canvas: "#F1FAF7",
     // Main buttons: normal, pressed and not ready. `field` is the outline of a text field.
     btn: "#0A7A66", btnPressed: "#075A4B", btnInk: "#FFFFFF", btnOff: "#DCE7E3", btnOffInk: "#5C736F",
+    // The welcome card on Home
+    heroCard: "#075A4B", heroDeep: "#054438", heroText: "#CFE9E2", heroPill: "#FFFFFF", heroPillInk: "#075A4B",
     field: "#93A8A2", redPressed: "#9E1830", errorInk: "#8C1226",
   };
 }

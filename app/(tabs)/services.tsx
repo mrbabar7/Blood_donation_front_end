@@ -5,27 +5,37 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import AppHeader from "../../src/components/AppHeader";
 import CoachMarks from "../../src/components/CoachMarks";
-import ModeSwitch from "../../src/components/ModeSwitch";
+import FadeUp from "../../src/components/FadeUp";
+import AppButton from "../../src/components/AppButton";
+import { HOME_GAP, HOME_PAGE } from "../../src/components/HomeKit";
+import WelcomeCard from "../../src/components/WelcomeCard";
 import { useAlert } from "../../src/context/AlertContext";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useCoachScroll } from "../../src/hooks/useCoachScroll";
+import { useSearchPlace } from "../../src/hooks/useSearchPlace";
 import { useOrgText } from "../../src/i18n/organizationTranslations";
 import { applicationsChanged, organizationsApi, workspaceApi, type OrganizationApplication, type OrganizationRequest, type TeamInvitation, type WorkspaceOrganization } from "../../src/api/organizations";
 import { accessSummary, daysUntil, requestMeta, roleLabelKey, standingView } from "../../src/organizations/workspace";
 import { errorMessage } from "../../src/organizations/wizard";
 import { mustChoose, orgLine } from "../../src/organizations/workplaces";
 import ApplicationCard from "../../src/organizations/ApplicationCard";
-import PlaceRow from "../../src/organizations/PlaceRow";
+import { PlaceSheet } from "../../src/organizations/PlaceRow";
 import ServiceCards from "../../src/organizations/ServiceCards";
-import { BankButton, BankCard, BankLink, BankPill, BankText, LoadingCards, OrgInitials, useBankLook, PAGE_END } from "../../src/organizations/BankKit";
-import { useDesign } from "../../src/theme/redesign";
+import { AppGreen, BankButton, BankCard, BankPill, BankText, LineIcon, LoadingCards, OrgInitials, useBankLook } from "../../src/organizations/BankKit";
 
 // Closed applications are on the registration page.
 const SHOWN = ["draft", "submitted", "in_review", "changes_requested", "rejected"];
 
 export default function OtherServicesHome() {
+  return (
+    <AppGreen.Provider value>
+      <ServicesHome />
+    </AppGreen.Provider>
+  );
+}
+
+function ServicesHome() {
   const { c, row } = useBankLook();
-  const { canvas } = useDesign();
   const { t } = useOrgText();
   const { t: appText } = useLanguage();
   const router = useRouter();
@@ -36,6 +46,8 @@ export default function OtherServicesHome() {
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const place = useSearchPlace();
+  const [choosing, setChoosing] = useState(false);
   const [answering, setAnswering] = useState("");
   const switchRef = useRef<View>(null);
   const findRef = useRef<View>(null);
@@ -79,7 +91,7 @@ export default function OtherServicesHome() {
   const shownApps = (apps ?? []).filter((a) => SHOWN.includes(a.status));
   const loading = apps === null && !failed;
   return (
-    <View style={{ flex: 1, backgroundColor: canvas }}>
+    <View style={{ flex: 1, backgroundColor: c.page }}>
       <AppHeader />
       <ScrollView
         {...coachScroll.props}
@@ -87,10 +99,12 @@ export default function OtherServicesHome() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
-        <View ref={switchRef} collapsable={false}>
-          <ModeSwitch plain />
-        </View>
-        <PlaceRow />
+        <WelcomeCard
+          ref={switchRef}
+          line={place.label ? t("placeNear", { place: place.label }) : place.ready ? t("placeNotChosen") : null}
+          place={{ label: t(place.label ? "placeChange" : "placeChoose"), accessibilityLabel: t("placeChangeLabel"), onPress: () => setChoosing(true), testID: "services-place" }}
+        />
+        <FadeUp duration={320} style={{ gap: HOME_GAP }}>
         <View ref={findRef} collapsable={false} style={styles.stack}>
           <ServiceCards onOpen={(type) => router.push({ pathname: "/directory/[type]", params: { type } })} />
         </View>
@@ -154,9 +168,11 @@ export default function OtherServicesHome() {
           {loading && <LoadingCards count={2} />}
           {!loading && !failed && !shownApps.length && !orgs.length && <BankText>{t("noApplicationsYet")}</BankText>}
           {shownApps.map((a) => <ApplicationCard key={a.id} app={a} onChanged={load} />)}
-          <BankLink icon="plus" label={t("registerOrganization")} onPress={() => router.push("/organization/register")} />
+          <AppButton variant="outline" adornment={<LineIcon name="plus" size={19} color={c.maroonInk} />} label={t("registerOrganization")} onPress={() => router.push("/organization/register")} />
         </View>
+        </FadeUp>
       </ScrollView>
+      {choosing && <PlaceSheet onClose={() => setChoosing(false)} />}
       <CoachMarks
         active={apps !== null}
         screen="org-home"
@@ -172,6 +188,6 @@ export default function OtherServicesHome() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 4, paddingBottom: PAGE_END },
-  stack: { gap: 16 },
+  content: { ...HOME_PAGE, gap: HOME_GAP },
+  stack: { gap: 12 },
 });

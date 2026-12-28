@@ -14,23 +14,21 @@ import RescueEmergency from "../components/RescueEmergency";
 import CoachMarks from "../components/CoachMarks";
 import { useCoachScroll } from "../hooks/useCoachScroll";
 import DirectoryGrid from "../components/DirectoryGrid";
-import {
-  Card as DCard,
-  LargeButton,
-  SectionLabel,
-} from "../components/DesignKit";
+import FadeUp from "../components/FadeUp";
+import AppButton from "../components/AppButton";
 import { useDesign } from "../theme/redesign";
 import { donorApi } from "../api/donor";
-import { useAuth } from "../context/AuthContext";
+import { useRegions } from "../hooks/useRegions";
 import { useLanguage } from "../context/LanguageContext";
 import { textStyle } from "../theme/typography";
 import Icon from "../components/Icon";
 import AppText from "../components/AppText";
-import { HOME_GAP, HomeDivider, HomeGroup, HomeNotice, HomePanel, HomeRow, HomeTitle } from "../components/HomeKit";
+import { HOME_GAP, HOME_PAGE, HomeDivider, HomeIcon, HomeNotice, HomePanel, HomeRow, HomeTitle } from "../components/HomeKit";
 import AppHeader from "../components/AppHeader";
-import ModeSwitch from "../components/ModeSwitch";
+import WelcomeCard from "../components/WelcomeCard";
 import LifecycleAvailabilitySwitch from "../components/LifecycleAvailabilitySwitch";
 import LifecycleDonorHome from "../components/LifecycleDonorHome";
+import { reloadHome, useLifecycleHomeFailed } from "../utils/lifecycleHomeStore";
 
 type DonorProfile = {
   fullName: string;
@@ -44,20 +42,26 @@ type DonorProfile = {
   livesSaved?: number;
 };
 
-// Same shape as the welcome and status card, so nothing jumps when the real data
-// replaces it. Says nothing about eligibility until the status request has resolved.
+// Same shape as the status card, so nothing jumps when the real data replaces it. Says
+// nothing about eligibility until the status request has resolved.
 function StatusSkeleton({ rowDir }: { rowDir: "row" | "row-reverse" }) {
   return (
-    <View style={{ gap: 16 }}>
-      <View style={{ flexDirection: rowDir, alignItems: "center", gap: 14 }}>
-        <Skeleton width={56} height={56} radius={16} />
+    <HomePanel style={{ padding: 16, gap: 16 }}>
+      <View style={{ flexDirection: rowDir, alignItems: "center", gap: 12 }}>
+        <Skeleton width={44} height={44} radius={14} />
         <View style={{ flex: 1, gap: 8 }}>
-          <Skeleton width="60%" height={18} />
-          <Skeleton width="40%" height={12} />
+          <Skeleton width="60%" height={14} />
+          <Skeleton width="80%" height={12} />
         </View>
       </View>
-      <Skeleton width="100%" height={130} radius={18} />
-    </View>
+      <View style={{ flexDirection: rowDir, alignItems: "center", gap: 12 }}>
+        <View style={{ flex: 1, gap: 8 }}>
+          <Skeleton width="65%" height={14} />
+          <Skeleton width="85%" height={12} />
+        </View>
+        <Skeleton width={52} height={28} radius={14} />
+      </View>
+    </HomePanel>
   );
 }
 
@@ -73,7 +77,7 @@ function Accordion({
   const { isRTL } = useLanguage();
   const [open, setOpen] = useState<number | null>(initialOpen);
   return (
-    <DCard style={{ overflow: "hidden" }}>
+    <HomePanel style={{ overflow: "hidden" }}>
       {items.map((it, i) => {
         const isOpen = open === i;
         return (
@@ -121,7 +125,7 @@ function Accordion({
           </View>
         );
       })}
-    </DCard>
+    </HomePanel>
   );
 }
 
@@ -132,7 +136,6 @@ export default function DonorDashboard() {
   const servicesCoachRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
   const { t, isRTL, language } = useLanguage();
-  const { user } = useAuth();
   const router = useRouter();
 
   const [registered, setRegistered] = useState<boolean | null>(null);
@@ -169,6 +172,7 @@ export default function DonorDashboard() {
   // reloads when something could have changed (>10 s, a mutation, or a request
   // event since the last load), and pull-to-refresh / Retry always hit the network.
   const { refresh } = useFocusRefresh(load);
+  const failed = useLifecycleHomeFailed("donor");
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -182,9 +186,11 @@ export default function DonorDashboard() {
   const retryStatus = () => {
     setStatusState("loading");
     refresh(true);
+    if (failed) reloadHome();
   };
 
   const d = useDesign();
+  const { cityLabel, provinceLabel } = useRegions();
   const rowDir = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
   const dateLocale = language === "ur" ? "ur-PK" : "en-GB";
@@ -193,92 +199,37 @@ export default function DonorDashboard() {
       day: "numeric",
       month: "short",
     });
-  if (statusState === "ready" && registered === false) {
-    const steps: { label: string; done: boolean }[] = [
-      { label: t("dhStepAccount"), done: true },
-      { label: t("dhStepBlood"), done: false },
-      { label: t("dhStepLocation"), done: false },
-    ];
+  if (statusState === "ready" && registered === false)
     return (
       <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <AppHeader />
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          contentContainerStyle={[HOME_PAGE, { gap: HOME_GAP }]}
           showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <DCard style={{ padding: 16 }}>
-            <View style={{ flexDirection: rowDir, alignItems: "center" }}>
-              <Icon symbol="badge" size="medium" color={d.amber} />
-              <Text
-                style={[
-                  styles.incomplete,
-                  { color: d.amber },
-                  isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                ]}
-              >
-                {t("dhIncomplete").toUpperCase()}
-              </Text>
-            </View>
-            <Text
-              style={[styles.finishTitle, { color: d.ink, textAlign: align }]}
-            >
-              {t("dhFinishTitle")}
-            </Text>
-            <Text
-              style={[styles.finishBody, { color: d.text2, textAlign: align }]}
-            >
-              {t("dhFinishBody")}
-            </Text>
-            <View style={{ marginTop: 14, marginBottom: 16 }}>
-              {steps.map((st) => (
-                <View
-                  key={st.label}
-                  style={{
-                    flexDirection: rowDir,
-                    alignItems: "center",
-                    marginTop: 9,
-                  }}
-                >
-                  {st.done ? (
-                    <Icon symbol="checkCircle" size="medium" color={d.green} />
-                  ) : (
-                    <View style={[styles.stepCircle, { borderColor: d.dot }]} />
-                  )}
-                  <Text
-                    style={[
-                      styles.stepLabel,
-                      { color: st.done ? d.text2 : d.ink },
-                      isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                    ]}
-                  >
-                    {st.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <LargeButton
-              label={t("registerAsDonor")}
-              onPress={() => router.push("/(tabs)/profile")}
-              height={52}
+          <WelcomeCard line={t("homeDonorUnfinished")} />
+          <HomePanel testID="donor-home-register" style={{ padding: 16 }}>
+            <HomeIcon icon={{ line: "drop" }} bg={d.redTint} fg={d.red} size={52} />
+            <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align, marginTop: 14 }}>{t("dhFinishTitle")}</AppText>
+            <AppText variant="body" style={{ color: d.text2, textAlign: align, marginTop: 6, marginBottom: 16 }}>{t("dhFinishBody")}</AppText>
+            <AppButton label={t("registerAsDonor")} onPress={() => router.push("/(tabs)/profile")} />
+          </HomePanel>
+          <View>
+            <HomeTitle title={t("dhBeforeYouDecide")} />
+            <Accordion
+              initialOpen={1}
+              items={[
+                { q: t("dhFaqSafeQ"), a: t("dhFaqSafeA") },
+                { q: t("dhFaqEligibleQ"), a: t("dhFaqEligibleA") },
+                { q: t("dhFaqNumberQ"), a: t("dhFaqNumberA") },
+              ]}
             />
-          </DCard>
-
-          <SectionLabel style={{ marginTop: 22, marginBottom: 10 }}>
-            {t("dhBeforeYouDecide")}
-          </SectionLabel>
-          <Accordion
-            initialOpen={1}
-            items={[
-              { q: t("dhFaqSafeQ"), a: t("dhFaqSafeA") },
-              { q: t("dhFaqEligibleQ"), a: t("dhFaqEligibleA") },
-              { q: t("dhFaqNumberQ"), a: t("dhFaqNumberA") },
-            ]}
-          />
+          </View>
         </ScrollView>
       </View>
     );
-  }
 
   const eligible = !!donor?.isAvailable;
   const lastDate = donor?.lastDonationDate
@@ -300,7 +251,7 @@ export default function DonorDashboard() {
       : lastDate
         ? `${t("lastDonationOn")} ${lastDate}`
         : "";
-  const place = donor?.district ?? donor?.province ?? "";
+  const place = donor?.district ? cityLabel(donor.province ?? "", donor.district) : donor?.province ? provinceLabel(donor.province) : "";
   const meta = [
     place,
     t("dhDonationsCount").replace("{n}", String(donor?.livesSaved ?? 0)),
@@ -311,77 +262,68 @@ export default function DonorDashboard() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AppHeader />
-      <ModeSwitch style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
       <ScrollView
         {...coachScroll.props}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32, gap: HOME_GAP }}
+        contentContainerStyle={[HOME_PAGE, { gap: HOME_GAP }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* Who I am, whether I can donate, and whether I take new requests */}
+        <WelcomeCard line={statusState === "loading" ? null : statusState === "error" ? "" : meta} bloodGroup={donor?.bloodType} name={donor?.fullName} />
+
+        <FadeUp duration={320} style={{ gap: HOME_GAP }}>
+        {/* Whether I can donate, and whether I take new requests */}
         <View ref={statusCoachRef} collapsable={false}>
           {statusState === "loading" ? (
             <StatusSkeleton rowDir={rowDir} />
           ) : statusState === "error" ? (
             <HomeNotice
               testID="donor-home-error"
-              icon={{ name: "cloud-offline-outline" }}
+              tone="warn"
+              icon={{ line: "offline" }}
               title={t("homeLoadErrorTitle")}
               body={t("donorsLoadErrorBody")}
               actions={[{ label: t("retryLabel"), onPress: retryStatus }]}
             />
           ) : (
-            <View style={{ gap: 16 }}>
-              <View style={{ flexDirection: rowDir, alignItems: "center", gap: 14 }}>
-                <HomeGroup group={donor?.bloodType ?? "—"} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <AppText variant="h2" weight="bold" numberOfLines={1} accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>
-                    {t("homeHello").replace("{name}", (user?.name ?? donor?.fullName ?? t("donorFallbackName")).split(" ")[0])}
-                  </AppText>
-                  <AppText variant="bodySmall" numberOfLines={1} style={{ color: d.text2, textAlign: align }}>{meta}</AppText>
-                </View>
+            <HomePanel testID="donor-home-status">
+              <HomeRow
+                icon={{ line: eligible ? "done" : "clock" }}
+                bg={eligible ? d.okBg : d.warnBg}
+                fg={eligible ? d.okIcon : d.warnIcon}
+                title={eligible ? t("eligibleToDonate") : t("notEligibleYet")}
+                line={bandSub || undefined}
+              />
+              <HomeDivider />
+              {/* Available for new requests (board 10) */}
+              <View ref={switchCoachRef} collapsable={false}>
+                <LifecycleAvailabilitySwitch donor={donor} onChanged={() => void refresh(true)} />
               </View>
-              <HomePanel testID="donor-home-status">
-                <HomeRow
-                  icon={{ symbol: eligible ? "checkCircle" : "schedule" }}
-                  bg={eligible ? d.okBg : d.warnBg}
-                  fg={eligible ? d.okIcon : d.warnIcon}
-                  title={eligible ? t("eligibleToDonate") : t("notEligibleYet")}
-                  line={bandSub || undefined}
-                />
-                <HomeDivider />
-                {/* Available for new requests (board 10) */}
-                <View ref={switchCoachRef} collapsable={false}>
-                  <LifecycleAvailabilitySwitch donor={donor} onChanged={retryStatus} />
-                </View>
-              </HomePanel>
-            </View>
+            </HomePanel>
           )}
         </View>
 
         {/* Commitment, the four numbers, what needs a reply, what waits on the seeker (E) */}
         <View ref={tilesCoachRef} collapsable={false}>
-          <LifecycleDonorHome />
+          <LifecycleDonorHome quietError={statusState === "error"} />
         </View>
 
         <View>
           <HomeTitle title={t("homeShortcuts")} />
-          <HomePanel>
-            <HomeRow icon={{ symbol: "badge" }} title={t("donorCardShort")} line={t("homeCardLine")} onPress={() => router.push("/donor-card")} />
+          <HomePanel style={{ paddingVertical: 4 }}>
+            <HomeRow icon={{ line: "card" }} title={t("donorCardShort")} line={t("homeCardLine")} onPress={() => router.push("/donor-card")} />
             <HomeDivider />
-            <HomeRow icon={{ name: "star-outline" }} bg={d.amberTint} fg={d.amber} title={t("ourHeroes")} line={t("heroesSubtitle")} onPress={() => router.push("/heroes")} />
+            <HomeRow icon={{ line: "star" }} bg={d.warnBg} fg={d.warnText} title={t("ourHeroes")} line={t("heroesSubtitle")} onPress={() => router.push("/heroes")} />
           </HomePanel>
         </View>
 
-        <View>
-          <View ref={servicesCoachRef} collapsable={false}>
-            <DirectoryGrid />
-          </View>
-          <RescueEmergency />
+        <View ref={servicesCoachRef} collapsable={false}>
+          <DirectoryGrid />
         </View>
+        <RescueEmergency />
+        </FadeUp>
       </ScrollView>
       <CoachMarks
         active={statusState === "ready"}
@@ -399,20 +341,6 @@ export default function DonorDashboard() {
 }
 
 const styles = StyleSheet.create({
-  incomplete: {
-    ...textStyle("bodySmall", "semibold", "mono"),
-  },
-  finishTitle: {
-    ...textStyle("h2"),
-    marginTop: 14,
-  },
-  finishBody: {
-    ...textStyle("bodyLarge", "regular"),
-    marginTop: 10,
-  },
-  stepCircle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5 },
-  stepLabel: { ...textStyle("body") },
-
   accRow: {
     alignItems: "center",
     justifyContent: "space-between",
