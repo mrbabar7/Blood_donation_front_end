@@ -15,6 +15,7 @@ import {
   AppState,
 } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locateDevice } from "../location/device";
 import { useCityOf } from "../hooks/useCityHere";
 import { useRegions } from "../hooks/useRegions";
@@ -29,8 +30,9 @@ import RescueEmergency from "../components/RescueEmergency";
 import DirectoryGrid from "../components/DirectoryGrid";
 import AppHeader from "../components/AppHeader";
 import AppText from "../components/AppText";
-import { HOME_GAP, HomeIcon, HomeNotice, HomePanel, HomeTitle } from "../components/HomeKit";
+import { HOME_GAP, HOME_PAGE, HomeCounts, HomeNotice, HomePanel, HomeRow, HomeTitle } from "../components/HomeKit";
 import LifecycleButton from "../components/LifecycleButton";
+import FadeUp from "../components/FadeUp";
 import DonorRow from "../components/DonorRow";
 import { useLifecycleDiscovery } from "../hooks/useLifecycleDiscovery";
 import LifecycleStartRequest from "../components/LifecycleStartRequest";
@@ -39,7 +41,8 @@ import {
   useAvailabilityNotify,
   AvailabilityPatch,
 } from "../hooks/useAvailabilityNotify";
-import ModeSwitch from "../components/ModeSwitch";
+import LineIcon from "../components/LineIcon";
+import WelcomeCard from "../components/WelcomeCard";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { seekerApi } from "../api/seeker";
@@ -127,9 +130,9 @@ const GroupKey = React.memo(function GroupKey({ group, selected, onPress }: { gr
       accessibilityRole="radio"
       accessibilityLabel={group}
       accessibilityState={{ selected, checked: selected }}
-      style={({ pressed }) => ({ width: "23.5%", height: 46, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center", backgroundColor: selected ? d.teal : d.segment, borderColor: selected ? d.teal : d.border, opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => ({ width: "23.2%", height: 48, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center", backgroundColor: selected ? d.teal : d.canvas, borderColor: selected ? d.teal : d.border, opacity: pressed ? 0.75 : 1 })}
     >
-      <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: selected ? F.monoSemi : F.monoMed, ...textScale("body"), color: selected ? d.onTeal : d.ink }}>{group}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ ...textScale("button"), fontFamily: F.monoSemi, color: selected ? d.onTeal : d.ink }}>{group.replace("-", "\u2212")}</Text>
     </Pressable>
   );
 });
@@ -249,7 +252,6 @@ export default function SeekerDashboard() {
   const router = useRouter();
   const lifecycleButtons = useLifecycleDiscovery(null, null, "simple");
   const { user } = useAuth();
-  const firstName = (user?.name ?? "").trim().split(/\s+/)[0];
   const bloodGroupCoachRef = useRef<View>(null);
   const locationCoachRef = useRef<View>(null);
   const filtersCoachRef = useRef<View>(null);
@@ -260,9 +262,10 @@ export default function SeekerDashboard() {
   const listRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
   // The list is below the other sections: bring it up under the header.
+  const top = useSafeAreaInsets().top + 68;
   const showList = useCallback(() => {
-    listRef.current?.measureInWindow((_x, y) => coachScroll.scroller.by(y - 130));
-  }, [coachScroll.scroller]);
+    listRef.current?.measureInWindow((_x, y) => coachScroll.scroller.by(y - top));
+  }, [coachScroll.scroller, top]);
 
   const [locationChoiceVisible, setLocationChoiceVisible] = useState(false);
   const dispatch = useAppDispatch();
@@ -608,70 +611,51 @@ export default function SeekerDashboard() {
   const header = useMemo(
     () => (
       <View style={{ gap: HOME_GAP, marginBottom: 10 }}>
-        {/* Welcome: who, where, and my requests at a glance */}
-        <View style={{ gap: 14 }}>
-          <View>
-            <AppText variant="h2" weight="bold" numberOfLines={1} accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>
-              {firstName ? t("homeHello").replace("{name}", firstName) : t("welcomeBack")}
-            </AppText>
-            {hasAddress ? (
-              <Pressable
-                testID="home-address"
-                onPress={() => router.push("/manage-addresses")}
-                accessibilityRole="button"
-                accessibilityHint={t("shPrimaryNote")}
-                hitSlop={8}
-                style={({ pressed }) => [styles.addressLine, { flexDirection: rowDir, opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Icon symbol="locationOn" size={16} color={d.teal} />
-                <AppText variant="bodySmall" numberOfLines={1} style={{ color: d.text2, flexShrink: 1 }}>
-                  {primaryAddress ? `${primaryAddress.city}, ${primaryAddress.province}` : t("manageAddressesLabel")}
-                </AppText>
-                <AppText variant="bodySmall" weight="bold" style={{ color: d.teal }}>{t("shChange")}</AppText>
-              </Pressable>
-            ) : (
-              <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("homeSeekerSub")}</AppText>
-            )}
-          </View>
-          {hasAddress === null && addressError ? (
-            <HomeNotice icon={{ name: "cloud-offline-outline" }} title={t("addressLoadErrorTitle")} actions={[{ label: t("retryLabel"), onPress: loadPrimaryAddress }]} />
-          ) : null}
-          {hasAddress === false ? (
-            <HomeNotice
-              testID="home-add-address"
-              tone="warn"
-              icon={{ symbol: "locationOn" }}
-              title={t("addAddressPromptTitle")}
-              body={t("addAddressPromptBody")}
-              actions={[{ label: t("addAddressAction"), onPress: () => router.push({ pathname: "/manage-addresses", params: { openForm: "1" } }) }]}
-            />
-          ) : null}
-        </View>
+        {/* Who, where, and the switch between the modes */}
+        <WelcomeCard
+          line={hasAddress === null && !addressError ? null : hasAddress ? (primaryAddress ? `${cityLabel(primaryAddress.province, primaryAddress.city)}, ${provinceLabel(primaryAddress.province)}` : t("manageAddressesLabel")) : t("homeSeekerSub")}
+          place={hasAddress ? { testID: "home-address", label: t("shChange"), accessibilityLabel: `${t("shChange")}: ${t("manageAddressesLabel")}`, onPress: () => router.push("/manage-addresses") } : undefined}
+        />
+        <FadeUp duration={320} style={{ gap: HOME_GAP }}>
+        {hasAddress === null && addressError ? (
+          <HomeNotice tone="warn" icon={{ line: "offline" }} title={t("addressLoadErrorTitle")} actions={[{ label: t("retryLabel"), onPress: loadPrimaryAddress }]} />
+        ) : null}
+        {hasAddress === false ? (
+          <HomeNotice
+            testID="home-add-address"
+            tone="warn"
+            icon={{ line: "pin" }}
+            title={t("addAddressPromptTitle")}
+            body={t("addAddressPromptBody")}
+            actions={[{ label: t("addAddressAction"), onPress: () => router.push({ pathname: "/manage-addresses", params: { openForm: "1" } }) }]}
+          />
+        ) : null}
 
         {/* Find a donor: blood group, place, filters; or let Guided Search help */}
         <View>
           <HomeTitle title={t("homeFindTitle")} hint={t("homeFindHint")} />
-          <HomePanel testID="home-find" style={{ padding: 14 }}>
-            <View ref={bloodGroupCoachRef} collapsable={false} accessibilityRole="radiogroup" style={{ flexDirection: rowDir, flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 }}>
+          <HomePanel testID="home-find" style={{ padding: 16 }}>
+            <View ref={bloodGroupCoachRef} collapsable={false} accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 }}>
               {QUICK_GROUPS.map((g) => (
                 <GroupKey key={g} group={g} selected={filters.bloodGroups.includes(g)} onPress={toggleQuickGroup} />
               ))}
             </View>
             <View ref={locationCoachRef} collapsable={false} style={{ flexDirection: rowDir, alignItems: "center", gap: 8, minHeight: 48, marginTop: 6 }}>
-              <Icon name="navigate-outline" size={18} color={d.teal} />
-              <AppText variant="bodySmall" style={{ color: d.ink, textAlign: align, flex: 1 }}>{locationSummary}</AppText>
+              <LineIcon name="pin" size={20} color={d.teal} />
+              <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align, flex: 1 }}>{locationSummary}</AppText>
               <Pressable testID="home-location" onPress={() => setLocationChoiceVisible(true)} accessibilityRole="button" accessibilityLabel={`${t("shChange")}: ${locationSummary}`} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
                 <AppText variant="label" weight="bold" style={{ color: d.teal }}>{t("shChange")}</AppText>
               </Pressable>
             </View>
             <View style={{ flexDirection: rowDir, gap: 8, marginTop: 4 }}>
               <View ref={filtersCoachRef} collapsable={false} style={{ flex: 1 }}>
-                <LifecycleButton testID="home-filters" label={activeFilterCount > 0 ? `${t("shFilterCount")} (${activeFilterCount})` : t("shFilterCount")} onPress={openSheet} />
+                <LifecycleButton testID="home-filters" icon="filter" style={{ minHeight: 48 }} label={activeFilterCount > 0 ? `${t("shFilterCount")} (${activeFilterCount})` : t("shFilterCount")} onPress={openSheet} />
               </View>
               {hasGroup ? (
                 <View testID="home-see-donors" style={{ flex: 1.4 }}>
                   <LifecycleButton
                     kind="primary"
+                    style={{ minHeight: 48 }}
                     label={totalDonorCount ? t("homeSeeNDonors").replace("{n}", String(totalDonorCount)) : t("homeSeeDonors")}
                     busy={!donorsReady && (donorStatus === "loading" || locationStatus === "checking")}
                     onPress={showList}
@@ -681,48 +665,22 @@ export default function SeekerDashboard() {
             </View>
           </HomePanel>
           <View ref={guidedSearchCoachRef} collapsable={false} style={{ marginTop: 10 }}>
-            <Pressable
-              testID="home-guided"
-              onPress={() => router.push("/guided-search")}
-              accessibilityRole="button"
-              style={({ pressed }) => ({ flexDirection: rowDir, alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: d.tealTint, borderWidth: 1, borderColor: d.teal + "40", paddingHorizontal: 14, paddingVertical: 12, opacity: pressed ? 0.8 : 1 })}
-            >
-              <HomeIcon icon={{ name: "compass-outline" }} bg={d.teal} fg={d.onTeal} />
-              <View style={{ flex: 1 }}>
-                <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{t("guidedSearchLabel")}</AppText>
-                <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{t("homeGuidedShort")}</AppText>
-              </View>
-              <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={18} color={d.teal} />
-            </Pressable>
+            <HomePanel>
+              <HomeRow testID="home-guided" icon={{ line: "compass" }} title={t("guidedSearchLabel")} line={t("homeGuidedShort")} onPress={() => router.push("/guided-search")} />
+            </HomePanel>
           </View>
         </View>
 
         {/* My requests: the same numbers as the Requests screen */}
         <View>
           <HomeTitle title={t("homeMyRequests")} />
-          <HomePanel style={{ flexDirection: rowDir, paddingVertical: 4 }}>
-            {([
-              { id: "home-active", n: lcHome?.activeCount, label: t("lc2StatActiveRequests"), tab: "active" },
-              { id: "home-needs-you", n: lcHome?.needsYouCount, label: t("lc2GroupNeedsYou"), tab: "active", chip: "needs_you", hot: true },
-              { id: "home-fulfilled", n: lcHome ? (lcHome.completedCount ?? 0) : undefined, label: t("fulfilledLabel"), tab: "history" },
-            ] as const).map((it, i) => (
-              <Pressable
-                key={it.id}
-                testID={it.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${it.label}: ${it.n ?? "…"}`}
-                onPress={() => openRequests(it.tab, "chip" in it ? it.chip : undefined)}
-                style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 2, paddingHorizontal: 4, paddingVertical: 10, opacity: pressed ? 0.6 : 1, [isRTL ? "borderRightWidth" : "borderLeftWidth"]: i ? 1 : 0, borderColor: d.divider })}
-              >
-                {it.n === undefined ? (
-                  <Skeleton width={28} height={22} style={{ marginVertical: 3 }} />
-                ) : (
-                  <AppText variant="h3" weight="bold" style={{ color: "hot" in it && it.n > 0 ? d.red : d.ink }}>{it.n}</AppText>
-                )}
-                <AppText variant="caption" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ color: d.text2, textAlign: "center" }}>{it.label}</AppText>
-              </Pressable>
-            ))}
-          </HomePanel>
+          <HomeCounts
+            items={[
+              { id: "home-active", n: lcHome?.activeCount, label: t("lc2StatActiveRequests"), onPress: () => openRequests("active") },
+              { id: "home-needs-you", n: lcHome?.needsYouCount, label: t("lc2GroupNeedsYou"), hot: true, onPress: () => openRequests("active", "needs_you") },
+              { id: "home-fulfilled", n: lcHome ? (lcHome.completedCount ?? 0) : undefined, label: t("fulfilledLabel"), onPress: () => openRequests("history") },
+            ]}
+          />
         </View>
 
         {/* Start a request: Simple, Streak, Appointment (board 03) */}
@@ -730,12 +688,10 @@ export default function SeekerDashboard() {
           <LifecycleStartRequest />
         </View>
 
-        <View>
-          <View ref={directoriesCoachRef} collapsable={false}>
-            <DirectoryGrid />
-          </View>
-          <RescueEmergency />
+        <View ref={directoriesCoachRef} collapsable={false}>
+          <DirectoryGrid />
         </View>
+        <RescueEmergency />
 
         {/* The donors of the chosen blood group: last, so the list runs on without a break */}
         {hasGroup ? (
@@ -772,6 +728,7 @@ export default function SeekerDashboard() {
             ) : null}
           </View>
         ) : null}
+        </FadeUp>
       </View>
     ),
     [
@@ -782,7 +739,8 @@ export default function SeekerDashboard() {
       addressError,
       donorsReady,
       totalDonorCount,
-      firstName,
+      cityLabel,
+      provinceLabel,
       openSheet,
       filters,
       donorHeading,
@@ -810,7 +768,6 @@ export default function SeekerDashboard() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AppHeader />
-      <ModeSwitch style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
       <FlatList
         {...coachScroll.props}
         data={canShowNearby ? donors : []}
@@ -818,11 +775,7 @@ export default function SeekerDashboard() {
         keyExtractor={(x) => x._id}
         renderItem={renderItem}
         style={{ flex: 1 }}
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 10,
-          paddingBottom: 32,
-        }}
+        contentContainerStyle={HOME_PAGE}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -927,7 +880,6 @@ export default function SeekerDashboard() {
 }
 
 const styles = StyleSheet.create({
-  addressLine: { alignItems: "center", gap: 6, minHeight: 28 },
   rowWrap: { borderLeftWidth: 1, borderRightWidth: 1 },
   rowInner: {
     alignItems: "center",

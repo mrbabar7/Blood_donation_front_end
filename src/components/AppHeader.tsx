@@ -3,7 +3,6 @@ import React, { useState } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { APP_NAME } from "../constants/brand";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useUnreadCount } from "../context/NotificationsContext";
@@ -36,8 +35,8 @@ export default function AppHeader() {
         </RoundButton>
         <View style={[styles.brand, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
           <BrandMark size={28} />
-          <AppText accessibilityRole="header" numberOfLines={narrow ? 2 : 1} maxFontSizeMultiplier={1.15} style={[styles.name, narrow && styles.nameNarrow, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>
-            {APP_NAME}
+          <AppText accessibilityRole="header" numberOfLines={narrow ? 2 : 1} maxFontSizeMultiplier={1.15} style={[styles.name, narrow && styles.nameNarrow, isRTL && styles.nameUrdu, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>
+            {t("appName")}
           </AppText>
         </View>
         <RoundButton testID="header-bell" label={t("notificationsTitle")} count={unread} onPress={() => router.push("/(tabs)/alerts")}>
@@ -56,5 +55,6 @@ const styles = StyleSheet.create({
   row: { height: 56, alignItems: "center", gap: 10, paddingHorizontal: 16 },
   brand: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
   name: { flex: 1, fontFamily: F.monoMed, fontSize: 17, lineHeight: 24 },
+  nameUrdu: { lineHeight: 30 },
   nameNarrow: { fontSize: 15, lineHeight: 18 },
 });

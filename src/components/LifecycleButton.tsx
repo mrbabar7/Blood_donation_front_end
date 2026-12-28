@@ -2,8 +2,10 @@
 // action, outlined, red outline for an action that ends something, grey when disabled.
 // The label wraps, so long names stay readable two in a row and with large text.
 import React, { useEffect, useMemo } from "react";
-import { ActivityIndicator, Pressable, StyleProp, ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleProp, View, ViewStyle } from "react-native";
 import AppText from "./AppText";
+import LineIcon, { type LineIconName } from "./LineIcon";
+import { useLanguage } from "../context/LanguageContext";
 import { useDesign } from "../theme/redesign";
 import { createPressLock } from "../utils/pressLock";
 
@@ -17,6 +19,7 @@ export default function LifecycleButton({
   busy = false,
   style,
   testID,
+  icon,
 }: {
   label: string;
   onPress: () => void | Promise<unknown>;
@@ -25,8 +28,11 @@ export default function LifecycleButton({
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Before the label. */
+  icon?: LineIconName;
 }) {
   const d = useDesign();
+  const { isRTL } = useLanguage();
   // A second tap in the same moment does nothing (UI/UX K.4)
   const lock = useMemo(() => createPressLock(), []);
   useEffect(() => () => lock.dispose(), [lock]);
@@ -50,7 +56,10 @@ export default function LifecycleButton({
       {busy ? (
         <ActivityIndicator size="small" color={look.fg} />
       ) : (
-        <AppText variant="label" weight="bold" style={{ color: look.fg, textAlign: "center" }}>{label}</AppText>
+        <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
+          {icon && <LineIcon name={icon} size={18} color={look.fg} />}
+          <AppText variant="label" weight="bold" style={{ color: look.fg, textAlign: "center", flexShrink: 1 }}>{label}</AppText>
+        </View>
       )}
     </Pressable>
   );

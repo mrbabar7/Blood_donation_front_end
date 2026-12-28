@@ -5,11 +5,18 @@ import { Pressable, StyleProp, View, ViewStyle } from "react-native";
 import AppText from "./AppText";
 import Icon from "./Icon";
 import LifecycleButton from "./LifecycleButton";
+import LineIcon, { type LineIconName } from "./LineIcon";
+import Skeleton from "./Skeleton";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 
-export const HOME_GAP = 22;
-type IconSpec = { name?: React.ComponentProps<typeof Icon>["name"]; symbol?: React.ComponentProps<typeof Icon>["symbol"] };
+export const HOME_GAP = 28;
+/** The space at the sides of a Home and after its last section. */
+export const HOME_PAGE = { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32 } as const;
+type IconSpec = { line?: LineIconName; name?: React.ComponentProps<typeof Icon>["name"]; symbol?: React.ComponentProps<typeof Icon>["symbol"] };
+
+const Glyph = ({ icon, size, color }: { icon: IconSpec; size: number; color: string }) =>
+  icon.line ? <LineIcon name={icon.line} size={size} color={color} /> : <Icon name={icon.name} symbol={icon.symbol} size={size} color={color} />;
 
 export function HomePanel({ children, style, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const d = useDesign();
@@ -32,26 +39,45 @@ export function HomeTitle({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
-export function HomeDivider({ inset = 14 }: { inset?: number }) {
+export function HomeDivider({ inset = 16 }: { inset?: number }) {
   const d = useDesign();
   return <View style={{ height: 1, backgroundColor: d.divider, marginHorizontal: inset }} />;
 }
 
-export function HomeIcon({ icon, bg, fg, size = 40 }: { icon: IconSpec; bg: string; fg: string; size?: number }) {
+export function HomeIcon({ icon, bg, fg, size = 44 }: { icon: IconSpec; bg: string; fg: string; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: 13, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
-      <Icon {...(icon as { name: never })} size={21} color={fg} />
+    <View style={{ width: size, height: size, borderRadius: 14, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+      <Glyph icon={icon} size={22} color={fg} />
     </View>
   );
 }
 
-/** Blood group in a plain tinted square. */
-export function HomeGroup({ group }: { group: string }) {
+export type HomeCount = { id: string; n: number | undefined; label: string; hot?: boolean; onPress: () => void };
+
+/** Numbers side by side that open the list they count. A number not known yet is a skeleton, never a zero. */
+export function HomeCounts({ items }: { items: HomeCount[] }) {
   const d = useDesign();
+  const { isRTL } = useLanguage();
   return (
-    <View accessible accessibilityLabel={group} style={{ minWidth: 56, height: 56, paddingHorizontal: 8, borderRadius: 16, backgroundColor: d.redTint, alignItems: "center", justifyContent: "center" }}>
-      <AppText variant="h3" weight="bold" maxFontSizeMultiplier={1.2} style={{ color: d.red }}>{group}</AppText>
-    </View>
+    <HomePanel style={{ flexDirection: isRTL ? "row-reverse" : "row", paddingVertical: 12, paddingHorizontal: 8 }}>
+      {items.map((it, i) => (
+        <Pressable
+          key={it.id}
+          testID={it.id}
+          accessibilityRole="button"
+          accessibilityLabel={`${it.label}: ${it.n ?? "…"}`}
+          onPress={it.onPress}
+          style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: "center", gap: 2, paddingHorizontal: 4, paddingVertical: 4, opacity: pressed ? 0.6 : 1, [isRTL ? "borderRightWidth" : "borderLeftWidth"]: i ? 1 : 0, borderColor: d.divider })}
+        >
+          {it.n === undefined ? (
+            <Skeleton width={28} height={22} style={{ marginVertical: 3 }} />
+          ) : (
+            <AppText variant="h3" weight="bold" style={{ color: it.hot && it.n > 0 ? d.red : d.ink }}>{it.n}</AppText>
+          )}
+          <AppText variant="caption" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ color: d.text2, textAlign: "center" }}>{it.label}</AppText>
+        </Pressable>
+      ))}
+    </HomePanel>
   );
 }
 
@@ -75,14 +101,14 @@ export function HomeRow({ icon, bg, fg, title, line, onPress, testID, end }: {
       accessibilityRole={onPress ? "button" : undefined}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, paddingVertical: 11, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 12, minHeight: 68, paddingHorizontal: 16, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}
     >
       <HomeIcon icon={icon} bg={bg ?? d.tealTint} fg={fg ?? d.teal} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{title}</AppText>
-        {line ? <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{line}</AppText> : null}
+        {line ? <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{line}</AppText> : null}
       </View>
-      {end ?? (onPress ? <Icon name={isRTL ? "chevron-back" : "chevron-forward"} size={18} color={d.muted} /> : null)}
+      {end ?? (onPress ? <LineIcon name="next" size={20} color={d.muted} /> : null)}
     </Pressable>
   );
 }
@@ -103,7 +129,7 @@ export function HomeNotice({ icon, tone = "plain", title, body, actions = [], te
   return (
     <View testID={testID} style={{ backgroundColor: warn ? d.warnBg : d.surface, borderWidth: 1, borderColor: warn ? d.warnBorder : d.border, borderRadius: 18, padding: 14, gap: 12 }}>
       <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 12 }}>
-        <Icon {...(icon as { name: never })} size={22} color={warn ? d.warnIcon : d.muted} />
+        <Glyph icon={icon} size={22} color={warn ? d.warnIcon : d.muted} />
         <View style={{ flex: 1 }}>
           <AppText variant="body" weight="bold" style={{ color: warn ? d.warnText : d.ink, textAlign: align }}>{title}</AppText>
           {body ? <AppText variant="bodySmall" style={{ color: warn ? d.warnText : d.text2, textAlign: align }}>{body}</AppText> : null}

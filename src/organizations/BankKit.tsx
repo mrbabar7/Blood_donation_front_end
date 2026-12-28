@@ -1,6 +1,6 @@
 // The look of the Blood Bank service: its maroon colours, text sizes and the few pieces its
 // pages are built from. Everything follows the language's direction by itself.
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import LineIcon, { type LineIconName } from "../components/LineIcon";
@@ -11,10 +11,15 @@ import { useOrgText } from "../i18n/organizationTranslations";
 
 export { LineIcon, type LineIconName };
 
+/** Around the pages all services share: the same pieces in the green of the rest of the app.
+ *  Maroon belongs to the Blood Bank's own pages. */
+export const AppGreen = createContext(false);
+
 export function useBankLook() {
   const d = useDesign();
+  const green = useContext(AppGreen);
   const { isRTL } = useOrgText();
-  const colors = d.dark
+  const look = d.dark
     ? {
         page: d.canvas, surface: d.surface, ink: d.ink, text: d.text2, muted: d.muted, line: d.border,
         maroon: d.garnet, maroonInk: d.garnetInk, maroonTint: d.garnetTint, maroonLine: "#8A1C3B",
@@ -25,6 +30,8 @@ export function useBankLook() {
         maroon: "#8A1C3B", maroonInk: "#8A1C3B", maroonTint: "#FBEDF1", maroonLine: "#EBC9D3",
         amberTint: "#FDF3DC", amberInk: "#8A5605", greenTint: "#E3F5F0", greenInk: "#0A7A66", plainTint: "#EEF2F0", slate: "#3E5450", openInk: "#0F5B3C", goodTint: "#E2F4EA", infoTint: "#ECEEFB", infoInk: "#2F3FA8", field: "#9FB1AC",
       };
+  // `onMaroon` is the text on a filled button or tab
+  const colors = green ? { ...look, page: d.canvas, maroon: d.btn, onMaroon: d.btnInk, maroonInk: d.teal, maroonTint: d.tealTint, maroonLine: d.border } : { ...look, onMaroon: "#FFFFFF" };
   return {
     c: colors,
     isRTL,
@@ -146,7 +153,7 @@ export function BankButton({ label, onPress, kind = "outline", icon, loading = f
 }) {
   const { c, row } = useBankLook();
   const off = disabled || loading;
-  const ink = { primary: "#FFFFFF", plain: c.ink, outline: c.maroonInk, light: "#8A1C3B" }[kind];
+  const ink = { primary: c.onMaroon, plain: c.ink, outline: c.maroonInk, light: "#8A1C3B" }[kind];
   const bg = { primary: c.maroon, plain: c.surface, outline: c.surface, light: "#FFFFFF" }[kind];
   const edge = { primary: c.maroon, plain: c.line, outline: c.maroonLine, light: "#FFFFFF" }[kind];
   return (
@@ -213,7 +220,7 @@ export function OrgInitials({ name, slate = false }: { name: string; slate?: boo
   const letters = name.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0] ?? "").join("").toUpperCase();
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.initials, { backgroundColor: slate ? c.slate : c.maroon }]}>
-      <BankText size="strong" color="#FFFFFF" maxFontSizeMultiplier={1}>{letters}</BankText>
+      <BankText size="strong" color={slate ? "#FFFFFF" : c.onMaroon} maxFontSizeMultiplier={1}>{letters}</BankText>
     </View>
   );
 }

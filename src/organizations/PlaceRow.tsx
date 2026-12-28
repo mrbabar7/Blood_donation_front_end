@@ -30,7 +30,8 @@ export default function PlaceRow({ near = false }: { near?: boolean }) {
   );
 }
 
-function PlaceSheet({ onClose }: { onClose: () => void }) {
+/** Where to search: here, or a city from the list. */
+export function PlaceSheet({ onClose }: { onClose: () => void }) {
   const { c, row, align } = useBankLook();
   const { t } = useOrgText();
   const { regions, cityLabel, provinceLabel } = useRegions();

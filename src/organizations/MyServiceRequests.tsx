@@ -15,21 +15,21 @@ const OTHER = [["ambulance", "myAmbulanceRequests", "/ambulance-trips"], ["hospi
 
 export default function MyServiceRequests() {
   const { c, row } = useBankLook();
-  const { canvas } = useDesign();
+  const d = useDesign();
   const { t } = useOrgText();
   const router = useRouter();
   const [tab, setTab] = useState<"active" | "history">("active");
   const [refreshes, setRefreshes] = useState(0);
   return (
-    <View style={{ flex: 1, backgroundColor: canvas }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("tabMyRequests")} menu />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={() => setRefreshes((n) => n + 1)} />}>
         <View accessibilityRole="tablist" style={[styles.track, { flexDirection: row, backgroundColor: c.surface, borderColor: c.line }]}>
           {TABS.map(([key, label]) => {
             const on = key === tab;
             return (
-              <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(label)} style={[styles.tab, on && { backgroundColor: c.maroon }]}>
-                <BankText size="link" color={on ? "#FFFFFF" : c.text}>{t(label)}</BankText>
+              <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(label)} style={[styles.tab, on && { backgroundColor: d.btn }]}>
+                <BankText size="link" color={on ? d.btnInk : c.text}>{t(label)}</BankText>
               </Pressable>
             );
           })}
