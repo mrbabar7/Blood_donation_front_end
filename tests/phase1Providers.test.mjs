@@ -61,6 +61,18 @@ if (REAL_AUTH) {
     assert.equal(globalThis.__v.calls.length, 0); await m.unmount();
   });
 
+  test("AuthProvider: a server that never answers opens the app with the saved session after 8 seconds", async (t) => {
+    resetWorld(); await seed();
+    globalThis.__v.verifySession = () => new Promise(() => {});
+    const real = globalThis.setTimeout;
+    t.mock.method(globalThis, "setTimeout", (f, ms, ...rest) => real(f, ms === 8000 ? 60 : ms, ...rest));
+    const m = await boot();
+    assert.equal(last.booting, true);
+    await settle(100);
+    assert.equal(last.booting, false); assert.equal(last.token, "acc1"); assert.equal(last.user.userId, "u1");
+    await m.unmount();
+  });
+
   test("AuthProvider: valid stored session restores, verifies ONCE and skips the duplicate /user/profile call", async () => {
     resetWorld(); await seed();
     let verifies = 0;

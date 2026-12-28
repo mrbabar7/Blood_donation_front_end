@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { apiClient, refreshSessionNow } from "../api/client";
 import { AuthUser, authApi } from "../api/auth";
+import { within } from "../utils/within";
 import {
   getAccessToken,
   getRefreshToken,
@@ -50,6 +51,9 @@ const AuthCtx = createContext<AuthState>({
   signOut: async () => {},
   updateUser: async () => {},
 });
+
+/** How long the splash waits for the server before it opens the app with the saved session. */
+const SESSION_CHECK_MS = 8000;
 
 type Validation =
   | {
@@ -118,7 +122,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
         if (!(storedToken || storedRefresh)) return; // nothing stored: signed out
 
-        const v = await validateStoredSession();
+        // With a saved session, a server that is slow to answer counts as being offline. If it
+        // still says the session is over, the API client reports that like at any other time.
+        const v = await (storedToken
+          ? within(SESSION_CHECK_MS, validateStoredSession(), { status: "offline" } as Validation)
+          : validateStoredSession());
         if (v.status === "invalid") {
           await clearAllCredentials();
           await startNewPopupSession(); // stored session expired

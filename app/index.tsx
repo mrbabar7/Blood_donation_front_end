@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, StyleSheet, Platform } from "react-native";
+import { Platform } from "react-native";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "../src/context/AuthContext";
 import { useRole } from "../src/context/RoleContext";
-import { useLanguage } from "../src/context/LanguageContext";
 import AnimatedSplash from "../src/components/AnimatedSplash";
 import { CALL_SETUP_KEY } from "../src/components/CallAlertsChecklist";
 import { getHasAskedPermissions } from "../src/services/permissionService";
@@ -19,10 +18,11 @@ import {
   ACTION_ACCEPT,
   ACTION_DECLINE,
 } from "../src/services/callNotificationLogic";
-import { hideNativeSplash } from "../src/services/splashService";
-import { signedInStart } from "../src/navigation/workspaceStore";
+import { firstScreen } from "../src/navigation/firstScreen";
+import { within } from "../src/utils/within";
 
 const ONBOARDED_KEY = "blood_donation_onboarded";
+const CALL_CHECK_MS = 4000;
 
 async function launchedByCall(): Promise<boolean> {
   try {
@@ -52,105 +52,46 @@ async function launchedByCall(): Promise<boolean> {
   return false;
 }
 
+async function readStart(fromCall: boolean) {
+  try {
+    const [onboarded, asked, callSetup] = await Promise.all([
+      AsyncStorage.getItem(ONBOARDED_KEY),
+      getHasAskedPermissions(),
+      Platform.OS === "android" ? AsyncStorage.getItem(CALL_SETUP_KEY) : "1",
+    ]);
+    return { onboarded: !!onboarded, permissionsDone: asked && !!callSetup, fromCall };
+  } catch {
+    // Unreadable storage: the first steps are shown again, which is harmless
+    return { onboarded: false, permissionsDone: false, fromCall };
+  }
+}
+
+// Shows the splash until the app knows who is signed in, then opens the first screen once.
 export default function Splash() {
   const router = useRouter();
   const { booting, token } = useAuth();
   const { mode, loadingRole } = useRole();
-  const { t } = useLanguage();
-  const [animationDone, setAnimationDone] = useState(false);
-  const [callCheckDone, setCallCheckDone] = useState(false);
-  const handleAnimationComplete = useCallback(() => {
-    setAnimationDone(true);
-  }, []);
-  const latest = useRef({ token, mode });
-  latest.current = { token, mode };
-  const navigatedRef = useRef(false);
-  const fastRef = useRef(false);
-
-  const navigateNext = useCallback(async () => {
-    let onboarded: string | null = null;
-    let asked = true;
-    let callSetupDone: string | null = "1";
-    try {
-      onboarded = await AsyncStorage.getItem(ONBOARDED_KEY);
-      asked = await getHasAskedPermissions();
-      if (Platform.OS === "android")
-        callSetupDone = await AsyncStorage.getItem(CALL_SETUP_KEY);
-    } catch {
-      onboarded = onboarded ?? null;
-      asked = false;
-      callSetupDone = null;
-    }
-
-    if (!onboarded) {
-      router.replace("/onboarding");
-      return;
-    }
-    if (
-      !fastRef.current &&
-      (!asked || (Platform.OS === "android" && !callSetupDone))
-    ) {
-      router.replace("/permissions");
-      return;
-    }
-
-    const { token: currentToken, mode: currentMode } = latest.current;
-    if (!currentToken) router.replace("/guest-home");
-    else router.replace(signedInStart(currentMode) as any);
-  }, [router]);
+  const [shown, setShown] = useState(false);
+  const [start, setStart] = useState<Awaited<ReturnType<typeof readStart>> | null>(null);
+  const left = useRef(false);
+  const handleShown = useCallback(() => setShown(true), []);
 
   useEffect(() => {
     let cancelled = false;
-
-    // Call-launch detection may change the destination/permission handling,
-    // but it must NEVER shorten or skip the visual splash animation.
-    launchedByCall()
-      .then((isCallLaunch) => {
-        if (cancelled) return;
-        if (isCallLaunch) fastRef.current = true;
-        setCallCheckDone(true);
-      })
-      .catch(() => {
-        if (!cancelled) setCallCheckDone(true);
-      });
-
+    // The phone's notification service answers in moments; it never holds up a normal start
+    within(CALL_CHECK_MS, launchedByCall(), false)
+      .then(readStart)
+      .then((s) => !cancelled && setStart(s));
     return () => {
       cancelled = true;
     };
   }, []);
 
   useEffect(() => {
-    if (
-      !animationDone ||
-      !callCheckDone ||
-      booting ||
-      loadingRole ||
-      navigatedRef.current
-    )
-      return;
-    navigatedRef.current = true;
-    navigateNext().catch(() => router.replace("/guest-home"));
-  }, [
-    animationDone,
-    callCheckDone,
-    booting,
-    loadingRole,
-    token,
-    mode,
-    navigateNext,
-    router,
-  ]);
+    if (!shown || !start || booting || loadingRole || left.current) return;
+    left.current = true;
+    router.replace(firstScreen({ ...start, signedIn: !!token, mode }) as any);
+  }, [shown, start, booting, loadingRole, token, mode, router]);
 
-  return (
-    <View style={styles.container} onLayout={hideNativeSplash}>
-      <AnimatedSplash
-        tagline={t("appTagline")}
-        onComplete={handleAnimationComplete}
-      />
-    </View>
-  );
+  return <AnimatedSplash onComplete={handleShown} />;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#E4F6F2" },
-});

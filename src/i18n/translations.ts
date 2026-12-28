@@ -5,7 +5,7 @@
 // same pattern as everywhere below.
 export const translations = {
   en: {
-    appTagline: "DONATE BLOOD · SAVE A LIFE",
+    appTagline: "Donate blood, save a life",
     onboardingTag1: "LIVE TRACKING",
     onboardingTag2: "RANKED MATCHING",
     onboardingTag3: "VERIFIED & PRIVATE",
@@ -2163,7 +2163,7 @@ export const translations = {
     leaveGo: "Leave",
   },
   ur: {
-    appTagline: "خون کا عطیہ دیں · زندگی بچائیں",
+    appTagline: "خون کا عطیہ دیں، زندگی بچائیں",
     onboardingTag1: "لائیو ٹریکنگ",
     onboardingTag2: "درجہ بند میچنگ",
     onboardingTag3: "تصدیق شدہ اور نجی",
