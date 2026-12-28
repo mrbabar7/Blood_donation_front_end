@@ -1,3 +1,4 @@
+import { noAnswer } from "../auth/problems";
 import axios from "axios";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
@@ -195,11 +196,18 @@ export function apiError(err: any): { message: string; field?: string } {
   }
   if (data?.message) return { message: data.message, field: data.field };
   if (data?.error) return { message: data.error, field: data.field };
-  if (err?.message) return { message: err.message };
+  const urdu = currentApiLanguage === "ur";
+  if (noAnswer(err))
+    return {
+      message: urdu
+        ? "سرور سے رابطہ نہیں ہو سکا۔ اپنا انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔"
+        : "We couldn't reach the server. Check your internet and try again.",
+    };
+  // An error the app itself raised says what happened; one about a request is only for developers
+  if (err?.message && !err.response && !err.isAxiosError) return { message: err.message };
   return {
-    message:
-      currentApiLanguage === "ur"
-        ? "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔"
-        : "Something went wrong. Please try again.",
+    message: urdu
+      ? "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔"
+      : "Something went wrong. Please try again.",
   };
 }

@@ -40,6 +40,8 @@ type Props = {
   onPress?: () => unknown;
   /** "redOutline": outlined with red text, for actions that end something. */
   variant?: "primary" | "outline" | "red" | "redOutline";
+  /** An outlined button whose text has the colour of ordinary text, for choices of equal weight. */
+  plain?: boolean;
   isLoading?: boolean;
   /** Shown instead of `label` while loading, e.g. "Logging in…". */
   loadingLabel?: string;
@@ -58,6 +60,7 @@ export default function AppButton({
   label,
   onPress,
   variant = "primary",
+  plain = false,
   isLoading = false,
   loadingLabel,
   disabled = false,
@@ -90,6 +93,7 @@ export default function AppButton({
   }[variant];
   const outlined = variant === "outline" || variant === "redOutline";
   const ink = off ? d.btnOffInk : look.ink;
+  const textInk = plain && !off ? d.ink : ink;
   const shownLabel = isLoading && loadingLabel ? loadingLabel : label;
 
   return (
@@ -119,7 +123,7 @@ export default function AppButton({
       ) : ionIcon ? (
         <Icon name={ionIcon} size={20} color={ink} />
       ) : null}
-      <AppText variant="buttonText" weight="bold" numberOfLines={2} style={[{ color: ink, flexShrink: 1, textAlign: "center" }, height >= 50 && !isRTL && styles.large]}>
+      <AppText variant="buttonText" weight="bold" numberOfLines={2} style={[{ color: textInk, flexShrink: 1, textAlign: "center" }, height >= 50 && !isRTL && styles.large]}>
         {shownLabel}
       </AppText>
     </Pressable>

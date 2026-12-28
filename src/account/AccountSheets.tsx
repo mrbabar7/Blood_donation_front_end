@@ -11,7 +11,7 @@ import { userApi } from "../api/user";
 import StickyFooter from "../components/StickyFooter";
 import { useLanguage } from "../context/LanguageContext";
 import { useDesign } from "../theme/redesign";
-import { CODE_LENGTH, codeAfter, contactProblem, emailOf, emptyCode, mobileOf, passwordProblem, type ContactKind, type PasswordFields, type PasswordProblem } from "./accountRules";
+import { CODE_LENGTH, contactProblem, emailOf, mobileOf, nameOf, nameProblem, passwordProblem, type ContactKind, type PasswordFields, type PasswordProblem } from "./accountRules";
 
 type SheetProps = { visible: boolean; onClose: () => void };
 
@@ -56,9 +56,10 @@ export function NameSheet({ visible, onClose, name, onSaved }: SheetProps & { na
   }, [visible]);
 
   const save = async () => {
-    const fullName = typed.trim();
-    if (!fullName) return setError(t("fillFullName"));
+    const fullName = nameOf(typed);
     if (fullName === name) return onClose();
+    const wrong = nameProblem(typed);
+    if (wrong) return setError(t(wrong));
     setBusy(true);
     try {
       const res = await userApi.updateProfile({ fullName });
@@ -91,11 +92,11 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
   const words = CONTACT[kind];
   const [typed, setTyped] = useState(START[kind]);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [digits, setDigits] = useState(emptyCode);
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
   const [again, setAgain] = useState(false);
   const [busy, setBusy] = useState<"send" | "resend" | "verify" | null>(null);
-  const boxes = useRef<Array<TextInput | null>>([]);
+  const boxes = useRef<TextInput>(null);
 
   const run = async (what: "send" | "resend" | "verify", work: () => Promise<void>) => {
     if (busy) return;
@@ -113,7 +114,7 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
 
   const restart = () => {
     setSentTo(null);
-    setDigits(emptyCode());
+    setCode("");
     setError(undefined);
     setAgain(false);
   };
@@ -124,7 +125,7 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
     return run("send", async () => {
       const to = kind === "email" ? emailOf(typed) : mobileOf(typed);
       await (kind === "email" ? userApi.requestEmailChange(to) : userApi.requestPhoneChange(to));
-      setDigits(emptyCode());
+      setCode("");
       setSentTo(to);
     });
   };
@@ -132,13 +133,12 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
   const resend = () =>
     run("resend", async () => {
       await (kind === "email" ? userApi.resendEmailChangeOtp() : userApi.requestPhoneChange(sentTo!));
-      setDigits(emptyCode());
+      setCode("");
       setAgain(true);
-      boxes.current[0]?.focus();
+      boxes.current?.focus();
     });
 
   const verify = () => {
-    const code = digits.join("");
     if (code.length < CODE_LENGTH) return setError(t("enterFullCode"));
     return run("verify", async () => {
       const value = kind === "email" ? (await userApi.verifyEmailChange(code)).data.newEmail : (await userApi.verifyPhoneChange(sentTo!, code)).data.phone;
@@ -146,14 +146,6 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
       setTyped(START[kind]);
       onSaved(value);
     });
-  };
-
-  const fill = (value: string, at: number) => {
-    const next = codeAfter(digits, at, value);
-    setDigits(next);
-    setError(undefined);
-    const empty = next.indexOf("");
-    if (value) boxes.current[empty < 0 ? CODE_LENGTH - 1 : value.length > 1 ? empty : Math.min(at + 1, CODE_LENGTH - 1)]?.focus();
   };
 
   return (
@@ -164,7 +156,7 @@ export function ContactSheet({ kind, current, visible, onClose, onSaved }: Sheet
           {/* The marks keep an address or number left to right inside Urdu */}
           <Body>{t("accCodeSent").replace("{to}", `\u2066${sentTo}\u2069`)}</Body>
           <View style={{ marginTop: 4 }}>
-            <OtpBoxes digits={digits} inputs={boxes} onChangeDigit={fill} onFill={fill} compact autoFocus />
+            <OtpBoxes ref={boxes} code={code} onChange={(c) => (setCode(c), setError(undefined))} error={!!error} disabled={busy === "verify"} autoFocus />
           </View>
           {!!error && <Body tone="error">{error}</Body>}
           {again && <Body tone="ok">{t("accCodeAgain")}</Body>}
@@ -219,7 +211,7 @@ export function PasswordSheet({ visible, onClose, onSaved }: SheetProps & { onSa
       await userApi.changePassword(typed.current, typed.next);
       onSaved();
     } catch (err: any) {
-      setProblem({ field: err?.response?.data?.field === "currentPassword" ? "current" : "again", text: apiError(err).message });
+      setProblem({ field: ({ currentPassword: "current", newPassword: "next" } as const)[err?.response?.data?.field as "newPassword"] ?? "again", text: apiError(err).message });
     } finally {
       setBusy(false);
     }

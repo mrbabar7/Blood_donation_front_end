@@ -1,70 +1,47 @@
 import React, { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { textStyle, textScale } from "../src/theme/typography";
+import AppText from "../src/components/AppText";
+import BrandMark from "../src/components/BrandMark";
+import { googleSignInRunning } from "../src/auth/googleSignIn";
+import { useLanguage } from "../src/context/LanguageContext";
 import { goToLogin } from "../src/navigation/stackReset";
+import { useDesign } from "../src/theme/redesign";
 
-// The login page finishes the Google sign-in and closes every screen, this one included.
-// If that never happens (sign-in failed, or Android closed the app meanwhile), go back to
-// the login page instead of waiting forever.
 const GIVE_UP_MS = 20000;
 
-export default function GoogleAuthSuccessScreen() {
+/**
+ * Where Google sends the phone back to. The sign-in page finishes the sign-in and closes every
+ * page, this one included. If it isn't waiting (Android closed the app meanwhile, or the
+ * person said no), or it takes too long, this goes back to it.
+ */
+export default function GoogleAuthSuccess() {
   const router = useRouter();
+  const d = useDesign();
+  const { t } = useLanguage();
   useEffect(() => {
-    const timer = setTimeout(() => (router.canGoBack() ? router.back() : goToLogin(router)), GIVE_UP_MS);
-    return () => clearTimeout(timer);
+    const leave = () => (router.canGoBack() ? router.back() : goToLogin(router));
+    let checks = 0;
+    let idle = 0;
+    const timer = setInterval(() => {
+      checks++;
+      // Seen twice, because a sign-in that has just finished is still opening Home
+      idle = googleSignInRunning() ? 0 : idle + 1;
+      if (checks * 1000 >= GIVE_UP_MS || idle >= 2) {
+        clearInterval(timer);
+        leave();
+      }
+    }, 1000);
+    return () => clearInterval(timer);
   }, [router]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color="#D32F2F" style={styles.loader} />
-        <Text style={styles.title}>Completing Google Sign-In</Text>
-        <Text style={styles.subtitle}>
-          Please wait while we securely complete your sign-in and prepare your
-          account.
-        </Text>
-        {/* Footer */}
-        <Text style={styles.footer}>Connecting donors. Saving lives.</Text>
-      </View>
-    </SafeAreaView>
+    <View style={[styles.page, { backgroundColor: d.canvas }]}>
+      <BrandMark size={72} />
+      <ActivityIndicator size="large" color={d.teal} />
+      <AppText variant="h3" weight="semibold" accessibilityLiveRegion="polite" style={{ color: d.ink, textAlign: "center" }}>{t("authFinishingTitle")}</AppText>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 28,
-  },
-
-  loader: {
-    marginBottom: 22,
-  },
-  title: {
-    ...textStyle("h2"),
-    color: "#202124",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  subtitle: {
-    ...textScale("bodyLarge"),
-    color: "#666666",
-    textAlign: "center",
-    maxWidth: 310,
-  },
-  footer: {
-    position: "absolute",
-    bottom: 30,
-    ...textScale("label"),
-    color: "#888888",
-    textAlign: "center",
-  },
-});
+const styles = StyleSheet.create({ page: { flex: 1, alignItems: "center", justifyContent: "center", gap: 20, padding: 24 } });

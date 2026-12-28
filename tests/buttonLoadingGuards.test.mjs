@@ -32,7 +32,6 @@ test("the other main buttons are AppButton under their own names, so they share 
   assert.match(button, /loadingLabel\?: string/);
   assert.match(button, /<AppButton [^>]*isLoading=\{loading\}/);
   assert.match(read("src/components/DesignKit.tsx"), /export function LargeButton[\s\S]{0,1200}<AppButton/);
-  assert.match(read("src/components/AuthKit.tsx"), /export function PrimaryButton[\s\S]{0,1200}<AppButton/);
 });
 
 test("Login + Sign Up submit and Google use AppButton bound to the real async state", () => {

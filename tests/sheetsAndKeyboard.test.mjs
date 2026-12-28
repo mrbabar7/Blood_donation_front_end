@@ -50,7 +50,9 @@ test("a pop-up from the bottom is always the shared sheet", () => {
 test("forms keep clear of the keyboard in the one shared way", () => {
   // The two chats size their list around the composer themselves
   assert.deepEqual(using(/<KeyboardAvoidingView\b/), ["src/components/HelpChat.tsx", "src/components/chat/ConversationScreen.tsx"]);
-  for (const f of ["app/otp.tsx", "app/forgot-password.tsx", "app/reset-password.tsx", "app/phone-login.tsx", "app/lifecycle/new.tsx", "app/organization/apply/[id].tsx", "src/components/KeyboardFormView.tsx", "src/components/BottomSheet.tsx"]) assert.match(read(f), /<KeyboardSafeView\b/, f);
+  for (const f of ["app/login.tsx", "app/otp.tsx", "app/forgot-password.tsx", "app/reset-password.tsx", "app/phone-login.tsx"]) assert.match(read(f), /<AuthPage\b/, f);
+  assert.match(read("src/components/AuthKit.tsx"), /<KeyboardFormView\b/);
+  for (const f of ["app/lifecycle/new.tsx", "app/organization/apply/[id].tsx", "src/components/KeyboardFormView.tsx", "src/components/BottomSheet.tsx"]) assert.match(read(f), /<KeyboardSafeView\b/, f);
 });
 
 test("a sheet closes with Android's Back, its X and a tap outside, but not while it is saving", () => {

@@ -19,6 +19,8 @@ const LONGEST = 32;
 export type FieldProps = TextInputProps & {
   label: string;
   error?: string | false | null;
+  /** Marked as wrong without a text of its own, when a notice above explains it. */
+  invalid?: boolean;
   /** Under the field while there is no error. */
   hint?: string;
   icon?: MaterialSymbolName;
@@ -31,7 +33,7 @@ export type FieldProps = TextInputProps & {
   ref?: React.Ref<TextInput>;
 };
 
-export default function Field({ label, error, hint, icon, prefix, secureToggle = false, counter = false, style, multiline, editable = true, value, defaultValue, placeholder, onFocus, onBlur, ref, ...rest }: FieldProps) {
+export default function Field({ label, error, invalid = !!error, hint, icon, prefix, secureToggle = false, counter = false, style, multiline, editable = true, value, defaultValue, placeholder, onFocus, onBlur, ref, ...rest }: FieldProps) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const still = useReduceMotion();
@@ -48,7 +50,7 @@ export default function Field({ label, error, hint, icon, prefix, secureToggle =
 
   const row = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
-  const tone = error ? d.red : focused ? d.teal : d.muted;
+  const tone = invalid ? d.red : focused ? d.teal : d.muted;
   const labelHeight = urduLineHeight(24, isRTL);
   const room = above ? (multiline ? 10 : 0) : isRTL ? 26 : 22; // the small label above what is typed
   return (
@@ -58,7 +60,7 @@ export default function Field({ label, error, hint, icon, prefix, secureToggle =
         accessible={false}
         disabled={!editable}
         onPress={() => input.current?.focus()}
-        style={[styles.box, { flexDirection: row, backgroundColor: editable ? d.surface : d.divider, borderColor: error ? d.red : focused ? d.teal : editable ? d.field : d.border, borderWidth: error || focused ? 2 : 1, paddingHorizontal: error || focused ? 15 : 16 }, multiline && styles.tall]}
+        style={[styles.box, { flexDirection: row, backgroundColor: editable ? d.surface : d.divider, borderColor: invalid ? d.red : focused ? d.teal : editable ? d.field : d.border, borderWidth: invalid || focused ? 2 : 1, paddingHorizontal: invalid || focused ? 15 : 16 }, multiline && styles.tall]}
       >
         {icon ? <View style={{ marginTop: multiline ? 16 : 0 }}><Icon symbol={icon} size={22} color={tone} /></View> : null}
         <View style={{ flex: 1, alignSelf: "stretch", flexDirection: prefix ? "row" : row, alignItems: multiline ? "stretch" : "center" }}>
