@@ -89,7 +89,7 @@ export default function LifecycleCardScreen() {
         >
           {card ? (
             <>
-              {sent && isStartMethod(card.method) ? (
+              {sent && card.stage === "pending" && !card.final && isStartMethod(card.method) ? (
                 <LifecycleSentBanner method={card.method} asked={Number(asked) || 1} name={card.donor.name} skipped={Number(skipped) || 0} onClose={() => setSent(false)} />
               ) : null}
               <NearEndScope>

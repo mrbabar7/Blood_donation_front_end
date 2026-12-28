@@ -15,6 +15,9 @@ const ATTENTION = new Set([
 ]);
 const ELIGIBLE = new Set(["eligible_again", "presumed_rest_lifted"]);
 
+const REQUEST_PAGE = /^\/(requests|blood-request|lifecycle)\//;
+const START_PAGE = /^\/\(tabs\)\/(home|profile)/;
+
 export function notificationKind(n: Row): NotificationKind {
   const event = n.data?.event ?? "";
   if (n.data?.engine === "v2") {
@@ -25,9 +28,12 @@ export function notificationKind(n: Row): NotificationKind {
   if (n.data?.type === "donor_available") return "accepted";
   const link = `${n.link ?? n.data?.link ?? ""}`.toLowerCase();
   const text = `${link} ${n.message.toLowerCase()}`;
-  if (/emergency|urgent/.test(text)) return "emergency";
+  // Only a blood request can be answered with "I can help". Messages about the account also
+  // mention emergencies ("People who urgently need blood can now find you").
+  if (/emergency|urgent/.test(text) && REQUEST_PAGE.test(link)) return "emergency";
   if (/heroes/.test(text)) return "community";
   if (/donor-card|eligible|eligib/.test(text)) return "eligibility";
+  if (START_PAGE.test(link)) return "info";
   if (/request|accept|chat|complete/.test(text)) return "accepted";
   return "info";
 }
