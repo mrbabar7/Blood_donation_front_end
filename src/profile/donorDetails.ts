@@ -29,7 +29,7 @@ export type MyDonor = {
  * Whether the donor can give blood now. Only the rest after a donation makes a donor not
  * eligible; one who switched their availability off is still eligible, only not reachable.
  */
-export function donorStanding(d: MyDonor, now = Date.now()): "resting" | "off" | "ready" {
+export function donorStanding(d: Pick<MyDonor, "nextAvailableDate" | "availabilitySwitch" | "isAvailable">, now = Date.now()): "resting" | "off" | "ready" {
   const until = d.nextAvailableDate ? Date.parse(d.nextAvailableDate) : NaN;
   if (until > now) return "resting";
   // A finished rest that the server has not closed yet leaves isAvailable false

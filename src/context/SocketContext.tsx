@@ -616,6 +616,9 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         // is answered or declined, and only replays consult it.
         if (activeCallIdRef.current === requestId) return;
         if (incomingCallRef.current?.requestId === requestId) return;
+        // Calls are told apart by their request, so a hang-up just before a re-dial must not
+        // make Accept believe that this new call has already ended.
+        cancelledCallsRef.current.delete(requestId);
         if (payload.replay) {
           if (!markRinging(requestId)) return;
         } else {

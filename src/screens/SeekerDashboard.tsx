@@ -656,7 +656,7 @@ export default function SeekerDashboard() {
                   <LifecycleButton
                     kind="primary"
                     style={{ minHeight: 48 }}
-                    label={totalDonorCount ? t("homeSeeNDonors").replace("{n}", String(totalDonorCount)) : t("homeSeeDonors")}
+                    label={totalDonorCount === 1 ? t("homeSeeOneDonor") : totalDonorCount ? t("homeSeeNDonors").replace("{n}", String(totalDonorCount)) : t("homeSeeDonors")}
                     busy={!donorsReady && (donorStatus === "loading" || locationStatus === "checking")}
                     onPress={showList}
                   />

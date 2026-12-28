@@ -101,7 +101,7 @@ export default function LifecycleDonorHome({ quietError = false }: { quietError?
             icon={{ symbol: "volunteerActivismBold" }}
             bg={d.redTint}
             fg={d.red}
-            title={tr("lc2CompletedSummary").replace("{n}", String(summary.tiles.completed))}
+            title={summary.tiles.completed === 1 ? tr("lc2CompletedOne") : tr("lc2CompletedSummary").replace("{n}", String(summary.tiles.completed))}
             line={summary.eligibility?.lastDonationDate ? tr("lc2LatestDonation").replace("{date}", pktDate(summary.eligibility.lastDonationDate, lang(language))) : undefined}
             onPress={() => go("history", "completed")}
           />
