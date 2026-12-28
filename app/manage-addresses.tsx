@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, ScrollView, StyleSheet, RefreshControl, BackHandler } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MapView, { Marker } from "react-native-maps";
 import { useDesign } from "../src/theme/redesign";
 import AppText from "../src/components/AppText";
@@ -9,7 +8,10 @@ import FadeUp from "../src/components/FadeUp";
 import Icon from "../src/components/Icon";
 import KeyboardFormView from "../src/components/KeyboardFormView";
 import LifecycleButton from "../src/components/LifecycleButton";
-import { DetailHeader, FormField } from "../src/components/DesignKit";
+import { Card, DetailHeader, FormField, LargeButton } from "../src/components/DesignKit";
+import RequireAuth from "../src/components/RequireAuth";
+import { SettingsCard, SettingsFailed, SettingsHeading, settingsPage } from "../src/components/SettingsKit";
+import { FooterBar } from "../src/components/StickyFooter";
 import AddressCard, { AddressCardSkeleton } from "../src/components/location/AddressCard";
 import LocationFields from "../src/components/location/LocationFields";
 import { addressApi, Address } from "../src/api/address";
@@ -18,10 +20,13 @@ import { useAuth } from "../src/context/AuthContext";
 import { useFeatureFlag } from "../src/context/FeatureFlagContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
+import { useToast } from "../src/context/ToastContext";
+import { useLeaveGuard } from "../src/hooks/useLeaveGuard";
 import { useLocationForm } from "../src/hooks/useLocationForm";
 import { findTypedPlace } from "../src/location/device";
 import { BLANK, placeErrors, type PlaceValue } from "../src/location/form";
 import { isUnreadableAddress, type LatLng } from "../src/location/resolve";
+import { isPhone } from "../src/utils/phone";
 
 const PAKISTAN = { latitude: 30.3753, longitude: 69.3451, latitudeDelta: 8, longitudeDelta: 8 };
 
@@ -53,13 +58,13 @@ const placeOf = (a: Address): PlaceValue => ({
   source: a.source ?? null,
 });
 
-export default function ManageAddresses() {
+function AddressesScreen() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
+  const toast = useToast();
   const router = useRouter();
   const { user } = useAuth();
-  const insets = useSafeAreaInsets();
   // `openForm`: starts on a new address. `back`: opened from a request, which gets the person
   // back as soon as the address is saved.
   const params = useLocalSearchParams<{ openForm?: string; back?: string }>();
@@ -94,6 +99,8 @@ export default function ManageAddresses() {
   // The form: who to call, and the place
   const [contact, setContact] = useState({ fullName: user?.name ?? "", phone: "" });
   const place = useLocationForm();
+  /** The form as it was opened, to know whether leaving it loses something. */
+  const [opened, setOpened] = useState({ contact, place: BLANK });
   const editing = editingId ? addresses.find((a) => a._id === editingId) : undefined;
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false); // problems are marked after the first try to save
@@ -101,7 +108,10 @@ export default function ManageAddresses() {
   // Opened straight on a new address: the person's name can arrive after the form does
   const ownName = user?.name ?? "";
   useEffect(() => {
-    if (ownName) setContact((c) => (c.fullName || c.phone ? c : { ...c, fullName: ownName }));
+    if (!ownName) return;
+    const named = (c: typeof contact) => (c.fullName || c.phone ? c : { ...c, fullName: ownName });
+    setContact(named);
+    setOpened((o) => ({ ...o, contact: named(o.contact) }));
   }, [ownName]);
 
   // First page: replaces the list (initial load, pull-to-refresh, retry).
@@ -122,7 +132,8 @@ export default function ManageAddresses() {
     } catch (err: any) {
       if (epoch !== epochRef.current) return;
       setLoadError(true);
-      alert(t("couldntLoadAddresses"), apiError(err).message);
+      // With nothing on the page yet, the page itself says it
+      if (addressesRef.current.length) alert(t("couldntLoadAddresses"), apiError(err).message);
     }
   }, [t]);
 
@@ -187,8 +198,10 @@ export default function ManageAddresses() {
 
   const openForm = (a?: Address) => {
     setEditingId(a?._id ?? null);
-    setContact({ fullName: a?.fullName ?? user?.name ?? "", phone: a?.phone ?? "" });
-    place.reset(a ? placeOf(a) : BLANK);
+    const start = { contact: { fullName: a?.fullName ?? user?.name ?? "", phone: a?.phone ?? "" }, place: a ? placeOf(a) : BLANK };
+    setContact(start.contact);
+    place.reset(start.place);
+    setOpened(start);
     setSubmitted(false);
     setMode("form");
   };
@@ -208,16 +221,10 @@ export default function ManageAddresses() {
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/(tabs)/home");
 
-  // Form header: back arrow -> My Addresses. The Android hardware back button
-  // follows the same rule so both ways of going back behave identically.
-  useEffect(() => {
-    if (mode !== "form") return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      closeForm();
-      return true;
-    });
-    return () => sub.remove();
-  }, [mode, closeForm]);
+  // Form: the arrow and the Android button both go back to the list, asking first when
+  // something typed would be lost.
+  const dirty = JSON.stringify([contact, place.value]) !== JSON.stringify([opened.contact, opened.place]);
+  const { back: leaveForm, gesture } = useLeaveGuard({ active: mode === "form", dirty: mode === "form" && (dirty || place.busy), busy: saving, leave: closeForm });
 
   const setPrimary = async (a: Address) => {
     setBusyId(a._id);
@@ -268,6 +275,7 @@ export default function ManageAddresses() {
             } else {
               setTimeout(fillIfShort, 0);
             }
+            toast(t("addrDeleted"));
           } catch (err: any) {
             alert(t("couldntDeleteAddress"), apiError(err).message);
           } finally {
@@ -279,8 +287,13 @@ export default function ManageAddresses() {
   };
 
   const errors = placeErrors(place.value, place.regions, { withLine: true, saved: editing, unreadable: isUnreadableAddress });
-  const missing = { fullName: !contact.fullName.trim(), phone: !contact.phone.trim() };
-  const invalid = Object.keys(errors).length > 0 || missing.fullName || missing.phone;
+  const phone = contact.phone.trim();
+  // A number saved earlier may stay as it is
+  const contactErrors = {
+    fullName: contact.fullName.trim() ? undefined : t("reqRequiredWord"),
+    phone: !phone ? t("reqRequiredWord") : phone !== editing?.phone && !isPhone(phone) ? t("phoneNotValid") : undefined,
+  };
+  const invalid = Object.keys(errors).length > 0 || !!contactErrors.fullName || !!contactErrors.phone;
 
   const submitForm = async () => {
     setSubmitted(true);
@@ -289,7 +302,8 @@ export default function ManageAddresses() {
     try {
       const { province, city, addressLine, coords, source } = place.value;
       const payload = {
-        ...contact,
+        fullName: contact.fullName.trim(),
+        phone,
         province,
         city,
         addressLine: addressLine.trim(),
@@ -326,6 +340,7 @@ export default function ManageAddresses() {
         }
       }
 
+      toast(t("addrSaved"));
       closeForm();
     } catch (err: any) {
       alert(t("couldntSaveAddress"), apiError(err).message);
@@ -335,80 +350,73 @@ export default function ManageAddresses() {
   };
 
   const align = isRTL ? "right" : "left";
-  const card = { backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 20, padding: 14, gap: 12 } as const;
-  const title = (text: string) => (
-    <AppText accessibilityRole="header" variant="h4" weight="bold" style={{ color: d.ink, textAlign: align }}>{text}</AppText>
-  );
 
   // ---------------------------------------------------------------- Add / edit form
   if (mode === "form") {
-    const required = (gone: boolean) => (submitted && gone ? t("reqRequiredWord") : undefined);
     return (
       <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        <DetailHeader title={editingId ? t("editAddressTitle") : t("addAddressTitle")} onBack={closeForm} />
+        {gesture}
+        <DetailHeader title={editingId ? t("editAddressTitle") : t("addAddressTitle")} onBack={leaveForm} />
         <KeyboardFormView
-          style={{ flex: 1, backgroundColor: d.canvasAlt }}
-          contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
+          style={{ backgroundColor: d.canvasAlt }}
+          contentContainerStyle={settingsPage}
           showsVerticalScrollIndicator={false}
+          footer={
+            <FooterBar>
+              {submitted && invalid ? (
+                <AppText testID="addr-fix" accessibilityLiveRegion="polite" variant="label" weight="semibold" style={{ color: d.red, textAlign: align, marginBottom: 8 }}>{t("addrFixFields")}</AppText>
+              ) : null}
+              <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 10 }}>
+                <LargeButton label={t("cancel")} variant="outline" disabled={saving} onPress={leaveForm} style={{ flex: 1 }} />
+                <LargeButton label={t("saveAddressAction")} loading={saving} disabled={place.busy} onPress={submitForm} style={{ flex: 1.6 }} />
+              </View>
+            </FooterBar>
+          }
         >
-          <View style={card}>
-            {title(t("addrWhere"))}
-            <LocationFields form={place} errors={submitted ? errors : undefined} title={null} preview>
+          <View pointerEvents={saving ? "none" : "auto"}>
+            <SettingsHeading>{t("addrWhere")}</SettingsHeading>
+            <LocationFields form={place} errors={submitted ? errors : undefined} title={null}>
               {mapPickerEnabled ? <PinMap pin={place.value.coords} disabled={place.busy || saving} onPick={place.usePoint} /> : null}
             </LocationFields>
-          </View>
-          <View style={card}>
-            {title(t("addrContact"))}
-            <FormField
-              label={t("fullNameLabel")}
-              value={contact.fullName}
-              onChangeText={(fullName) => setContact((c) => ({ ...c, fullName }))}
-              placeholder={t("addressNamePlaceholder")}
-              error={required(missing.fullName)}
-            />
-            <FormField
-              label={t("phoneNumberLabel")}
-              value={contact.phone}
-              onChangeText={(phone) => setContact((c) => ({ ...c, phone }))}
-              keyboardType="phone-pad"
-              placeholder="03XX XXXXXXX"
-              error={required(missing.phone)}
-            />
+            <View style={{ marginTop: 24 }}>
+              <SettingsHeading>{t("addrContact")}</SettingsHeading>
+              <Card style={{ padding: 16, borderRadius: 20, gap: 14 }}>
+                <FormField
+                  label={t("fullNameLabel")}
+                  value={contact.fullName}
+                  onChangeText={(fullName) => setContact((c) => ({ ...c, fullName }))}
+                  placeholder={t("addressNamePlaceholder")}
+                  error={submitted ? contactErrors.fullName : undefined}
+                />
+                <FormField
+                  label={t("phoneNumberLabel")}
+                  value={contact.phone}
+                  onChangeText={(typed) => setContact((c) => ({ ...c, phone: typed }))}
+                  keyboardType="phone-pad"
+                  placeholder="03XX XXXXXXX"
+                  error={submitted ? contactErrors.phone : undefined}
+                />
+              </Card>
+            </View>
           </View>
         </KeyboardFormView>
-        {/* Save stays in reach while the form grows */}
-        <View style={{ backgroundColor: d.surface, borderTopWidth: 1, borderTopColor: d.border, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 + insets.bottom, gap: 8 }}>
-          {submitted && invalid ? (
-            <AppText testID="addr-fix" accessibilityLiveRegion="polite" variant="bodySmall" weight="semibold" style={{ color: d.red, textAlign: align }}>{t("addrFixFields")}</AppText>
-          ) : null}
-          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8 }}>
-            <LifecycleButton testID="addr-cancel" label={t("cancel")} disabled={saving} onPress={closeForm} style={{ flex: 1, minHeight: 50 }} />
-            <LifecycleButton testID="addr-save" kind="primary" label={editingId ? t("addrUpdate") : t("saveAddressAction")} busy={saving} disabled={place.busy} onPress={submitForm} style={{ flex: 2, minHeight: 50 }} />
-          </View>
-        </View>
       </View>
     );
   }
 
-  // ---------------------------------------------------------------- My Addresses list
-  const message = (icon: React.ReactNode, head: string, sub: string | null, action: React.ReactNode) => (
-    <View style={{ ...card, alignItems: "center", paddingVertical: 28, paddingHorizontal: 20, gap: 10 }}>
-      <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: d.tealTint, alignItems: "center", justifyContent: "center" }}>{icon}</View>
-      <AppText variant="h4" weight="bold" style={{ color: d.ink, textAlign: "center" }}>{head}</AppText>
-      {sub ? <AppText variant="body" style={{ color: d.text2, textAlign: "center" }}>{sub}</AppText> : null}
-      {action}
-    </View>
-  );
+  // ---------------------------------------------------------------- The list
   const retry = () => {
     setLoading(true);
     loadAddresses().finally(() => setLoading(false));
   };
+  const failed = !loading && loadError && addresses.length === 0;
+  const empty = !loading && !loadError && addresses.length === 0;
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("myAddressesTitle")} onBack={goBack} />
+      <DetailHeader title={t("manageAddressesLabel")} onBack={goBack} />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, paddingBottom: 48 + insets.bottom, gap: 12 }}
+        contentContainerStyle={[settingsPage, { gap: 12 }, empty && { flexGrow: 1, justifyContent: "center" }]}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={200}
@@ -427,18 +435,21 @@ export default function ManageAddresses() {
             <AddressCardSkeleton />
             <AddressCardSkeleton />
           </>
-        ) : addresses.length === 0 && loadError ? (
-          message(<Icon symbol="error" size={26} color={d.red} />, t("couldntLoadAddresses"), null, <LifecycleButton testID="addr-retry" label={t("retryLabel")} onPress={retry} style={{ minWidth: 140 }} />)
-        ) : addresses.length === 0 ? (
-          message(
-            <Icon symbol="locationOn" size={26} color={d.teal} />,
-            t("noAddressesYet"),
-            t("noAddressesYetSub"),
-            <LifecycleButton testID="addr-add" kind="primary" label={t("addAddressAction")} onPress={() => openForm()} style={{ alignSelf: "stretch", minHeight: 50 }} />,
-          )
+        ) : failed ? (
+          <SettingsCard>
+            <SettingsFailed testID="addr-failed" title={t("couldntLoadAddresses")} body={t("setLoadFailedBody")} onRetry={retry} />
+          </SettingsCard>
+        ) : empty ? (
+          <View testID="addr-empty" style={{ alignItems: "center", paddingHorizontal: 20 }}>
+            <View style={[styles.emptyTile, { backgroundColor: d.tealTint }]}>
+              <Icon symbol="locationOn" size={36} color={d.teal} />
+            </View>
+            <AppText variant="h3" style={{ color: d.ink, textAlign: "center", marginTop: 18 }}>{t("noAddressesYet")}</AppText>
+            <AppText variant="body" style={{ color: d.text2, textAlign: "center", marginTop: 4 }}>{t("noAddressesYetSub")}</AppText>
+          </View>
         ) : (
           <>
-            <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("addrIntro")}</AppText>
+            <AppText variant="body" style={{ color: d.text2, textAlign: align }}>{t("addrIntro")}</AppText>
             {addresses.map((a, i) => (
               <FadeUp key={a._id} delay={Math.min(i, 4) * 50}>
                 <AddressCard
@@ -460,10 +471,14 @@ export default function ManageAddresses() {
                 <LifecycleButton label={t("retryLabel")} onPress={loadMore} style={{ minWidth: 140 }} />
               </View>
             ) : null}
-            <LifecycleButton testID="addr-add" kind="primary" label={t("addrUseNew")} disabled={!!busyId} onPress={() => openForm()} style={{ minHeight: 50, marginTop: 4 }} />
           </>
         )}
       </ScrollView>
+      {loading || failed ? null : (
+        <FooterBar>
+          <LargeButton label={t("addAddressAction")} disabled={!!busyId} onPress={() => openForm()} />
+        </FooterBar>
+      )}
     </View>
   );
 }
@@ -492,5 +507,14 @@ function PinMap({ pin, disabled, onPick }: { pin: LatLng | null; disabled: boole
 }
 
 const styles = StyleSheet.create({
-  map: { borderRadius: 16, overflow: "hidden", height: 180, borderWidth: 1 },
+  map: { borderRadius: 18, overflow: "hidden", height: 180, borderWidth: 1 },
+  emptyTile: { width: 76, height: 76, borderRadius: 38, alignItems: "center", justifyContent: "center" },
 });
+
+export default function ManageAddresses() {
+  return (
+    <RequireAuth>
+      <AddressesScreen />
+    </RequireAuth>
+  );
+}

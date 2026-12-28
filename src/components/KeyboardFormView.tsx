@@ -13,6 +13,8 @@ type Props = ScrollViewProps & {
   // draw their own headers inside the scroll content, so 0 is right for them.
   keyboardVerticalOffset?: number;
   scrollRef?: React.Ref<ScrollView>;
+  /** A bar under the form; it stays above the keyboard too. */
+  footer?: React.ReactNode;
 };
 
 // Standard wrapper for every screen that hosts text inputs.
@@ -32,6 +34,7 @@ export default function KeyboardFormView({
   style,
   keyboardVerticalOffset = 0,
   scrollRef,
+  footer,
   keyboardShouldPersistTaps = "handled",
   ...rest
 }: Props) {
@@ -50,6 +53,7 @@ export default function KeyboardFormView({
       >
         {children}
       </ScrollView>
+      {footer}
     </KeyboardAvoidingView>
   );
 }

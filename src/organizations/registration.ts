@@ -3,6 +3,7 @@
 // with plain Node (tests/organizationRegistration.test.ts).
 import type { OrganizationApplication, SectionName } from "../api/organizations";
 import type { TrackStep } from "./bloodRequests";
+import { isPhone } from "../utils/phone";
 import {
   BLOOD_FORM,
   FORM_FIELD_ITEM,
@@ -227,7 +228,6 @@ const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9 ./-]*$/;
 const PMDC = /^[A-Za-z0-9][A-Za-z0-9 /-]*$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const WEBSITE = /^(https?:\/\/)?[^\s@/.]+(\.[^\s@/.]+)+(:\d+)?([/?#]\S*)?$/i;
-const isPhone = (v: string) => /^[+()\-\s\d]{7,20}$/.test(v) && v.replace(/\D/g, "").length >= 7;
 
 /**
  * What keeps a step of the blood bank form from being complete, by field and document, in the

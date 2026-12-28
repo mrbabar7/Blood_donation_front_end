@@ -14,10 +14,8 @@ import { textStyle } from "../../theme/typography";
 import { useLanguage } from "../../context/LanguageContext";
 import type { LocationFormApi } from "../../hooks/useLocationForm";
 import type { LocateProblem, LocateStage, PlaceErrors } from "../../location/form";
-import { isUnreadableAddress } from "../../location/resolve";
 import { settingsFor } from "../../location/device";
 import { PROBLEM_TEXT, problemBody } from "../../location/problems";
-import AddressPreview from "./AddressPreview";
 
 /** After this long without a position, the form says why it can take a while. */
 const SLOW_MS = 7000;
@@ -29,7 +27,7 @@ const FINAL: LocateProblem[] = ["outside", "not_covered", "no_city"];
 export function MethodCard({ icon, title, sub, selected, busy, onPress, testID }: {
   icon: React.ComponentProps<typeof Icon>["name"];
   title: string;
-  sub: string;
+  sub?: string;
   selected: boolean;
   busy?: boolean;
   onPress: () => void;
@@ -42,7 +40,7 @@ export function MethodCard({ icon, title, sub, selected, busy, onPress, testID }
     <Pressable
       testID={testID}
       accessibilityRole="radio"
-      accessibilityLabel={`${title}. ${sub}`}
+      accessibilityLabel={[title, sub].filter(Boolean).join(". ")}
       accessibilityState={{ checked: selected, selected, busy }}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -63,7 +61,7 @@ export function MethodCard({ icon, title, sub, selected, busy, onPress, testID }
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }}>{title}</AppText>
-        <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{sub}</AppText>
+        {sub ? <AppText variant="caption" style={{ color: d.text2, textAlign: align }}>{sub}</AppText> : null}
       </View>
       <Icon name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={selected ? d.teal : d.dot} />
     </Pressable>
@@ -85,7 +83,7 @@ function Panel({ tone, icon, title, children, testID }: { tone: "ok" | "warn" | 
   );
 }
 
-export default function LocationFields({ form, errors = {}, messages = {}, maxLength = 200, preview, title, children }: {
+export default function LocationFields({ form, errors = {}, messages = {}, maxLength = 200, title, children }: {
   form: LocationFormApi;
   /** Shown once the person has tried to save. */
   errors?: PlaceErrors;
@@ -93,11 +91,9 @@ export default function LocationFields({ form, errors = {}, messages = {}, maxLe
   messages?: Partial<Record<keyof PlaceErrors, string>>;
   /** Of the address line. */
   maxLength?: number;
-  /** Shows the finished address under the fields. */
-  preview?: boolean;
   /** The question above the two ways; null leaves it out. */
   title?: string | null;
-  /** Under the fields (the map). */
+  /** Between the two ways and the fields (the map). */
   children?: React.ReactNode;
 }) {
   const d = useDesign();
@@ -206,6 +202,7 @@ export default function LocationFields({ form, errors = {}, messages = {}, maxLe
         {failed}
         <MethodCard testID="loc-manual" icon="create-outline" title={t("locManualTitle")} sub={t(withLine ? "locManualSub" : "locManualSubArea")} selected={method === "manual"} onPress={() => (method !== "manual" || busy || problem) && form.useManual()} />
       </View>
+      {children}
       {done ? <FadeUp key={`${found!.coords.latitude},${found!.coords.longitude}`}>{done}</FadeUp> : quiet}
 
       {started ? (
@@ -243,14 +240,6 @@ export default function LocationFields({ form, errors = {}, messages = {}, maxLe
             ) : null}
           </View>
         </FadeUp>
-      ) : null}
-
-      {children}
-      {preview && value.province && value.city && (!withLine || !isUnreadableAddress(value.addressLine)) ? (
-        <View style={{ gap: 6 }}>
-          {label(t("locPreview"))}
-          <AddressPreview province={provinceLabel(value.province)} city={cityLabel(value.province, value.city)} addressLine={value.addressLine.trim()} />
-        </View>
       ) : null}
     </View>
   );
