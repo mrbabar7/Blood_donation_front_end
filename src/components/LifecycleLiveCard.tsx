@@ -25,10 +25,8 @@ import { lifecycleRefusal, newIdempotencyKey, requestsV2Api } from "../api/reque
 import { addDonorOffer, buttonLabelKey, canEditRequest, errorKey, isEndingAction, isStatementAction, needsConfirm, type LcCardView } from "../utils/lifecycleCardModel";
 import { guideScreenFor } from "../utils/lifecycleGuide";
 import { useReleaseAll } from "../hooks/useReleaseAll";
-import { useAuth } from "../context/AuthContext";
 import { useFeatureFlag } from "../context/FeatureFlagContext";
-import { useSocket } from "../context/SocketContext";
-import { startVoiceCall } from "../utils/callActions";
+import { calls } from "../calls";
 
 type Props = {
   card: LcCardView;
@@ -66,8 +64,6 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
 
   // Buttons the card offers besides the server's
   const extras: CardExtra[] = [];
-  const { user } = useAuth();
-  const socket = useSocket();
   const callsOn = useFeatureFlag("voice_calling");
   // The donor list open inside the card, by the title it was opened with. A compact card
   // has no room for it: its own screen opens instead, with the list open.
@@ -220,14 +216,15 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
   };
 
   // In-app call with the other side, while the chat is open (TB-2)
-  if (card.callUserId && callsOn && socket) {
+  if (card.callUserId && callsOn) {
     const toUserId = card.callUserId;
     extras.push({
       key: "call",
       labelKey: "lc2Call",
       onPress: () => {
         onLeave?.();
-        startVoiceCall(socket, router, { requestId: card.id, toUserId, toUserName: (card.role === "seeker" ? card.donor.name : card.seeker.name) || undefined, fromName: user?.name });
+        const other = card.role === "seeker" ? card.donor : card.seeker;
+        void calls.callPerson({ requestId: card.id, person: { id: toUserId, name: other.name || "", photo: (other as { photo?: string }).photo ?? "" } });
       },
     });
   }

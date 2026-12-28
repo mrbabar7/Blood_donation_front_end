@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callApi, CallHistoryItem } from "../api/call";
+import { isMissed } from "../calls/history";
 import { CALL_PAGE_SIZE, appendCallsPage, mergeCallsFirstPage, upsertCalls } from "../utils/callHistoryPaging";
 
-// Paginated call history shared by the Calls tab and the call-history screen. Both screens keep
-// their own copy of this state (and cursor), so they never interfere with each other, and this
-// state is independent from notifications.
+// Paginated call history, shared by the Calls tab and the call-history screen. Each screen keeps its own
+// copy of this state (and cursor). `missedOnly` pages through missed calls alone; call reset() when it changes.
 //
 //  - loadFirst(): the newest page (12 calls). Merged into what is on screen, never wiping it, so a
 //    background reload does not re-skeletonize or lose the pages already scrolled through.
 //  - loadMore(): the next older page near the bottom. Single-flight, cursor based, de-duplicated.
 //  - merge(): a live socket row (a new call, or ringing -> missed / completed).
 //  - reset(): a different account signed in; late responses of the previous one are discarded.
-export function useCallHistory(opts: { isHidden?: (id: string) => boolean } = {}) {
+export function useCallHistory(opts: { isHidden?: (id: string) => boolean; missedOnly?: boolean } = {}) {
+  const missedRef = useRef(opts.missedOnly);
+  missedRef.current = opts.missedOnly;
   const isHiddenRef = useRef(opts.isHidden);
   isHiddenRef.current = opts.isHidden;
 
@@ -41,7 +43,7 @@ export function useCallHistory(opts: { isHidden?: (id: string) => boolean } = {}
   const loadFirst = useCallback(
     async (o: { replace?: boolean } = {}) => {
       const epoch = epochRef.current;
-      const res = await callApi.getHistoryPage({ limit: CALL_PAGE_SIZE });
+      const res = await callApi.getHistoryPage({ limit: CALL_PAGE_SIZE, missed: missedRef.current });
       if (epoch !== epochRef.current) return; // account changed while in flight
       const page = (res.data.calls ?? []).filter((c) => !hidden(c._id));
       const pg = res.data.pagination;
@@ -65,7 +67,7 @@ export function useCallHistory(opts: { isHidden?: (id: string) => boolean } = {}
     setLoadingMore(true);
     setMoreFailed(false);
     try {
-      const res = await callApi.getHistoryPage({ limit: CALL_PAGE_SIZE, cursor: startedWith });
+      const res = await callApi.getHistoryPage({ limit: CALL_PAGE_SIZE, cursor: startedWith, missed: missedRef.current });
       // A reset / refresh moved the cursor meanwhile: this page no longer fits the list.
       if (epoch !== epochRef.current || cursorRef.current !== startedWith) return;
       const pg = res.data.pagination;
@@ -84,7 +86,7 @@ export function useCallHistory(opts: { isHidden?: (id: string) => boolean } = {}
 
   const merge = useCallback(
     (incoming: CallHistoryItem[]) => {
-      const live = incoming.filter((c) => !hidden(c._id));
+      const live = incoming.filter((c) => !hidden(c._id) && (!missedRef.current || isMissed(c)));
       if (live.length === 0) return;
       setItems((prev) => upsertCalls(prev, live, { ignoreOlderThanLoaded: hasMoreRef.current }));
     },

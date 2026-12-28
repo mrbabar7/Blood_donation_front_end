@@ -8,9 +8,8 @@ test("logout sends the tokens of this phone and then forgets them", async () => 
   const sent = globalThis.__posts;
   await authApi.savePushToken("fcm-1", 2);
   await authApi.saveExpoPushToken("expo-1");
-  await authApi.saveVoipToken("voip-1");
   await authApi.logOut();
-  assert.deepEqual(sent.at(-1), ["/auth/logout", { refreshToken: "refresh-1", pushToken: "fcm-1", expoPushToken: "expo-1", voipToken: "voip-1" }]);
+  assert.deepEqual(sent.at(-1), ["/auth/logout", { refreshToken: "refresh-1", pushToken: "fcm-1", expoPushToken: "expo-1" }]);
   await authApi.logOut();
   assert.deepEqual(sent.at(-1), ["/auth/logout", { refreshToken: "refresh-1" }]);
 });

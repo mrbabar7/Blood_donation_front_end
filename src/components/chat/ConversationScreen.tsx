@@ -29,13 +29,12 @@ import { useConversation, type Failure } from "../../chat/useConversation";
 import { useAlert } from "../../context/AlertContext";
 import { useAuth } from "../../context/AuthContext";
 import { useFeatureFlag } from "../../context/FeatureFlagContext";
-import { useSocket } from "../../context/SocketContext";
 import { useKeyboardShown } from "../../hooks/useKeyboardShown";
 import { useNow } from "../../hooks/useNow";
 import { useChatText } from "../../i18n/chatTranslations";
 import { openAppSettings } from "../../services/permissionService";
 import { useDesign } from "../../theme/redesign";
-import { startVoiceCall } from "../../utils/callActions";
+import { calls } from "../../calls";
 import { lang as langOf, pktKey } from "../../utils/lifecycleTime";
 import { useShownName } from "../../hooks/useShownName";
 
@@ -54,7 +53,6 @@ export default function ConversationScreen({ chatKey, name, photo }: { chatKey: 
   const lang = langOf(language);
   const router = useRouter();
   const alert = useAlert();
-  const socket = useSocket();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const myId = user?.userId ? String(user.userId) : "";
@@ -209,7 +207,7 @@ export default function ConversationScreen({ chatKey, name, photo }: { chatKey: 
   const target = c ? (service ? contextRoute(service.path) : requestRoute(c)) : null;
   const openRequest = target ? () => router.push(target as any) : null;
   const call = c?.call ?? null;
-  const startCall = callingOn && call && c ? () => startVoiceCall(socket, router, { requestId: call.requestId, toUserId: call.userId, toUserName: c.other.name, fromName: c.me.name }) : null;
+  const startCall = callingOn && call && c ? () => void calls.callPerson({ requestId: call.requestId, person: { id: call.userId, name: c.other.name, photo: c.other.photo ?? "" } }) : null;
 
   const presence = c?.other.presence ?? null;
   const seen = ms(presence?.lastSeen);

@@ -15,11 +15,9 @@ import NotificationRouter from "../src/components/NotificationRouter";
 import EmailRequestLinkRouter from "../src/components/EmailRequestLinkRouter";
 import { LanguageProvider } from "../src/context/LanguageContext";
 import { FeatureFlagProvider } from "../src/context/FeatureFlagContext";
-import IncomingCallOverlay from "../src/components/IncomingCallOverlay";
 import ChatMessageBannerHost from "../src/components/ChatMessageBanner";
 import LifecycleNotificationBannerHost from "../src/components/LifecycleNotificationBanner";
-import GlobalCallHost from "../src/components/GlobalCallHost";
-import CallNotificationHost from "../src/components/CallNotificationHost";
+import CallHost from "../src/calls/ui/CallHost";
 import OfflineGate from "../src/components/OfflineGate";
 import SessionExpiryHost from "../src/components/SessionExpiryHost";
 import UpdateRequiredHost from "../src/components/UpdateRequiredHost";
@@ -101,18 +99,14 @@ export default function RootLayout() {
                         <RoleProvider>
                           <SocketProvider>
                             <NotificationsProvider>
-                              <ThemedStack />
+                              <CallHost>
+                                <ThemedStack />
+                              </CallHost>
                               <OfflineGate />
                               <NativeSplashGuard />
 
                               <ChatMessageBannerHost />
                               <LifecycleNotificationBannerHost />
-
-                              <IncomingCallOverlay />
-
-                              <GlobalCallHost />
-
-                              <CallNotificationHost />
 
                               <SessionExpiryHost />
 

@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "../src/context/AuthContext";
 import { useRole } from "../src/context/RoleContext";
 import FirstRunPermissions from "../src/components/FirstRunPermissions";
-import CallSetupSheet from "../src/components/CallSetupSheet";
-import { CALL_SETUP_KEY } from "../src/components/CallAlertsChecklist";
 import { getHasAskedPermissions } from "../src/services/permissionService";
 import { signedInStart } from "../src/navigation/workspaceStore";
 
-type Stage = "checking" | "permissions" | "callsetup" | "routing";
+type Stage = "checking" | "permissions" | "routing";
 
 export default function FirstRunSetupRoute() {
   const router = useRouter();
@@ -35,45 +32,11 @@ export default function FirstRunSetupRoute() {
     }
   }, [router]);
 
-  const afterPermissions = useCallback(async () => {
-    if (Platform.OS === "android") {
-      try {
-        const callSetupDone = await AsyncStorage.getItem(CALL_SETUP_KEY);
-        if (!callSetupDone) {
-          setStage("callsetup");
-          return;
-        }
-      } catch {
-        setStage("callsetup");
-        return;
-      }
-    }
-    setStage("routing");
-  }, []);
-
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const asked = await getHasAskedPermissions();
-        const callSetupDone =
-          Platform.OS === "android"
-            ? await AsyncStorage.getItem(CALL_SETUP_KEY)
-            : "1";
-
-        if (cancelled) return;
-        if (!asked) {
-          setStage("permissions");
-        } else if (Platform.OS === "android" && !callSetupDone) {
-          setStage("callsetup");
-        } else {
-          setStage("routing");
-        }
-      } catch {
-        if (!cancelled) setStage("permissions");
-      }
-    })();
-
+    getHasAskedPermissions().then((asked) => {
+      if (!cancelled) setStage(asked ? "routing" : "permissions");
+    });
     return () => {
       cancelled = true;
     };
@@ -87,10 +50,7 @@ export default function FirstRunSetupRoute() {
   return (
     <View style={styles.container}>
       {stage === "permissions" && (
-        <FirstRunPermissions onDone={afterPermissions} />
-      )}
-      {stage === "callsetup" && (
-        <CallSetupSheet onDone={() => setStage("routing")} />
+        <FirstRunPermissions onDone={() => setStage("routing")} />
       )}
     </View>
   );

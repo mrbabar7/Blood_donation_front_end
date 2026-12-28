@@ -1,0 +1,41 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+  <application android:supportsRtl="true">
+    <!-- Call pushes, also while the app is closed. Only Google's push service may send here. -->
+    <receiver
+      android:name=".CallPushReceiver"
+      android:exported="true"
+      android:permission="com.google.android.c2dm.permission.SEND">
+      <intent-filter>
+        <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+      </intent-filter>
+    </receiver>
+    <!-- Reject, Hang up and dismissing the missed calls notification -->
+    <receiver android:name=".CallActionReceiver" android:exported="false" />
+    <!-- The one incoming call screen. It is the only screen of the app that a call opens over the lock screen by itself. -->
+    <activity
+      android:name=".IncomingCallActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleInstance"
+      android:taskAffinity="pk.blooddonation.calls.incoming"
+      android:screenOrientation="portrait"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|locale|layoutDirection|fontScale|density"
+      android:theme="@android:style/Theme.Material.NoActionBar" />
+    <service
+      android:name=".OngoingCallService"
+      android:exported="false"
+      android:foregroundServiceType="microphone" />
+  </application>
+</manifest>

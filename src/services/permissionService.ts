@@ -38,13 +38,12 @@ export type PermissionState =
 
 export const HAS_ASKED_PERMISSIONS_KEY = "blood_donation_has_asked_permissions";
 
-// Order of the first-run sequence: the most important for the product first
-// (alerts + nearby donors), then the capture/call capabilities.
+// Order of the first-run sequence: the most important for the product first (alerts + nearby donors),
+// then capture. The microphone is asked for by the first call, where its reason is plain.
 export const FIRST_RUN_PERMISSION_ORDER: PermissionType[] = [
   "notifications",
   "location",
   "camera",
-  "microphone",
   "photos",
 ];
 
@@ -67,7 +66,7 @@ const mapExpoResponse = (res: ExpoPermissionResponse): PermissionState => {
   return res.canAskAgain === false ? "blocked" : "denied";
 };
 
-// expo-audio is lazy-required (same pattern as ringtoneService.ts) so a build
+// expo-audio is lazy-required so a build
 // without it can never crash the permission flow.
 const getAudioModule = (): any | null => {
   try {
@@ -80,10 +79,7 @@ const getAudioModule = (): any | null => {
 /** Permissions that make sense to ask for on this platform/build. */
 export const getApplicablePermissions = (): PermissionType[] => {
   if (Platform.OS !== "android" && Platform.OS !== "ios") return [];
-  return FIRST_RUN_PERMISSION_ORDER.filter((p) => {
-    if (p === "microphone") return !!getAudioModule();
-    return true;
-  });
+  return FIRST_RUN_PERMISSION_ORDER;
 };
 
 /** Current state WITHOUT showing any system prompt. */

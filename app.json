@@ -19,7 +19,7 @@
       "bitcode": false,
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"]
+        "UIBackgroundModes": ["remote-notification", "voip", "audio"]
       }
     },
     "android": {
@@ -88,8 +88,6 @@
           "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone for voice calls with your donor/seeker match."
         }
       ],
-      "./plugins/withCallKeep.js",
-      "./plugins/withActiveCallService.js",
       "./plugins/withFirebaseNotificationColor.js",
       [
         "expo-location",

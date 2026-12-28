@@ -7,18 +7,18 @@ import { appendNotificationsPage, mergeNotificationsFirstPage, newlyReadCount, r
 const hex = (n: number) => n.toString(16).padStart(24, "0");
 const T0 = 1_700_000_000_000;
 const call = (n: number, extra: Record<string, unknown> = {}) => ({
-  _id: hex(n), requestId: hex(1), otherUserId: hex(2), otherName: "Ali", direction: "incoming", status: "completed",
-  missed: false, durationSeconds: 5, createdAt: new Date(T0 + n * 1000).toISOString(), updatedAt: new Date(T0 + n * 1000).toISOString(), ...extra,
+  _id: hex(n), requestId: hex(1), otherUserId: hex(2), otherName: "Ali", direction: "incoming", outcome: "answered",
+  durationSeconds: 5, createdAt: new Date(T0 + n * 1000).toISOString(), updatedAt: new Date(T0 + n * 1000).toISOString(), ...extra,
 }) as any;
 const calls = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => call(to - i)); // newest first
 const ids = (l: { _id: string }[]) => l.map((x) => parseInt(x._id, 16));
 
 // ---- calls ----------------------------------------------------------------------------------
 test("calls: newer updatedAt wins in both directions (live push vs fetch crossing paths)", () => {
-  const live = call(5, { status: "missed", missed: true, updatedAt: new Date(T0 + 99_000).toISOString() });
-  const stale = call(5, { status: "ringing" });
-  assert.equal(upsertCalls([live], [stale])[0].status, "missed");
-  assert.equal(upsertCalls([stale], [live])[0].status, "missed");
+  const live = call(5, { outcome: "missed", updatedAt: new Date(T0 + 99_000).toISOString() });
+  const stale = call(5, { outcome: "ringing" });
+  assert.equal(upsertCalls([live], [stale])[0].outcome, "missed");
+  assert.equal(upsertCalls([stale], [live])[0].outcome, "missed");
 });
 
 test("calls: a brand-new live call goes on top; the list stays newest first", () => {

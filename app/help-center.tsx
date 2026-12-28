@@ -8,7 +8,8 @@ import { DetailHeader, LargeButton } from "../src/components/DesignKit";
 import HelpChat from "../src/components/HelpChat";
 import Icon from "../src/components/Icon";
 import { SettingsCard, SettingsRow, SettingsSection, settingsPage } from "../src/components/SettingsKit";
-import SupportCallSheet from "../src/components/SupportCallSheet";
+import { calls } from "../src/calls";
+import { useCallText } from "../src/i18n/callTranslations";
 import SupportCard from "../src/components/SupportCard";
 import { useHelpChat } from "../src/hooks/useHelpChat";
 import { useSupportAvailability } from "../src/hooks/useSupportAvailability";
@@ -22,20 +23,22 @@ const TOPICS = [
   { title: "hcAccount", items: ["6", "7"] },
 ];
 
-// Help Center: the support team, how requests work, and the common questions. Help Chat and the
-// support call open on top of it, so there is one place that knows whether an agent is free.
+// Help Center: the support team, how requests work, and the common questions. Help Chat opens on top
+// of it, and the support call uses the same call screen as every other call.
 export default function HelpCenter() {
   const d = useDesign();
   const { t, isRTL } = useChatText();
   const router = useRouter();
   const row = isRTL ? "row-reverse" : "row";
   // A notification about a support reply opens the chat itself
-  const { chat: wanted } = useLocalSearchParams<{ chat?: string }>();
+  const { chat: wanted, at } = useLocalSearchParams<{ chat?: string; at?: string }>();
+  const { t: callText } = useCallText();
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>("1");
   const [chatOpen, setChatOpen] = useState(wanted === "1");
-  const [callOpen, setCallOpen] = useState(false);
+  // Asked for again while this page is open: after a support call that nobody answered
+  useEffect(() => { if (at && wanted === "1") setChatOpen(true); }, [at, wanted]);
   const [support, setSupport] = useState({ chat: true, hours: "" });
   // Whether an agent is free, live from the server; it decides again when the call is placed.
   const { state: availability, check: checkSupport } = useSupportAvailability();
@@ -78,7 +81,7 @@ export default function HelpCenter() {
       .filter((i) => !q || i.question.toLowerCase().includes(q) || i.answer.toLowerCase().includes(q)),
   })).filter((topic) => topic.items.length > 0);
 
-  const openCall = () => setCallOpen(true);
+  const openCall = () => void calls.callSupport(callText("supportTeam"), support.chat);
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
@@ -137,14 +140,6 @@ export default function HelpCenter() {
           </ScrollView>
         </>
       )}
-
-      <SupportCallSheet
-        visible={callOpen}
-        state={availability}
-        hours={support.hours}
-        onClose={() => setCallOpen(false)}
-        onChatInstead={support.chat ? () => setChatOpen(true) : undefined}
-      />
     </View>
   );
 }

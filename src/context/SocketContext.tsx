@@ -22,101 +22,13 @@ import { bumpDataVersion, onServerEvent } from "../api/requestSharing";
 import { isKnownRoute } from "../utils/notificationLinks";
 import { chatPushVersion } from "../services/chatPush";
 import { enqueueNotificationTap, enqueueChatTap } from "../utils/notificationRouting";
-import {
-  enqueueCallTap,
-  cancelCallNotificationsForRequest,
-} from "../services/callPush";
 import { getMessagingApi } from "../services/firebaseMessaging";
-import {
-  setupCallKeep,
-  registerVoipPush,
-  displayIncomingCallNative,
-  reportCallEndedNative,
-  addCallKeepActionListeners,
-  isCallKeepAvailable,
-} from "../services/callKeepService";
+import { registerForCalls } from "../calls/device";
+import { calls } from "../calls";
+import IncomingCalls from "../../modules/incoming-calls";
 
-type IncomingCall = {
-  requestId: string;
-  fromName?: string;
-  fromUserId: string;
-} | null;
-
-// The one call this device is currently in (or is about to be in), from
-// either side. `mounted` is false between "user accepted / native UI answered
-// / push tapped" and "the /call/[requestId] screen has actually rendered" —
-// that is the window GlobalCallHost.tsx (mounted once in app/_layout.tsx) is
-// responsible for closing by navigating to the call screen, no matter which
-// tab or stack screen the user happens to be on.
-export type ActiveCall = {
-  requestId: string;
-  peerId: string;
-  peerName?: string;
-  isCaller: boolean;
-  mounted: boolean;
-};
-type CallInfo = { peerId?: string; peerName?: string; isCaller?: boolean };
-
-const SocketCtx = createContext<{
-  socket: Socket | null;
-  markCallActive: (requestId: string, info?: CallInfo) => void;
-  markCallEnded: (requestId?: string) => void;
-  activeCall: ActiveCall | null;
-  callFocusTick: number;
-  abandonCall: () => void;
-  // REQUIREMENT 1.1 (foreground incoming-call ringtone/overlay): the current
-  // ringing call, if any — null the rest of the time. See
-  // src/components/IncomingCallOverlay.tsx, which is what actually renders
-  // this and plays the ringtone; this context just owns the state + the
-  // accept/decline actions so any screen could theoretically trigger them.
-  incomingCall: IncomingCall;
-  acceptIncomingCall: () => void;
-  declineIncomingCall: () => void;
-  // Notification-driven entry points (see components/CallNotificationHost.tsx).
-  // Both only record intent in the SAME state the foreground flow uses; the
-  // existing overlay / GlobalCallHost / call screen do the rest.
-  //   openCallFromNotification: the server accepted this call for us (Accept
-  //     tapped on a notification) -> open the call screen as the callee.
-  //   ingestIncomingCall: the server confirmed a call is STILL ringing (a ring
-  //     notification was tapped) -> show the normal incoming-call UI.
-  openCallFromNotification: (info: {
-    requestId: string;
-    peerId: string;
-    peerName?: string;
-  }) => void;
-  ingestIncomingCall: (info: {
-    requestId: string;
-    fromUserId: string;
-    fromName?: string;
-  }) => void;
-}>({
-  socket: null,
-  markCallActive: () => {},
-  markCallEnded: () => {},
-  activeCall: null,
-  callFocusTick: 0,
-  abandonCall: () => {},
-  incomingCall: null,
-  acceptIncomingCall: () => {},
-  declineIncomingCall: () => {},
-  openCallFromNotification: () => {},
-  ingestIncomingCall: () => {},
-});
-
-// The socket instance lives in its OWN context. It changes only on login /
-// logout / account switch, whereas SocketCtx above changes on every ringing /
-// call-state tick. Components that merely listen for events (tab counts, chat
-// list, dashboards, notifications...) read this one through useSocket(), so a
-// call no longer re-renders them.
+// The live connection. It changes only on login, logout and account switch.
 const SocketInstanceCtx = createContext<Socket | null>(null);
-
-// Lazily required, like callKeepService.ts's native modules — importing this
-// module must never crash an environment where the native Firebase Messaging
-// module isn't linked yet (Expo Go, or a JS-only preview build before the
-// @react-native-firebase packages have actually been compiled in via a
-// custom dev-client / EAS build).
-// (Now goes through src/services/firebaseMessaging.ts, which supports both the modular and the
-// old namespaced Firebase API.)
 
 // Registers this device for push (backend's socketService.sendPushNotification
 // calls Firebase Admin's messaging.send() with whatever token we save here, so
@@ -148,7 +60,7 @@ const SocketInstanceCtx = createContext<Socket | null>(null);
 // your iOS app); and (3) an APNs Auth Key (.p8) uploaded to that same
 // Firebase project (Project Settings → Cloud Messaging → Apple app
 // configuration) — the same key the VoIP push path already depends on, see
-// socketService.js's sendVoipPushNotification. None of this can be verified
+// services/apnsVoipService.js on the backend. None of this can be verified
 // from here; it needs a real custom dev-client/EAS build on a physical iOS
 // device (push doesn't work on the iOS Simulator at all, with or without
 // this fix).
@@ -162,10 +74,11 @@ let lastPushRegistration: { userId: string; at: number } | null = null;
 // How long the app may sit in the background before the live socket is closed
 // to let the radio sleep. Push notifications (FCM / VoIP) cover everything
 // that arrives after that, exactly as they already do when the OS has killed
-// the app. A call in progress (or ringing) always keeps the socket open.
+// the app. A call in progress always keeps the socket open.
 const BACKGROUND_DISCONNECT_MS = 2 * 60 * 1000;
 
-const registerPushToken = async (channelName: string) => {
+/** False while notifications are off: tried again when the person is back from the settings. */
+const registerPushToken = async (channelName: string): Promise<boolean> => {
   try {
     // Permission prompts are owned by the first-run permission flow and the
     // contextual CallAlertsChecklist. Socket startup must only READ permission
@@ -179,7 +92,7 @@ const registerPushToken = async (channelName: string) => {
       console.warn(
         "[push] notification permission NOT granted - incoming calls cannot ring when the app is closed",
       );
-      return;
+      return false;
     }
 
     if (Platform.OS === "android") {
@@ -192,6 +105,7 @@ const registerPushToken = async (channelName: string) => {
       const { data: deviceToken } =
         await Notifications.getDevicePushTokenAsync();
       if (deviceToken) {
+        registerForCalls(deviceToken);
         await authApi
           .savePushToken(deviceToken, chatPushVersion())
           .then(() => console.log("[push] FCM token saved on server"))
@@ -204,18 +118,19 @@ const registerPushToken = async (channelName: string) => {
       } else {
         console.warn("[push] no FCM device token returned");
       }
-      return;
+      return true;
     }
 
     if (Platform.OS === "ios") {
       const fm = getMessagingApi();
-      if (!fm) return; // native module not linked in this build
+      if (!fm) return true; // native module not linked in this build
 
       // Expo's first-run permission flow has already requested notifications.
       // Register APNs only after that permission is present; do not prompt here.
       await fm.registerDeviceForRemoteMessages();
       const fcmToken = await fm.getToken();
       if (fcmToken) {
+        registerForCalls(fcmToken);
         await authApi.savePushToken(fcmToken).catch(() => {});
       }
     }
@@ -224,6 +139,7 @@ const registerPushToken = async (channelName: string) => {
     // Expo Go, simulator without push capability, or missing Firebase config —
     // fails silently so it never blocks app usage.
   }
+  return true;
 };
 
 // Additionally registers an Expo push token (ExponentPushToken[...]) so the
@@ -250,209 +166,16 @@ const registerExpoPushToken = async () => {
 };
 
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
-  const { user, token } = useAuth();
+  const { user, token, booting, unconfirmed } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
   const socketRef = useRef<Socket | null>(null);
   const [socketInstance, setSocketInstance] = useState<Socket | null>(null);
-  // REQUIREMENT 1.1: the call currently ringing in the foreground JS overlay
-  // (IncomingCallOverlay.tsx). Only ever set on the CallKeep-unavailable
-  // path below — when CallKeep IS available, the native
-  // CallKit/ConnectionService screen already rings and shows Accept/Decline,
-  // so there's nothing for this JS overlay to add.
-  const [incomingCall, setIncomingCall] = useState<IncomingCall>(null);
-  const incomingCallRef = useRef<IncomingCall>(null);
-  incomingCallRef.current = incomingCall;
-  // Tracks requestIds the caller has already hung up on before the callee
-  // answered. Without this, tapping "Accept" a beat after the caller cancels
-  // would still push into the call screen, which would then wait forever for
-  // an offer/answer that's never coming (the caller has already torn its
-  // peer connection down and left).
-  const cancelledCallsRef = useRef<Set<string>>(new Set());
-  // requestIds currently ringing on this device. A repeated call:invite for the
-  // same request (server replay after a reconnect, duplicate delivery) must not
-  // ring a second time. Cleared when the call ends / is answered / is declined.
-  const ringingRequestsRef = useRef<Map<string, number>>(new Map());
-  const RING_DEDUPE_MS = 50_000;
-  const markRinging = (requestId: string) => {
-    const now = Date.now();
-    const at = ringingRequestsRef.current.get(requestId);
-    if (at !== undefined && now - at < RING_DEDUPE_MS) return false;
-    ringingRequestsRef.current.set(requestId, now);
-    return true;
-  };
-  const clearRinging = (requestId?: string) => {
-    if (requestId) ringingRequestsRef.current.delete(requestId);
-  };
-  // Which call (if any) is currently active on this device — set by the call
-  // screen itself (app/call/[requestId].tsx via useCallPresence below) once
-  // it's actually up, cleared when it leaves. Used to answer "am I already on
-  // a call?" the instant a new call:invite comes in, so a second incoming
-  // call can be auto-declined as busy instead of ringing uselessly.
-  const activeCallIdRef = useRef<string | null>(null);
-  // Full record of the current call (see ActiveCall above) — the state is
-  // what GlobalCallHost.tsx reacts to; the ref mirrors it so handlers
-  // registered once (socket listeners, CallKeep callbacks) always read the
-  // latest value instead of a stale closure.
-  const [activeCall, setActiveCallState] = useState<ActiveCall | null>(null);
-  const activeCallRef = useRef<ActiveCall | null>(null);
-  // Bumped on events that should make the host re-check "is the call screen
-  // actually in front?" right now (e.g. the callee just picked up).
-  const [callFocusTick, setCallFocusTick] = useState(0);
-  const setActiveCall = (next: ActiveCall | null) => {
-    activeCallRef.current = next;
-    activeCallIdRef.current = next ? next.requestId : null;
-    setActiveCallState(next);
-  };
-  // Called by the call screen itself once it is mounted (both sides).
-  const markCallActive = (requestId: string, info?: CallInfo) => {
-    const prev = activeCallRef.current;
-    const base = prev && prev.requestId === requestId ? prev : null;
-    const next: ActiveCall = {
-      requestId,
-      peerId: info?.peerId ?? base?.peerId ?? "",
-      peerName: info?.peerName ?? base?.peerName,
-      isCaller: info?.isCaller ?? base?.isCaller ?? false,
-      mounted: true,
-    };
-    if (
-      base &&
-      base.mounted &&
-      base.peerId === next.peerId &&
-      base.peerName === next.peerName &&
-      base.isCaller === next.isCaller
-    ) {
-      return; // nothing changed — avoid a pointless re-render
-    }
-    setActiveCall(next);
-  };
-  // requestId is optional; when given, a late/stale cleanup from a previous
-  // call's screen can't wipe out a newer call's record.
-  const markCallEnded = (requestId?: string) => {
-    const cur = activeCallRef.current;
-    if (requestId && cur && cur.requestId !== requestId) return;
-    clearRinging(requestId ?? cur?.requestId);
-    setActiveCall(null);
-  };
-  // Single entry point for "this device should now be in a call screen" —
-  // used by Accept on the overlay, the native CallKit/ConnectionService
-  // answer, and a tapped call push. It only records the intent; the actual
-  // navigation is done centrally by GlobalCallHost.tsx at the root layout.
-  const openCall = (info: {
-    requestId: string;
-    peerId: string;
-    peerName?: string;
-    isCaller?: boolean;
-  }) => {
-    setActiveCall({
-      requestId: info.requestId,
-      peerId: info.peerId,
-      peerName: info.peerName,
-      isCaller: !!info.isCaller,
-      mounted: false,
-    });
-  };
-  // Last resort, used by GlobalCallHost only when a call it was asked to
-  // show never managed to appear: tell the other side and release the
-  // "busy" state so this device isn't stuck unable to take another call.
-  const abandonCall = () => {
-    const cur = activeCallRef.current;
-    if (!cur) return;
-    if (cur.peerId)
-      socketRef.current?.emit("call:end", {
-        toUserId: cur.peerId,
-        requestId: cur.requestId,
-      });
-    reportCallEndedNative(cur.requestId);
-    setActiveCall(null);
-  };
-  // Who to route to for a call CallKeep/VoIP push told us about — the native
-  // side only ever hands back a call's UUID (see callKeepService.ts), never
-  // the other participant's user id, so this fills that gap.
-  const callerIdByRequestRef = useRef<Map<string, string>>(new Map());
-  // Mirrors callerIdByRequestRef but for the caller's display name — CallKit/
-  // ConnectionService's onAnswer only ever hands back a requestId (see
-  // callKeepService.ts), never the name, so it has to be looked up from here
-  // instead of a route param at that point. Populated everywhere
-  // callerIdByRequestRef is (the VoIP push handler and the call:invite
-  // socket handler below), since fromName is available at both those sites.
-  const callerNameByRequestRef = useRef<Map<string, string>>(new Map());
-  const callKeepActionsRef = useRef<{
-    remove: () => void;
-    track: (requestId: string) => void;
-  } | null>(null);
-
-  // Native incoming-call UI setup — once per app session, independent of the
-  // socket connection lifecycle below (this should be ready even before
-  // login finishes, so a VoIP push arriving early isn't missed). See
-  // src/services/callKeepService.ts for exactly what this can/can't do.
+  // Signed out for certain, not only offline: this phone must not ring for that account any more
+  const signedOut = !booting && !unconfirmed && !token;
   useEffect(() => {
-    setupCallKeep(APP_NAME);
-
-    const actions = addCallKeepActionListeners({
-      onAnswer: (requestId) => {
-        // Same guard as the Alert-based Accept path below and the push-tap
-        // path in navigateFromPush: don't walk into a dead call if the caller
-        // already hung up while this was ringing natively.
-        clearRinging(requestId);
-        if (cancelledCallsRef.current.has(requestId)) {
-          cancelledCallsRef.current.delete(requestId);
-          reportCallEndedNative(requestId);
-          return;
-        }
-        const fromUserId = callerIdByRequestRef.current.get(requestId);
-        if (fromUserId) {
-          const fromName = callerNameByRequestRef.current.get(requestId);
-          // Centralized: GlobalCallHost (root layout) performs the actual
-          // navigation, waiting for the navigator to be ready if needed
-          // (e.g. the app was cold-started by answering from the lock screen).
-          openCall({ requestId, peerId: fromUserId, peerName: fromName });
-        }
-      },
-      onEnd: (requestId) => {
-        clearRinging(requestId);
-        const fromUserId = callerIdByRequestRef.current.get(requestId);
-        if (fromUserId) {
-          socketRef.current?.emit("call:end", {
-            toUserId: fromUserId,
-            requestId,
-          });
-        }
-      },
-    });
-    callKeepActionsRef.current = actions;
-
-    // iOS only (see registerVoipPush) — Android's equivalent is the regular
-    // high-priority FCM push already handled by registerPushToken below.
-    const unregisterVoip = registerVoipPush(
-      (voipToken) => {
-        authApi.saveVoipToken(voipToken).catch(() => {});
-      },
-      (payload) => {
-        const requestId = payload?.requestId;
-        const fromUserId = payload?.fromUserId;
-        const fromName = payload?.fromName;
-        if (!requestId || !fromUserId) return;
-        if (activeCallIdRef.current) {
-          socketRef.current?.emit("call:busy", {
-            toUserId: fromUserId,
-            requestId,
-          });
-          return;
-        }
-        callerIdByRequestRef.current.set(requestId, fromUserId);
-        if (fromName) callerNameByRequestRef.current.set(requestId, fromName);
-        callKeepActionsRef.current?.track(requestId);
-        displayIncomingCallNative(requestId, fromName || t("yourMatch"));
-      },
-    );
-
-    return () => {
-      actions.remove();
-      unregisterVoip();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (signedOut) IncomingCalls.signOut();
+  }, [signedOut]);
 
   useEffect(() => {
     if (!token || !user) {
@@ -461,6 +184,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       // Consumers must stop holding the closed socket (previously they kept it
       // until some unrelated re-render).
       setSocketInstance(null);
+      calls.attach(null);
       lastPushRegistration = null; // signing out removed this phone's token on the server
       return;
     }
@@ -550,25 +274,21 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     // Events may have been missed while offline: reconnecting also invalidates.
     socket.on("connect", bumpDataVersion);
 
-    socket.on("connect", () => {
+    const registerPhone = () => {
       const last = lastPushRegistration;
-      if (
-        last &&
-        last.userId === String(user.userId) &&
-        Date.now() - last.at < PUSH_REGISTER_MIN_GAP_MS
-      ) {
-        return;
-      }
+      if (last && last.userId === String(user.userId) && Date.now() - last.at < PUSH_REGISTER_MIN_GAP_MS) return;
       lastPushRegistration = { userId: String(user.userId), at: Date.now() };
-      registerPushToken(
-        t("pushChannelNameTemplate").replace("{app}", APP_NAME),
-      ).then(() => registerExpoPushToken());
-    });
+      registerPushToken(t("pushChannelNameTemplate").replace("{app}", APP_NAME)).then((allowed) => {
+        if (allowed) return registerExpoPushToken();
+        lastPushRegistration = null;
+      });
+    };
+    socket.on("connect", registerPhone);
 
     // Battery: an always-open socket keeps pinging the server (waking the
     // radio) even while the app is in the background. Close it after a grace
     // period in the background and reopen it the moment the app is foregrounded
-    // again. Never while a call is live or ringing.
+    // again. Never during a call.
     let bgTimer: ReturnType<typeof setTimeout> | null = null;
     const clearBgTimer = () => {
       if (bgTimer) {
@@ -579,14 +299,15 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     const onAppState = (state: AppStateStatus) => {
       if (state === "active") {
         clearBgTimer();
-        if (!socket.connected && !socket.active) socket.connect();
+        if (socket.connected) registerPhone();
+        else if (!socket.active) socket.connect();
         return;
       }
       clearBgTimer();
       const scheduleClose = () => {
         bgTimer = setTimeout(() => {
           bgTimer = null;
-          if (activeCallRef.current || incomingCallRef.current) {
+          if (calls.isLive()) {
             scheduleClose(); // call still going — check again later
             return;
           }
@@ -597,133 +318,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     };
     const appStateSub = AppState.addEventListener("change", onAppState);
 
-    // A call:invite arriving means the other participant tapped "call" in chat.
-    // fromUserId is who we (the callee) must send our answer/ICE candidates back to.
-    socket.on(
-      "call:invite",
-      (payload: {
-        requestId: string;
-        fromName?: string;
-        fromUserId: string;
-        replay?: boolean;
-      }) => {
-        const { requestId, fromName, fromUserId } = payload;
-
-        // Same call we are already in / already ringing for: nothing to do — and
-        // NOT busy. Covers a server replay after a reconnect (payload.replay) and
-        // a duplicate delivery. A genuine NEW attempt for the same request (a
-        // re-dial) is never suppressed: the map is cleared whenever a call ends,
-        // is answered or declined, and only replays consult it.
-        if (activeCallIdRef.current === requestId) return;
-        if (incomingCallRef.current?.requestId === requestId) return;
-        // Calls are told apart by their request, so a hang-up just before a re-dial must not
-        // make Accept believe that this new call has already ended.
-        cancelledCallsRef.current.delete(requestId);
-        if (payload.replay) {
-          if (!markRinging(requestId)) return;
-        } else {
-          ringingRequestsRef.current.set(requestId, Date.now());
-        }
-
-        // Already on a call on this device — let the caller know right away
-        // instead of ringing for the full no-answer window. Matters more here
-        // than a typical chat app: this is blood-donation/emergency calling,
-        // and the caller may need to move on to another donor immediately.
-        if (activeCallIdRef.current) {
-          clearRinging(requestId);
-          socket.emit("call:busy", { toUserId: fromUserId, requestId });
-          return;
-        }
-
-        callerIdByRequestRef.current.set(requestId, fromUserId);
-        if (fromName) callerNameByRequestRef.current.set(requestId, fromName);
-
-        // Prefer the real native incoming-call screen (CallKit/ConnectionService)
-        // when it's actually available (a custom dev-client/EAS build with
-        // react-native-callkeep linked) — the same UI a VoIP push would trigger,
-        // for a consistent experience whether the app was already open or not.
-        // Falls back to the in-app Alert below in Expo Go / before that build,
-        // exactly as it worked before this was added.
-        if (isCallKeepAvailable()) {
-          callKeepActionsRef.current?.track(requestId);
-          displayIncomingCallNative(requestId, fromName || t("yourMatch"));
-          return;
-        }
-
-        // REQUIREMENT 1.1: CallKeep isn't available in this build (Expo Go, or
-        // no custom dev-client yet) — previously this fell back to a silent
-        // Alert.alert() popup with no ringtone, easy to miss entirely. Instead,
-        // surface the full-screen ringing overlay (IncomingCallOverlay.tsx,
-        // mounted once in app/_layout.tsx) which plays a looping ringtone the
-        // moment this state is set and stops it the instant it's cleared —
-        // whether that's Accept, Decline, or the 45s ring-timeout below.
-        setIncomingCall({ requestId, fromName, fromUserId });
-      },
-    );
-
-    // Global (not just the call screen's own listener): remember a call ended
-    // in case it ends while the Accept/Decline alert above is still showing,
-    // before the call screen has even mounted to hear this itself. Also
-    // dismisses any native CallKit/ConnectionService screen currently
-    // ringing for it — that native UI doesn't go away on its own just
-    // because the other side hung up; it has to be told explicitly.
-    socket.on("call:end", (payload: { requestId: string }) => {
-      if (!payload?.requestId) return;
-      cancelledCallsRef.current.add(payload.requestId);
-      clearRinging(payload.requestId);
-      setTimeout(
-        () => cancelledCallsRef.current.delete(payload.requestId),
-        30000,
-      );
-      reportCallEndedNative(payload.requestId);
-      // The caller hung up (or the call timed out) while our own ringing
-      // overlay was still showing — dismiss it (and stop the ringtone, via
-      // IncomingCallOverlay's effect on incomingCall going null) instead of
-      // leaving it ringing for a call that no longer exists.
-      setIncomingCall((c) => (c?.requestId === payload.requestId ? null : c));
-      // Accepted locally but the call screen hasn't opened yet, and the other
-      // side already hung up — drop the pending call instead of navigating
-      // into a call that no longer exists.
-      const pending = activeCallRef.current;
-      if (
-        pending &&
-        !pending.mounted &&
-        pending.requestId === payload.requestId
-      ) {
-        setActiveCall(null);
-      }
-    });
-
-    // The backend decided this call is over without either side hanging up:
-    // the 45 s ring window elapsed (call:missed) or an action arrived too late
-    // — expired / cancelled / already answered (call:invalid). Dismiss any
-    // ringing UI for it; never open a call screen for it.
-    const onCallGone = (payload: { requestId?: string }) => {
-      const requestId = payload?.requestId;
-      if (!requestId) return;
-      clearRinging(requestId);
-      reportCallEndedNative(requestId);
-      setIncomingCall((c) => (c?.requestId === requestId ? null : c));
-      const pending = activeCallRef.current;
-      if (pending && !pending.mounted && pending.requestId === requestId) {
-        setActiveCall(null);
-      }
-    };
-    socket.on("call:missed", onCallGone);
-    socket.on("call:invalid", onCallGone);
-
-    // Relayed by the backend (services/socketService.js) to the CALLER when
-    // the callee picks up. Handled globally so the caller's call screen is
-    // guaranteed to be in front at that moment even if something else
-    // (a screen opened from a notification, a tab switch...) got on top of it
-    // while it was ringing — GlobalCallHost re-checks on every tick.
-    socket.on("call:accept", (payload: { requestId: string }) => {
-      const cur = activeCallRef.current;
-      if (cur && payload?.requestId === cur.requestId) {
-        setCallFocusTick((n) => n + 1);
-      }
-    });
-
+    calls.attach(socket as any);
     setSocketInstance(socket);
 
     return () => {
@@ -748,12 +343,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     ) => {
       // Request cards, chats and plain links go through the central
       // NotificationRouter, which waits for auth / mode / navigation readiness,
-      // de-duplicates and opens the item in the mode it belongs to. Only call
-      // links keep the handling below.
-      // Call notifications (MISSED_CALL -> Call History, never the call screen;
-      // INCOMING_CALL taps -> re-validated with the server first) are queued for
-      // <CallNotificationHost/>, which waits for auth + navigator readiness.
-      if (enqueueCallTap(data)) return;
+      // de-duplicates and opens the item in the mode it belongs to.
       if (enqueueNotificationTap(data, source)) return;
       // Chat push ({ type: "chat", chatRoomId, senderId }): queued for the
       // central <NotificationRouter/>, which waits for sign-in, the navigator
@@ -776,7 +366,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       // JSON.stringify'd — treating that raw string as the params object
       // (as this used to) meant router.push got a string of character
       // indices instead of real params, silently breaking every deep link
-      // that carried any params, calls included.
+      // that carried any params.
       let params = data?.params;
       if (typeof params === "string") {
         try {
@@ -784,41 +374,6 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         } catch {
           params = undefined;
         }
-      }
-      // A call notification tapped after the caller already hung up (very
-      // plausible — pushes are often opened well after the fact) shouldn't
-      // walk into a dead call screen waiting for an offer that's never coming.
-      if (link.startsWith("/call/") && params?.requestId) {
-        if (cancelledCallsRef.current.has(params.requestId)) {
-          cancelledCallsRef.current.delete(params.requestId);
-          return;
-        }
-        // Already on a different call on this device — stacking a second
-        // call screen on top would grab the mic/camera twice at once.
-        // Answer as busy instead, same as a second live incoming call.
-        if (
-          activeCallIdRef.current &&
-          activeCallIdRef.current !== params.requestId
-        ) {
-          if (params.toUserId) {
-            socketRef.current?.emit("call:busy", {
-              toUserId: params.toUserId,
-              requestId: params.requestId,
-            });
-          }
-          return;
-        }
-      }
-      // Same central path as Accept / native answer: the root-level host
-      // navigates, so a call opened from a notification tap also lands on the
-      // call screen from any tab or sub-screen.
-      if (link.startsWith("/call/") && params?.requestId && params?.toUserId) {
-        openCall({
-          requestId: params.requestId,
-          peerId: params.toUserId,
-          peerName: params.toUserName || undefined,
-        });
-        return;
       }
       if (params && Object.keys(params).length > 0) {
         router.push({ pathname: link as any, params });
@@ -873,176 +428,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  // Ring timeout, foreground overlay side (REQUIREMENT 1.1: "stop the
-  // ringtone immediately when the call is accepted, rejected, or times
-  // out"). Mirrors the caller's own 45s no-answer timeout in
-  // app/call/[requestId].tsx. No socket emit here on purpose — the caller's
-  // side independently gives up at the same ~45s mark and emits call:end
-  // (which the backend uses to mark this call "missed" in history, see
-  // services/socketService.js), so this only needs to clear our own local
-  // ringing UI/ringtone rather than duplicate that signal.
-  useEffect(() => {
-    if (!incomingCall) return;
-    const requestId = incomingCall.requestId;
-    const timer = setTimeout(() => {
-      setIncomingCall((c) => (c?.requestId === requestId ? null : c));
-    }, 45000);
-    return () => clearTimeout(timer);
-  }, [incomingCall]);
-
-  // Tapped "Accept" on the full-screen overlay.
-  const acceptIncomingCall = () => {
-    const call = incomingCall;
-    if (!call) return;
-    setIncomingCall(null);
-    clearRinging(call.requestId);
-    // Stop the Notifee ring notification too (Android), if one is showing.
-    cancelCallNotificationsForRequest(call.requestId).catch(() => {});
-    // The caller may have already hung up while the overlay was on screen —
-    // same guard as the CallKeep native-answer path above.
-    if (cancelledCallsRef.current.has(call.requestId)) {
-      cancelledCallsRef.current.delete(call.requestId);
-      return;
-    }
-    // Tells the backend (and, through it, the caller + call history) this
-    // was actually answered — see services/socketService.js's call:accept
-    // handler and REQUIREMENT 3.2.
-    socketRef.current?.emit("call:accept", {
-      toUserId: call.fromUserId,
-      requestId: call.requestId,
-    });
-    // isCaller is omitted (callee side) — the call screen waits for an offer
-    // instead of sending one. See app/call/[requestId].tsx.
-    //
-    // Navigation is no longer done inline here: it used to fire in the same
-    // tick the overlay was being torn down, from a context that sits outside
-    // the navigator, and the pushed call screen could end up hidden while the
-    // call itself stayed live. openCall() only records the call; the
-    // root-level GlobalCallHost mounts/navigates to /call/[requestId] from any
-    // screen and keeps it in front for the life of the call.
-    openCall({
-      requestId: call.requestId,
-      peerId: call.fromUserId,
-      peerName: call.fromName,
-    });
-  };
-
-  // Tapped "Decline" on the full-screen overlay.
-  const declineIncomingCall = () => {
-    const call = incomingCall;
-    if (!call) return;
-    setIncomingCall(null);
-    clearRinging(call.requestId);
-    cancelCallNotificationsForRequest(call.requestId).catch(() => {});
-    // A dedicated event (REQUIREMENT 3.2) — distinct from the ring-timeout
-    // case above, so call history can tell "actively declined" apart from
-    // "never answered". The backend relays this to the caller as the same
-    // call:end it's always listened for (see socketService.js's call:reject
-    // handler), so the caller's screen stops ringing immediately either way.
-    socketRef.current?.emit("call:reject", {
-      toUserId: call.fromUserId,
-      requestId: call.requestId,
-    });
-  };
-
-  // Notification entry points (see the context type above). They reuse the
-  // foreground flow's own state, so ringing, Accept/Decline, GlobalCallHost
-  // navigation and the WebRTC call screen are exactly the ones already tested.
-  const openCallFromNotification = (info: {
-    requestId: string;
-    peerId: string;
-    peerName?: string;
-  }) => {
-    if (activeCallIdRef.current === info.requestId) return;
-    clearRinging(info.requestId);
-    reportCallEndedNative(info.requestId); // drop any native ring UI for it
-    openCall({
-      requestId: info.requestId,
-      peerId: info.peerId,
-      peerName: info.peerName,
-    });
-  };
-  const ingestIncomingCall = (info: {
-    requestId: string;
-    fromUserId: string;
-    fromName?: string;
-  }) => {
-    const { requestId, fromUserId, fromName } = info;
-    if (activeCallIdRef.current === requestId) return;
-    if (!markRinging(requestId)) return;
-    if (activeCallIdRef.current) {
-      clearRinging(requestId);
-      socketRef.current?.emit("call:busy", { toUserId: fromUserId, requestId });
-      return;
-    }
-    callerIdByRequestRef.current.set(requestId, fromUserId);
-    if (fromName) callerNameByRequestRef.current.set(requestId, fromName);
-    if (isCallKeepAvailable()) {
-      callKeepActionsRef.current?.track(requestId);
-      displayIncomingCallNative(requestId, fromName || t("yourMatch"));
-      return;
-    }
-    setIncomingCall({ requestId, fromName, fromUserId });
-  };
-
   return (
-    <SocketCtx.Provider
-      value={{
-        socket: socketInstance,
-        markCallActive,
-        markCallEnded,
-        activeCall,
-        callFocusTick,
-        abandonCall,
-        incomingCall,
-        acceptIncomingCall,
-        declineIncomingCall,
-        openCallFromNotification,
-        ingestIncomingCall,
-      }}
-    >
-      <SocketInstanceCtx.Provider value={socketInstance}>
-        {children}
-      </SocketInstanceCtx.Provider>
-    </SocketCtx.Provider>
+    <SocketInstanceCtx.Provider value={socketInstance}>
+      {children}
+    </SocketInstanceCtx.Provider>
   );
 };
 
 export const useSocket = () => useContext(SocketInstanceCtx);
-// Lets the call screen tell this provider "a call is live" / "no call is live
-// anymore" so a second incoming call:invite can be answered with call:busy
-// immediately, without SocketContext needing to know anything else about the
-// call screen's internals.
-export const useCallPresence = () => {
-  const { markCallActive, markCallEnded } = useContext(SocketCtx);
-  return { markCallActive, markCallEnded };
-};
-// REQUIREMENT 1.1: backs IncomingCallOverlay.tsx — the ringing call (if any)
-// plus the Accept/Decline actions for it.
-export const useIncomingCall = () => {
-  const { incomingCall, acceptIncomingCall, declineIncomingCall } =
-    useContext(SocketCtx);
-  return { incomingCall, acceptIncomingCall, declineIncomingCall };
-};
-// Backs GlobalCallHost.tsx (root layout): the call this device should be
-// showing, plus a tick that fires when the host should re-check right away.
-export const useCallHost = () => {
-  const { activeCall, callFocusTick, abandonCall } = useContext(SocketCtx);
-  return { activeCall, callFocusTick, abandonCall };
-};
-// Backs components/CallNotificationHost.tsx: turns server-validated
-// notification outcomes into the existing foreground call state.
-export const useCallNotificationBridge = () => {
-  const {
-    openCallFromNotification,
-    ingestIncomingCall,
-    activeCall,
-    incomingCall,
-  } = useContext(SocketCtx);
-  return {
-    openCallFromNotification,
-    ingestIncomingCall,
-    activeCall,
-    incomingCall,
-  };
-};

@@ -189,7 +189,7 @@ test("no phone number on a card, a donor profile or in any text; chat, in-app ca
   const texts = translations.split("\n").filter((l) => /^    lc2/.test(l)).join("\n");
   assert.doesNotMatch(texts, /phone number|فون نمبر/i);
   const live = read("src/components/LifecycleLiveCard.tsx");
-  assert.match(live, /startVoiceCall\(socket, router, \{ requestId: card\.id/);
+  assert.match(live, /calls\.callPerson\(\{ requestId: card\.id/);
   assert.match(live, /onChat=\{card\.chatState === "none" \? undefined : openChat\}/);
   const location = { province: "Punjab", city: "Lahore", addressLine: "12 Mall Road" };
   assert.equal(m.showsExactPlace(card({ role: "donor", stage: "arrangement_confirmed", location })), true);

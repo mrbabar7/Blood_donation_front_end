@@ -33,15 +33,14 @@ test("a pop-up from the bottom is always the shared sheet", () => {
   // These fill the screen or stand in its middle. Anything else belongs in BottomSheet
   assert.deepEqual(using(/<Modal\b/), [
     "app/donor-card.tsx",
+    "src/calls/ui/CallHost.tsx",
     "src/components/AnnouncementModal.tsx",
     "src/components/AppModal.tsx",
     "src/components/BottomSheet.tsx",
     "src/components/CoachMarks.tsx",
     "src/components/FirstRunPermissions.tsx",
-    "src/components/IncomingCallOverlay.tsx",
     "src/components/LifecycleUnitHistory.tsx",
     "src/components/SideDrawer.tsx",
-    "src/components/SupportCallSheet.tsx",
     "src/components/WhatsNewModal.tsx",
     "src/components/chat/PhotoScreens.tsx",
   ]);

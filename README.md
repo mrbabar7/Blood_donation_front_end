@@ -59,23 +59,7 @@ whenever you're ready and I'll wire screen 29's photo gallery + live stock pills
 |---|---|---|
 | 27 Chat with Your Match | `app/chat/[requestId].tsx` | ✅ Real-time text chat over Socket.IO, unlocks once a request is `accepted` |
 | 2030 Live location sharing | same file, 📎 button | ✅ Real device GPS via `expo-location`, shared as a message |
-| 28 In-App Calling | `app/call/[requestId].tsx` | ⚠️ Real UI + real ring/answer/end **signaling** over Socket.IO — see limitation below |
-| Global incoming-call handling | `src/context/SocketContext.tsx` | ✅ Connects on login, shows Accept/Decline for incoming calls app-wide |
-
-**Important limitation — please read before assuming calling "just works":**
-Actual audio/video requires a WebRTC media layer (`react-native-webrtc` + a TURN server for
-NAT traversal). That's a native module — it **cannot run in Expo Go** and needs a custom
-dev client (`eas build --profile development`). Building it fully would also mean standing
-up TURN infrastructure I can't provision from here. So this phase ships:
-- A completely real signaling layer (`call:invite` / `call:offer` / `call:answer` /
-  `call:ice-candidate` / `call:end`) relayed through your existing `socketService.js`
-- A real, polished call screen UI (ambient gradient, pulsing avatar, mute/end/camera buttons, live timer)
-- Real ring → Accept/Decline → navigate-to-call-screen flow, app-wide
-
-What's *not* real yet: the two phones don't actually hear each other. Wiring in
-`react-native-webrtc` on top of this signaling is a well-defined next step whenever you're
-ready to move off Expo Go to a custom dev client — say the word and I'll do that integration
-next, flagging clearly that it'll require an EAS build to test (not Expo Go).
+| 28 In-App Calling | `src/calls`, `modules/incoming-calls` | ✅ Real voice calls (WebRTC), also from a closed app. See [docs/CALL_NOTIFICATIONS.md](docs/CALL_NOTIFICATIONS.md) |
 
 ## Phase 5 — recognition (donor card, leaderboard, heroes)
 
@@ -149,7 +133,7 @@ one has a hard external constraint that no amount of code changes here.
 | No real distance filtering (Donor had no lat/lng) | ✅ **Fixed.** Donor registration (`app/(tabs)/profile.tsx`) now captures real GPS via `expo-location`. `seekerSearchDonor.js` does real haversine distance calculation, filtering, and sorting when a seeker enables it. `FilterSheet.tsx` has a real working distance slider — donors without a saved location are excluded from distance results, not faked as "0km". |
 | Directory "Verified" badges & live stock were fabricated/absent | ✅ **Mostly fixed.** All 4 org models got a real `isVerified` field and `BloodBank` got a real `stock` field. `app/manage-stock/[id].tsx` lets a bank's own registrant set live per-blood-group stock (uses your *existing* `PUT /forms/update-bloodbank/:id` — no new route needed). Directory cards show real verified pills and real stock pills. **Remaining honest gap:** nothing can flip `isVerified` to true yet except a direct database edit — there's still no admin panel. That's a deliberate scope line, not an oversight: building real admin auth/tooling is a separate project. |
 | Leaderboard was all-time only, mislabeled "This Month's" | ✅ **Fixed.** New `DonationLog` model logs one row per completed donation. `getLeaderboard.js` now aggregates a real current-month ranking, falling back to all-time only when a filter has zero donations logged this month (rather than showing an empty screen). |
-| Calling had signaling only, no real audio | ✅ **Fixed in code**, ⚠️ **needs one infrastructure step from you to actually ring.** `app/call/[requestId].tsx` now does full real WebRTC: `getUserMedia`, `RTCPeerConnection`, real offer/answer/ICE exchange over your existing Socket.IO signaling. Two things this genuinely cannot ship without: **(1)** it's a native module — it will not run in Expo Go, you need a custom dev client (`npx expo prebuild && eas build --profile development`); **(2)** it currently only has a free public STUN server configured, which fails on a meaningful share of real mobile-data connections (carrier-grade NAT) — add a TURN server's credentials to the `ICE_SERVERS` array in that file for reliable production calling. Both are documented inline in the file itself. |
+| Calling had signaling only, no real audio | ✅ **Fixed.** See [docs/CALL_NOTIFICATIONS.md](docs/CALL_NOTIFICATIONS.md). |
 | Team roster / Terms / Privacy were placeholder text | ⚠️ **Unchanged, and can't be "fixed" by me.** These need your actual team's names and a lawyer's actual review — no code change substitutes for real content here. |
 | Directory photo galleries (PDF screen 29) | Not started this phase — same fields (`photos: [String]`) noted as the fix in Phase 3, still pending if you want it next. |
 
@@ -329,7 +313,7 @@ Changed files: `app/(tabs)/calls.tsx`, `src/api/call.ts`,
   re-syncs after a socket reconnect, and a call that is ringing right now shows
   "Ringing…" (only while recent, so a stuck row can't claim to be live forever).
 - **Direct redial**: every row's call button starts an immediate WebRTC voice
-  call through the existing `startVoiceCall`. It now respects the admin
+  call through `calls.callPerson`. It respects the admin
   `voice_calling` flag, refuses while offline (instead of queueing a ghost call)
   or while already on a call, and ignores double taps across rows.
 

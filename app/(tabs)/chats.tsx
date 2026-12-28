@@ -16,7 +16,6 @@ import { chatsApi, type ChatFilter, type ChatRow } from "../../src/api/chats";
 import { apiError } from "../../src/api/client";
 import { addPage, applyMessage, orderRows } from "../../src/chat/model";
 import { offerUndo } from "../../src/chat/undo";
-import { useAuth } from "../../src/context/AuthContext";
 import { useFeatureFlag } from "../../src/context/FeatureFlagContext";
 import { useSocket } from "../../src/context/SocketContext";
 import { useCoachScroll } from "../../src/hooks/useCoachScroll";
@@ -26,7 +25,7 @@ import { useNow } from "../../src/hooks/useNow";
 import { useChatText } from "../../src/i18n/chatTranslations";
 import { useDesign } from "../../src/theme/redesign";
 import { textStyle } from "../../src/theme/typography";
-import { startVoiceCall } from "../../src/utils/callActions";
+import { calls } from "../../src/calls";
 import { isActiveChat } from "../../src/utils/chatPresence";
 import { chatTarget } from "../../src/utils/notificationRouting";
 import { useShownName } from "../../src/hooks/useShownName";
@@ -46,7 +45,6 @@ export default function Chats() {
   const { t, isRTL } = useChatText();
   const router = useRouter();
   const socket = useSocket();
-  const { user } = useAuth();
   const callingOn = useFeatureFlag("voice_calling");
   const now = useNow();
   const [filter, setFilter] = useState<ChatFilter>("all");
@@ -180,8 +178,8 @@ export default function Chats() {
     [router],
   );
   const call = useCallback(
-    (r: ChatRow) => r.call && startVoiceCall(socket, router, { requestId: r.call.requestId, toUserId: r.call.userId, toUserName: r.other.name, fromName: user?.name }),
-    [socket, router, user?.name],
+    (r: ChatRow) => void (r.call && calls.callPerson({ requestId: r.call.requestId, person: { id: r.call.userId, name: r.other.name, photo: r.other.photo ?? "" } })),
+    [],
   );
   const openMenu = useCallback((r: ChatRow) => {
     setMenuError(null);
