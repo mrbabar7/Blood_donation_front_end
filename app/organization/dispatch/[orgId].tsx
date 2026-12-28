@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import MessageProviderButton from "../../../src/components/chat/MessageProviderButton";
 import RequireAuth from "../../../src/components/RequireAuth";
@@ -399,7 +400,7 @@ function DispatchScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("dispatchTitle")} subtitle={branchId ? stations.find((s) => s.id === branchId)?.name : undefined} onBack={goBack} />
-      <ScrollView
+      <KeyboardFormView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(false); setRefreshing(false); }} />}
@@ -462,7 +463,7 @@ function DispatchScreen() {
             {data.hasMore && <SmallButton label={t("showMore")} onPress={() => load(true)} style={{ alignSelf: start }} />}
           </>
         )}
-      </ScrollView>
+      </KeyboardFormView>
     </View>
   );
 }

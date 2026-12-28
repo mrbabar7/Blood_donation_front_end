@@ -8,7 +8,8 @@ import Icon from "./Icon";
 import LifecycleButton from "./LifecycleButton";
 import LifecycleFillUnits from "./LifecycleFillUnits";
 import LifecycleFindDonor from "./LifecycleFindDonor";
-import LifecycleSheet, { SheetTitle as Title } from "./LifecycleSheet";
+import BottomSheet, { SheetTitle as Title } from "./BottomSheet";
+import StickyFooter from "./StickyFooter";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";
@@ -46,11 +47,11 @@ function useText() {
 
 export default function LifecycleCampaignSheets(p: Props) {
   const { tr } = useText();
-  const { sheet, c, onSheet, error } = p;
+  const { sheet, c, onSheet, error, busy } = p;
   const close = () => onSheet(null);
   const unit = sheet && typeof sheet === "object" ? c.units.find((u) => u.id === sheet.find) : null;
   return (
-    <LifecycleSheet visible={!!sheet} onClose={close} error={error} testID="lc-campaign">
+    <BottomSheet visible={!!sheet} onClose={close} busy={!!busy} error={error} testID="lc-campaign">
       {sheet === "extend" ? <Extend {...p} /> : null}
       {sheet === "decide" ? <Decide {...p} /> : null}
       {sheet === "adjust" ? <Adjust {...p} /> : null}
@@ -68,7 +69,7 @@ export default function LifecycleCampaignSheets(p: Props) {
           onSend={(donorId) => p.onFind(unit, donorId)}
         />
       ) : null}
-    </LifecycleSheet>
+    </BottomSheet>
   );
 }
 
@@ -118,13 +119,15 @@ function Extend({ c, now, busy, onAct }: Props) {
           </Line>
         </Box>
       ) : null}
-      <LifecycleButton
-        testID="lc-extend-send"
-        kind="primary"
-        label={p ? tr("lc2ExtendTo", { when: dayMonth(pktKey(p.atMs - 1), l) }) : tr("lc2SwitchUnlimited")}
-        busy={busy === "extend" || busy === "make_unlimited"}
-        onPress={() => (p ? onAct("extend", { days }) : onAct("make_unlimited"))}
-      />
+      <StickyFooter>
+        <LifecycleButton
+          testID="lc-extend-send"
+          kind="primary"
+          label={p ? tr("lc2ExtendTo", { when: dayMonth(pktKey(p.atMs - 1), l) }) : tr("lc2SwitchUnlimited")}
+          busy={busy === "extend" || busy === "make_unlimited"}
+          onPress={() => (p ? onAct("extend", { days }) : onAct("make_unlimited"))}
+        />
+      </StickyFooter>
     </>
   );
 }
@@ -181,8 +184,12 @@ function Adjust({ c, busy, onAct, onSheet }: Props) {
         </Box>
         <Line muted>{tr("lc2RemovedUnitsKeep")}</Line>
         <Line muted>{tr("lc2NotFindAnother")}</Line>
-        <LifecycleButton testID="lc-adjust-remove-send" kind="ending" label={tr(chosen.length === 1 ? "lc2RemoveOne" : "lc2RemoveN", { n: chosen.length })} busy={sending} onPress={() => onAct("adjust_units", { remove })} />
-        <LifecycleButton label={tr("lc2BackLabel")} onPress={() => setStep("pick")} />
+        <StickyFooter>
+          <View style={{ gap: 8 }}>
+            <LifecycleButton testID="lc-adjust-remove-send" kind="ending" label={tr(chosen.length === 1 ? "lc2RemoveOne" : "lc2RemoveN", { n: chosen.length })} busy={sending} onPress={() => onAct("adjust_units", { remove })} />
+            <LifecycleButton label={tr("lc2BackLabel")} onPress={() => setStep("pick")} />
+          </View>
+        </StickyFooter>
       </>
     );
 
@@ -229,8 +236,12 @@ function Adjust({ c, busy, onAct, onSheet }: Props) {
           );
         })}
         <Line muted>{tr("lc2RemoveRule")}</Line>
-        <LifecycleButton testID="lc-adjust-remove-next" kind="ending" disabled={!remove.length} label={tr(remove.length === 1 ? "lc2RemoveOne" : "lc2RemoveN", { n: remove.length })} onPress={() => setStep("confirm")} />
-        <LifecycleButton label={tr("lc2BackLabel")} onPress={() => { setRemove([]); setStep("count"); }} />
+        <StickyFooter>
+          <View style={{ gap: 8 }}>
+            <LifecycleButton testID="lc-adjust-remove-next" kind="ending" disabled={!remove.length} label={tr(remove.length === 1 ? "lc2RemoveOne" : "lc2RemoveN", { n: remove.length })} onPress={() => setStep("confirm")} />
+            <LifecycleButton label={tr("lc2BackLabel")} onPress={() => { setRemove([]); setStep("count"); }} />
+          </View>
+        </StickyFooter>
       </>
     );
 
@@ -256,7 +267,7 @@ function Adjust({ c, busy, onAct, onSheet }: Props) {
         <Line muted>{tr(errorKey(c.allowed.increaseReason))}</Line>
       ) : null}
       {add ? <Line muted>{tr("lc2AdjustNewOpen")}</Line> : null}
-      {add ? <LifecycleButton testID="lc-adjust-send" kind="primary" label={tr(add === 1 ? "lc2AddOneUnit" : "lc2AddUnits", { n: add })} busy={sending} onPress={() => onAct("adjust_units", { add })} /> : null}
+      {add ? <StickyFooter><LifecycleButton testID="lc-adjust-send" kind="primary" label={tr(add === 1 ? "lc2AddOneUnit" : "lc2AddUnits", { n: add })} busy={sending} onPress={() => onAct("adjust_units", { add })} /></StickyFooter> : null}
       {c.allowed.decrease && !add ? <LifecycleButton testID="lc-adjust-pick" label={tr("lc2RemoveUnits")} onPress={() => setStep("pick")} /> : null}
     </>
   );
@@ -277,8 +288,12 @@ function End({ c, busy, onAct, onSheet }: Props) {
         })}
       </Box>
       <Line muted>{tr("lc2EndCantUndo")}</Line>
-      <LifecycleButton testID="lc-end-send" kind="ending" label={tr("lc2EndCampaign")} busy={busy === "end_campaign"} onPress={() => onAct("end_campaign")} />
-      <LifecycleButton label={tr("lc2BackLabel")} onPress={() => onSheet(c.status === "awaiting_decision" ? "decide" : null)} />
+      <StickyFooter>
+        <View style={{ gap: 8 }}>
+          <LifecycleButton testID="lc-end-send" kind="ending" label={tr("lc2EndCampaign")} busy={busy === "end_campaign"} onPress={() => onAct("end_campaign")} />
+          <LifecycleButton label={tr("lc2BackLabel")} onPress={() => onSheet(c.status === "awaiting_decision" ? "decide" : null)} />
+        </View>
+      </StickyFooter>
     </>
   );
 }

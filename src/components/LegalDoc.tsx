@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { BottomInset } from "./StickyFooter";
 import { useRouter } from "expo-router";
 import { miscApi } from "../api/misc";
 import { legalDocument, type LegalKind, type PublishedPage } from "../content/legalText";
@@ -113,6 +114,7 @@ export default function LegalDoc({ kind }: { kind: LegalKind }) {
             ))}
           </>
         )}
+        <BottomInset />
       </ScrollView>
     </View>
   );

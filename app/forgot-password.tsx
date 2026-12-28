@@ -1,5 +1,8 @@
 import React, { useState } from "react";
-import { View, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import { View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
+import KeyboardScroll from "../src/components/KeyboardScroll";
+import KeyboardSafeView from "../src/components/KeyboardSafeView";
 import { useRouter } from "expo-router";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
@@ -38,8 +41,8 @@ export default function ForgotPassword() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={t("resetAccessTitle")} onBack={() => router.back()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 27, paddingBottom: 32 }}>
+      <KeyboardSafeView>
+        <KeyboardScroll contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 27, paddingBottom: 32 }}>
           <StepBar step={1} />
           <View style={{ marginTop: 22 }}>
             <AuthTitle title={t("forgotPasswordTitle")}>
@@ -71,8 +74,9 @@ export default function ForgotPassword() {
           <View style={{ marginTop: 18 }}>
             <LinkText label={t("backToLogin")} onPress={() => router.back()} />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <BottomInset />
+        </KeyboardScroll>
+      </KeyboardSafeView>
     </View>
   );
 }

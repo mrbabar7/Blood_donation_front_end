@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, TextInput, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, TextInput } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
+import KeyboardScroll from "../src/components/KeyboardScroll";
+import KeyboardSafeView from "../src/components/KeyboardSafeView";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
@@ -97,8 +100,8 @@ export default function ResetPassword() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={t("setNewPasswordTitle")} onBack={() => router.back()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 27, paddingBottom: 32 }}>
+      <KeyboardSafeView>
+        <KeyboardScroll contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 27, paddingBottom: 32 }}>
           <StepBar step={2} />
 
           <Text style={{ marginTop: 21, marginBottom: 6, ...textStyle("label", "semibold"), color: d.ink, textAlign: align }}>
@@ -160,8 +163,9 @@ export default function ResetPassword() {
           <View style={{ marginTop: 20 }}>
             <PrimaryButton label={t("saveNewPassword")} onPress={submit} loading={loading} />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <BottomInset />
+        </KeyboardScroll>
+      </KeyboardSafeView>
     </View>
   );
 }

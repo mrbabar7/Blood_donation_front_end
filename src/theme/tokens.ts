@@ -18,7 +18,7 @@ export const palette = {
   tealLight: "#5FD2AC",
   indigo: "#37468C", // Indigo 700 — structure / network
   indigoLight: "#6572AD",
-  coral: "#D12B45", // new design: rose-red for blood / urgency
+  coral: "#C4223B", // blood, urgency and errors
   coralLight: "#F2788A",
   amber: "#9A6207", // Amber 700 — attention / warnings
   amberLight: "#C08B3A",
@@ -46,8 +46,8 @@ export const lightTheme = {
   gradientEmergency: ["#101418", "#3A1210"] as const,
   tabBarBg: "#FFFFFF",
   glow: "#D3F4ED", // soft mint glow at the top of every screen
-  buttonTop: "#0D8772", // primary button face gradient (top)
-  buttonBottom: "#0B806B", // primary button face gradient (bottom)
+  buttonTop: "#0A7A66", // filled controls are one flat colour
+  buttonBottom: "#0A7A66",
   buttonEdge: "#003B31", // primary button 3D bottom edge
   logoTop: "#2EC4AA",
   logoBottom: "#1EA891",

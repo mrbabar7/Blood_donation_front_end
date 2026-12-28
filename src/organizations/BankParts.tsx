@@ -2,7 +2,7 @@
 // the blood group grid, fields, notes and the steps of a request.
 import React from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BottomInset } from "../components/StickyFooter";
 import { useOrgText } from "../i18n/organizationTranslations";
 import { useLanguage } from "../context/LanguageContext";
 import { dayMonth, lang } from "../utils/lifecycleTime";
@@ -135,8 +135,12 @@ export function BankNote({ text, icon, tone = "info" }: { text: string; icon: Li
 /** The main button of a page, always in reach at the bottom. */
 export function BankFooter({ children }: { children: React.ReactNode }) {
   const { c } = useBankLook();
-  const insets = useSafeAreaInsets();
-  return <View style={[styles.footer, { backgroundColor: c.surface, borderTopColor: c.line, paddingBottom: Math.max(insets.bottom, 8) + 12 }]}>{children}</View>;
+  return (
+    <View style={[styles.footer, { backgroundColor: c.surface, borderTopColor: c.line, paddingBottom: 14 }]}>
+      {children}
+      <BottomInset />
+    </View>
+  );
 }
 
 /** "Today, 3:30 PM", "28 Dec, 9:00 AM". `short` leaves today out. */

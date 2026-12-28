@@ -41,7 +41,7 @@ export default function DonorCardFace({ donor, city, onQr, picture = false }: { 
             <AppText variant="h2" numberOfLines={2} style={{ color: "#FFFFFF", textAlign: align }}>{donor.fullName ?? ""}</AppText>
           </View>
           <View style={styles.group}>
-            <AppText variant="h1" maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: "#D12B45", textAlign: "center" }}>{`\u200E${(donor.bloodType ?? "").replace("-", "−")}\u200E`}</AppText>
+            <AppText variant="h1" maxFontSizeMultiplier={1} numberOfLines={1} style={{ color: "#C4223B", textAlign: "center" }}>{`\u200E${(donor.bloodType ?? "").replace("-", "−")}\u200E`}</AppText>
           </View>
         </View>
         <View style={{ flexDirection: row, flexWrap: "wrap", columnGap: 28, rowGap: 8, marginTop: 18 }}>

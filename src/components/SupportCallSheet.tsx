@@ -721,7 +721,7 @@ function RoundControl({ icon, label, on, danger, turned, onPress }: {
 }) {
   const d = useDesign();
   // The same red in dark mode, so the white icon stays clear
-  const face = danger ? "#D12B45" : on ? d.teal : d.surface;
+  const face = danger ? "#C4223B" : on ? d.teal : d.surface;
   return (
     <View style={styles.control}>
       <Pressable

@@ -6,7 +6,7 @@ import { BUTTON_RADIUS } from "../../theme/tokens";
 // The design's key button: clean gradient face, fully curved (BUTTON_RADIUS), no dark bottom ledge.
 // `edge` is now only used as the 1px outline colour of the white "outline" variant.
 export const CHUNKY = {
-  red: { colors: ["#EA5D72", "#D12B45"] as const, edge: "#8E1228", glow: "#D12B45" },
+  red: { colors: ["#EA5D72", "#C4223B"] as const, edge: "#8E1228", glow: "#C4223B" },
   teal: { colors: ["#0D8772", "#0B806B"] as const, edge: "#003B31", glow: "#0B806B" },
   white: { colors: ["#FFFFFF", "#FFFFFF"] as const, edge: "rgba(0,40,32,0.35)", glow: "#000000" },
   outline: { colors: ["#FFFFFF", "#FFFFFF"] as const, edge: "#D3DEDA", glow: "#000000" },

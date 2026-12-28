@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useRouter } from "expo-router";
 import { apiError } from "../src/api/client";
 import { userApi, type NotificationPrefs } from "../src/api/user";
@@ -86,6 +87,7 @@ export default function NotificationPreferences() {
               </SettingsSection>
             ))
           )}
+          <BottomInset />
         </ScrollView>
       )}
     </View>

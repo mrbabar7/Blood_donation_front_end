@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../../src/components/RequireAuth";
-import LifecycleSheet from "../../../../src/components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../../../../src/components/BottomSheet";
 import Skeleton from "../../../../src/components/Skeleton";
 import { useLanguage } from "../../../../src/context/LanguageContext";
 import { F } from "../../../../src/theme/fonts";
@@ -290,8 +290,8 @@ function StockScreen() {
       {sheet === "branch" && <BankSheetPick title={t("switchBranch")} options={(data?.branches ?? []).map((b) => ({ id: b.id, label: b.name }))} value={shownBranch ?? ""} onSelect={setBranchId} onClose={() => setSheet(null)} />}
       {sheet === "component" && <BankSheetPick title={t("componentLabel")} options={[{ id: "", label: t("allComponents") }, ...(data?.components ?? []).map((x) => ({ id: x, label: names.component(x) }))]} value={component} onSelect={setComponent} onClose={() => setSheet(null)} />}
       {sheet === "adjust" && (
-        <LifecycleSheet visible onClose={() => setSheet(null)} testID="stock-adjust">
-          <BankText size="header">{t("issueOrAdjust")}</BankText>
+        <BottomSheet visible onClose={() => setSheet(null)} testID="stock-adjust">
+          <SheetTitle>{t("issueOrAdjust")}</SheetTitle>
           {answersRequests && (
             <BankCard>
               <BankRow icon="list" tone="maroon" title={t("issueForRequest")} text={t("issueForRequestText")} onPress={() => { setSheet(null); router.replace({ pathname: "/organization/blood-requests/[orgId]", params: { orgId, ...(shownBranch ? { branchId: shownBranch } : {}) } }); }} />
@@ -311,7 +311,7 @@ function StockScreen() {
               <BankButton kind="plain" icon="search" label={t("searchBatches")} onPress={() => { setSheet(null); setTyped(""); }} />
             </>
           )}
-        </LifecycleSheet>
+        </BottomSheet>
       )}
     </View>
   );

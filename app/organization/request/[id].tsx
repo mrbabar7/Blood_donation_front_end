@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
+import { BottomInset } from "../../../src/components/StickyFooter";
 import { useLocalSearchParams } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton, StatusPill } from "../../../src/components/DesignKit";
@@ -206,6 +207,7 @@ function RequestScreen({ work }: { work: OrgRequestWork }) {
         {actions.cancel && (
           <SmallButton label={t("cancelRequest")} variant="dangerOutline" onPress={cancelRequest} loading={busy === "cancel"} style={{ marginTop: 14, alignSelf: "center" }} />
         )}
+        <BottomInset />
       </ScrollView>
     </View>
   );

@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform, Linking } from "react-native";
+import { View, Text, ScrollView, Pressable, StyleSheet, Linking } from "react-native";
+import { BottomInset } from "../../src/components/StickyFooter";
+import KeyboardScroll from "../../src/components/KeyboardScroll";
+import KeyboardSafeView from "../../src/components/KeyboardSafeView";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton, Toggle } from "../../src/components/DesignKit";
@@ -131,8 +134,8 @@ function AskScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={title} subtitle={params.name ? String(params.name) : undefined} onBack={() => (router.canGoBack() ? router.back() : router.replace("/directory/hospitals"))} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardSafeView>
+        <KeyboardScroll contentContainerStyle={styles.content}>
           <Pressable onPress={() => Linking.openURL("tel:1122")} accessibilityRole="button" style={[styles.banner, { flexDirection: rowDir, backgroundColor: d.redTint, borderColor: d.red }]}>
             <Icon name="call" size="medium" color={d.red} />
             <Text style={[styles.bannerText, { color: d.ink, textAlign: align }]}>{t("emergencyCallNote")}</Text>
@@ -206,8 +209,9 @@ function AskScreen() {
               <LargeButton label={t("sendRequest")} onPress={submit} loading={busy} />
             </>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <BottomInset />
+        </KeyboardScroll>
+      </KeyboardSafeView>
     </View>
   );
 }

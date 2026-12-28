@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import AppText from "../AppText";
 import LifecycleButton from "../LifecycleButton";
-import LifecycleSheet, { SheetTitle } from "../LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../BottomSheet";
 import { SheetRow } from "./parts";
 import { useDesign } from "../../theme/redesign";
 import { useChatText } from "../../i18n/chatTranslations";
@@ -123,7 +123,7 @@ export default function ConversationSheets({ sheet, conversation: c, now, myId, 
   const mine = m?.reactions.find((r) => r.userId === myId)?.emoji ?? null;
 
   return (
-    <LifecycleSheet visible onClose={close} error={error} testID="chat-sheet">
+    <BottomSheet visible onClose={close} error={error} testID="chat-sheet">
       {sheet.kind === "message" && m ? (
         m.local ? (
           <>
@@ -204,6 +204,6 @@ export default function ConversationSheets({ sheet, conversation: c, now, myId, 
           onCancel={close}
         />
       ) : null}
-    </LifecycleSheet>
+    </BottomSheet>
   );
 }

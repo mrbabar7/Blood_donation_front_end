@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
+import { View, Text, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SmallButton, StatusPill, Toggle } from "../../../src/components/DesignKit";
@@ -356,7 +357,7 @@ function FleetScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("fleetTitle")} onBack={goBack} />
-      <ScrollView
+      <KeyboardFormView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -420,7 +421,7 @@ function FleetScreen() {
             <Text style={[styles.meta, { color: d.muted, textAlign: align }]}>{t("driversExplain")}</Text>
           </>
         )}
-      </ScrollView>
+      </KeyboardFormView>
     </View>
   );
 }

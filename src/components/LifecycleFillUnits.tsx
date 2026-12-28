@@ -9,7 +9,7 @@ import LifecycleButton from "./LifecycleButton";
 import LifecycleDonorSelect from "./LifecycleDonorSelect";
 import LifecycleSendLimit from "./LifecycleSendLimit";
 import StickyFooter from "./StickyFooter";
-import { SheetTitle } from "./LifecycleSheet";
+import { SheetTitle } from "./BottomSheet";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { TranslationKey } from "../i18n/translations";

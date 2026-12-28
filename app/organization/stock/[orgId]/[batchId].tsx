@@ -2,7 +2,7 @@ import React, { useCallback, useRef, useState } from "react";
 import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../../src/components/RequireAuth";
-import LifecycleSheet from "../../../../src/components/LifecycleSheet";
+import BottomSheet, { SheetTitle } from "../../../../src/components/BottomSheet";
 import Skeleton from "../../../../src/components/Skeleton";
 import { useAlert } from "../../../../src/context/AlertContext";
 import { bloodStockApi, type Bag, type BagState, type BagStep, type Batch, type BatchAction, type StockOverview } from "../../../../src/api/bloodStock";
@@ -230,8 +230,8 @@ function BatchScreen() {
         )}
       </BankForm>
       {!!history && (
-        <LifecycleSheet visible onClose={() => setHistory(null)} testID="bag-history">
-          <BankText size="header">{bagName(history.bag)}</BankText>
+        <BottomSheet visible onClose={() => setHistory(null)} testID="bag-history">
+          <SheetTitle>{bagName(history.bag)}</SheetTitle>
           <BankCard>
             {history.failed ? (
               <>
@@ -251,7 +251,7 @@ function BatchScreen() {
               ))
             )}
           </BankCard>
-        </LifecycleSheet>
+        </BottomSheet>
       )}
     </View>
   );

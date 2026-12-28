@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import {
@@ -317,7 +318,7 @@ function DashboardScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={org.name} subtitle={t(roleLabelKey(dash.you.role))} onBack={goHome} />
-      <ScrollView
+      <KeyboardFormView
         {...coachScroll.props}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -487,7 +488,7 @@ function DashboardScreen() {
             <SmallButton label={t("showMore")} loading={busy === "activity"} onPress={loadMore} style={{ alignSelf: start, marginVertical: 10 }} />
           )}
         </Card>
-      </ScrollView>
+      </KeyboardFormView>
       <CoachMarks
         active
         screen={`org-${org.type}`}

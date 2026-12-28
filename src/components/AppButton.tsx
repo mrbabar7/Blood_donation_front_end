@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { BUTTON_RADIUS } from "../theme/tokens";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -10,7 +9,8 @@ import Icon from "./Icon";
 import AppText from "./AppText";
 import { createPressLock } from "../utils/pressLock";
 
-// Full-width action button with a real, inline loading state.
+// The app's main action button. LargeButton, Button and the sign-in PrimaryButton are this one
+// with the names their screens already use, so every main button looks and behaves the same.
 //
 //   <AppButton
 //     label={t("signInTab")}
@@ -33,12 +33,11 @@ import { createPressLock } from "../utils/pressLock";
 //     follows the visible label (loadingLabel while loading).
 //   * RTL: content order and icon spacing follow the app's language direction.
 //
-// Colours come from useDesign() (same teal/red/ink tokens the screens already
-// use); the label uses the shared `buttonText` typography role.
+// Not ready is shown with its own grey face, not by fading, so the label stays readable.
 
 type Props = {
   label: string;
-  onPress: () => void | Promise<unknown>;
+  onPress?: () => unknown;
   /** "redOutline": outlined with red text, for actions that end something. */
   variant?: "primary" | "outline" | "red" | "redOutline";
   isLoading?: boolean;
@@ -55,8 +54,6 @@ type Props = {
   testID?: string;
 };
 
-const SLOT = 22;
-
 export default function AppButton({
   label,
   onPress,
@@ -67,7 +64,7 @@ export default function AppButton({
   icon,
   ionIcon,
   adornment,
-  height = 56,
+  height = 54,
   style,
   accessibilityHint,
   testID,
@@ -78,20 +75,22 @@ export default function AppButton({
   useEffect(() => () => lock.dispose(), [lock]);
 
   const inactive = disabled || isLoading;
-
   const handlePress = useCallback(() => {
-    if (inactive) return;
-    lock.run(onPress);
+    if (inactive || !onPress) return;
+    lock.run(onPress as () => void | Promise<unknown>);
   }, [inactive, onPress, lock]);
 
-  const filled = variant !== "outline" && variant !== "redOutline";
-  // Primary = teal gradient face; red = rose gradient (no bottom edge/border);
-  // outline = white (surface) block with a soft border.
-  const faceTop = variant === "primary" ? d.buttonTop : variant === "red" ? "#EA5D72" : "transparent";
-  const faceBottom = variant === "primary" ? d.buttonBottom : variant === "red" ? d.red : "transparent";
-  const fg = filled ? d.onTeal : variant === "redOutline" ? d.red : d.ink;
+  // Loading keeps its own colours on purpose: the spinner and the label carry the state
+  const off = disabled && !isLoading;
+  const look = {
+    primary: { face: d.btn, pressed: d.btnPressed, ink: d.btnInk, line: d.btn },
+    red: { face: d.red, pressed: d.redPressed, ink: d.dark ? "#2B070E" : "#FFFFFF", line: d.red },
+    outline: { face: d.surface, pressed: d.tealTint, ink: d.teal, line: d.border },
+    redOutline: { face: d.surface, pressed: d.redTint, ink: d.red, line: d.border },
+  }[variant];
+  const outlined = variant === "outline" || variant === "redOutline";
+  const ink = off ? d.btnOffInk : look.ink;
   const shownLabel = isLoading && loadingLabel ? loadingLabel : label;
-  const gap = isRTL ? "marginLeft" : "marginRight";
 
   return (
     <Pressable
@@ -105,43 +104,22 @@ export default function AppButton({
       accessibilityLiveRegion="polite"
       style={({ pressed }) => [
         styles.base,
-        { height, backgroundColor: filled ? faceBottom : d.surface, flexDirection: isRTL ? "row-reverse" : "row" },
-        // Clean face: no black/dark bottom border. Outline keeps only its light 1px outline
-        // (otherwise a transparent button on a light surface would be invisible).
-        filled
-          ? (pressed && !inactive ? { transform: [{ scale: 0.98 }] } : null)
-          : { borderColor: d.border, borderWidth: 1 },
-        // Loading keeps full opacity on purpose (spinner + label carry the state);
-        // only a genuinely disabled button is dimmed.
-        { opacity: disabled && !isLoading ? 0.5 : pressed && !inactive ? 0.9 : 1 },
+        { height, flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: off ? (outlined ? d.surface : d.btnOff) : pressed ? look.pressed : look.face },
+        outlined && { borderWidth: 1, borderColor: look.line },
+        pressed && !inactive && { transform: [{ scale: 0.98 }] },
         style,
       ]}
     >
-      {filled && (
-        <LinearGradient
-          pointerEvents="none"
-          colors={[faceTop, faceBottom]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: BUTTON_RADIUS }]}
-        />
-      )}
       {isLoading ? (
-        <View style={[styles.slot, { [gap]: 10 }]}>
-          <ActivityIndicator size="small" color={fg} />
-        </View>
+        <ActivityIndicator size="small" color={ink} />
       ) : adornment ? (
-        <View style={{ [gap]: 10 }}>{adornment}</View>
+        <View>{adornment}</View>
       ) : icon ? (
-        <View style={{ [gap]: 10 }}>
-          <Icon symbol={icon} size="medium" tone={filled ? undefined : "secondary"} color={filled ? fg : undefined} />
-        </View>
+        <Icon symbol={icon} size={20} color={ink} />
       ) : ionIcon ? (
-        <View style={{ [gap]: 10 }}>
-          <Ionicons name={ionIcon} size={SLOT} color={filled ? fg : d.teal} />
-        </View>
+        <Icon name={ionIcon} size={20} color={ink} />
       ) : null}
-      <AppText variant="buttonText" numberOfLines={1} style={{ color: fg, flexShrink: 1 }}>
+      <AppText variant="buttonText" weight="bold" numberOfLines={2} style={[{ color: ink, flexShrink: 1, textAlign: "center" }, height >= 50 && !isRTL && styles.large]}>
         {shownLabel}
       </AppText>
     </Pressable>
@@ -149,11 +127,6 @@ export default function AppButton({
 }
 
 const styles = StyleSheet.create({
-  base: {
-    borderRadius: BUTTON_RADIUS,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 20,
-  },
-  slot: { width: SLOT, height: SLOT, alignItems: "center", justifyContent: "center" },
+  base: { borderRadius: BUTTON_RADIUS, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 18 },
+  large: { fontSize: 16, lineHeight: 22 },
 });

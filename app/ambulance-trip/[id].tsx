@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
+import { BottomInset } from "../../src/components/StickyFooter";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import MapView, { Marker, PROVIDER_DEFAULT } from "react-native-maps";
 import RequireAuth from "../../src/components/RequireAuth";
@@ -249,6 +250,7 @@ function TripScreen() {
         <Pressable onPress={() => router.push("/ambulance-trips")} accessibilityRole="button" style={{ alignSelf: start }}>
           <Text style={[styles.meta, { color: d.teal }]}>{t("pastAmbulanceRequests")}</Text>
         </Pressable>
+        <BottomInset />
       </ScrollView>
     </View>
   );

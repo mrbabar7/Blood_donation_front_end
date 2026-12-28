@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   donor: { padding: 18, paddingBottom: 16, overflow: "hidden" },
   drop: { position: "absolute", top: -26 },
   group: { width: 78, height: 78, borderRadius: 18, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  groupText: { color: "#D12B45", textAlign: "center" },
+  groupText: { color: "#C4223B", textAlign: "center" },
   cardButton: { marginTop: 16, minHeight: 46, borderRadius: 30, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", gap: 8 },
   message: { paddingVertical: 20, paddingHorizontal: 18 },
   bigTile: { width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center" },

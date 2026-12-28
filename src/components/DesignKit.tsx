@@ -7,8 +7,6 @@ import {
   ViewStyle,
   StyleProp,
   Animated,
-  TextInput,
-  TextInputProps,
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,7 +23,8 @@ import { useRouter } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { useRole } from "../context/RoleContext";
 import HeaderCallButton from "./HeaderCallButton";
-import { textStyle, textScale, inputStyle, urduLineHeight } from "../theme/typography";
+import { textStyle, textScale, urduLineHeight } from "../theme/typography";
+import AppButton from "./AppButton";
 import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
 import { GradientBox } from "./GradientTile";
@@ -521,116 +520,7 @@ export function Toggle({
   );
 }
 
-/** Labelled 49px form field (optional +92 style prefix), used by the settings cards. */
-export function FormField({
-  label,
-  prefix,
-  style,
-  error,
-  secureToggle = false,
-  ...rest
-}: TextInputProps & {
-  label: string;
-  /** A password: hidden, with a button that shows it. */
-  secureToggle?: boolean;
-  prefix?: string;
-  error?: string;
-}) {
-  const d = useDesign();
-  const { t, isRTL } = useLanguage();
-  const [focused, setFocused] = useState(false);
-  const [hidden, setHidden] = useState(true);
-  return (
-    <View>
-      <Text
-        style={[
-          styles.fieldLabel,
-          { color: d.ink, textAlign: isRTL ? "right" : "left" },
-        ]}
-      >
-        {label}
-      </Text>
-      <View
-        style={[
-          styles.field,
-          {
-            borderColor: error
-              ? d.red
-              : focused
-                ? d.teal
-                : d.border,
-            backgroundColor: d.surface,
-            borderRadius: 14,
-            borderWidth: 1,
-            height: 54,
-            paddingHorizontal: 14,
-            flexDirection: isRTL ? "row-reverse" : "row",
-          },
-        ]}
-      >
-        {!!prefix && (
-          <>
-            <Text
-              style={{ ...textStyle("body", "medium", "mono"), color: d.text2 }}
-            >
-              {prefix}
-            </Text>
-            <View
-              style={{
-                width: 1,
-                height: 20,
-                backgroundColor: d.borderSoft,
-                marginHorizontal: 10,
-              }}
-            />
-          </>
-        )}
-        <TextInput
-          placeholderTextColor={d.muted}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          style={[
-            {
-              flex: 1,
-              height: "100%",
-              ...inputStyle("body"),
-              color: d.ink,
-              padding: 0,
-              textAlign: isRTL ? "right" : "left",
-            },
-            style,
-          ]}
-          accessibilityLabel={label}
-          {...rest}
-          {...(secureToggle && { secureTextEntry: hidden, autoCapitalize: "none" as const, autoCorrect: false })}
-        />
-        {secureToggle && (
-          <Pressable
-            onPress={() => setHidden((h) => !h)}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={t(hidden ? "showPassword" : "hidePassword")}
-          >
-            <Icon symbol={hidden ? "visibility" : "visibilityOff"} size="medium" tone="secondary" />
-          </Pressable>
-        )}
-      </View>
-      {!!error && (
-        <Text
-          accessibilityRole="alert"
-          style={{
-            ...textStyle("bodySmall"),
-            color: d.red,
-            marginTop: 4,
-            textAlign: isRTL ? "right" : "left",
-          }}
-        >
-          {error}
-        </Text>
-      )}
-    </View>
-  );
-}
+export { default as FormField } from "./Field";
 
 /** Row divider inside a Card. */
 export function Divider() {
@@ -842,19 +732,14 @@ export function HomeHeader({
   );
 }
 
-/** Full-width 50px action button (Register as a donor, Find donors, ...). */
+/** Full-width action button (Register as a donor, Find donors, ...). */
 export function LargeButton({
-  label,
-  onPress,
-  variant = "primary",
   icon,
-  height = 50,
-  disabled,
-  loading,
-  style,
+  loading = false,
+  ...rest
 }: {
   label: string;
-  onPress?: () => void;
+  onPress?: () => unknown;
   variant?: "primary" | "red" | "outline";
   icon?: React.ReactNode;
   height?: number;
@@ -862,61 +747,9 @@ export function LargeButton({
   /** Shows a spinner in place of the icon and blocks presses; the label is kept. */
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }) {
-  const d = useDesign();
-  const bg =
-    variant === "primary"
-      ? d.buttonBottom
-      : variant === "red"
-        ? d.red
-        : "transparent";
-  const color = variant === "outline" ? d.ink : "#FFFFFF";
-  return (
-    <Pressable
-      onPress={loading ? undefined : onPress}
-      disabled={disabled || loading}
-      accessibilityRole="button"
-      accessibilityState={{
-        disabled: !!(disabled || loading),
-        busy: !!loading,
-      }}
-      style={({ pressed }) => [
-        styles.largeBtn,
-        {
-          height,
-          backgroundColor: bg,
-          borderRadius: BUTTON_RADIUS,
-          opacity: disabled ? 0.5 : 1,
-        },
-        variant === "outline"
-          ? {
-              borderWidth: 1,
-              borderColor: d.border,
-              backgroundColor: d.surface,
-              opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
-            }
-          : buttonDepth(bg, pressed && !disabled, 4),
-        style,
-      ]}
-    >
-      <ButtonFace variant={variant} radius={BUTTON_RADIUS} />
-      {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={color}
-          style={{ marginRight: 9 }}
-        />
-      ) : icon ? (
-        <View style={{ marginRight: 9 }}>{icon}</View>
-      ) : null}
-      <Text
-        numberOfLines={1}
-        style={{ ...textStyle("bodyLarge", "semibold"), color, flexShrink: 1 }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
+  return <AppButton {...rest} adornment={icon} isLoading={loading} />;
 }
 
 /**
@@ -1094,14 +927,6 @@ const styles = StyleSheet.create({
     lineHeight: 13,
     fontFamily: F.sansSemi,
   },
-  largeBtn: {
-    borderRadius: BUTTON_RADIUS,
-    height: 54,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
   titleRow: { alignItems: "center", paddingHorizontal: 16 },
   title: { flex: 1, ...textStyle("h1"), fontSize: 22, lineHeight: 30 },
   pillTab: {
@@ -1145,14 +970,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
-  },
-  fieldLabel: { ...textStyle("label", "semibold"), marginBottom: 5 },
-  field: {
-    height: 54,
-    borderWidth: 1,
-    borderRadius: 14,
-    alignItems: "center",
-    paddingHorizontal: 14,
   },
   switchTrack: { width: 52, height: 28, borderRadius: 14 },
   switchKnob: {

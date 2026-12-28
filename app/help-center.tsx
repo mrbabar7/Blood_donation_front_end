@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { apiClient } from "../src/api/client";
 import AppText from "../src/components/AppText";
@@ -132,6 +133,7 @@ export default function HelpCenter() {
                 <LargeButton label={t("chatSearchClear")} variant="outline" onPress={() => setQuery("")} style={{ alignSelf: "stretch", marginTop: 8 }} />
               </View>
             ) : null}
+            <BottomInset />
           </ScrollView>
         </>
       )}

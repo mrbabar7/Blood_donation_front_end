@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { BottomInset } from "../../../src/components/StickyFooter";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { workspaceApi } from "../../../src/api/organizations";
@@ -118,6 +119,7 @@ function ReportScreen() {
             ])}
           </>
         )}
+        <BottomInset />
       </ScrollView>
       {choosing && <BankSheetPick title={t("switchBranch")} options={[{ id: "", label: t("allBranches") }, ...branches.map((b) => ({ id: b.id, label: b.name }))]} value={branchId} onSelect={(id) => pick(() => setBranchId(id))} onClose={() => setChoosing(false)} />}
     </View>

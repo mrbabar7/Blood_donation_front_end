@@ -174,5 +174,5 @@ test("the appointment date is a calendar in both places, not a row of chips", ()
 
 test("a confirmation asked from the Home sheet opens above the sheet", () => {
   const dock = read("src/components/LifecycleDock.tsx");
-  assert.match(dock, /<Modal visible=\{open\}[\s\S]*<AlertProvider>[\s\S]*<ReleaseAll[\s\S]*<\/AlertProvider>\s*<\/Modal>/);
+  assert.match(dock, /<BottomSheet visible=\{open\}[\s\S]*<AlertProvider>[\s\S]*<ReleaseAll[\s\S]*<\/AlertProvider>\s*<\/BottomSheet>/);
 });

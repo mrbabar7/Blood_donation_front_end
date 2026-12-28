@@ -90,6 +90,7 @@ export default function Profile() {
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("tabProfile")} menu />
       <KeyboardFormView
+        footer={null}
         scrollRef={coachScroll.props.ref}
         onScroll={coachScroll.props.onScroll}
         scrollEventThrottle={coachScroll.props.scrollEventThrottle}

@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useFocusEffect, useRouter } from "expo-router";
 import { privacyOf, visibilityUpdate, type DonorPrivacy, type Visibility } from "../src/account/donorVisibility";
 import { apiError } from "../src/api/client";
@@ -125,6 +126,7 @@ export default function PrivacyData() {
           <SettingsCard>
             <SettingsRow testID="privacy-delete" icon="trash-outline" danger label={t("deleteMyAccount")} hint={t("privDeleteHint")} onPress={() => router.push("/account-settings")} last />
           </SettingsCard>
+          <BottomInset />
         </ScrollView>
       )}
     </View>

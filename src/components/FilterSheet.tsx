@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, Modal, Pressable, StyleSheet, ScrollView, PanResponder, LayoutChangeEvent } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View, Text, Pressable, StyleSheet, PanResponder, LayoutChangeEvent } from "react-native";
 import { bloodGroups, BUTTON_RADIUS } from "../theme/tokens";
 import { DonorSortBy, singleGroupList, toggleSingleGroup, buildNearbyParams } from "../store/donorSearchLogic";
 import { seekerApi } from "../api/seeker";
 import { useDesign } from "../theme/redesign";
+import AppButton from "./AppButton";
+import BottomSheet, { SheetTitle } from "./BottomSheet";
+import StickyFooter from "./StickyFooter";
 import Dropdown from "./Dropdown";
 import { SectionLabel, Toggle } from "./DesignKit";
 import { useRegions } from "../hooks/useRegions";
@@ -132,7 +134,6 @@ export default function FilterSheet({
   userId?: string;
 }) {
   const d = useDesign();
-  const insets = useSafeAreaInsets();
   const { t, isRTL } = useLanguage();
   const explain = useLocationProblem();
   const [groups, setGroups] = useState<string[]>(singleGroupList(initial.bloodGroups));
@@ -285,20 +286,13 @@ export default function FilterSheet({
   const groupHeading =
     groups.length > 0 ? `${t("bloodGroupLabel")} · ${t("fsSelected").replace("{n}", String(groups.length))}` : t("bloodGroupLabel");
 
+  // A province without its city (or the other way round) finds nobody
+  const areaUnfinished = !distanceOn && !!province !== !!city;
   return (
     <>
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[styles.overlay, { backgroundColor: d.scrim }]} onPress={onClose} />
-      <View style={[styles.sheet, { backgroundColor: d.surface, paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
-        <View style={[styles.handle, { backgroundColor: d.dot }]} />
-        <View style={[styles.header, { flexDirection: rowDir }]}>
-          <Text style={[styles.title, { color: d.ink }]}>{t("fsTitle")}</Text>
-          <Pressable onPress={reset} hitSlop={10} accessibilityRole="button">
-            <Text style={[styles.resetText, { color: d.teal }]}>{t("fsResetAll")}</Text>
-          </Pressable>
-        </View>
-
-        <ScrollView {...coachScroll.props} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" scrollEnabled>
+    <BottomSheet visible={visible} onClose={onClose} testID="fs" action={{ label: t("fsResetAll"), onPress: reset }} scrollProps={coachScroll.props}>
+      <SheetTitle>{t("fsTitle")}</SheetTitle>
+      <View>
           <SectionLabel style={{ marginBottom: 10 }}>{groupHeading}</SectionLabel>
           <View ref={bloodGroupsCoachRef} collapsable={false}>
           {chipRows.map((row, ri) => (
@@ -453,20 +447,13 @@ export default function FilterSheet({
             ) : null}
           </View>
           <Text testID="fs-note" style={[styles.distHint, { color: d.muted, textAlign: align, marginTop: 14 }]}>{t("lc2FiltersNote")}</Text>
-        </ScrollView>
-
-        <View style={[styles.footer, { flexDirection: rowDir }]}>
-          <Pressable
-            onPress={onClose}
-            accessibilityRole="button"
-            style={[styles.footBtn, { flex: 1, borderWidth: 1, borderColor: d.border, backgroundColor: d.surface }]}
-          >
-            <Text style={{ ...textStyle("bodyLarge", "semibold"), color: d.ink }}>{t("cancelLabel")}</Text>
-          </Pressable>
-          <Pressable
-            disabled={!distanceOn && (!!province || !!city) && !(!!province && !!city)}
+      </View>
+      <StickyFooter>
+        <View style={{ flexDirection: rowDir, gap: 10 }}>
+          <AppButton label={t("cancelLabel")} variant="outline" onPress={onClose} style={{ flex: 1 }} />
+          <AppButton
+            disabled={areaUnfinished}
             onPress={() => {
-              if (!distanceOn && (!!province || !!city) && !(!!province && !!city)) return;
               onApply({
                 bloodGroups: groups,
                 availableOnly,
@@ -481,20 +468,18 @@ export default function FilterSheet({
               });
               onClose();
             }}
-            accessibilityRole="button"
-            style={[styles.footBtn, { flex: 2.1, backgroundColor: d.buttonBottom, opacity: !distanceOn && (!!province || !!city) && !(!!province && !!city) ? 0.42 : 1 }]}
-          >
-            <Text numberOfLines={1} style={{ ...textStyle("bodyLarge", "semibold"), color: "#FFFFFF" }}>
-              {draftCountLoading
+            label={
+              draftCountLoading
                 ? t("countingDonors")
                 : draftCount != null
                   ? `${t("showLabel")} ${draftCount} ${draftCount === 1 ? t("donorWord") : t("donorsWord")}`
-                  : t("applyFilters")}
-            </Text>
-          </Pressable>
+                  : t("applyFilters")
+            }
+            style={{ flex: 2.1 }}
+          />
         </View>
-      </View>
-    </Modal>
+      </StickyFooter>
+    </BottomSheet>
     <CoachMarks
       active={visible}
       screen="seeker-filters"
@@ -510,13 +495,6 @@ export default function FilterSheet({
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1 },
-  sheet: { position: "absolute", bottom: 0, left: 0, right: 0, maxHeight: "92%", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 10 },
-  handle: { width: 44, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 18 },
-  header: { justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-  title: { ...textStyle("h2") },
-  resetText: { ...textStyle("button") },
-
   groupRow: { gap: 8, marginBottom: 8 },
   groupBtn: { flex: 1, height: 48, borderRadius: BUTTON_RADIUS, borderWidth: 1, alignItems: "center", justifyContent: "center" },
 
@@ -540,6 +518,4 @@ const styles = StyleSheet.create({
   trackFill: { position: "absolute", left: 0, height: 6, borderRadius: 3 },
   thumb: { position: "absolute", width: THUMB, height: THUMB, borderRadius: THUMB / 2, borderWidth: 2.5 },
 
-  footer: { gap: 10, marginTop: 16 },
-  footBtn: { height: 56, borderRadius: BUTTON_RADIUS, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
 });

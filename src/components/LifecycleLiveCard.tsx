@@ -7,11 +7,12 @@
 // version the user saw. A refusal shows "This request has changed." and the card
 // is replaced with the live state the server returns (UI/UX K.4).
 import React, { useRef, useState } from "react";
-import { Modal, Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import AppButton from "./AppButton";
 import AppText from "./AppText";
 import RatingModal from "./RatingModal";
+import ReportProblemSheet from "./ReportProblemSheet";
 import LifecycleAddDonor from "./LifecycleAddDonor";
 import LifecycleRequestCard, { type CardExtra } from "./LifecycleRequestCard";
 import { AppealSheet, CasePanel, DeclineSheet, StatementSheet, type PickedFile } from "./LifecycleCasePanels";
@@ -76,8 +77,13 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
     else setAdding(titleKey);
   };
 
+  // Why the last thing sent from an open sheet was refused; shown inside that sheet
+  const [refused, setRefused] = useState<string | null>(null);
   const send = async (action: string, words: { details?: string; reason?: string } = {}) => {
     if (!pending.current || pending.current.action !== action) pending.current = { action, key: newIdempotencyKey() };
+    const fromSheet = declining || !!statementFor;
+    const fail = (title: string, body?: string) => (fromSheet ? setRefused(body || title) : alert(title, body));
+    setRefused(null);
     setBusy(action);
     let sent = false;
     try {
@@ -95,14 +101,14 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
       const status = err?.response?.status;
       if (!status) {
         // No answer (offline): keep the key so a retry of this tap is not applied twice.
-        alert(t("errorTitle"), apiError(err).message);
+        fail(t("errorTitle"), apiError(err).message);
         return false;
       }
       pending.current = null;
       const refusal = lifecycleRefusal(err);
       if (refusal.card) onCard(refusal.card);
       else onReload();
-      alert(t("lc2ErrRequestChanged"), refusal.code && refusal.code !== "REQUEST_CHANGED" ? tr(errorKey(refusal.code)) : undefined);
+      fail(t("lc2ErrRequestChanged"), refusal.code && refusal.code !== "REQUEST_CHANGED" ? tr(errorKey(refusal.code)) : undefined);
     } finally {
       setBusy(null);
     }
@@ -168,6 +174,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
   const appealKey = useRef<string | null>(null);
   const sendAppeal = async (reason: string, file: PickedFile | null) => {
     if (!appealing) return;
+    setRefused(null);
     if (!appealKey.current) appealKey.current = newIdempotencyKey();
     setAppealBusy(true);
     try {
@@ -181,7 +188,7 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
     } catch (err: any) {
       if (err?.response?.status) appealKey.current = null;
       const refusal = lifecycleRefusal(err);
-      alert(t("errorTitle"), refusal.code ? tr(errorKey(refusal.code)) : apiError(err).message);
+      setRefused(refusal.code ? tr(errorKey(refusal.code)) : apiError(err).message);
     } finally {
       setAppealBusy(false);
     }
@@ -190,22 +197,23 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
   // Report a Problem (RL-95): a Support Inbox ticket linked to this card. It never
   // changes the request. One key per report, reused if the network drops.
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportSent, setReportSent] = useState(false);
   const [reportText, setReportText] = useState("");
   const [reporting, setReporting] = useState(false);
   const reportKey = useRef<string | null>(null);
   const sendReport = async () => {
     if (!reportText.trim()) return;
+    setRefused(null);
     if (!reportKey.current) reportKey.current = newIdempotencyKey();
     setReporting(true);
     try {
       await requestsV2Api.reportProblem(card.id, reportText.trim(), reportKey.current);
       reportKey.current = null;
-      setReportOpen(false);
       setReportText("");
-      alert(t("lc2ReportSentTitle"), t("lc2ReportSentBody"));
+      setReportSent(true);
     } catch (err: any) {
       if (err?.response?.status) reportKey.current = null;
-      alert(t("errorTitle"), apiError(err).message);
+      setRefused(apiError(err).message);
     } finally {
       setReporting(false);
     }
@@ -334,14 +342,15 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
         title={t("lc2RateDonor")}
         message={t("lc2RateBody").replace("{name}", card.donor.name || t("lc2Donor"))}
       />
-      {declining ? <DeclineSheet name={card.seeker.name || t("lc2Seeker")} blocks={card.stage === "pending"} busy={busy === "cant_help_now"} onClose={() => setDeclining(false)} onSend={decline} /> : null}
+      {declining ? <DeclineSheet name={card.seeker.name || t("lc2Seeker")} blocks={card.stage === "pending"} busy={busy === "cant_help_now"} error={refused} onClose={() => (setDeclining(false), setRefused(null))} onSend={decline} /> : null}
       {statementFor ? (
         <StatementSheet
           card={card}
           action={statementFor}
           visible
           busy={!!busy}
-          onClose={() => setStatementFor(null)}
+          error={refused}
+          onClose={() => (setStatementFor(null), setRefused(null))}
           onSend={sendStatement}
         />
       ) : null}
@@ -349,31 +358,27 @@ export default function LifecycleLiveCard({ card, compact = false, bare = false,
       <AppealSheet
         visible
         busy={appealBusy}
+        error={refused}
         title={appealing === "restriction" ? t("lc2RestrictionAppeal") : t("lc2AppealTitle")}
         withFile={appealing === "outcome"}
-        onClose={() => setAppealing(null)}
+        onClose={() => (setAppealing(null), setRefused(null))}
         onSend={sendAppeal}
       />
       ) : null}
       {reportOpen ? (
-      <Modal visible transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setReportOpen(false)} />
-        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 }}>
-          <AppText variant="h3" weight="semibold" style={{ color: d.ink, textAlign: align }}>{t("lc2ReportProblem")}</AppText>
-          <AppText variant="bodySmall" style={{ color: d.muted, textAlign: align }}>{t("lc2ReportHint")}</AppText>
-          <TextInput
-            testID="lc-report-text"
-            value={reportText}
-            onChangeText={setReportText}
-            multiline
-            maxLength={2000}
-            placeholder={t("lc2ReportPlaceholder")}
-            placeholderTextColor={d.muted}
-            style={{ minHeight: 110, borderWidth: 1, borderColor: d.border, borderRadius: 12, padding: 12, color: d.ink, textAlign: align, textAlignVertical: "top" }}
-          />
-          <AppButton label={t("lc2ReportSend")} onPress={sendReport} isLoading={reporting} disabled={!reportText.trim()} testID="lc-report-send" />
-        </View>
-      </Modal>
+        <ReportProblemSheet
+          text={reportText}
+          onText={setReportText}
+          busy={reporting}
+          sent={reportSent}
+          error={refused}
+          onSend={sendReport}
+          onClose={() => {
+            setReportOpen(false);
+            setReportSent(false);
+            setRefused(null);
+          }}
+        />
       ) : null}
     </View>
   );

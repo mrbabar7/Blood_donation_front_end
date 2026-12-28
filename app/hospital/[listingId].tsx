@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet, Linking } from "react-native";
+import { BottomInset } from "../../src/components/StickyFooter";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Card, DetailHeader, LargeButton, SmallButton, StatusPill } from "../../src/components/DesignKit";
 import Skeleton from "../../src/components/Skeleton";
@@ -152,6 +153,7 @@ export default function HospitalScreen() {
             <LargeButton label={t("myHospitalRequests")} variant="outline" onPress={() => router.push("/hospital-requests")} style={{ marginTop: 16 }} />
           </>
         )}
+        <BottomInset />
       </ScrollView>
     </View>
   );

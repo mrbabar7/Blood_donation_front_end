@@ -1,6 +1,7 @@
 // The two full-screen photo views: check a photo before sending it, and look at one.
 import React, { useState } from "react";
-import { Image, KeyboardAvoidingView, Modal, Platform, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { Image, Modal, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import KeyboardSafeView from "../KeyboardSafeView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppText from "../AppText";
 import ConversationImage from "./ConversationImage";
@@ -17,7 +18,7 @@ export function PhotoPreview({ photo, caption, maxLength, onSend, onClose }: { p
   const rtl = text ? isUrduText(text) : isRTL;
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: "#0B1211", paddingTop: insets.top }}>
+      <KeyboardSafeView style={{ flex: 1, backgroundColor: "#0B1211", paddingTop: insets.top }}>
         <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", paddingHorizontal: 4, minHeight: 56 }}>
           <RoundButton icon="close" label={t("cancel")} onPress={onClose} color="#FFFFFF" />
           <AppText accessibilityRole="header" variant="h4" style={{ color: "#FFFFFF", flex: 1, textAlign: isRTL ? "right" : "left", paddingHorizontal: 6 }}>{t("chatPhotoPreview")}</AppText>
@@ -28,7 +29,7 @@ export function PhotoPreview({ photo, caption, maxLength, onSend, onClose }: { p
             style={{ ...textStyle("bodyLarge"), flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, backgroundColor: "#22302D", color: "#FFFFFF", paddingHorizontal: 16, paddingVertical: 11, textAlign: rtl ? "right" : "left" }} />
           <RoundButton testID="photo-send" icon="send" label={t("chatSend")} onPress={() => onSend(text.trim())} color="#FFFFFF" background="#0D8772" size={46} flip={isRTL} />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </Modal>
   );
 }

@@ -2,15 +2,14 @@ import React, { useMemo } from "react";
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
 } from "react-native";
+import { FooterBar } from "../../../src/components/StickyFooter";
+import KeyboardScroll from "../../../src/components/KeyboardScroll";
+import KeyboardSafeView from "../../../src/components/KeyboardSafeView";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RequireAuth from "../../../src/components/RequireAuth";
 import {
   Card,
@@ -65,7 +64,6 @@ const STEP_TITLE: Partial<Record<WizardStep, OrgTextKey>> = {
 function OtherApplication({ work, app, form }: { work: ApplicationForm; app: OrganizationApplication; form: Form }) {
   const d = useDesign();
   const { t, isRTL } = useOrgText();
-  const insets = useSafeAreaInsets();
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
   const {
@@ -638,10 +636,10 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
           ]}
         />
       </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView
+      <KeyboardSafeView>
+        <KeyboardScroll
           contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
+         
           showsVerticalScrollIndicator={false}
         >
           {correcting && <CorrectionsBanner app={app} step={step} />}
@@ -651,25 +649,22 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
             </Text>
           )}
           {body[step]}
-        </ScrollView>
+        </KeyboardScroll>
         {step !== "review" && (
-          <View
-            style={[
-              styles.footer,
-              { flexDirection: rowDir, borderTopColor: d.divider, backgroundColor: d.surface, paddingBottom: Math.max(insets.bottom, 12) + 8 },
-            ]}
-          >
-            {stepIndex > 0 && <SmallButton label={t("backLabel")} onPress={back} disabled={saving} height={48} />}
-            <LargeButton
-              label={saving ? t("saving") : t("saveAndContinue")}
-              onPress={next}
-              loading={saving}
-              disabled={saving}
-              style={{ flex: 1 }}
-            />
-          </View>
+          <FooterBar>
+            <View style={{ flexDirection: rowDir, alignItems: "center", gap: 10 }}>
+              {stepIndex > 0 && <SmallButton label={t("backLabel")} onPress={back} disabled={saving} height={48} />}
+              <LargeButton
+                label={saving ? t("saving") : t("saveAndContinue")}
+                onPress={next}
+                loading={saving}
+                disabled={saving}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </FooterBar>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </View>
   );
 }
@@ -785,5 +780,4 @@ const styles = StyleSheet.create({
   noteRow: { alignItems: "flex-start", marginTop: 10 },
   progressTrack: { height: 4, width: "100%" },
   progressFill: { height: 4 },
-  footer: { borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 12, gap: 12, alignItems: "center" },
 });

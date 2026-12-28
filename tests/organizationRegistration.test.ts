@@ -41,7 +41,7 @@ import {
   // @ts-ignore TS5097
 } from "../src/organizations/wizard.ts";
 // @ts-ignore TS5097
-import { scrollToShow } from "../src/organizations/keyboardScroll.ts";
+import { scrollToShow } from "../src/utils/keyboardScroll.ts";
 // @ts-ignore TS5097
 import { activityView, standingView } from "../src/organizations/workspace.ts";
 

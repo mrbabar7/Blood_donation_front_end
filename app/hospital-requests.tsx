@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
 import { useFocusEffect, useRouter } from "expo-router";
 import RequireAuth from "../src/components/RequireAuth";
 import { Card, DetailHeader, LargeButton, SmallButton, StatusPill } from "../src/components/DesignKit";
@@ -77,6 +78,7 @@ function RequestsScreen() {
             );
           })
         )}
+        <BottomInset />
       </ScrollView>
     </View>
   );

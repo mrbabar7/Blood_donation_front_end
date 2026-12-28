@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
+import { View, Text, Pressable, RefreshControl, StyleSheet } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useLocalSearchParams } from "expo-router";
 import RequireAuth from "../../../src/components/RequireAuth";
 import { Card, DetailHeader, FormField, LargeButton, SectionLabel, SmallButton, StatusPill } from "../../../src/components/DesignKit";
@@ -108,7 +109,7 @@ function TeamScreen({ work }: { work: OrgTeam }) {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <DetailHeader title={t("teamTitle")} onBack={goBack} />
-      <ScrollView
+      <KeyboardFormView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -226,7 +227,7 @@ function TeamScreen({ work }: { work: OrgTeam }) {
             )}
           </>
         )}
-      </ScrollView>
+      </KeyboardFormView>
     </View>
   );
 }

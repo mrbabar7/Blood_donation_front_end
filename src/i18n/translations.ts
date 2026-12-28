@@ -682,6 +682,7 @@ export const translations = {
 
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "OK",
+    doneLabel: "Done",
     sessionExpiredTitle: "Session Expired",
     sessionExpiredMessage:
       "Your session has expired for security reasons. Please log in again.",
@@ -2838,6 +2839,7 @@ export const translations = {
 
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "ٹھیک ہے",
+    doneLabel: "ہو گیا",
     sessionExpiredTitle: "سیشن ختم ہو گیا",
     sessionExpiredMessage:
       "سیکیورٹی کی وجہ سے آپ کا سیشن ختم ہو گیا ہے۔ براہ کرم دوبارہ لاگ اِن کریں۔",

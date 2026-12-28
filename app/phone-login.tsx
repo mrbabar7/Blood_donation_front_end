@@ -4,9 +4,11 @@ import {
   Text,
   TextInput,
   ScrollView,
-  KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { BottomInset } from "../src/components/StickyFooter";
+import KeyboardScroll from "../src/components/KeyboardScroll";
+import KeyboardSafeView from "../src/components/KeyboardSafeView";
 import { useRouter } from "expo-router";
 import { authApi } from "../src/api/auth";
 import { apiError } from "../src/api/client";
@@ -256,21 +258,16 @@ export default function PhoneLogin() {
         onBack={goBack}
       />
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={0}
-      >
-        <ScrollView
+      <KeyboardSafeView>
+        <KeyboardScroll
           ref={scrollRef}
-          style={{ flex: 1 }}
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: 24,
             paddingTop: 27,
             paddingBottom: 48,
           }}
-          keyboardShouldPersistTaps="handled"
+         
           keyboardDismissMode={
             Platform.OS === "ios" ? "interactive" : "on-drag"
           }
@@ -428,8 +425,9 @@ export default function PhoneLogin() {
               </View>
             </>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <BottomInset />
+        </KeyboardScroll>
+      </KeyboardSafeView>
     </View>
   );
 }

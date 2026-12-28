@@ -5,7 +5,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import AppButton from "./AppButton";
 import AppText from "./AppText";
+import BottomSheet, { SheetTitle } from "./BottomSheet";
+import StickyFooter from "./StickyFooter";
 import LifecycleButton from "./LifecycleButton";
 import Chip from "./Chip";
 import LifecycleMessage from "./LifecycleMessage";
@@ -360,59 +363,54 @@ export default function LifecycleRequestsView({
       )}
 
       {/* Filter and sort sheet (board 14): method, sort, date (Pick dates opens the calendar). */}
-      <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: d.scrim }} onPress={() => setSheet(false)} />
-        <View style={{ backgroundColor: d.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "90%" }}>
-          <View style={{ alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: d.dot, marginTop: 10 }} />
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-            <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between" }}>
-              <AppText variant="h3" weight="bold" style={{ color: d.ink }}>{tr("lc2Filters")}</AppText>
-              <Pressable testID="lc-filter-reset" accessibilityRole="button" hitSlop={10} onPress={() => { setDraft({ sort: null, days: null, methods: [], range: NO_DATES }); setPicking(false); }}>
-                <AppText variant="label" weight="bold" style={{ color: d.teal }}>{tr("lc2Reset")}</AppText>
-              </Pressable>
-            </View>
-            {heading("lc2MethodLabel")}
-            <View style={{ flexDirection: row, flexWrap: "wrap" }}>
-              {METHOD_CHOICES.map((m) => (
-                <Chip
-                  key={m}
-                  label={tr(methodLabelKey(m))}
-                  selected={draft.methods.includes(m)}
-                  onPress={() => setDraft((x) => ({ ...x, methods: x.methods.includes(m) ? x.methods.filter((y) => y !== m) : [...x.methods, m] }))}
-                />
-              ))}
-            </View>
-            {heading("lc2SortBy")}
-            <View style={{ flexDirection: row, flexWrap: "wrap" }}>
-              {SORT_CHOICES.map((s) => (
-                <Chip key={s} label={tr(sortLabelKey(s))} selected={(draft.sort || "needs_action") === s} onPress={() => setDraft((x) => ({ ...x, sort: s === "needs_action" ? null : s }))} />
-              ))}
-            </View>
-            {heading("lc2DateLabel")}
-            <View style={{ flexDirection: row, flexWrap: "wrap" }}>
-              {DATE_CHOICES.map((c) => (
-                <Chip key={c.key} label={tr(c.key)} selected={!draft.range.from && !picking && draft.days === c.days} onPress={() => { setDraft((x) => ({ ...x, days: c.days, range: NO_DATES })); setPicking(false); }} />
-              ))}
-              <Chip
-                label={draft.range.from ? `${dayMonth(draft.range.from, l)}${draft.range.to && draft.range.to !== draft.range.from ? ` – ${dayMonth(draft.range.to, l)}` : ""}` : tr("lc2DatePick")}
-                selected={picking || !!draft.range.from}
-                onPress={() => setPicking(true)}
-              />
-            </View>
-            {picking ? <LifecycleDateRange value={draft.range} onChange={(r) => setDraft((x) => ({ ...x, range: r, days: null }))} todayKey={pktKey(Date.now())} /> : null}
-          </ScrollView>
-          <View style={{ flexDirection: row, gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, borderTopWidth: 1, borderTopColor: d.divider }}>
-            <LifecycleButton label={tr("cancel")} onPress={() => setSheet(false)} style={{ flex: 1 }} />
-            <LifecycleButton
+      <BottomSheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        testID="lc-filters"
+        action={{ label: tr("lc2Reset"), testID: "lc-filter-reset", onPress: () => { setDraft({ sort: null, days: null, methods: [], range: NO_DATES }); setPicking(false); } }}
+      >
+        <SheetTitle>{tr("lc2Filters")}</SheetTitle>
+        {heading("lc2MethodLabel")}
+        <View style={{ flexDirection: row, flexWrap: "wrap" }}>
+          {METHOD_CHOICES.map((m) => (
+            <Chip
+              key={m}
+              label={tr(methodLabelKey(m))}
+              selected={draft.methods.includes(m)}
+              onPress={() => setDraft((x) => ({ ...x, methods: x.methods.includes(m) ? x.methods.filter((y) => y !== m) : [...x.methods, m] }))}
+            />
+          ))}
+        </View>
+        {heading("lc2SortBy")}
+        <View style={{ flexDirection: row, flexWrap: "wrap" }}>
+          {SORT_CHOICES.map((s) => (
+            <Chip key={s} label={tr(sortLabelKey(s))} selected={(draft.sort || "needs_action") === s} onPress={() => setDraft((x) => ({ ...x, sort: s === "needs_action" ? null : s }))} />
+          ))}
+        </View>
+        {heading("lc2DateLabel")}
+        <View style={{ flexDirection: row, flexWrap: "wrap" }}>
+          {DATE_CHOICES.map((c) => (
+            <Chip key={c.key} label={tr(c.key)} selected={!draft.range.from && !picking && draft.days === c.days} onPress={() => { setDraft((x) => ({ ...x, days: c.days, range: NO_DATES })); setPicking(false); }} />
+          ))}
+          <Chip
+            label={draft.range.from ? `${dayMonth(draft.range.from, l)}${draft.range.to && draft.range.to !== draft.range.from ? ` – ${dayMonth(draft.range.to, l)}` : ""}` : tr("lc2DatePick")}
+            selected={picking || !!draft.range.from}
+            onPress={() => setPicking(true)}
+          />
+        </View>
+        {picking ? <LifecycleDateRange value={draft.range} onChange={(r) => setDraft((x) => ({ ...x, range: r, days: null }))} todayKey={pktKey(Date.now())} /> : null}
+        <StickyFooter>
+          <View style={{ flexDirection: row, gap: 10 }}>
+            <AppButton variant="outline" label={tr("cancel")} onPress={() => setSheet(false)} style={{ flex: 1 }} />
+            <AppButton
               testID="lc-filter-apply"
-              kind="primary"
               label={matching == null ? tr("lc2ShowRequests") : tr("lc2ShowNRequests").replace("{n}", String(matching))}
               onPress={() => applyDraft(draft)}
               style={{ flex: 1.4 }}
             />
           </View>
-        </View>
-      </Modal>
+        </StickyFooter>
+      </BottomSheet>
       {/* First-visit guidance for the Requests screen (J.1, board 22). */}
       <CoachMarks
         active={!loading && !!page && !sheet}

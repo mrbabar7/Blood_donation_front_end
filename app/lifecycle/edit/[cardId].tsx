@@ -4,7 +4,8 @@
 // request and reaches its open cards; it is sent with the request version the
 // seeker saw, so an edit made on another device is never overwritten.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import KeyboardFormView from "../../../src/components/KeyboardFormView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import AppText from "../../../src/components/AppText";
@@ -111,7 +112,7 @@ export default function EditLifecycleRequest() {
           {t("lc2EditClosed")}
         </AppText>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <KeyboardFormView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ backgroundColor: d.infoBg, borderColor: d.infoBorder, borderWidth: 1, borderRadius: 14, padding: 12 }}>
             <AppText variant="bodySmall" style={{ color: d.infoText, textAlign: align }}>
               {t("lc2EditHint").replace("{group}", card.bloodGroup)}
@@ -161,7 +162,7 @@ export default function EditLifecycleRequest() {
             disabled={!body}
             onPress={save}
           />
-        </ScrollView>
+        </KeyboardFormView>
       )}
     </View>
   );

@@ -1,10 +1,8 @@
 import React from "react";
-import { Modal, ScrollView, Text, View, StyleSheet } from "react-native";
-import { textStyle } from "../theme/typography";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useDesign } from "../theme/redesign";
-import Button from "./Button";
+import AppButton from "./AppButton";
+import BottomSheet, { SheetTitle } from "./BottomSheet";
+import StickyFooter from "./StickyFooter";
 import CallAlertsChecklist, {
   CALL_SETUP_KEY,
   useCallCopy,
@@ -17,9 +15,7 @@ import CallAlertsChecklist, {
  * onDone() is always called exactly once and the user is never blocked.
  */
 export default function CallSetupSheet({ onDone }: { onDone: () => void }) {
-  const d = useDesign();
-  const insets = useSafeAreaInsets();
-  const { c, isRTL } = useCallCopy();
+  const { c } = useCallCopy();
   const doneRef = React.useRef(false);
 
   const finish = async () => {
@@ -30,52 +26,14 @@ export default function CallSetupSheet({ onDone }: { onDone: () => void }) {
     } catch {}
     onDone();
   };
-  const align = isRTL ? ("right" as const) : ("left" as const);
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={() => {}}
-    >
-      <View style={[styles.scrim, { backgroundColor: d.scrim }]}>
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: d.surface,
-              paddingBottom: Math.max(24, insets.bottom + 16),
-            },
-          ]}
-        >
-          <Text style={[styles.title, { color: d.ink, textAlign: align }]}>
-            {c.title}
-          </Text>
-          <ScrollView
-            style={{ flexGrow: 0, marginTop: 10 }}
-            showsVerticalScrollIndicator={false}
-          >
-            <CallAlertsChecklist />
-          </ScrollView>
-          <View style={{ marginTop: 14 }}>
-            <Button label={c.cont} onPress={finish} />
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <BottomSheet visible onClose={finish} testID="call-setup">
+      <SheetTitle>{c.title}</SheetTitle>
+      <CallAlertsChecklist />
+      <StickyFooter>
+        <AppButton label={c.cont} onPress={finish} />
+      </StickyFooter>
+    </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  scrim: { flex: 1, justifyContent: "flex-end" },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    maxHeight: "92%",
-  },
-  title: { ...textStyle("h3") },
-});
