@@ -10,7 +10,7 @@ export function newClientId(rand: () => number = Math.random, now: number = Date
 }
 
 /** Text key explaining why the composer is closed. */
-export const writeBlockKey = (b: WriteBlock | string | null) => (b ? `convBlock_${["VIEW_ONLY", "ORGANIZATION_SUSPENDED", "CLOSED", "BLOCKED", "CHAT_MUTED", "CLOSED_BY_PLATFORM"].includes(b) ? b : "CLOSED"}` : null);
+export const writeBlockKey = (b: WriteBlock | string | null) => (b ? `convBlock_${["VIEW_ONLY", "ORGANIZATION_SUSPENDED", "CLOSED", "BLOCKED", "CHAT_MUTED", "CLOSED_BY_PLATFORM", "ACCOUNT_DELETED"].includes(b) ? b : "CLOSED"}` : null);
 
 /** Text key of the sender's role ("Front desk", "Dispatcher", "Requester"...). */
 export const senderRoleKey = (role: string) =>

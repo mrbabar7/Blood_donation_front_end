@@ -12,6 +12,7 @@ import { canDeleteForEveryone, canEdit, ms, type LocalMessage } from "../../chat
 import { chatClock } from "../../chat/context";
 import { lang as langOf } from "../../utils/lifecycleTime";
 import type { Conversation, MuteChoice } from "../../api/chats";
+import { useShownName } from "../../hooks/useShownName";
 
 export const REACTIONS = ["❤️", "👍", "🙏", "😊", "😮", "😢"];
 export type Sheet =
@@ -88,6 +89,7 @@ export default function ConversationSheets({ sheet, conversation: c, now, myId, 
   };
 }) {
   const d = useDesign();
+  const shown = useShownName();
   const { t, isRTL, language } = useChatText();
   const [error, setError] = useState<string | null>(null);
   if (!sheet) return null;
@@ -115,7 +117,7 @@ export default function ConversationSheets({ sheet, conversation: c, now, myId, 
     if (Platform.OS === "ios") setTimeout(job, 400);
     else job();
   };
-  const name = c.other.name;
+  const name = shown(c.other.name);
   const align = isRTL ? ("right" as const) : ("left" as const);
   const m = "message" in sheet ? sheet.message : null;
   const mine = m?.reactions.find((r) => r.userId === myId)?.emoji ?? null;
@@ -161,7 +163,7 @@ export default function ConversationSheets({ sheet, conversation: c, now, myId, 
           <SheetTitle>{t("chatReactionsTitle")}</SheetTitle>
           {m.reactions.map((r) => {
             const own = r.userId === myId;
-            return <SheetRow key={r.userId} title={`${r.emoji}  ${own ? t("chatYou") : r.name}`} body={own && c.access.write ? t("chatRemoveReaction") : undefined} onPress={own && c.access.write ? () => run(() => act.react(m, null)) : undefined} />;
+            return <SheetRow key={r.userId} title={`${r.emoji}  ${own ? t("chatYou") : shown(r.name)}`} body={own && c.access.write ? t("chatRemoveReaction") : undefined} onPress={own && c.access.write ? () => run(() => act.react(m, null)) : undefined} />;
           })}
         </>
       ) : null}

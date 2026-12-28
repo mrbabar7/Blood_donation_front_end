@@ -28,6 +28,7 @@ import {
   tripStatusKey,
   vehicleBlockKey,
 } from "../../../src/organizations/ambulance";
+import { useShownName } from "../../../src/hooks/useShownName";
 
 type Panel = { id: string; kind: "assign" | "decline" | "cancel" } | null;
 const POLL_MS = 15000;
@@ -39,6 +40,7 @@ const POLL_MS = 15000;
 function DispatchScreen() {
   const d = useDesign();
   const { t: tk, isRTL } = useOrgText();
+  const shown = useShownName();
   const t = (k: string, vars?: Record<string, string | number>) => tk(k as OrgTextKey, vars);
   const router = useRouter();
   const alert = useAlert();
@@ -264,8 +266,8 @@ function DispatchScreen() {
           </View>
         ) : null}
         <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
-          {trip.requesterName || t("theRequester")}
-          {trip.patientName ? ` · ${t("patientLine", { name: trip.patientName })}` : ""}
+          {shown(trip.requesterName) || t("theRequester")}
+          {trip.patientName ? ` · ${t("patientLine", { name: shown(trip.patientName) })}` : ""}
         </Text>
         {!!trip.note && <Text style={[styles.body, { color: d.ink, textAlign: align }]}>“{trip.note}”</Text>}
         {trip.vehicle && (

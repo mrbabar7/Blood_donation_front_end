@@ -12,6 +12,7 @@ import { chatClock } from "../../chat/context";
 import { senderRoleKey } from "../../chat/conversationModel";
 import { ms, previewOf, reactionChips, tickOf, type LocalMessage } from "../../chat/model";
 import { lang as langOf } from "../../utils/lifecycleTime";
+import { useShownName } from "../../hooks/useShownName";
 
 type Props = {
   message: LocalMessage;
@@ -35,6 +36,7 @@ type Props = {
 
 function MessageBubble({ message: m, first, last, myId, showSender, canReply, highlighted, now, onReply, onMenu, onRetry, onQuote, onReactions, onPhoto, onLocation }: Props) {
   const d = useDesign();
+  const shown = useShownName();
   const { t, isRTL, language } = useChatText();
   const clock = (iso: string | null | undefined) => chatClock(ms(iso), langOf(language));
   const swipe = useRef<SwipeableMethods>(null);
@@ -70,7 +72,7 @@ function MessageBubble({ message: m, first, last, myId, showSender, canReply, hi
         onLongPress={() => onMenu(m)}
         onPress={m.local === "failed" ? () => onRetry(m) : undefined}
         delayLongPress={300}
-        accessibilityLabel={`${right ? t("chatYou") : m.senderName}: ${words}, ${time}${m.editedAt ? `, ${t("chatEdited")}` : ""}`}
+        accessibilityLabel={`${right ? t("chatYou") : shown(m.senderName)}: ${words}, ${time}${m.editedAt ? `, ${t("chatEdited")}` : ""}`}
         accessibilityActions={[{ name: "longpress", label: t("chatMenu") }]}
         onAccessibilityAction={() => onMenu(m)}
         style={{
@@ -86,7 +88,7 @@ function MessageBubble({ message: m, first, last, myId, showSender, canReply, hi
       >
         {first && showSender && m.from !== "me" ? (
           <AppText variant="caption" weight="semibold" numberOfLines={1} style={{ color: d.teal, paddingHorizontal: 8, paddingTop: 3, textAlign: align }}>
-            {m.senderName}{m.senderRole ? ` · ${t(senderRoleKey(m.senderRole))}` : ""}
+            {shown(m.senderName)}{m.senderRole ? ` · ${t(senderRoleKey(m.senderRole))}` : ""}
           </AppText>
         ) : null}
         {quote ? (
@@ -98,7 +100,7 @@ function MessageBubble({ message: m, first, last, myId, showSender, canReply, hi
                 <AppText variant="bodySmall" style={{ color: d.text2, textAlign: align }}>{t("chatReplyGone")}</AppText>
               ) : (
                 <>
-                  <AppText variant="caption" weight="semibold" numberOfLines={1} style={{ color: d.teal, textAlign: align }}>{quote.senderId === myId ? t("chatYou") : quote.senderName}</AppText>
+                  <AppText variant="caption" weight="semibold" numberOfLines={1} style={{ color: d.teal, textAlign: align }}>{quote.senderId === myId ? t("chatYou") : shown(quote.senderName)}</AppText>
                   <AppText variant="bodySmall" numberOfLines={2} style={{ color: d.text2, textAlign: align }}>{q?.key ? t(q.key) : q?.text}</AppText>
                 </>
               )}

@@ -5,6 +5,9 @@ import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { thumbnailUrl } from "../utils/imageUrl";
 import { AVATAR_TINTS, avatarTintIndex, getInitials } from "../utils/initials";
+import { isDeletedAccount } from "../utils/deletedAccount";
+import { useShownName } from "../hooks/useShownName";
+import Icon from "./Icon";
 
 /**
  * Single, reusable avatar for the whole app (Profile, Edit Profile, drawer,
@@ -73,6 +76,9 @@ export default function UserAvatar({
   const d = useDesign();
   const photo = normalizePhotoUrl(uri ?? user?.profilePicture ?? user?.photoURL);
   const label = name ?? user?.name ?? user?.fullName ?? "";
+  const shown = useShownName();
+  // No initials for someone without an account
+  const deleted = isDeletedAccount(label);
 
   const [failed, setFailed] = useState(() => (photo ? failedUris.has(photo) : false));
   const [loaded, setLoaded] = useState(false);
@@ -97,21 +103,21 @@ export default function UserAvatar({
 
   return (
     <View
-      accessibilityLabel={label || undefined}
+      accessibilityLabel={shown(label) || undefined}
       style={[
         {
           width: size,
           height: size,
           borderRadius: radius ?? size / 2,
           overflow: "hidden",
-          backgroundColor: backgroundColor ?? (d.dark ? tint.bg + "40" : tint.bg),
+          backgroundColor: backgroundColor ?? (deleted ? d.canvasAlt : d.dark ? tint.bg + "40" : tint.bg),
           alignItems: "center",
           justifyContent: "center",
         },
         style,
       ]}
     >
-      {(!showImage || !loaded) && (
+      {deleted ? <Icon name="person-outline" size={Math.round(size * 0.5)} color={d.muted} /> : (!showImage || !loaded) && (
         <Text
           style={{
             fontFamily: F.sansSemi,

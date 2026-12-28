@@ -49,6 +49,7 @@ import CoachMarks from "../components/CoachMarks";
 import { useCoachScroll } from "../hooks/useCoachScroll";
 import Icon from "../components/Icon";
 import UserAvatar from "../components/UserAvatar";
+import { useShownName } from "../hooks/useShownName";
 
 // ============================================================================
 // Call history: the Calls tab, and the screen the phone icon and a missed-call
@@ -152,6 +153,7 @@ type RowProps = {
 
 const CallRow = React.memo(function CallRow(p: RowProps) {
   const d = useDesign();
+  const shown = useShownName();
   const ref = useRef<Swipeable>(null);
   const c = p.item;
   const rowDir = p.isRTL ? "row-reverse" : "row";
@@ -189,7 +191,7 @@ const CallRow = React.memo(function CallRow(p: RowProps) {
         onLongPress={() => p.onActions(c)}
         delayLongPress={350}
         accessibilityRole="button"
-        accessibilityLabel={`${c.otherName}, ${p.label}, ${p.time}${p.duration ? `, ${p.duration}` : ""}`}
+        accessibilityLabel={`${shown(c.otherName)}, ${p.label}, ${p.time}${p.duration ? `, ${p.duration}` : ""}`}
       >
         <Card
           style={{ padding: 14, flexDirection: rowDir, alignItems: "center" }}
@@ -213,7 +215,7 @@ const CallRow = React.memo(function CallRow(p: RowProps) {
                 textAlign: p.isRTL ? "right" : "left",
               }}
             >
-              {c.otherName}
+              {shown(c.otherName)}
             </Text>
             <View
               style={{
@@ -253,7 +255,7 @@ const CallRow = React.memo(function CallRow(p: RowProps) {
               </Text>
             </View>
           </View>
-          {p.callingEnabled && (
+          {p.callingEnabled && !c.otherDeleted && (
             <Pressable
               onPress={() => p.onRedial(c)}
               disabled={p.busy}
@@ -285,6 +287,7 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
   const firstCallCoachRef = useRef<View>(null);
   const coachScroll = useCoachScroll();
   const d = useDesign();
+  const shown = useShownName();
   const { t, language, isRTL } = useLanguage();
   const alert = useAlert();
   const router = useRouter();
@@ -726,7 +729,7 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
               {t("missedCallBannerBody")}
             </Text>
           </View>
-          {callingEnabled && (
+          {callingEnabled && !items.some((i) => i.otherUserId === missedBanner.callerId && i.otherDeleted) && (
             <Pressable
               onPress={() => {
                 const known = items.find(
@@ -914,7 +917,7 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
                     textAlign: isRTL ? "right" : "left",
                   }}
                 >
-                  {sheetItem.otherName}
+                  {shown(sheetItem.otherName)}
                 </Text>
                 <Text
                   style={{
@@ -976,7 +979,7 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
                     onPress={() => removeCall(sheetItem)}
                     style={isRTL ? { marginLeft: 10 } : { marginRight: 10 }}
                   />
-                  {callingEnabled && (
+                  {callingEnabled && !sheetItem.otherDeleted && (
                     <SheetButton
                       label={t("callAgainLabel")}
                       icon="call"
@@ -995,7 +998,7 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
                   onPress={() => setSheet({ item: sheetItem, mode: "details" })}
                   isRTL={isRTL}
                 />
-                {callingEnabled && (
+                {callingEnabled && !sheetItem.otherDeleted && (
                   <ActionRow
                     icon="call-outline"
                     label={t("callAgainLabel")}

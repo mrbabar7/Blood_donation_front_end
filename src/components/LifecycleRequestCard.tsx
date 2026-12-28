@@ -35,6 +35,7 @@ import {
   type LcCardView,
 } from "../utils/lifecycleCardModel";
 import { dayMonth, lang, pktDate, pktDateTime, pktKey, pktLabel, pktStart } from "../utils/lifecycleTime";
+import { useShownName } from "../hooks/useShownName";
 
 const LABEL_KEYS: Record<string, string> = {
   waiting_for_seeker_decision: "lc2LabelWaitingForSeekerDecision",
@@ -79,7 +80,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
   const align = isRTL ? "right" : "left";
   const seekerSees = card.role === "seeker";
   const other = seekerSees ? card.donor : card.seeker;
-  const name = other.name || tr(seekerSees ? "lc2Donor" : "lc2Seeker");
+  const name = useShownName()(other.name) || tr(seekerSees ? "lc2Donor" : "lc2Seeker");
   // A finished card says when it ended instead of where (UI/UX History)
   const area = card.final?.at ? pktDateTime(card.final.at, l) : seekerSees ? card.donor.area || "" : [card.location.city, card.location.province].filter(Boolean).join(", ");
   const far = card.distance?.km ?? card.distance?.band?.replace(/ km$/, "");
@@ -202,7 +203,7 @@ export default function LifecycleRequestCard({ card, compact = false, bare = fal
           {/* Party row: initials, name, role, blood group, area */}
           <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
             <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: finalCard ? d.track : d.tealTint, alignItems: "center", justifyContent: "center" }}>
-              <AppText variant="label" weight="bold" style={{ color: d.ink }}>{getInitials(other.name)}</AppText>
+              {other.deleted ? <Icon name="person-outline" size={20} color={d.muted} /> : <AppText variant="label" weight="bold" style={{ color: d.ink }}>{getInitials(other.name)}</AppText>}
             </View>
             <View style={{ flex: 1 }}>
               <AppText variant="body" weight="bold" style={{ color: d.ink, textAlign: align }} numberOfLines={1}>{name}</AppText>

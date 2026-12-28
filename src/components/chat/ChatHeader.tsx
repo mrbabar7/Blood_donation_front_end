@@ -6,6 +6,7 @@ import Icon from "../Icon";
 import { PresenceAvatar, RoundButton } from "./parts";
 import { useDesign } from "../../theme/redesign";
 import { useChatText } from "../../i18n/chatTranslations";
+import { useShownName } from "../../hooks/useShownName";
 
 // Back, who it is and whether they are here, call, and everything else behind the menu.
 export default function ChatHeader({ name, photo, online, subtitle, active, muted, onBack, onCall, onMenu }: {
@@ -13,6 +14,7 @@ export default function ChatHeader({ name, photo, online, subtitle, active, mute
 }) {
   const d = useDesign();
   const { t, isRTL } = useChatText();
+  const shown = useShownName();
   const insets = useSafeAreaInsets();
   const align = isRTL ? ("right" as const) : ("left" as const);
   return (
@@ -22,7 +24,7 @@ export default function ChatHeader({ name, photo, online, subtitle, active, mute
         <PresenceAvatar name={name} photo={photo} online={online} size={40} />
         <View style={{ flex: 1, paddingHorizontal: 6 }}>
           <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6 }}>
-            <AppText accessibilityRole="header" variant="h4" weight="semibold" numberOfLines={1} style={{ color: d.ink, flexShrink: 1, textAlign: align }}>{name}</AppText>
+            <AppText accessibilityRole="header" variant="h4" weight="semibold" numberOfLines={1} style={{ color: d.ink, flexShrink: 1, textAlign: align }}>{shown(name)}</AppText>
             {muted ? <Icon name="notifications-off-outline" size={14} color={d.muted} /> : null}
           </View>
           {subtitle ? <AppText testID="chat-presence" variant="caption" numberOfLines={1} style={{ color: active ? d.teal : d.text2, textAlign: align }}>{subtitle}</AppText> : null}

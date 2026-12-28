@@ -47,7 +47,7 @@ export const translations = {
     verifiedWord: "Verified",
     deleteAccountHeading: "Delete account",
     deleteAccountShortBody:
-      "Permanently removes your profile, requests and chats. This can't be undone.",
+      "Permanently removes your account, your donor profile and your personal details. Your open requests end. Messages you exchanged stay with the other person, without your name or photo. This can't be undone.",
     notifEmergencyBanner:
       "Blood requests can reach you at any time of day. To stop getting requests for a while, pause your donor availability.",
     notifSecRequests: "Requests",
@@ -421,7 +421,9 @@ export const translations = {
     deleteAccountBulletDonorProfile:
       "Delete your donor profile and remove you from public search",
     deleteAccountBulletRequests: "End your open blood requests as Account Closed. The other people are told",
+    deleteAccountBulletChats: "Remove your name and photo from your chats. The messages stay with the people you wrote to, and nobody can message or call you",
     deleteAccountBulletIrreversible: "This action cannot be undone",
+    deletedAccount: "Deleted account",
     deleteAccountTypeToConfirm: 'Type "{phrase}" below to confirm',
     couldntSave: "Couldn't save",
     couldntDeleteAccount: "Couldn't delete account",
@@ -2183,7 +2185,7 @@ export const translations = {
     verifiedWord: "تصدیق شدہ",
     deleteAccountHeading: "اکاؤنٹ حذف کریں",
     deleteAccountShortBody:
-      "آپ کی پروفائل، درخواستیں اور چیٹس مستقل طور پر ہٹا دیتا ہے۔ اسے واپس نہیں کیا جا سکتا۔",
+      "آپ کا اکاؤنٹ، عطیہ دہندہ پروفائل اور ذاتی تفصیلات مستقل طور پر ہٹا دیتا ہے۔ آپ کی کھلی درخواستیں ختم ہو جاتی ہیں۔ آپ کے درمیان ہونے والے پیغامات دوسرے شخص کے پاس رہتے ہیں، آپ کے نام اور تصویر کے بغیر۔ اسے واپس نہیں کیا جا سکتا۔",
     notifEmergencyBanner:
       "خون کی درخواستیں دن کے کسی بھی وقت آپ تک پہنچ سکتی ہیں۔ کچھ وقت کے لیے درخواستیں روکنے کے لیے عطیہ کی دستیابی روک دیں۔",
     notifSecRequests: "درخواستیں",
@@ -2554,7 +2556,9 @@ export const translations = {
     deleteAccountBulletDonorProfile:
       "آپ کی عطیہ دہندہ پروفائل حذف کر دے گا اور آپ کو عوامی تلاش سے ہٹا دے گا",
     deleteAccountBulletRequests: "آپ کی کھلی خون کی درخواستیں \"اکاؤنٹ بند\" کے طور پر ختم کر دے گا اور دوسرے لوگوں کو بتا دیا جائے گا",
+    deleteAccountBulletChats: "آپ کی چیٹس سے آپ کا نام اور تصویر ہٹا دے گا۔ پیغامات ان لوگوں کے پاس رہیں گے جنہیں آپ نے لکھا، اور کوئی آپ کو پیغام یا کال نہیں کر سکے گا",
     deleteAccountBulletIrreversible: "اس عمل کو واپس نہیں لایا جا سکتا",
+    deletedAccount: "حذف شدہ اکاؤنٹ",
     deleteAccountTypeToConfirm: 'تصدیق کے لیے نیچے "{phrase}" لکھیں',
     couldntSave: "محفوظ نہیں ہو سکا",
     couldntDeleteAccount: "اکاؤنٹ حذف نہیں ہو سکا",

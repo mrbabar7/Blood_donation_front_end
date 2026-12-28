@@ -5,7 +5,7 @@ import { apiClient } from "./client";
 // The conversations themselves are in src/api/chats.ts.
 export type ConversationKind = "bloodbank_request" | "ambulance_trip" | "hospital_request";
 export type Side = "user" | "org";
-export type WriteBlock = "VIEW_ONLY" | "ORGANIZATION_SUSPENDED" | "CLOSED" | "BLOCKED" | "CHAT_MUTED" | "CLOSED_BY_PLATFORM";
+export type WriteBlock = "VIEW_ONLY" | "ORGANIZATION_SUSPENDED" | "CLOSED" | "BLOCKED" | "CHAT_MUTED" | "CLOSED_BY_PLATFORM" | "ACCOUNT_DELETED";
 
 export type InboxRow = {
   id: string;

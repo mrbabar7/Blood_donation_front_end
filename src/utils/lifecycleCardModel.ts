@@ -2,6 +2,7 @@
 // Pure: it turns the server's card view into what the card shows. The server decides
 // every state and every action (D-22); nothing here allows or refuses anything.
 import { dayMonth, formatLeft, pktClock, pktKey, pktLabel, pktStart, shortDay, type Lang } from "./lifecycleTime";
+import { shownName } from "./deletedAccount";
 
 export { formatLeft };
 
@@ -56,9 +57,9 @@ export type LcCardView = {
   campaign?: LcCardCampaign | null;
   /** Appointment: the date and its fixed PKT times (I.1 to I.4); "Unit n of N" when multi-unit. */
   appointment?: LcCardAppointment | null;
-  seeker: { id: string; name: string };
+  seeker: { id: string; name: string; deleted?: boolean };
   location: { province: string; city: string; addressLine: string };
-  donor: { id: string; name?: string; bloodType?: string; area?: string };
+  donor: { id: string; name?: string; deleted?: boolean; bloodType?: string; area?: string };
   /** Seeker: every donor asked for this Unit, oldest first; null with one card per Unit. */
   unitDonors?: LcUnitDonor[] | null;
   /** Between the donor and the request, on a live card; a band when the donor hides the exact distance. */
@@ -286,7 +287,7 @@ export const isYourMove = (card: LcCardView): boolean => {
 export function nextLineText(card: LcCardView, t: (k: string) => string, l: Lang = "en"): string | null {
   const key = nextLineKey(card);
   if (!key) return null;
-  const other = card.role === "seeker" ? card.donor?.name || t("lc2Donor") : card.seeker?.name || t("lc2Seeker");
+  const other = shownName((card.role === "seeker" ? card.donor?.name : card.seeker?.name) || t(card.role === "seeker" ? "lc2Donor" : "lc2Seeker"), t("deletedAccount"));
   const text = t(key).replace("{name}", other).replace("{date}", card.appointment ? dayMonth(card.appointment.date, l) : "");
   const then = addDonorOffer(card) === "find" && card.final ? "lc2NextFindAnother" : key === "lc2EndCutoff" && card.role === "seeker" ? "lc2NextApptNewRequest" : null;
   return then ? `${text} ${t(then)}` : text;

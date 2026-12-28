@@ -7,6 +7,7 @@ import { useDesign } from "../../theme/redesign";
 import { textStyle } from "../../theme/typography";
 import { useChatText } from "../../i18n/chatTranslations";
 import { previewOf, type LocalMessage } from "../../chat/model";
+import { useShownName } from "../../hooks/useShownName";
 
 export type ComposerHandle = { focus: () => void; /** Text for an edit, or "" when it ends. */ setText: (text: string) => void; text: () => string };
 
@@ -32,6 +33,7 @@ type Props = {
 // suggestions above it. The text lives here, so typing redraws nothing else.
 export default forwardRef<ComposerHandle, Props>(function Composer({ myId, maxLength, bottom, reply, editing, saving, suggestions, suggestionsHidden, onHideSuggestions, onSuggestion, onSend, onSaveEdit, onCancel, onAttach, onTyping }, ref) {
   const d = useDesign();
+  const shown = useShownName();
   const { t, isRTL } = useChatText();
   const [text, setText] = useState("");
   const latest = useRef(text);
@@ -73,7 +75,7 @@ export default forwardRef<ComposerHandle, Props>(function Composer({ myId, maxLe
           <View style={{ width: 4, alignSelf: "stretch", backgroundColor: d.teal }} />
           <View style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6 }}>
             <AppText variant="caption" weight="semibold" numberOfLines={1} style={{ color: d.teal, textAlign: align }}>
-              {editing ? t("chatEditing") : t("chatReplyTo", { name: target.senderId === myId ? t("chatYou") : target.senderName })}
+              {editing ? t("chatEditing") : t("chatReplyTo", { name: target.senderId === myId ? t("chatYou") : shown(target.senderName) })}
             </AppText>
             <AppText variant="bodySmall" numberOfLines={1} style={{ color: d.text2, textAlign: align }}>{quoted.key ? t(quoted.key) : quoted.text}</AppText>
           </View>
