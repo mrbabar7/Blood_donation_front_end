@@ -19,6 +19,10 @@ export const miscApi = {
   updateMyReview: (payload: { rating: number; comment: string }) => apiClient.put("/reviews/mine", payload),
   deleteMyReview: () => apiClient.delete("/reviews/mine"),
 
+  // What Admin set under App control: support details, and which parts of the app are on.
+  getAppConfig: () =>
+    apiClient.get<{ config?: { supportEmail?: string; supportHours?: string; supportChatEnabled?: boolean; reviewsEnabled?: boolean } }>("/app-config"),
+
   getStats: () => apiClient.get("/stats"),
 
   // Public, rarely-changing list that 7 screens / sheets read: fetched once per 10 minutes

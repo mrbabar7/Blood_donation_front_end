@@ -1,38 +1,25 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  ActivityIndicator,
-} from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import KeyboardFormView from "../src/components/KeyboardFormView";
-import ScreenLoader from "../src/components/ScreenLoader";
-import {
-  Avatar,
-  Card,
-  DetailHeader,
-  SmallButton,
-} from "../src/components/DesignKit";
 import { miscApi } from "../src/api/misc";
 import { apiError } from "../src/api/client";
+import AppText from "../src/components/AppText";
+import { Card, DetailHeader, LargeButton } from "../src/components/DesignKit";
+import Icon from "../src/components/Icon";
+import KeyboardFormView from "../src/components/KeyboardFormView";
+import { SettingsCard, SettingsFailed, SettingsHeading, SettingsNote, settingsPage } from "../src/components/SettingsKit";
+import Skeleton from "../src/components/Skeleton";
+import TextBox from "../src/components/TextBox";
+import UserAvatar from "../src/components/UserAvatar";
+import { useAlert } from "../src/context/AlertContext";
 import { useAuth } from "../src/context/AuthContext";
 import { useLanguage } from "../src/context/LanguageContext";
-import { useAlert } from "../src/context/AlertContext";
-import { timeAgo } from "../src/utils/timeAgo";
+import { useRole } from "../src/context/RoleContext";
 import { useDesign } from "../src/theme/redesign";
-import { F } from "../src/theme/fonts";
-import { BUTTON_RADIUS } from "../src/theme/tokens";
-import { textStyle, inputStyle } from "../src/theme/typography";
-import Icon from "../src/components/Icon";
+import { timeAgo } from "../src/utils/timeAgo";
+
+const STARS = [1, 2, 3, 4, 5];
+const COMMENT_MAX = 500; // the server's limit
 
 type Review = {
   _id: string;
@@ -63,11 +50,12 @@ export default function Reviews() {
   const alert = useAlert();
   const router = useRouter();
   const { token } = useAuth();
+  const { mode } = useRole();
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [avgRating, setAvgRating] = useState(0);
   const [count, setCount] = useState(0);
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0); // 0 until a star is tapped
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -90,8 +78,11 @@ export default function Reviews() {
   // posting form is hidden and this is shown in a dedicated card at the top.
   const [myReview, setMyReview] = useState<Review | null>(null);
   const [editing, setEditing] = useState(false);
-  const align = isRTL ? "right" : "left";
-  const rowDir = isRTL ? "row-reverse" : "row";
+  // Turned off in Admin: existing reviews can be read, new ones can't be written.
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    miscApi.getAppConfig().then((res) => setOpen(res.data.config?.reviewsEnabled !== false)).catch(() => {});
+  }, []);
 
   // First page: replaces the list and refreshes the summary. Also the retry path.
   const load = () => {
@@ -99,6 +90,7 @@ export default function Reviews() {
     loadingMoreRef.current = false;
     setLoadingMore(false);
     setMoreError(false);
+    setLoadError(false);
     // The public list and the account's own review load side by side; a failure
     // fetching the own review must never block the list (and vice versa).
     const mine = token
@@ -198,13 +190,13 @@ export default function Reviews() {
     setSubmitting(true);
     try {
       const res = await miscApi.submitReview({
-        role: "donor",
+        role: mode === "donor" ? "donor" : "seeker", // shown under the name
         rating,
         comment: comment.trim(),
       });
       applyOwnReview(res.data.review);
       setComment("");
-      setRating(5);
+      setRating(0);
       load();
     } catch (err: any) {
       // Backend enforces one review per account — if one already exists (e.g.
@@ -224,7 +216,7 @@ export default function Reviews() {
 
   const startEdit = () => {
     if (!myReview) return;
-    setRating(Math.round(myReview.rating) || 5);
+    setRating(Math.round(myReview.rating));
     setComment(myReview.comment);
     setEditing(true);
   };
@@ -232,7 +224,7 @@ export default function Reviews() {
   const cancelEdit = () => {
     setEditing(false);
     setComment("");
-    setRating(5);
+    setRating(0);
   };
 
   const saveEdit = async () => {
@@ -246,7 +238,7 @@ export default function Reviews() {
       applyOwnReview(res.data.review);
       setEditing(false);
       setComment("");
-      setRating(5);
+      setRating(0);
       load();
     } catch (err: any) {
       alert(t("rvCouldntUpdate"), apiError(err).message);
@@ -268,7 +260,7 @@ export default function Reviews() {
             applyOwnReview(null);
             setEditing(false);
             setComment("");
-            setRating(5);
+            setRating(0);
             load();
           } catch (err: any) {
             // Already gone (e.g. deleted from another device) — just sync up.
@@ -287,536 +279,245 @@ export default function Reviews() {
     ]);
   };
 
-  // Share of all reviews at each of the four top star levels, for the distribution bars.
-  // Uses the server-side distribution over every published review; falls back to the
-  // loaded rows only if the server didn't send one.
-  const dist = useMemo(
-    () =>
-      [5, 4, 3, 2].map((n) => {
-        if (distribution && count > 0)
-          return { n, share: (distribution[String(n)] ?? 0) / count };
-        return {
-          n,
-          share: reviews.length
-            ? reviews.filter((r) => Math.round(r.rating) === n).length /
-              reviews.length
-            : 0,
-        };
-      }),
-    [reviews, distribution, count],
-  );
-  // Everyone else's reviews — the account's own one lives in its own card.
-  const otherReviews = useMemo(
-    () => reviews.filter((r) => r._id !== myReview?._id),
-    [reviews, myReview],
-  );
-  const roleLabel = (role: string) =>
-    role === "seeker"
-      ? t("seekerLabel")
-      : role === "hospital"
-        ? t("rvRoleHospital")
-        : t("donorLabel");
+  // Share of all published reviews at each star level, from the server.
+  const dist = [5, 4, 3, 2, 1].map((n) => ({ n, share: count > 0 ? (distribution?.[String(n)] ?? 0) / count : 0 }));
+  // Everyone else's reviews: the account's own one has its own card.
+  const otherReviews = useMemo(() => reviews.filter((r) => r._id !== myReview?._id), [reviews, myReview]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <DetailHeader title={t("rvTitle")} onBack={() => router.back()} />
-      {!loaded ? (
-        <ScreenLoader />
-      ) : (
-        <KeyboardFormView
-          style={{ flex: 1, backgroundColor: d.canvasAlt }}
-          contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
-          onScroll={onScroll}
-          scrollEventThrottle={200}
-          onLayout={(e) => {
-            viewportH.current = e.nativeEvent.layout.height;
-            fillIfShort();
-          }}
-          onContentSizeChange={(_w, h) => {
-            contentH.current = h;
-            fillIfShort();
-          }}
-        >
-          {/* Summary: big average + stars + count, and the distribution bars. */}
-          <Card style={[styles.summary, { flexDirection: rowDir }]}>
-            <View
-              style={{
-                alignItems: isRTL ? "flex-end" : "flex-start",
-                minWidth: 118,
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      <DetailHeader title={t("reviewsRatings")} onBack={() => router.back()} />
+      <KeyboardFormView
+        style={{ backgroundColor: d.canvas }}
+        contentContainerStyle={settingsPage}
+        showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={200}
+        onLayout={(e) => {
+          viewportH.current = e.nativeEvent.layout.height;
+          fillIfShort();
+        }}
+        onContentSizeChange={(_w, h) => {
+          contentH.current = h;
+          fillIfShort();
+        }}
+      >
+        {!loaded ? (
+          <Loading />
+        ) : loadError && !reviews.length ? (
+          <SettingsCard>
+            <SettingsFailed
+              testID="reviews-failed"
+              title={t("couldntLoadReviews")}
+              body={t("setLoadFailedBody")}
+              onRetry={() => {
+                setLoaded(false);
+                load();
               }}
-            >
-              <Text style={[styles.avg, { color: d.ink }]}>
-                {count > 0 ? avgRating.toFixed(1) : "—"}
-              </Text>
-              <View style={{ flexDirection: rowDir, marginTop: 2 }}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Icon
-                    key={n}
-                    name="star"
-                    size={13}
-                    color={n <= Math.round(avgRating) ? d.amber : d.dot}
-                  />
-                ))}
-              </View>
-              <Text style={[styles.countText, { color: d.muted }]}>
-                {t("rvCount").replace("{n}", String(count))}
-              </Text>
-            </View>
-            <View
-              style={[
-                { flex: 1, justifyContent: "center" },
-                isRTL ? { marginRight: 14 } : { marginLeft: 14 },
-              ]}
-            >
-              {dist.map((row) => (
-                <View
-                  key={row.n}
-                  style={{
-                    flexDirection: rowDir,
-                    alignItems: "center",
-                    marginVertical: 4,
-                  }}
-                >
-                  <Text style={[styles.distN, { color: d.muted }]}>
-                    {row.n}
-                  </Text>
-                  <View
-                    style={[
-                      styles.bar,
-                      { backgroundColor: d.track, flexDirection: rowDir },
-                      isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                    ]}
-                  >
-                    <View
-                      style={{
-                        width: `${Math.max(row.share > 0 ? 3 : 0, row.share * 100)}%`,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: d.teal,
-                      }}
-                    />
+            />
+          </SettingsCard>
+        ) : (
+          <View style={{ gap: 14 }}>
+            {count > 0 ? <Summary average={avgRating} count={count} dist={dist} /> : null}
+
+            {token && myReview && !editing ? <OwnReview review={myReview} busy={submitting} canEdit={open} onEdit={startEdit} onDelete={confirmDelete} /> : null}
+
+            {token && open && (!myReview || editing) ? (
+              <Card style={styles.card}>
+                <AppText variant="h3" style={{ color: d.ink, textAlign: "center" }}>{t(editing ? "rvEditTitle" : "rvPrompt")}</AppText>
+                <StarInput value={rating} onChange={setRating} disabled={submitting} />
+                {rating === 0 ? (
+                  <AppText variant="label" weight="regular" style={{ color: d.muted, textAlign: "center" }}>{t("rvTapStar")}</AppText>
+                ) : (
+                  <View style={{ gap: 14, marginTop: 6 }}>
+                    <TextBox testID="review-text" label={t(editing ? "rvYourReview" : "writeAReview")} value={comment} onChangeText={setComment} placeholder={t("rvPlaceholder")} max={COMMENT_MAX} disabled={submitting} />
+                    <LargeButton label={t(editing ? "saveChanges" : "rvPost")} loading={submitting} onPress={editing ? saveEdit : submit} />
+                    <LargeButton label={t("cancel")} variant="outline" disabled={submitting} onPress={cancelEdit} />
                   </View>
+                )}
+              </Card>
+            ) : null}
+
+            {otherReviews.length ? (
+              <View style={{ marginTop: 10 }}>
+                <SettingsHeading>{t("rvWhatPeopleSay")}</SettingsHeading>
+                <SettingsCard>
+                  {otherReviews.map((r, i) => (
+                    <ReviewRow key={r._id} review={r} last={i === otherReviews.length - 1} />
+                  ))}
+                </SettingsCard>
+              </View>
+            ) : !hasMore && !loadingMore && !myReview ? (
+              <View testID="reviews-empty" style={styles.empty}>
+                <View style={[styles.emptyTile, { backgroundColor: d.tealTint }]}>
+                  <Icon name="star-outline" size={30} color={d.teal} />
                 </View>
-              ))}
+                <AppText variant="h3" style={{ color: d.ink, textAlign: "center" }}>{t("rvNoneTitle")}</AppText>
+                <AppText variant="body" style={{ color: d.text2, textAlign: "center" }}>{t("rvNoneBody")}</AppText>
+              </View>
+            ) : null}
+
+            {loadingMore ? (
+              <ActivityIndicator style={{ marginVertical: 8 }} color={d.teal} />
+            ) : moreError ? (
+              <View testID="reviews-more-failed" style={{ gap: 10 }}>
+                <AppText variant="body" style={{ color: d.text2, textAlign: "center" }}>{t("couldntLoadMoreReviews")}</AppText>
+                <LargeButton label={t("profTryAgain")} variant="outline" onPress={loadMore} />
+              </View>
+            ) : null}
+          </View>
+        )}
+      </KeyboardFormView>
+    </View>
+  );
+}
+
+function useSide() {
+  const { t, isRTL } = useLanguage();
+  return { t, isRTL, align: isRTL ? "right" : "left", row: isRTL ? "row-reverse" : "row" } as const;
+}
+
+function Stars({ value, size = 16 }: { value: number; size?: number }) {
+  const d = useDesign();
+  const { row } = useSide();
+  return (
+    <View accessible accessibilityLabel={`${value}/5`} style={{ flexDirection: row, gap: 2 }}>
+      {STARS.map((n) => (
+        <Icon key={n} name={n <= Math.round(value) ? "star" : "star-outline"} size={size} color={d.amber} />
+      ))}
+    </View>
+  );
+}
+
+function StarInput({ value, onChange, disabled }: { value: number; onChange: (n: number) => void; disabled: boolean }) {
+  const d = useDesign();
+  const { t, row } = useSide();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={t("rvTapStar")} style={{ flexDirection: row, justifyContent: "center", gap: 4, marginVertical: 10 }}>
+      {STARS.map((n) => (
+        <Pressable key={n} testID={`star-${n}`} onPress={() => onChange(n)} disabled={disabled} accessibilityRole="radio" accessibilityLabel={`${n}/5`} accessibilityState={{ checked: n === value }} style={styles.star}>
+          <Icon name={n <= value ? "star" : "star-outline"} size={32} color={d.amber} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Summary({ average, count, dist }: { average: number; count: number; dist: { n: number; share: number }[] }) {
+  const d = useDesign();
+  const { t, isRTL, row } = useSide();
+  return (
+    <Card style={styles.card}>
+      <View testID="reviews-summary" style={{ flexDirection: row, alignItems: "center", gap: 20 }}>
+        <View style={{ alignItems: isRTL ? "flex-end" : "flex-start", gap: 3 }}>
+          <AppText variant="h1" style={{ color: d.ink }}>{average.toFixed(1)}</AppText>
+          <Stars value={average} />
+          <AppText variant="label" weight="regular" style={{ color: d.muted }}>{count === 1 ? t("rvCountOne") : t("rvCount").replace("{n}", String(count))}</AppText>
+        </View>
+        <View style={{ flex: 1, gap: 7 }}>
+          {dist.map(({ n, share }) => (
+            <View key={n} accessible accessibilityLabel={`${n}/5: ${Math.round(share * 100)}%`} style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
+              <AppText variant="caption" style={{ color: d.muted, width: 10, textAlign: "center" }}>{String(n)}</AppText>
+              <View style={[styles.bar, { backgroundColor: d.track, alignItems: isRTL ? "flex-end" : "flex-start" }]}>
+                <View style={{ width: `${share > 0 ? Math.max(3, share * 100) : 0}%`, height: 7, borderRadius: 4, backgroundColor: d.teal }} />
+              </View>
             </View>
-          </Card>
+          ))}
+        </View>
+      </View>
+    </Card>
+  );
+}
 
-          {/* Own review — shown instead of the posting form once the account has one. */}
-          {!!token && !!myReview && !editing && (
-            <Card
-              style={{
-                padding: 16,
-                marginTop: 14,
-                borderColor: d.teal,
-                backgroundColor: d.tealTint,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: rowDir,
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <Text
-                  style={[styles.cardTitle, { color: d.ink, textAlign: align }]}
-                >
-                  {t("rvYourReview")}
-                </Text>
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <Icon name="star" size="small" color={d.amber} />
-                  <Text
-                    style={[
-                      styles.rScore,
-                      { color: d.amber, marginHorizontal: 4 },
-                    ]}
-                  >
-                    {Number(myReview.rating).toFixed(1)}
-                  </Text>
-                </View>
-              </View>
-              <View style={{ flexDirection: rowDir, marginTop: 8 }}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Icon
-                    key={n}
-                    name="star"
-                    size={16}
-                    color={n <= Math.round(myReview.rating) ? d.amber : d.dot}
-                    style={isRTL ? { marginLeft: 3 } : { marginRight: 3 }}
-                  />
-                ))}
-              </View>
-              <Text style={[styles.rBody, { color: d.ink, textAlign: align }]}>
-                {myReview.comment}
-              </Text>
-              {myReview.moderationStatus === "pending" && (
-                <Text
-                  style={[
-                    styles.rMeta,
-                    { color: d.amber, textAlign: align, marginTop: 10 },
-                  ]}
-                >
-                  {t("rvPendingNote")}
-                </Text>
-              )}
-              {myReview.moderationStatus === "rejected" && (
-                <Text
-                  style={[
-                    styles.rMeta,
-                    { color: d.red, textAlign: align, marginTop: 10 },
-                  ]}
-                >
-                  {t("rvRejectedNote")}
-                  {myReview.rejectionReason
-                    ? `\n${t("rvRejectedReason")}: ${myReview.rejectionReason}`
-                    : ""}
-                </Text>
-              )}
-              {!!myReview.adminReply?.text && (
-                <View
-                  style={{
-                    marginTop: 12,
-                    padding: 12,
-                    borderRadius: 12,
-                    backgroundColor: d.surface,
-                    borderWidth: 1,
-                    borderColor: d.teal,
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.rMeta,
-                      { color: d.teal, textAlign: align, marginBottom: 4 },
-                    ]}
-                  >
-                    {t("rvTeamReply")}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.rBody,
-                      { color: d.ink, textAlign: align, marginTop: 0 },
-                    ]}
-                  >
-                    {myReview.adminReply.text}
-                  </Text>
-                </View>
-              )}
-              {!!myReview.createdAt && (
-                <Text
-                  style={[
-                    styles.rMeta,
-                    { color: d.muted, textAlign: align, marginTop: 10 },
-                  ]}
-                >
-                  {new Date(myReview.createdAt).toLocaleDateString(undefined, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </Text>
-              )}
-              <View style={{ flexDirection: rowDir, marginTop: 14 }}>
-                <SmallButton
-                  label={t("rvEdit")}
-                  variant="outline"
-                  ink
-                  onPress={startEdit}
-                  disabled={submitting}
-                  style={isRTL ? { marginLeft: 10 } : { marginRight: 10 }}
-                />
-                <SmallButton
-                  label={t("delete")}
-                  variant="dangerOutline"
-                  onPress={confirmDelete}
-                  disabled={submitting}
-                />
-              </View>
-            </Card>
-          )}
+function TeamReply({ text }: { text: string }) {
+  const d = useDesign();
+  const { t, align } = useSide();
+  return (
+    <View style={[styles.reply, { backgroundColor: d.tealTint }]}>
+      <AppText variant="label" weight="semibold" style={{ color: d.teal, textAlign: align }}>{t("rvTeamReply")}</AppText>
+      <AppText variant="body" style={{ color: d.ink, textAlign: align }}>{text}</AppText>
+    </View>
+  );
+}
 
-          {/* Write a review (new) or edit the own one — only for signed-in people, and
-              never a second new review once the account already has one. */}
-          {!!token && (!myReview || editing) && (
-            <Card style={{ padding: 16, marginTop: 14 }}>
-              <Text
-                style={[styles.cardTitle, { color: d.ink, textAlign: align }]}
-              >
-                {editing ? t("rvEditTitle") : t("writeAReview")}
-              </Text>
-              <View
-                style={{
-                  flexDirection: rowDir,
-                  marginTop: 12,
-                  marginBottom: 14,
-                }}
-              >
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Pressable
-                    key={n}
-                    onPress={() => setRating(n)}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${n}`}
-                    accessibilityState={{ selected: n <= rating }}
-                  >
-                    <Icon
-                      name="star-outline"
-                      size={36}
-                      color={n <= rating ? d.amber : d.dot}
-                      style={isRTL ? { marginLeft: 10 } : { marginRight: 10 }}
-                    />
-                  </Pressable>
-                ))}
-              </View>
-              <TextInput
-                value={comment}
-                onChangeText={setComment}
-                multiline
-                placeholder={t("rvPlaceholder")}
-                placeholderTextColor={d.muted}
-                textAlignVertical="top"
-                style={[
-                  styles.textarea,
-                  {
-                    borderColor: d.border,
-                    color: d.ink,
-                    textAlign: align,
-                    backgroundColor: d.surface,
-                  },
-                ]}
-              />
-              <Pressable
-                onPress={editing ? saveEdit : submit}
-                disabled={submitting}
-                accessibilityRole="button"
-                style={[
-                  styles.postBtn,
-                  {
-                    backgroundColor: d.buttonBottom,
-                    opacity: submitting ? 0.6 : 1,
-                  },
-                  isRTL
-                    ? { alignSelf: "flex-end" }
-                    : { alignSelf: "flex-start" },
-                ]}
-              >
-                <Text
-                  style={{
-                    ...textStyle("bodyLarge", "semibold"),
-                    color: "#FFFFFF",
-                  }}
-                >
-                  {submitting
-                    ? t("preparingLabel")
-                    : editing
-                      ? t("saveChanges")
-                      : t("rvPost")}
-                </Text>
-              </Pressable>
-              {editing && (
-                <SmallButton
-                  label={t("cancel")}
-                  variant="outline"
-                  ink
-                  height={44}
-                  onPress={cancelEdit}
-                  disabled={submitting}
-                  style={{
-                    marginTop: 10,
-                    alignSelf: isRTL ? "flex-end" : "flex-start",
-                  }}
-                />
-              )}
-            </Card>
-          )}
+function ReviewRow({ review: r, last }: { review: Review; last: boolean }) {
+  const d = useDesign();
+  const { t, align, row } = useSide();
+  const role = t(r.role === "seeker" ? "seekerLabel" : r.role === "hospital" ? "rvRoleHospital" : "donorLabel");
+  return (
+    <View style={{ padding: 16, gap: 10, borderBottomColor: d.divider, borderBottomWidth: last ? 0 : 1 }}>
+      <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
+        <UserAvatar name={r.name} size={44} backgroundColor={d.tealTint} textColor={d.teal} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="button" numberOfLines={1} style={{ color: d.ink, textAlign: align }}>{r.name}</AppText>
+          <AppText variant="label" weight="regular" numberOfLines={2} style={{ color: d.muted, textAlign: align }}>{[role, r.city, r.createdAt ? timeAgo(r.createdAt, t) : ""].filter(Boolean).join(" · ")}</AppText>
+        </View>
+        <Stars value={r.rating} size={15} />
+      </View>
+      <AppText variant="body" style={{ color: d.ink, textAlign: align }}>{r.comment}</AppText>
+      {r.adminReply?.text ? <TeamReply text={r.adminReply.text} /> : null}
+    </View>
+  );
+}
 
-          {/* Review list — one bordered surface, rows divided by a hairline. */}
-          <Card style={{ marginTop: 14, overflow: "hidden" }}>
-            {otherReviews.length === 0 && loadError ? (
-              <View style={{ padding: 16, alignItems: "center" }}>
-                <Text
-                  style={{
-                    ...textStyle("body"),
-                    color: d.text2,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("couldntLoadReviews")}
-                </Text>
-                <SmallButton
-                  label={t("retryLabel")}
-                  variant="outline"
-                  ink
-                  style={{ marginTop: 10 }}
-                  onPress={load}
-                />
-              </View>
-            ) : otherReviews.length === 0 && !hasMore && !loadingMore ? (
-              <Text
-                style={{
-                  ...textStyle("body"),
-                  color: d.text2,
-                  padding: 16,
-                  textAlign: align,
-                }}
-              >
-                {t("noReviewsYet")}
-              </Text>
-            ) : (
-              otherReviews.map((r, i) => (
-                <View
-                  key={r._id}
-                  style={[
-                    styles.review,
-                    i > 0 && { borderTopWidth: 1, borderTopColor: d.divider },
-                  ]}
-                >
-                  <View style={{ flexDirection: rowDir, alignItems: "center" }}>
-                    <Avatar letter={r.name ?? "?"} size={44} />
-                    <View
-                      style={[
-                        { flex: 1 },
-                        isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-                      ]}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.rName,
-                          { color: d.ink, textAlign: align },
-                        ]}
-                      >
-                        {r.name}
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.rMeta,
-                          { color: d.muted, textAlign: align },
-                        ]}
-                      >
-                        {[
-                          roleLabel(r.role),
-                          r.city,
-                          r.createdAt ? timeAgo(r.createdAt, t) : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
-                    </View>
-                    <View
-                      style={{ flexDirection: "row", alignItems: "center" }}
-                    >
-                      <Icon name="star" size="small" color={d.amber} />
-                      <Text
-                        style={[
-                          styles.rScore,
-                          { color: d.amber, marginHorizontal: 4 },
-                        ]}
-                      >
-                        {Number(r.rating).toFixed(1)}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text
-                    style={[styles.rBody, { color: d.ink, textAlign: align }]}
-                  >
-                    {r.comment}
-                  </Text>
-                  {!!r.adminReply?.text && (
-                    <View
-                      style={{
-                        marginTop: 10,
-                        paddingVertical: 8,
-                        paddingHorizontal: 12,
-                        borderRadius: 10,
-                        backgroundColor: d.tealTint,
-                        borderLeftWidth: isRTL ? 0 : 3,
-                        borderRightWidth: isRTL ? 3 : 0,
-                        borderColor: d.teal,
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.rMeta,
-                          { color: d.teal, textAlign: align, marginBottom: 2 },
-                        ]}
-                      >
-                        {t("rvTeamReply")}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.rBody,
-                          { color: d.ink, textAlign: align, marginTop: 0 },
-                        ]}
-                      >
-                        {r.adminReply.text}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              ))
-            )}
-          </Card>
-          {loadingMore ? (
-            <ActivityIndicator style={{ marginVertical: 16 }} color={d.teal} />
-          ) : moreError ? (
-            <View style={{ alignItems: "center", marginTop: 12 }}>
-              <Text
-                style={{
-                  ...textStyle("label", "regular"),
-                  color: d.text2,
-                  textAlign: "center",
-                }}
-              >
-                {t("couldntLoadMoreReviews")}
-              </Text>
-              <SmallButton
-                label={t("retryLabel")}
-                variant="outline"
-                ink
-                style={{ marginTop: 8 }}
-                onPress={loadMore}
-              />
+function OwnReview({ review: r, busy, canEdit, onEdit, onDelete }: { review: Review; busy: boolean; canEdit: boolean; onEdit: () => void; onDelete: () => void }) {
+  const d = useDesign();
+  const { t, align, row } = useSide();
+  return (
+    <Card style={styles.card}>
+      <View testID="own-review" style={{ gap: 10 }}>
+        <View style={{ flexDirection: row, alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <AppText variant="h4" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{t("rvYourReview")}</AppText>
+            {r.createdAt ? <AppText variant="label" weight="regular" style={{ color: d.muted, textAlign: align }}>{timeAgo(r.createdAt, t)}</AppText> : null}
+          </View>
+          <Stars value={r.rating} />
+        </View>
+        <AppText variant="body" style={{ color: d.ink, textAlign: align }}>{r.comment}</AppText>
+        {r.moderationStatus === "pending" ? <SettingsNote symbol="info">{t("rvPendingNote")}</SettingsNote> : null}
+        {r.moderationStatus === "rejected" ? <SettingsNote symbol="warning" tone="warn">{[t("rvRejectedNote"), r.rejectionReason && `${t("rvRejectedReason")}: ${r.rejectionReason}`].filter(Boolean).join("\n")}</SettingsNote> : null}
+        {r.adminReply?.text ? <TeamReply text={r.adminReply.text} /> : null}
+        <View style={{ flexDirection: row, gap: 10, marginTop: 4 }}>
+          {canEdit ? <LargeButton label={t("rvEdit")} variant="outline" disabled={busy} onPress={onEdit} style={{ flex: 1 }} /> : null}
+          <LargeButton label={t("delete")} variant="outline" disabled={busy} onPress={onDelete} style={{ flex: 1 }} />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+function Loading() {
+  const { t, row } = useSide();
+  return (
+    <View testID="reviews-loading" accessible accessibilityLabel={t("loadingPage")} style={{ gap: 14 }}>
+      <Card style={styles.card}>
+        <View style={{ flexDirection: row, gap: 20 }}>
+          <Skeleton width={96} height={92} radius={14} />
+          <View style={{ flex: 1, gap: 9, justifyContent: "center" }}>
+            {STARS.map((n) => <Skeleton key={n} height={7} />)}
+          </View>
+        </View>
+      </Card>
+      <Card style={styles.card}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ flexDirection: row, gap: 12, marginTop: i ? 22 : 0 }}>
+            <Skeleton width={44} height={44} radius={22} />
+            <View style={{ flex: 1, gap: 9 }}>
+              <Skeleton width="50%" height={14} />
+              <Skeleton height={12} />
             </View>
-          ) : null}
-        </KeyboardFormView>
-      )}
+          </View>
+        ))}
+      </Card>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { padding: 16, alignItems: "center" },
-  avg: {
-    fontFamily: F.monoSemi,
-    fontSize: 48,
-    lineHeight: 56,
-    letterSpacing: 2,
-  },
-  countText: { ...textStyle("body"), marginTop: 4 },
-  distN: { width: 12, ...textStyle("label", "regular", "mono") },
-  bar: { flex: 1, height: 6, borderRadius: 3, overflow: "hidden" },
-  cardTitle: { ...textStyle("h3") },
-  textarea: {
-    minHeight: 118,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    ...inputStyle("bodyLarge", "regular"),
-    lineHeight: 22,
-  },
-  postBtn: {
-    height: 54,
-    borderRadius: BUTTON_RADIUS,
-    paddingHorizontal: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 16,
-  },
-  review: { padding: 16 },
-  rName: { ...textStyle("bodyLarge", "semibold") },
-  rMeta: { ...textStyle("label", "regular"), marginTop: 1 },
-  rScore: { ...textStyle("body", "semibold", "mono") },
-  rBody: { ...textStyle("bodyLarge", "regular"), marginTop: 12 },
+  card: { padding: 16, borderRadius: 20 },
+  star: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  bar: { flex: 1, height: 7, borderRadius: 4, overflow: "hidden" },
+  reply: { borderRadius: 14, padding: 12, gap: 2 },
+  empty: { alignItems: "center", gap: 8, paddingTop: 36, paddingHorizontal: 12 },
+  emptyTile: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", marginBottom: 6 },
 });
