@@ -567,7 +567,7 @@ export default function Call() {
 
   return (
     <LinearGradient colors={["#0C1117", "#111725", "#191F37", "#253161"]} style={styles.container}>
-      <Text style={styles.callKind}>{t("incomingVoiceCallLabel")}</Text>
+      <Text style={styles.callKind}>{t("voiceCallLabel")}</Text>
       <Text style={styles.status}>{isConnected ? `${mm}:${ss}` : status}</Text>
 
       <Animated.View style={[styles.avatarRing, { transform: [{ scale: ring }] }]}>

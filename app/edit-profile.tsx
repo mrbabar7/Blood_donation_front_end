@@ -46,7 +46,7 @@ function EditProfileScreen() {
               <SettingsFailed testID="edit-donor-failed" title={t("profLoadFailedTitle")} body={t("profLoadFailedBody")} onRetry={mine.reload} />
             </SettingsCard>
           ) : (
-            <DonorInvitation onRegister={() => router.replace("/(tabs)/profile")} />
+            <DonorInvitation onRegister={() => router.replace("/(tabs)/profile?register=1")} />
           )}
         </ScrollView>
       )}

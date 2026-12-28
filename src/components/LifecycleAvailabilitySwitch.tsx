@@ -12,6 +12,7 @@ import { useAlert } from "../context/AlertContext";
 import type { TranslationKey } from "../i18n/translations";
 import { apiError } from "../api/client";
 import { donorApi } from "../api/donor";
+import { donorStanding } from "../profile/donorDetails";
 import { switchLockedCommitted } from "../utils/lifecycleListModel";
 
 export default function LifecycleAvailabilitySwitch({
@@ -36,7 +37,7 @@ export default function LifecycleAvailabilitySwitch({
 
   if (!donor) return null;
   // Same rule as the server (utils/availabilitySwitch.js, TB-4).
-  const resting = !!donor.nextAvailableDate && new Date(donor.nextAvailableDate).getTime() > Date.now();
+  const resting = donorStanding(donor) === "resting";
   const stored = typeof donor.availabilitySwitch === "boolean" ? donor.availabilitySwitch : resting ? true : donor.isAvailable !== false;
   const value = override ?? stored;
 
@@ -66,7 +67,7 @@ export default function LifecycleAvailabilitySwitch({
           {tr("lc2SwitchTitle")}
         </AppText>
         <AppText variant="bodySmall" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>
-          {tr(value ? "lc2SwitchOnHint" : "lc2SwitchOffHint")}
+          {tr(!value ? "lc2SwitchOffHint" : resting ? "lc2SwitchRestHint" : "lc2SwitchOnHint")}
         </AppText>
       </View>
       <Toggle value={value} disabled={saving} onChange={change} label={tr("lc2SwitchTitle")} />

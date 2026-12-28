@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -28,7 +28,8 @@ import AppHeader from "../components/AppHeader";
 import WelcomeCard from "../components/WelcomeCard";
 import LifecycleAvailabilitySwitch from "../components/LifecycleAvailabilitySwitch";
 import LifecycleDonorHome from "../components/LifecycleDonorHome";
-import { reloadHome, useLifecycleHomeFailed } from "../utils/lifecycleHomeStore";
+import { donorStanding } from "../profile/donorDetails";
+import { reloadHome, useLifecycleHome, useLifecycleHomeFailed } from "../utils/lifecycleHomeStore";
 
 type DonorProfile = {
   fullName: string;
@@ -174,6 +175,17 @@ export default function DonorDashboard() {
   const { refresh } = useFocusRefresh(load);
   const failed = useLifecycleHomeFailed("donor");
 
+  // A donation completed while this page is open also changes the donor's own record
+  const summary = useLifecycleHome("donor");
+  const donations = summary ? `${summary.tiles?.completed ?? 0}|${summary.eligibility?.lastDonationDate ?? ""}` : null;
+  const seenDonations = useRef(donations);
+  useEffect(() => {
+    if (donations === null || seenDonations.current === donations) return;
+    const first = seenDonations.current === null;
+    seenDonations.current = donations;
+    if (!first) void refresh(true);
+  }, [donations, refresh]);
+
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -214,7 +226,7 @@ export default function DonorDashboard() {
             <HomeIcon icon={{ line: "drop" }} bg={d.redTint} fg={d.red} size={52} />
             <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align, marginTop: 14 }}>{t("dhFinishTitle")}</AppText>
             <AppText variant="body" style={{ color: d.text2, textAlign: align, marginTop: 6, marginBottom: 16 }}>{t("dhFinishBody")}</AppText>
-            <AppButton label={t("registerAsDonor")} onPress={() => router.push("/(tabs)/profile")} />
+            <AppButton label={t("registerAsDonor")} onPress={() => router.push("/(tabs)/profile?register=1")} />
           </HomePanel>
           <View>
             <HomeTitle title={t("dhBeforeYouDecide")} />
@@ -231,7 +243,8 @@ export default function DonorDashboard() {
       </View>
     );
 
-  const eligible = !!donor?.isAvailable;
+  // Turning off "Available for new requests" is the donor's choice; it doesn't make them ineligible
+  const eligible = !donor || donorStanding(donor) !== "resting";
   const lastDate = donor?.lastDonationDate
     ? shortDate(donor.lastDonationDate)
     : null;
@@ -254,7 +267,7 @@ export default function DonorDashboard() {
   const place = donor?.district ? cityLabel(donor.province ?? "", donor.district) : donor?.province ? provinceLabel(donor.province) : "";
   const meta = [
     place,
-    t("dhDonationsCount").replace("{n}", String(donor?.livesSaved ?? 0)),
+    donor?.livesSaved === 1 ? t("dhOneDonation") : t("dhDonationsCount").replace("{n}", String(donor?.livesSaved ?? 0)),
   ]
     .filter(Boolean)
     .join(" · ");

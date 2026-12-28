@@ -1,6 +1,6 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import AppText from "../../src/components/AppText";
 import CoachMarks from "../../src/components/CoachMarks";
 import { DetailHeader } from "../../src/components/DesignKit";
@@ -43,6 +43,16 @@ export default function Profile() {
   const [donor, setDonor] = useState<DonorState>({ status: "loading" });
   const [addresses, setAddresses] = useState<SavedAddresses>(undefined);
   const [registering, setRegistering] = useState(false);
+  // "Register as a donor" on another page opens the form itself, not only this page
+  const { register } = useLocalSearchParams<{ register?: string }>();
+  useEffect(() => {
+    if (!register) return;
+    setRegistering(true);
+    router.setParams({ register: undefined });
+  }, [register, router]);
+  // The guide waits for another visit: it must not open over the form or over "your profile is live"
+  const formOpened = useRef(false);
+  if (registering) formOpened.current = true;
   const [refreshing, setRefreshing] = useState(false);
 
   // Runs again when this tab is opened and something may have changed: the donor profile or
@@ -166,7 +176,7 @@ export default function Profile() {
         </Pressable>
       </KeyboardFormView>
       <CoachMarks
-        active={donor.status === "registered" || donor.status === "unregistered"}
+        active={(donor.status === "registered" || donor.status === "unregistered") && !formOpened.current}
         screen="profile"
         scroller={coachScroll.scroller}
         steps={[

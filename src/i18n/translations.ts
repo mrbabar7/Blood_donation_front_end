@@ -1088,6 +1088,7 @@ export const translations = {
     lc2OpenRequest: "Open request",
     lc2SwitchTitle: "Available for new requests",
     lc2SwitchOnHint: "Seekers can find you and send you requests.",
+    lc2SwitchRestHint: "Seekers can find you again when your rest after donating ends.",
     lc2SwitchOffHint: "You're hidden and get no new requests. Your current requests continue.",
     lc2SwitchOffTitle: "You still have active requests",
     lc2SwitchOffOpenCards: "You're hidden from new requests, but your {n} active requests continue. Please answer them.",
@@ -1111,6 +1112,7 @@ export const translations = {
     homeSeekerSub: "Find a blood donor or follow your requests.",
     homeFindTitle: "Find a donor",
     homeFindHint: "Pick the blood group you need.",
+    homeSeeOneDonor: "See 1 donor",
     homeSeeNDonors: "See {n} donors",
     homeGuidedShort: "Not sure which request fits? We help you choose, then find donors.",
     homeMyRequests: "My requests",
@@ -1361,6 +1363,7 @@ export const translations = {
     lc2SectionWaitingOnSeeker: "Waiting on the seeker",
     lc2SeeAll: "See all",
     lc2CompletedSummary: "{n} completed donations",
+    lc2CompletedOne: "1 completed donation",
     lc2SearchPlaceholder: "Search by name, blood group or area",
     lc2Clear: "Clear",
     lc2ListEmptyFiltered: "No requests match your search or filters.",
@@ -1626,6 +1629,7 @@ export const translations = {
 
     // Voice calling — foreground overlay, active call screen, calls tab
     incomingVoiceCallLabel: "Incoming voice call",
+    voiceCallLabel: "Voice call",
     muteLabel: "Mute",
     unmuteLabel: "Unmute",
     speakerLabel: "Speaker",
@@ -1737,6 +1741,7 @@ export const translations = {
     dhNoDonationYet: "No donation recorded yet",
     dhEligibleAgain: "Eligible again from {date}",
     dhDonationsCount: "{n} donations",
+    dhOneDonation: "1 donation",
     donorCardShort: "Donor card",
     dhFinishTitle: "Finish your donor profile to start receiving requests",
     dhFinishBody:
@@ -3243,6 +3248,7 @@ export const translations = {
     lc2OpenRequest: "درخواست کھولیں",
     lc2SwitchTitle: "نئی درخواستوں کے لیے دستیاب",
     lc2SwitchOnHint: "درخواست گزار آپ کو تلاش کر کے درخواست بھیج سکتے ہیں۔",
+    lc2SwitchRestHint: "عطیے کے بعد آرام کی مدت ختم ہونے پر درخواست گزار آپ کو دوبارہ تلاش کر سکیں گے۔",
     lc2SwitchOffHint: "آپ چھپے ہوئے ہیں اور نئی درخواستیں نہیں آئیں گی۔ موجودہ درخواستیں جاری رہیں گی۔",
     lc2SwitchOffTitle: "آپ کی فعال درخواستیں باقی ہیں",
     lc2SwitchOffOpenCards: "آپ نئی درخواستوں سے چھپ گئے ہیں، لیکن آپ کی {n} فعال درخواستیں جاری ہیں۔ براہ کرم ان کا جواب دیں۔",
@@ -3266,6 +3272,7 @@ export const translations = {
     homeSeekerSub: "خون کا عطیہ دہندہ تلاش کریں یا اپنی درخواستیں دیکھیں۔",
     homeFindTitle: "عطیہ دہندہ تلاش کریں",
     homeFindHint: "مطلوبہ بلڈ گروپ منتخب کریں۔",
+    homeSeeOneDonor: "1 عطیہ دہندہ دیکھیں",
     homeSeeNDonors: "{n} عطیہ دہندگان دیکھیں",
     homeGuidedShort: "معلوم نہیں کون سی درخواست مناسب ہے؟ ہم چننے میں مدد کرتے ہیں، پھر عطیہ دہندگان ڈھونڈتے ہیں۔",
     homeMyRequests: "میری درخواستیں",
@@ -3516,6 +3523,7 @@ export const translations = {
     lc2SectionWaitingOnSeeker: "درخواست گزار کا انتظار",
     lc2SeeAll: "سب دیکھیں",
     lc2CompletedSummary: "{n} مکمل عطیات",
+    lc2CompletedOne: "1 مکمل عطیہ",
     lc2SearchPlaceholder: "نام، بلڈ گروپ یا علاقے سے تلاش کریں",
     lc2Clear: "صاف کریں",
     lc2ListEmptyFiltered: "آپ کی تلاش یا فلٹرز سے کوئی درخواست نہیں ملی۔",
@@ -3781,6 +3789,7 @@ export const translations = {
 
     // Voice calling — foreground overlay, active call screen, calls tab
     incomingVoiceCallLabel: "آواز کی کال آ رہی ہے",
+    voiceCallLabel: "آواز کی کال",
     muteLabel: "خاموش کریں",
     unmuteLabel: "آواز بحال کریں",
     speakerLabel: "اسپیکر",
@@ -3895,6 +3904,7 @@ export const translations = {
     dhNoDonationYet: "ابھی تک کوئی عطیہ درج نہیں",
     dhEligibleAgain: "{date} سے دوبارہ اہل",
     dhDonationsCount: "{n} عطیات",
+    dhOneDonation: "1 عطیہ",
     donorCardShort: "عطیہ دہندہ کارڈ",
     dhFinishTitle:
       "درخواستیں موصول کرنے کے لیے اپنا عطیہ دہندہ پروفائل مکمل کریں",

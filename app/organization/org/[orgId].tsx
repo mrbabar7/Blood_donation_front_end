@@ -301,7 +301,7 @@ function DashboardScreen() {
           return (
             <View key={`${a.code}-${a.branchId ?? i}`} style={[styles.alertRow, { flexDirection: rowDir, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: d.divider }]}>
               <Icon symbol={v.icon as any} size={20} color={severityColor(a.severity)} />
-              <Text style={[styles.body, { color: d.ink, flex: 1, marginTop: 0, textAlign: align }]}>
+              <Text style={[styles.body, styles.alertText, { color: d.ink, textAlign: align }]}>
                 {where}
                 {t(v.textKey as any, v.vars)}
               </Text>
@@ -527,7 +527,9 @@ const styles = StyleSheet.create({
   banner: { borderRadius: 12, padding: 12, marginTop: 12, alignItems: "flex-start" },
   actions: { justifyContent: "flex-end", gap: 8, marginTop: 14 },
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
-  alertRow: { alignItems: "center", gap: 10, paddingVertical: 12 },
+  // The action moves below the text when the two don't fit beside each other
+  alertRow: { alignItems: "center", flexWrap: "wrap", gap: 10, paddingVertical: 12 },
+  alertText: { flexGrow: 1, flexShrink: 1, flexBasis: 150, marginTop: 0 },
   tiles: { flexWrap: "wrap", gap: 10, marginBottom: 12 },
   links: { flexWrap: "wrap", gap: 8, marginBottom: 12 },
   tileWrap: { flexGrow: 1, flexBasis: "45%" },

@@ -156,5 +156,9 @@ test("inbox kinds: lifecycle rows go by what happened, not by words in the text"
   assert.equal(kind("eligible_again"), "eligibility");
   for (const e of ["accepted", "pending_decision", "campaign_ended"]) assert.ok(isRequestKind(kind(e)));
   assert.equal(notificationKind({ message: "New hero", link: "/heroes" }), "community");
-  assert.equal(notificationKind({ message: "Urgent need" }), "emergency");
+  assert.equal(notificationKind({ message: "Urgent need", link: "/requests/1" }), "emergency");
+  // Account messages mention emergencies and requests, but there is nothing to answer
+  const live = { message: "Your donor profile is live. People who urgently need blood can now find and contact you.", link: "/(tabs)/profile" };
+  const verified = { message: "Your account is verified and ready. Find donors or post an emergency request.", link: "/(tabs)/home" };
+  assert.deepEqual([live, verified].map(notificationKind), ["info", "info"]);
 });
