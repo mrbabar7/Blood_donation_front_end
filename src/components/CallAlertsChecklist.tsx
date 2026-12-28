@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Linking, PermissionsAndroid, Platform, Text, View } from "react-native";
-import { textStyle } from "../theme/typography";
+import { Linking, PermissionsAndroid, Platform, Pressable, View } from "react-native";
 import { useLanguage } from "../context/LanguageContext";
-import { Card, SmallButton } from "./DesignKit";
-import GradientTile from "./GradientTile";
-import Icon from "./Icon";
+import AppText from "./AppText";
+import { SettingsCard, SettingsNote, SettingsTick, SettingsTile } from "./SettingsKit";
 import { useDesign } from "../theme/redesign";
 import { ensurePermission, getPermissionStatus, onAppForeground } from "../services/permissionService";
 
@@ -29,29 +27,29 @@ try {
 }
 
 type Status = "ok" | "todo" | "info";
+const ICONS = { notif: "notifications-outline", mic: "mic-outline", battery: "battery-half-outline", bt: "bluetooth-outline", auto: "rocket-outline", full: "phone-portrait-outline" } as const;
 
 export const CALL_COPY = {
   en: {
     title: "Call alerts setup",
-    intro:
-      "To hear incoming calls when the app is in the background or closed, please allow the items below. It takes about a minute and you only do it once.",
+    ready: "{n} of {total} ready",
+    intro: "Allow the items below so calls ring when the app is closed. You only do this once.",
     notif: "Notifications",
     notifDesc: "Needed to show an incoming-call alert.",
     mic: "Microphone",
     micDesc: "Needed to talk during a call.",
     battery: "Battery: don't restrict",
     batteryDesc: "Set this app to “Unrestricted” so the phone doesn't stop it from ringing.",
-    auto: "Auto-start / background activity",
-    autoDesc: "On Oppo, Infinix, Xiaomi, Vivo and similar phones, allow auto-start for this app.",
+    auto: "Auto-start",
+    autoDesc: "On Oppo, Infinix, Xiaomi, Vivo and similar phones, allow auto-start.",
     full: "Full-screen call alerts",
     fullDesc: "Android 14+: allow this app to show calls over the lock screen.",
     bt: "Nearby devices (Bluetooth)",
     btDesc: "Android 12+: lets calls use your Bluetooth headset or car.",
-    tip: "Tip: on some phones, lock the app in the recent-apps list so the phone never closes it.",
+    tip: "On some phones, lock the app in the recent-apps list so the phone never closes it.",
     allow: "Allow",
     open: "Open settings",
     done: "On",
-    finish: "Done",
     cont: "Continue",
     later: "Not now",
     permTitle: "Permission needed",
@@ -59,8 +57,8 @@ export const CALL_COPY = {
   },
   ur: {
     title: "کال الرٹس سیٹ اپ",
-    intro:
-      "ایپ بیک گراؤنڈ یا بند ہونے پر آنے والی کالز سننے کے لیے نیچے دی گئی چیزوں کی اجازت دیں۔ اس میں تقریباً ایک منٹ لگتا ہے اور یہ صرف ایک بار کرنا ہے۔",
+    ready: "{total} میں سے {n} تیار",
+    intro: "نیچے دی گئی چیزوں کی اجازت دیں تاکہ ایپ بند ہونے پر بھی کال کی گھنٹی بجے۔ یہ صرف ایک بار کرنا ہے۔",
     notif: "نوٹیفکیشنز",
     notifDesc: "آنے والی کال کا الرٹ دکھانے کے لیے ضروری ہے۔",
     mic: "مائیکروفون",
@@ -73,11 +71,10 @@ export const CALL_COPY = {
     fullDesc: "اینڈرائیڈ 14+: لاک اسکرین پر کال دکھانے کی اجازت دیں۔",
     bt: "قریبی آلات (بلوٹوتھ)",
     btDesc: "اینڈرائیڈ 12+: کال کو بلوٹوتھ ہیڈسیٹ یا گاڑی پر چلانے دیتا ہے۔",
-    tip: "مشورہ: کچھ فونز پر ایپ کو حالیہ ایپس کی فہرست میں لاک کر دیں تاکہ فون اسے بند نہ کرے۔",
+    tip: "کچھ فونز پر ایپ کو حالیہ ایپس کی فہرست میں لاک کر دیں تاکہ فون اسے بند نہ کرے۔",
     allow: "اجازت دیں",
     open: "سیٹنگز کھولیں",
     done: "آن",
-    finish: "مکمل",
     cont: "جاری رکھیں",
     later: "ابھی نہیں",
     permTitle: "اجازت درکار ہے",
@@ -152,7 +149,7 @@ export default function CallAlertsChecklist() {
     refresh();
   };
 
-  type Row = { key: string; title: string; desc: string; status: Status; action: () => void; label: string };
+  type Row = { key: keyof typeof ICONS; title: string; desc: string; status: Status; action: () => void; label: string };
   const rows: Row[] = [
     { key: "notif", title: c.notif, desc: c.notifDesc, status: notifOk ? "ok" : "todo", action: askNotifications, label: c.allow },
     { key: "mic", title: c.mic, desc: c.micDesc, status: micOk ? "ok" : "todo", action: askMic, label: c.allow },
@@ -178,33 +175,37 @@ export default function CallAlertsChecklist() {
   }
 
   const align = isRTL ? "right" : "left";
+  const row = isRTL ? "row-reverse" : "row";
+  // Only what the app can check counts; for the "open settings" rows it can't know
+  const checkable = rows.filter((r) => r.status !== "info");
+  const ready = checkable.filter((r) => r.status === "ok").length;
   return (
     <View>
-      {rows.map((r) => (
-        <Card key={r.key} style={{ padding: 14, marginBottom: 12 }}>
-          <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center" }}>
-            <View style={{ [isRTL ? "marginLeft" : "marginRight"]: 12 }}>
-              <GradientTile kind={r.key === "mic" ? "indigo" : r.key === "battery" ? "amber" : r.key === "bt" ? "indigo" : "teal"} size={40}>
-                <Icon
-                  name={r.key === "notif" ? "notifications-outline" : r.key === "mic" ? "mic-outline" : r.key === "battery" ? "battery-half-outline" : r.key === "bt" ? "bluetooth-outline" : r.key === "auto" ? "rocket-outline" : "phone-portrait-outline"}
-                  size="medium"
-                  color="#FFFFFF"
-                />
-              </GradientTile>
+      <AppText testID="call-ready" variant="h3" accessibilityLiveRegion="polite" style={{ color: d.ink, textAlign: align }}>{c.ready.replace("{n}", String(ready)).replace("{total}", String(checkable.length))}</AppText>
+      <View accessible={false} style={{ flexDirection: row, gap: 6, marginTop: 10 }}>
+        {checkable.map((r, i) => <View key={r.key} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < ready ? d.buttonBottom : d.track }} />)}
+      </View>
+      <AppText variant="body" style={{ color: d.text2, textAlign: align, marginTop: 12, marginBottom: 16 }}>{c.intro}</AppText>
+      <SettingsCard>
+        {rows.map((r, i) => (
+          <View key={r.key} style={{ padding: 14, borderBottomColor: d.divider, borderBottomWidth: i === rows.length - 1 ? 0 : 1 }}>
+            <View style={{ flexDirection: row, alignItems: "center", gap: 12 }}>
+              <SettingsTile icon={ICONS[r.key]} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText variant="button" style={{ color: d.ink, textAlign: align }}>{r.title}</AppText>
+                <AppText variant="label" weight="regular" style={{ color: d.muted, textAlign: align }}>{r.desc}</AppText>
+              </View>
+              {r.status === "ok" && <SettingsTick>{c.done}</SettingsTick>}
             </View>
-            <View style={{ flex: 1, [isRTL ? "marginLeft" : "marginRight"]: 12 }}>
-              <Text style={{ color: d.ink, ...textStyle("h4"), textAlign: align }}>{r.title}</Text>
-              <Text style={{ color: d.muted, ...textStyle("label", "regular"), marginTop: 3, textAlign: align }}>{r.desc}</Text>
-            </View>
-            {r.status === "ok" ? (
-              <View style={{ flexDirection: "row", alignItems: "center" }}><Icon name="checkmark-circle" size="medium" color={d.green} /><Text style={{ color: d.green, ...textStyle("label", "bold"), marginHorizontal: 4 }}>{c.done}</Text></View>
-            ) : (
-              <SmallButton label={r.label} onPress={r.action} variant={r.status === "todo" ? "primary" : "outline"} />
+            {r.status !== "ok" && (
+              <Pressable testID={`call-${r.key}`} onPress={r.action} accessibilityRole="button" accessibilityLabel={`${r.label}, ${r.title}`} style={({ pressed }) => ({ marginTop: 12, minHeight: 44, borderRadius: 30, alignItems: "center", justifyContent: "center", backgroundColor: r.label === c.allow ? d.buttonBottom : d.tealTint, opacity: pressed ? 0.8 : 1 })}>
+                <AppText variant="button" style={{ color: r.label === c.allow ? "#FFFFFF" : d.teal }}>{r.label}</AppText>
+              </Pressable>
             )}
           </View>
-        </Card>
-      ))}
-      {isAndroid && <Text style={{ color: d.muted, ...textStyle("label", "regular"), textAlign: align, marginTop: 4 }}>{c.tip}</Text>}
+        ))}
+      </SettingsCard>
+      {isAndroid && <SettingsNote symbol="info" style={{ marginTop: 16 }}>{c.tip}</SettingsNote>}
     </View>
   );
 }

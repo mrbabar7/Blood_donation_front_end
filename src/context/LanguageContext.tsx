@@ -36,9 +36,9 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
   }, []);
 
   const setLanguage = useCallback(async (lang: Language) => {
-    await AsyncStorage.setItem(LANG_KEY, lang);
     setLanguageState(lang);
     setCurrentApiLanguage(lang);
+    await AsyncStorage.setItem(LANG_KEY, lang).catch(() => {}); // changed for now, even if it can't be kept
 
     // Deliberately NOT calling I18nManager.forceRTL/allowRTL here.
     // That native RN API only takes effect after a full app reload, which is

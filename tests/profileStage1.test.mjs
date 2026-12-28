@@ -101,7 +101,8 @@ test("there is one logout, it asks first, and Profile and the drawer both use it
 test("the main push switch is saved on the account, not on the donor profile", () => {
   const s = read("app/notification-preferences.tsx");
   assert.doesNotMatch(s, /donorApi/);
-  assert.match(s, /togglePref\("pushEnabled", v\)/);
+  assert.match(s, /\["pushEnabled", "pushNotifications"/);
+  assert.match(s, /updatePreferences\(\{ notificationPrefs: \{ \[key\]: value \} \}\)/);
 });
 
 test("Profile claims no verification", () => {
