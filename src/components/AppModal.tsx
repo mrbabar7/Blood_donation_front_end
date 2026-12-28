@@ -1,9 +1,10 @@
 import React from "react";
-import { Modal, View, Text, Pressable, StyleSheet } from "react-native";
+import { ActivityIndicator, Modal, View, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
-import { radii, typography } from "../theme/tokens";
+import { radii } from "../theme/tokens";
 import { useLanguage } from "../context/LanguageContext";
+import AppText from "./AppText";
 import Button from "./Button";
 import Icon from "./Icon";
 
@@ -36,6 +37,7 @@ export default function AppModal({
   tone = "primary",
   icon,
   buttons,
+  busy = false,
   children,
 }: {
   visible: boolean;
@@ -45,6 +47,8 @@ export default function AppModal({
   tone?: AppModalTone;
   icon?: keyof typeof Ionicons.glyphMap;
   buttons?: AppModalButton[];
+  /** Something is under way: a spinner, no buttons, and it can't be closed. */
+  busy?: boolean;
   children?: React.ReactNode;
 }) {
   const { theme } = useAppTheme();
@@ -63,30 +67,38 @@ export default function AppModal({
     resolvedButtons.length > 2 || resolvedButtons.some((b) => b.label.length > 14);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? () => {} : onClose}>
       <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.card, { backgroundColor: theme.surface }, theme.mode === "dark" && { borderWidth: 1, borderColor: theme.border }]}>
-          <Pressable onPress={onClose} hitSlop={10} style={[styles.close, { backgroundColor: theme.surfaceAlt }]}>
-            <Icon name="close" size={16} tone="secondary" />
-          </Pressable>
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={busy ? undefined : onClose} />
+        <View accessibilityViewIsModal style={[styles.card, { backgroundColor: theme.surface }, theme.mode === "dark" && { borderWidth: 1, borderColor: theme.border }]}>
+          {!busy && (
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("closeLabel")} style={[styles.close, isRTL ? { left: 12 } : { right: 12 }, { backgroundColor: theme.surfaceAlt }]}>
+              <Icon name="close" size={16} tone="secondary" />
+            </Pressable>
+          )}
 
-          <View style={[styles.iconWrap, { backgroundColor: toneColor + "1A" }]}>
-            <Icon name={icon ?? TONE_ICON[tone]} size={30} color={toneColor} />
-          </View>
+          {busy ? (
+            <View style={styles.iconWrap}>
+              <ActivityIndicator size="large" color={theme.primary} />
+            </View>
+          ) : (
+            <View style={[styles.iconWrap, { backgroundColor: toneColor + "1A" }]}>
+              <Icon name={icon ?? TONE_ICON[tone]} size={30} color={toneColor} />
+            </View>
+          )}
 
-          <Text style={[typography.h3, { color: theme.textPrimary, textAlign: "center", marginBottom: message ? 8 : 4 }]}>
+          <AppText variant="h3" accessibilityRole="header" accessibilityLiveRegion={busy ? "polite" : "none"} style={{ color: theme.textPrimary, textAlign: "center", marginBottom: message ? 8 : 4 }}>
             {title}
-          </Text>
+          </AppText>
           {!!message && (
-            <Text style={{ color: theme.textSecondary, textAlign: "center", lineHeight: 20, marginBottom: 4 }}>
+            <AppText style={{ color: theme.textSecondary, textAlign: "center", marginBottom: 4 }}>
               {message}
-            </Text>
+            </AppText>
           )}
 
           {children ? <View style={{ marginTop: 16, marginBottom: 4, width: "100%" }}>{children}</View> : null}
 
-          <View style={[styles.buttonRow, stackButtons && styles.buttonColumn, !stackButtons && isRTL && { flexDirection: "row-reverse" }, { marginTop: children ? 18 : 20 }]}>
+          {!busy && <View style={[styles.buttonRow, stackButtons && styles.buttonColumn, !stackButtons && isRTL && { flexDirection: "row-reverse" }, { marginTop: children ? 18 : 20 }]}>
             {resolvedButtons.map((b, i) => (
               <Button
                 key={i}
@@ -101,7 +113,7 @@ export default function AppModal({
                 }
               />
             ))}
-          </View>
+          </View>}
         </View>
       </View>
     </Modal>
@@ -114,7 +126,7 @@ const styles = StyleSheet.create({
   // card always leaves visible breathing room on any screen size, instead
   // of a fixed 360 that could still touch the edges on small phones.
   card: { width: "100%", maxWidth: "90%", borderRadius: radii.xl, padding: 20, alignItems: "center" },
-  close: { position: "absolute", top: 12, right: 12, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  close: { position: "absolute", top: 12, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   iconWrap: { width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", marginBottom: 14 },
   buttonRow: { flexDirection: "row", width: "100%" },
   // Long/multiple button labels (e.g. "Delete for everyone") stack full-width

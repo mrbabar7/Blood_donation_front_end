@@ -14,21 +14,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
+import { useLogout } from "../context/LogoutContext";
 import { useRole } from "../context/RoleContext";
 import { useUnreadCount } from "../context/NotificationsContext";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
-import { authApi } from "../api/auth";
 import { donorApi } from "../api/donor";
 import { fetchRequestBadge } from "../api/requests";
 import { APP_NAME } from "../constants/brand";
-import LogoutOverlay from "./LogoutOverlay";
 import { MaterialSymbolName } from "../theme/materialSymbolPaths";
 import { textStyle, textScale } from "../theme/typography";
 import { LinearGradient } from "expo-linear-gradient";
 import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
-import { resetTo } from "../navigation/stackReset";
 import ModeSwitch from "./ModeSwitch";
 import { useOrgText } from "../i18n/organizationTranslations";
 
@@ -98,7 +96,8 @@ export default function SideDrawer({
   const d = useDesign();
   const { theme, setMode } = useAppTheme();
   const { language, setLanguage, t, isRTL } = useLanguage();
-  const { signOut, user } = useAuth();
+  const { user } = useAuth();
+  const askToLogOut = useLogout();
   const { role, mode } = useRole();
   const { t: orgT } = useOrgText();
   const unreadCount = useUnreadCount();
@@ -106,7 +105,6 @@ export default function SideDrawer({
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const translateX = useRef(new Animated.Value(-WIDTH)).current;
-  const [loggingOut, setLoggingOut] = useState(false);
   const [donorInfo, setDonorInfo] = useState<{
     bloodType?: string;
     district?: string;
@@ -185,21 +183,10 @@ export default function SideDrawer({
     router.push(to);
   };
 
-  const logout = async () => {
-    // LogoutOverlay blocks all touches for the duration of the sign-out so the
-    // user can't navigate mid-logout with the session half cleared.
-    if (loggingOut) return;
-    setLoggingOut(true);
+  const logout = () => {
     onClose();
-    try {
-      try {
-        await authApi.logOut();
-      } catch {}
-      await signOut();
-      resetTo(router, "/guest-home");
-    } finally {
-      setLoggingOut(false);
-    }
+    // iOS shows a dialog only once this one is gone
+    setTimeout(askToLogOut, 250);
   };
 
   const isActive = (to: string) => pathname === to.replace("/(tabs)", "");
@@ -267,225 +254,217 @@ export default function SideDrawer({
     .join(" · ");
 
   return (
-    <>
-      {/* LogoutOverlay is an independent sibling (not nested in the drawer
-        Modal) so it keeps blocking the screen for the whole logout even after
-        the drawer's own visibility flips to false. */}
-      <Modal
-        visible={visible}
-        transparent
-        animationType="none"
-        onRequestClose={onClose}
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+    >
+      <Pressable
+        style={[styles.backdrop, { backgroundColor: d.scrim }]}
+        onPress={onClose}
+      />
+      <Animated.View
+        style={[
+          styles.panel,
+          {
+            width: WIDTH,
+            backgroundColor: d.surface,
+            transform: [{ translateX }],
+          },
+        ]}
       >
-        <Pressable
-          style={[styles.backdrop, { backgroundColor: d.scrim }]}
-          onPress={onClose}
-        />
-        <Animated.View
-          style={[
-            styles.panel,
-            {
-              width: WIDTH,
-              backgroundColor: d.surface,
-              transform: [{ translateX }],
-            },
-          ]}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingTop: Math.max(insets.top, 28) + 8 }}
+          showsVerticalScrollIndicator={false}
         >
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ paddingTop: Math.max(insets.top, 28) + 8 }}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Brand + profile card */}
-            <View style={{ paddingHorizontal: 18, paddingBottom: 16 }}>
-              {/* <View style={{ flexDirection: rowDir, alignItems: "center" }}>
-                <View
-                  style={[
-                    styles.tile,
-                    { backgroundColor: d.logoBottom, overflow: "hidden" },
-                  ]}
-                >
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={[d.logoTop, d.logoBottom]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <Icon symbol="bloodtype" size="medium" color="#FFFFFF" />
-                </View>
-                <Text
-                  style={[
-                    styles.brand,
-                    { color: d.ink },
-                    isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                  ]}
-                >
-                  {APP_NAME}
-                </Text>
-              </View> */}
-
-              <Pressable
-                onPress={() => go("/role-select")}
-                accessibilityRole="button"
-                accessibilityLabel={t("drawerSwitchRole")}
-                style={[
-                  styles.card,
-                  {
-                    flexDirection: rowDir,
-                    backgroundColor: d.cardBg,
-                    borderColor: d.borderSoft,
-                  },
-                ]}
-              >
-                <UserAvatar
-                  user={user}
-                  name={displayName}
-                  size={34}
-                  fontSize={15}
-                  backgroundColor={d.dark ? "#8FE3CB" : "#BFEBE0"}
-                  textColor={d.dark ? "#06402F" : d.teal}
-                />
-                <View
-                  style={[
-                    { flex: 1 },
-                    isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.name, { color: d.ink, textAlign: align }]}
-                  >
-                    {displayName}
-                  </Text>
-                  {!!roleLabel && (
-                    <Text
-                      style={[styles.sub, { color: d.muted, textAlign: align }]}
-                    >
-                      {roleLabel}
-                    </Text>
-                  )}
-                </View>
-                <Icon symbol="swapHoriz" size="small" tone="secondary" />
-              </Pressable>
-              <ModeSwitch style={{ marginTop: 10 }} onSwitched={onClose} />
-            </View>
-            <View style={{ height: 1, backgroundColor: d.divider }} />
-
-            {/* NAVIGATE */}
-            <View style={{ paddingHorizontal: 10 }}>
-              <Text
-                style={[
-                  styles.section,
-                  { color: d.muted, textAlign: align, marginTop: 20 },
-                ]}
-              >
-                {t("navigateSectionLabel").toUpperCase()}
-              </Text>
-              {NAV_LINKS.map(renderRow)}
+          {/* Brand + profile card */}
+          <View style={{ paddingHorizontal: 18, paddingBottom: 16 }}>
+            {/* <View style={{ flexDirection: rowDir, alignItems: "center" }}>
               <View
                 style={[
-                  styles.divider,
-                  { backgroundColor: d.divider, marginTop: 14 },
-                ]}
-              />
-
-              {/* MANAGE */}
-              <Text
-                style={[
-                  styles.section,
-                  { color: d.muted, textAlign: align, marginTop: 13 },
+                  styles.tile,
+                  { backgroundColor: d.logoBottom, overflow: "hidden" },
                 ]}
               >
-                {t("manageSectionLabel").toUpperCase()}
-              </Text>
-              {MANAGE_LINKS.map(renderRow)}
-            </View>
-          </ScrollView>
-
-          {/* PREFERENCES + Log out — pinned to the bottom */}
-          <View
-            style={{
-              paddingHorizontal: 10,
-              paddingBottom: Math.max(insets.bottom, 0) + 14,
-            }}
-          >
-            <View style={[styles.divider, { backgroundColor: d.divider }]} />
-            <Text
-              style={[
-                styles.section,
-                {
-                  color: d.muted,
-                  textAlign: align,
-                  marginTop: 12,
-                  marginBottom: 9,
-                },
-              ]}
-            >
-              {t("preferencesSectionLabel").toUpperCase()}
-            </Text>
-
-            <View style={[styles.prefRow, { flexDirection: rowDir }]}>
-              <Text style={[styles.prefLabel, { color: d.ink }]}>
-                {t("themeLabel")}
-              </Text>
-              <Segmented
-                options={[
-                  { key: "light", label: t("themeLight") },
-                  { key: "dark", label: t("themeDark") },
-                ]}
-                active={theme.mode}
-                onPick={(k) => setMode(k as "light" | "dark")}
-              />
-            </View>
-            <View
-              style={[styles.prefRow, { flexDirection: rowDir, marginTop: 16 }]}
-            >
-              <Text style={[styles.prefLabel, { color: d.ink }]}>
-                {t("languageMenuPrefix")}
-              </Text>
-              <Segmented
-                options={[
-                  { key: "en", label: "EN" },
-                  { key: "ur", label: "اردو" },
-                ]}
-                active={language}
-                onPick={(k) => setLanguage(k as "en" | "ur")}
-              />
-            </View>
-
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: d.divider, marginTop: 12 },
-              ]}
-            />
-            <Pressable
-              onPress={logout}
-              disabled={loggingOut}
-              accessibilityRole="button"
-              style={[
-                styles.row,
-                { flexDirection: rowDir, marginTop: 2, marginBottom: 0 },
-                loggingOut && { opacity: 0.6 },
-              ]}
-            >
-              <Icon symbol="logout" size="medium" color={d.red} />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[d.logoTop, d.logoBottom]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Icon symbol="bloodtype" size="medium" color="#FFFFFF" />
+              </View>
               <Text
                 style={[
-                  styles.rowLabel,
-                  { fontFamily: F.sansSemi, color: d.red, textAlign: align },
+                  styles.brand,
+                  { color: d.ink },
                   isRTL ? { marginRight: 10 } : { marginLeft: 10 },
                 ]}
               >
-                {t("logOut")}
+                {APP_NAME}
               </Text>
+            </View> */}
+
+            <Pressable
+              onPress={() => go("/role-select")}
+              accessibilityRole="button"
+              accessibilityLabel={t("drawerSwitchRole")}
+              style={[
+                styles.card,
+                {
+                  flexDirection: rowDir,
+                  backgroundColor: d.cardBg,
+                  borderColor: d.borderSoft,
+                },
+              ]}
+            >
+              <UserAvatar
+                user={user}
+                name={displayName}
+                size={34}
+                fontSize={15}
+                backgroundColor={d.dark ? "#8FE3CB" : "#BFEBE0"}
+                textColor={d.dark ? "#06402F" : d.teal}
+              />
+              <View
+                style={[
+                  { flex: 1 },
+                  isRTL ? { marginRight: 10 } : { marginLeft: 10 },
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[styles.name, { color: d.ink, textAlign: align }]}
+                >
+                  {displayName}
+                </Text>
+                {!!roleLabel && (
+                  <Text
+                    style={[styles.sub, { color: d.muted, textAlign: align }]}
+                  >
+                    {roleLabel}
+                  </Text>
+                )}
+              </View>
+              <Icon symbol="swapHoriz" size="small" tone="secondary" />
             </Pressable>
+            <ModeSwitch style={{ marginTop: 10 }} onSwitched={onClose} />
           </View>
-        </Animated.View>
-      </Modal>
-      <LogoutOverlay visible={loggingOut} />
-    </>
+          <View style={{ height: 1, backgroundColor: d.divider }} />
+
+          {/* NAVIGATE */}
+          <View style={{ paddingHorizontal: 10 }}>
+            <Text
+              style={[
+                styles.section,
+                { color: d.muted, textAlign: align, marginTop: 20 },
+              ]}
+            >
+              {t("navigateSectionLabel").toUpperCase()}
+            </Text>
+            {NAV_LINKS.map(renderRow)}
+            <View
+              style={[
+                styles.divider,
+                { backgroundColor: d.divider, marginTop: 14 },
+              ]}
+            />
+
+            {/* MANAGE */}
+            <Text
+              style={[
+                styles.section,
+                { color: d.muted, textAlign: align, marginTop: 13 },
+              ]}
+            >
+              {t("manageSectionLabel").toUpperCase()}
+            </Text>
+            {MANAGE_LINKS.map(renderRow)}
+          </View>
+        </ScrollView>
+
+        {/* PREFERENCES + Log out — pinned to the bottom */}
+        <View
+          style={{
+            paddingHorizontal: 10,
+            paddingBottom: Math.max(insets.bottom, 0) + 14,
+          }}
+        >
+          <View style={[styles.divider, { backgroundColor: d.divider }]} />
+          <Text
+            style={[
+              styles.section,
+              {
+                color: d.muted,
+                textAlign: align,
+                marginTop: 12,
+                marginBottom: 9,
+              },
+            ]}
+          >
+            {t("preferencesSectionLabel").toUpperCase()}
+          </Text>
+
+          <View style={[styles.prefRow, { flexDirection: rowDir }]}>
+            <Text style={[styles.prefLabel, { color: d.ink }]}>
+              {t("themeLabel")}
+            </Text>
+            <Segmented
+              options={[
+                { key: "light", label: t("themeLight") },
+                { key: "dark", label: t("themeDark") },
+              ]}
+              active={theme.mode}
+              onPick={(k) => setMode(k as "light" | "dark")}
+            />
+          </View>
+          <View
+            style={[styles.prefRow, { flexDirection: rowDir, marginTop: 16 }]}
+          >
+            <Text style={[styles.prefLabel, { color: d.ink }]}>
+              {t("languageMenuPrefix")}
+            </Text>
+            <Segmented
+              options={[
+                { key: "en", label: "EN" },
+                { key: "ur", label: "اردو" },
+              ]}
+              active={language}
+              onPick={(k) => setLanguage(k as "en" | "ur")}
+            />
+          </View>
+
+          <View
+            style={[
+              styles.divider,
+              { backgroundColor: d.divider, marginTop: 12 },
+            ]}
+          />
+          <Pressable
+            onPress={logout}
+            accessibilityRole="button"
+            style={[
+              styles.row,
+              { flexDirection: rowDir, marginTop: 2, marginBottom: 0 },
+            ]}
+          >
+            <Icon symbol="logout" size="medium" color={d.red} />
+            <Text
+              style={[
+                styles.rowLabel,
+                { fontFamily: F.sansSemi, color: d.red, textAlign: align },
+                isRTL ? { marginRight: 10 } : { marginLeft: 10 },
+              ]}
+            >
+              {t("logOut")}
+            </Text>
+          </Pressable>
+        </View>
+      </Animated.View>
+    </Modal>
   );
 }
 

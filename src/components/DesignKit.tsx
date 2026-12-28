@@ -25,7 +25,7 @@ import { useRouter } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { useRole } from "../context/RoleContext";
 import HeaderCallButton from "./HeaderCallButton";
-import { textStyle, textScale, inputStyle } from "../theme/typography";
+import { textStyle, textScale, inputStyle, urduLineHeight } from "../theme/typography";
 import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
 import { GradientBox } from "./GradientTile";
@@ -931,14 +931,14 @@ export function DetailHeader({
 }: {
   title: string;
   subtitle?: string;
-  onBack: () => void;
+  onBack?: () => void; // not needed with `menu`
   menu?: boolean; // hamburger (opens the side drawer) instead of the back arrow
   right?: React.ReactNode;
   flat?: boolean; // no bottom border (when something sits directly underneath in the same bar)
 }) {
   const d = useDesign();
   const insets = useSafeAreaInsets();
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const align = isRTL ? "right" : "left";
   const [drawer, setDrawer] = useState(false);
   return (
@@ -953,25 +953,32 @@ export function DetailHeader({
           top: 0,
           left: 0,
           right: 0,
-          height: insets.top + 110,
+          bottom: 0,
         }}
+      />
+      {/* The glow ends before the bar does, so no line shows above the page */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[d.canvas + "00", d.canvas]}
+        locations={[0.35, 1]}
+        style={StyleSheet.absoluteFill}
       />
       <View
         style={[
           styles.detailRow,
           {
             flexDirection: isRTL ? "row-reverse" : "row",
-            minHeight: subtitle ? 62 : 56,
+            minHeight: subtitle ? 68 : 62,
           },
         ]}
       >
         <Pressable
           onPress={menu ? () => setDrawer(true) : onBack}
-          hitSlop={12}
+          hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={menu ? "Menu" : "Back"}
+          accessibilityLabel={t(menu ? "menuLabel" : "goBackLabel")}
           style={[
-            styles.roundBtn,
+            styles.headerBtn,
             cardDepth(d.dark, 1),
             { backgroundColor: d.surface, borderColor: d.border },
           ]}
@@ -995,14 +1002,14 @@ export function DetailHeader({
           <Text
             numberOfLines={1}
             accessibilityRole="header"
-            style={[styles.detailTitle, { color: d.ink, textAlign: align }]}
+            style={[styles.detailTitle, { color: d.ink, textAlign: align, lineHeight: urduLineHeight(26, isRTL) }]}
           >
             {title}
           </Text>
           {!!subtitle && (
             <Text
               numberOfLines={1}
-              style={[styles.detailSub, { color: d.muted, textAlign: align }]}
+              style={[styles.detailSub, { color: d.muted, textAlign: align, lineHeight: urduLineHeight(18, isRTL) }]}
             >
               {subtitle}
             </Text>
@@ -1029,6 +1036,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

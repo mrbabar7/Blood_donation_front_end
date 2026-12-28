@@ -5,6 +5,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider, useAppTheme } from "../src/theme/ThemeContext";
 import { AlertProvider } from "../src/context/AlertContext";
+import { ToastProvider } from "../src/context/ToastContext";
+import { LogoutProvider } from "../src/context/LogoutContext";
 import { AuthProvider } from "../src/context/AuthContext";
 import { RoleProvider } from "../src/context/RoleContext";
 import { SocketProvider } from "../src/context/SocketContext";
@@ -86,36 +88,40 @@ export default function RootLayout() {
           <ThemeProvider>
             <LanguageProvider>
               <AlertProvider>
-                <AuthProvider>
-                  {/* Clears Redux (donor results) when the account changes / signs out. */}
-                  <SessionBridge />
-                  <FeatureFlagProvider>
-                    <RoleProvider>
-                      <SocketProvider>
-                        <NotificationsProvider>
-                          <ThemedStack />
-                          <NativeSplashGuard />
+                <ToastProvider>
+                  <AuthProvider>
+                    <LogoutProvider>
+                      {/* Clears Redux (donor results) when the account changes / signs out. */}
+                      <SessionBridge />
+                      <FeatureFlagProvider>
+                        <RoleProvider>
+                          <SocketProvider>
+                            <NotificationsProvider>
+                              <ThemedStack />
+                              <NativeSplashGuard />
 
-                          <ChatMessageBannerHost />
-                          <LifecycleNotificationBannerHost />
+                              <ChatMessageBannerHost />
+                              <LifecycleNotificationBannerHost />
 
-                          <IncomingCallOverlay />
+                              <IncomingCallOverlay />
 
-                          <GlobalCallHost />
+                              <GlobalCallHost />
 
-                          <CallNotificationHost />
+                              <CallNotificationHost />
 
-                          <SessionExpiryHost />
+                              <SessionExpiryHost />
 
-                          <UpdateRequiredHost />
+                              <UpdateRequiredHost />
 
-                          <NotificationRouter />
-                          <EmailRequestLinkRouter />
-                        </NotificationsProvider>
-                      </SocketProvider>
-                    </RoleProvider>
-                  </FeatureFlagProvider>
-                </AuthProvider>
+                              <NotificationRouter />
+                              <EmailRequestLinkRouter />
+                            </NotificationsProvider>
+                          </SocketProvider>
+                        </RoleProvider>
+                      </FeatureFlagProvider>
+                    </LogoutProvider>
+                  </AuthProvider>
+                </ToastProvider>
               </AlertProvider>
             </LanguageProvider>
           </ThemeProvider>
