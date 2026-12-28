@@ -247,7 +247,7 @@ function DriveScreen() {
                   <Card key={trip.id} style={styles.card}>
                     <View style={[styles.row, { flexDirection: rowDir }]}>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.body, { color: d.ink, marginTop: 0, textAlign: align }]} numberOfLines={1}>{trip.pickup.address}</Text>
+                        <Text style={[styles.body, { color: d.ink, marginTop: 0, textAlign: align }]} numberOfLines={1}>{trip.pickup.address || t("addressRemoved")}</Text>
                         <Text style={[styles.meta, { color: d.muted, textAlign: align }]}>{ago(trip.createdAt)}</Text>
                       </View>
                       <StatusPill {...tripMeta(trip.status)} label={t(tripStatusKey(trip.status))} />

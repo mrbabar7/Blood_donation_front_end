@@ -17,6 +17,7 @@ import { refreshSessionNow, CLIENT_REALTIME_VERSION } from "../api/client";
 import { getAccessToken } from "../services/sessionStorage";
 import { useLanguage } from "./LanguageContext";
 import { APP_NAME } from "../constants/brand";
+import { endedElsewhere } from "../utils/sessionEnd";
 import { bumpDataVersion, onServerEvent } from "../api/requestSharing";
 import { isKnownRoute } from "../utils/notificationLinks";
 import { chatPushVersion } from "../services/chatPush";
@@ -525,8 +526,12 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       }
       reconnectWithFreshToken(code === "TOKEN_EXPIRED" || code === "TOKEN_INVALID");
     });
-    socket.on("session_revoked", () => {
+    socket.on("session_revoked", (e?: { reason?: string }) => {
       sessionRevoked = true;
+      // Signed out from somewhere else (the account was deleted on another phone, a new
+      // password, the team): ask the server now, so this phone signs out at once and not
+      // at the next tap. This phone's own sign-out and deletion finish on their own screens.
+      if (endedElsewhere(e?.reason)) void authApi.verifySession().catch(() => {});
     });
     socket.on("disconnect", (reason: string) => {
       // "io server disconnect": the server ended the socket (token expiry).

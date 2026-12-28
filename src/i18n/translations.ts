@@ -408,9 +408,10 @@ export const translations = {
     deleteAccountBulletDonorProfile:
       "Delete your donor profile and remove you from public search",
     deleteAccountBulletRequests: "End your open blood requests as Account Closed. The other people are told",
-    deleteAccountBulletChats: "Remove your name and photo from your chats. The messages stay with the people you wrote to, and nobody can message or call you",
+    deleteAccountBulletChats: "Remove your name, photo, phone number and shared places from your chats. The other messages and photos stay with the people you wrote to, and nobody can message or call you",
     deleteAccountBulletIrreversible: "This action cannot be undone",
     deletedAccount: "Deleted account",
+    addressRemoved: "Address removed",
     deleteAccountTypeToConfirm: 'Type "{phrase}" below to confirm',
     couldntSave: "Couldn't save",
     couldntDeleteAccount: "Couldn't delete account",
@@ -2562,9 +2563,10 @@ export const translations = {
     deleteAccountBulletDonorProfile:
       "آپ کی عطیہ دہندہ پروفائل حذف کر دے گا اور آپ کو عوامی تلاش سے ہٹا دے گا",
     deleteAccountBulletRequests: "آپ کی کھلی خون کی درخواستیں \"اکاؤنٹ بند\" کے طور پر ختم کر دے گا اور دوسرے لوگوں کو بتا دیا جائے گا",
-    deleteAccountBulletChats: "آپ کی چیٹس سے آپ کا نام اور تصویر ہٹا دے گا۔ پیغامات ان لوگوں کے پاس رہیں گے جنہیں آپ نے لکھا، اور کوئی آپ کو پیغام یا کال نہیں کر سکے گا",
+    deleteAccountBulletChats: "آپ کی چیٹس سے آپ کا نام، تصویر، فون نمبر اور شیئر کی ہوئی جگہیں ہٹا دے گا۔ باقی پیغامات اور تصاویر ان لوگوں کے پاس رہیں گی جنہیں آپ نے لکھا، اور کوئی آپ کو پیغام یا کال نہیں کر سکے گا",
     deleteAccountBulletIrreversible: "اس عمل کو واپس نہیں لایا جا سکتا",
     deletedAccount: "حذف شدہ اکاؤنٹ",
+    addressRemoved: "پتہ ہٹا دیا گیا",
     deleteAccountTypeToConfirm: 'تصدیق کے لیے نیچے "{phrase}" لکھیں',
     couldntSave: "محفوظ نہیں ہو سکا",
     couldntDeleteAccount: "اکاؤنٹ حذف نہیں ہو سکا",

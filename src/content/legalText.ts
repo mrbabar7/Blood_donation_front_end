@@ -2,7 +2,7 @@
 // (Content > Pages, slugs "terms" and "privacy").
 //
 // Every statement describes what the app and the server do today. Change the text together
-// with the behaviour it describes. How long support messages, reports and audit records are
+// with the behaviour it describes. How long problem reports, reports and audit records are
 // kept is not decided yet, so no period is given.
 import { APP_NAME } from "../constants/brand";
 
@@ -155,9 +155,10 @@ const privacyEn: LegalSection[] = [
     title: "Deleting your account",
     body: [
       "You can delete your account in Account settings. It has to wait while you are committed to a blood request, while your patient is in an ambulance, or while you are driving an ambulance trip.",
-      "Your account, donor profile, saved addresses and notifications are deleted, and your open requests, calls and sign-ins end. Your name, phone number and address are removed from requests you shared with others.",
-      "Messages and photos you sent stay with the people you sent them to, under the name “Deleted account”. A review you posted also stays, without your name.",
-      "Hospitals and ambulance services keep their records, which can include another patient’s name, the pickup address and notes you wrote. Support messages, reports and safety records stay with our team.",
+      "Your account, donor profile, profile photo, saved addresses, notifications and support chats are deleted, and your open requests, calls and sign-ins end on every device. Your name, phone number, address and notes are removed from requests you shared with others.",
+      "Messages and photos you sent stay with the people you sent them to, under the name “Deleted account”. In your messages, the phone numbers and email address of your account are hidden, and places you shared are removed. Anything else you wrote about yourself stays. A review you posted also stays, without your name.",
+      "Blood banks, hospitals and ambulance services keep what was asked for, when, and what they did. A hospital or ambulance service that treated or carried another patient for you also keeps that patient’s name. If your organization was approved, its registration stays.",
+      "Our team keeps reports, problem reports about a request, safety records and the record of its own actions. Emails we sent you leave a delivery record that is deleted after 60 days.",
     ],
   },
   {
@@ -312,9 +313,10 @@ const privacyUr: LegalSection[] = [
     title: "اکاؤنٹ حذف کرنا",
     body: [
       "آپ اکاؤنٹ کی ترتیبات میں اپنا اکاؤنٹ حذف کر سکتے ہیں۔ جب تک آپ خون کی کسی درخواست کے پابند ہوں، آپ کا مریض ایمبولینس میں ہو، یا آپ ایمبولینس چلا رہے ہوں، اس کے لیے انتظار کرنا ہوگا۔",
-      "آپ کا اکاؤنٹ، عطیہ دہندہ پروفائل، محفوظ پتے اور اطلاعات حذف ہو جاتی ہیں، اور آپ کی کھلی درخواستیں، کالیں اور سائن ان ختم ہو جاتے ہیں۔ دوسروں کے ساتھ مشترک درخواستوں سے آپ کا نام، فون نمبر اور پتہ ہٹا دیا جاتا ہے۔",
-      "آپ کے بھیجے ہوئے پیغامات اور تصاویر ان لوگوں کے پاس رہتی ہیں جنہیں آپ نے بھیجی تھیں، «حذف شدہ اکاؤنٹ» کے نام سے۔ آپ کا پوسٹ کیا ہوا جائزہ بھی آپ کے نام کے بغیر رہتا ہے۔",
-      "ہسپتال اور ایمبولینس سروسز اپنا ریکارڈ رکھتی ہیں، جس میں کسی دوسرے مریض کا نام، مریض کو لینے کا پتہ اور آپ کے لکھے ہوئے نوٹ ہو سکتے ہیں۔ سپورٹ کے پیغامات، رپورٹس اور حفاظتی ریکارڈ ہماری ٹیم کے پاس رہتے ہیں۔",
+      "آپ کا اکاؤنٹ، عطیہ دہندہ پروفائل، پروفائل تصویر، محفوظ پتے، اطلاعات اور سپورٹ چیٹس حذف ہو جاتی ہیں، اور آپ کی کھلی درخواستیں، کالیں اور سائن ان ہر ڈیوائس پر ختم ہو جاتے ہیں۔ دوسروں کے ساتھ مشترک درخواستوں سے آپ کا نام، فون نمبر، پتہ اور نوٹس ہٹا دیے جاتے ہیں۔",
+      "آپ کے بھیجے ہوئے پیغامات اور تصاویر ان لوگوں کے پاس «حذف شدہ اکاؤنٹ» کے نام سے رہتی ہیں جنہیں آپ نے بھیجی تھیں۔ آپ کے پیغامات میں آپ کے اکاؤنٹ کے فون نمبر اور ای میل چھپا دیے جاتے ہیں اور شیئر کی ہوئی جگہیں ہٹا دی جاتی ہیں۔ آپ نے اپنے بارے میں جو کچھ اور لکھا ہو وہ رہتا ہے۔ آپ کا پوسٹ کیا ہوا جائزہ بھی آپ کے نام کے بغیر رہتا ہے۔",
+      "بلڈ بینک، ہسپتال اور ایمبولینس سروسز یہ ریکارڈ رکھتی ہیں کہ کیا مانگا گیا، کب، اور انہوں نے کیا کیا۔ جس ہسپتال یا ایمبولینس سروس نے آپ کے کہنے پر کسی اور مریض کا علاج کیا یا اسے پہنچایا ہو، وہ اس مریض کا نام بھی رکھتی ہے۔ اگر آپ کا ادارہ منظور ہو چکا تھا تو اس کی رجسٹریشن رہتی ہے۔",
+      "ہماری ٹیم رپورٹس، کسی درخواست کے بارے میں مسئلے کی رپورٹس، حفاظتی ریکارڈ اور اپنے اقدامات کا ریکارڈ رکھتی ہے۔ ہماری بھیجی ہوئی ای میلز کی ترسیل کا ریکارڈ 60 دن بعد حذف ہو جاتا ہے۔",
     ],
   },
   {
