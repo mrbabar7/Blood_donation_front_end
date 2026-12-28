@@ -1,14 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  Modal,
-  Animated,
-  Dimensions,
-  ScrollView,
-  StyleSheet,
-} from "react-native";
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useRouter, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "../theme/ThemeContext";
@@ -17,84 +8,50 @@ import { useAuth } from "../context/AuthContext";
 import { useLogout } from "../context/LogoutContext";
 import { useRole } from "../context/RoleContext";
 import { useUnreadCount } from "../context/NotificationsContext";
+import { useReduceMotion } from "../hooks/useReduceMotion";
+import { drawerSubtitle, homeOf, isOpenPage, showsDonorCard } from "../navigation/drawerLinks";
 import { useDesign } from "../theme/redesign";
-import { F } from "../theme/fonts";
 import { donorApi } from "../api/donor";
 import { fetchRequestBadge } from "../api/requests";
 import { APP_NAME } from "../constants/brand";
-import { MaterialSymbolName } from "../theme/materialSymbolPaths";
-import { textStyle, textScale } from "../theme/typography";
-import { LinearGradient } from "expo-linear-gradient";
-import Icon from "./Icon";
-import UserAvatar from "./UserAvatar";
-import ModeSwitch from "./ModeSwitch";
+import type { MaterialSymbolName } from "../theme/materialSymbolPaths";
 import { useOrgText } from "../i18n/organizationTranslations";
+import AppText from "./AppText";
+import Icon from "./Icon";
+import ModeSwitch from "./ModeSwitch";
+import UserAvatar from "./UserAvatar";
 
-// Panel width from the redesign PDF (screen 10b): 316px on a 391px-wide screen.
-const WIDTH = Math.min(316, Dimensions.get("window").width * 0.81);
+const OPEN_MS = 260;
+const CLOSE_MS = 200;
 
-type NavItem = {
-  label: string;
-  icon: MaterialSymbolName;
-  to: any;
-  badge?: number;
-  tone?: "red" | "amber";
-};
+type NavItem = { label: string; icon?: MaterialSymbolName; to: string; badge?: number; tone?: "red" | "amber" };
 
-function Segmented({
-  options,
-  active,
-  onPick,
-}: {
-  options: { key: string; label: string }[];
-  active: string;
-  onPick: (key: string) => void;
-}) {
+function Segmented<K extends string>({ label, options, active, onPick }: { label: string; options: { key: K; label: string }[]; active: K; onPick: (key: K) => void }) {
   const d = useDesign();
+  const { isRTL } = useLanguage();
+  const row = isRTL ? "row-reverse" : "row";
   return (
-    <View style={[styles.segTrack, { backgroundColor: d.segment }]}>
-      {options.map((o) => {
-        const on = o.key === active;
-        return (
-          <Pressable
-            key={o.key}
-            onPress={() => onPick(o.key)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={[
-              styles.segItem,
-              on
-                ? { backgroundColor: d.surface, borderColor: d.border }
-                : { borderColor: "transparent" },
-            ]}
-          >
-            <Text
-              style={{
-                ...textStyle("bodySmall", "semibold"),
-                color: on ? d.ink : d.text2,
-              }}
-            >
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View style={[styles.pref, { flexDirection: row }]}>
+      <AppText variant="button" weight="medium" style={{ color: d.ink }}>{label}</AppText>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.track, { flexDirection: row, backgroundColor: d.canvasAlt, borderColor: d.border }]}>
+        {options.map((o) => {
+          const on = o.key === active;
+          return (
+            <Pressable key={o.key} testID={`drawer-${o.key}`} onPress={() => onPick(o.key)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={({ pressed }) => [styles.segment, { backgroundColor: on ? d.buttonBottom : "transparent", opacity: pressed ? 0.8 : 1 }]}>
+              <AppText variant="label" weight="semibold" maxFontSizeMultiplier={1.2} style={{ color: on ? "#FFFFFF" : d.text2 }}>{o.label}</AppText>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-// Drawer layout measured from the redesign PDF, screen 10b "Side drawer":
-// brand row, profile card (tap = switch role), NAVIGATE / MANAGE groups,
-// then PREFERENCES (theme, language) and Log out pinned to the bottom.
-export default function SideDrawer({
-  visible,
-  onClose,
-}: {
-  visible: boolean;
-  onClose: () => void;
-}) {
+/** The menu: who is signed in and in which mode, the main pages, theme and language, logout.
+ *  It comes in from the side the menu button is on: the left, and the right in Urdu. */
+export default function SideDrawer({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const d = useDesign();
-  const { theme, setMode } = useAppTheme();
+  const { mode: themeMode, setMode: setTheme } = useAppTheme();
   const { language, setLanguage, t, isRTL } = useLanguage();
   const { user } = useAuth();
   const askToLogOut = useLogout();
@@ -104,363 +61,160 @@ export default function SideDrawer({
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const translateX = useRef(new Animated.Value(-WIDTH)).current;
-  const [donorInfo, setDonorInfo] = useState<{
-    bloodType?: string;
-    district?: string;
-  } | null>(null);
+  const still = useReduceMotion();
+  const { width: screen } = useWindowDimensions();
+  const width = Math.min(316, screen * 0.86);
+  const [donor, setDonor] = useState<{ bloodType?: string; district?: string } | null>(null);
   const [openRequests, setOpenRequests] = useState(0);
-  const rowDir = isRTL ? "row-reverse" : "row";
+  const row = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";
 
-  // Same links as before, grouped under NAVIGATE / MANAGE.
-  const NAV_LINKS: NavItem[] = [
-    { label: t("tabHome"), icon: "home", to: "/(tabs)/home" },
-    {
-      label: t("myRequests"),
-      icon: "listAlt",
-      to: "/(tabs)/requests",
-      badge: openRequests,
-      tone: "amber",
-    },
-    {
-      label: t("notificationsTitle"),
-      icon: "notifications",
-      to: "/(tabs)/alerts",
-      badge: unreadCount,
-      tone: "red",
-    },
-    { label: t("callHistoryTitle"), icon: "phone", to: "/(tabs)/calls" },
+  // It stays on screen until it has slid out; what must wait for that runs after.
+  const [shown, setShown] = useState(visible);
+  const afterClose = useRef<(() => void) | null>(null);
+  const slide = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (visible) setShown(true);
+    const move = Animated.timing(slide, { toValue: visible ? 1 : 0, duration: still ? 0 : visible ? OPEN_MS : CLOSE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    move.start(({ finished }) => {
+      if (!finished || visible) return;
+      setShown(false);
+      const next = afterClose.current;
+      afterClose.current = null;
+      // iOS shows a dialog only once this one is gone
+      if (next) setTimeout(next, 80);
+    });
+    return () => move.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  // The line under the name and the My requests count, read again each time it opens
+  useEffect(() => {
+    if (!visible || !user) return;
+    let live = true;
+    donorApi
+      .checkStatus()
+      .then((res) => live && setDonor(res.data.registered ? { bloodType: res.data.donor.bloodType, district: res.data.donor.district } : null))
+      .catch(() => {});
+    if (mode === "donor" || mode === "seeker") {
+      fetchRequestBadge(mode)
+        .then((n) => live && setOpenRequests(n))
+        .catch(() => {}); // the last known count stays
+    }
+    return () => {
+      live = false;
+    };
+  }, [visible, mode, user?.userId]);
+
+  const go = (to: string) => {
+    onClose();
+    if (!isOpenPage(to, pathname)) router.push(to as any);
+  };
+  const logout = () => {
+    afterClose.current = askToLogOut;
+    onClose();
+  };
+
+  const main: NavItem[] = [
+    { label: t("tabHome"), icon: "home", to: homeOf(mode) },
+    { label: t("myRequests"), icon: "listAlt", to: "/(tabs)/requests", badge: mode === "services" ? 0 : openRequests, tone: "amber" },
+    { label: t("notificationsTitle"), icon: "notifications", to: "/(tabs)/alerts", badge: unreadCount, tone: "red" },
+    { label: t("tabCalls"), to: "/(tabs)/calls" },
   ];
-  const MANAGE_LINKS: NavItem[] = [
-    ...(role === "donor" && donorInfo
-      ? [
-          {
-            label: t("digitalDonorCard"),
-            icon: "badge" as const,
-            to: "/donor-card",
-          },
-        ]
-      : []),
+  const manage: NavItem[] = [
+    ...(showsDonorCard(mode, !!donor) ? [{ label: t("digitalDonorCard"), icon: "badge" as const, to: "/donor-card" }] : []),
     { label: t("navProfile"), icon: "person", to: "/(tabs)/profile" },
   ];
 
-  useEffect(() => {
-    Animated.timing(translateX, {
-      toValue: visible ? 0 : -WIDTH,
-      duration: 240,
-      useNativeDriver: true,
-    }).start();
-  }, [visible]);
+  const heading = (text: string) => <AppText variant="label" accessibilityRole="header" style={[styles.heading, { color: d.muted, textAlign: align }]}>{text}</AppText>;
 
-  // Refresh the profile card details and the My requests count whenever the
-  // drawer opens: "Donor · O+ · Lahore" and the number of requests that still
-  // need attention (replies for a donor, active requests for a seeker).
-  useEffect(() => {
-    if (!visible || !user) return;
-    donorApi
-      .checkStatus()
-      .then((res) =>
-        setDonorInfo(
-          res.data.registered
-            ? {
-                bloodType: res.data.donor.bloodType,
-                district: res.data.donor.district,
-              }
-            : null,
-        ),
-      )
-      .catch(() => {});
-    if (role === "donor" || role === "seeker") {
-      fetchRequestBadge(role)
-        .then(setOpenRequests)
-        .catch(() => setOpenRequests(0));
-    }
-  }, [visible, role, user?.email]);
-
-  const go = (to: any) => {
-    onClose();
-    router.push(to);
-  };
-
-  const logout = () => {
-    onClose();
-    // iOS shows a dialog only once this one is gone
-    setTimeout(askToLogOut, 250);
-  };
-
-  const isActive = (to: string) => pathname === to.replace("/(tabs)", "");
-
-  const renderRow = (l: NavItem) => {
-    const active = isActive(l.to);
-    const color = active ? d.teal : d.text2;
+  const link = ({ label, icon, to, badge = 0, tone }: NavItem) => {
+    const active = isOpenPage(to, pathname);
+    const amber = tone === "amber";
+    const count = badge > 9 ? "9+" : String(badge);
     return (
       <Pressable
-        key={l.label}
-        onPress={() => go(l.to)}
+        key={to}
+        testID={`drawer-link-${to.split("/").pop()}`}
+        onPress={() => go(to)}
         accessibilityRole="button"
-        style={[
-          styles.row,
-          { flexDirection: rowDir },
-          active && { backgroundColor: d.tealTint },
-        ]}
+        accessibilityLabel={badge > 0 ? `${label}, ${count}` : label}
+        accessibilityState={{ selected: active }}
+        style={({ pressed }) => [styles.link, { flexDirection: row, backgroundColor: active ? d.tealTint : pressed ? d.canvasAlt : "transparent" }]}
       >
-        <Icon symbol={l.icon} size="medium" color={color} />
-        <Text
-          style={[
-            styles.rowLabel,
-            {
-              fontFamily: active ? F.sansSemi : F.sans,
-              color: active ? d.teal : d.ink,
-              textAlign: align,
-            },
-            isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-          ]}
-        >
-          {l.label}
-        </Text>
-        {!!l.badge && l.badge > 0 && (
-          <View
-            style={[
-              styles.badge,
-              { backgroundColor: l.tone === "amber" ? d.amberTint : d.redTint },
-            ]}
-          >
-            <Text
-              style={[
-                styles.badgeText,
-                { color: l.tone === "amber" ? d.amber : d.red },
-              ]}
-            >
-              {l.badge > 9 ? "9+" : l.badge}
-            </Text>
+        <Icon symbol={icon} name="call-outline" size={22} color={active ? d.teal : d.text2} />
+        <AppText variant="button" weight={active ? "semibold" : "medium"} style={{ flex: 1, color: active ? d.teal : d.ink, textAlign: align }}>{label}</AppText>
+        {badge > 0 && (
+          <View style={[styles.badge, { backgroundColor: amber ? d.amberTint : d.redTint }]}>
+            <AppText variant="bodySmall" weight="bold" maxFontSizeMultiplier={1.2} style={{ color: amber ? d.amber : d.red }}>{count}</AppText>
           </View>
         )}
       </Pressable>
     );
   };
 
-  const displayName = user?.name || user?.email || APP_NAME;
-  const roleWord =
-    mode === "services"
-      ? orgT("servicesModeTitle")
-      : role === "donor"
-      ? t("donorLabel")
-      : role === "seeker"
-        ? t("seekerLabel")
-        : "";
-  const roleLabel = [roleWord, donorInfo?.bloodType, donorInfo?.district]
-    .filter(Boolean)
-    .join(" · ");
+  const name = user?.name || user?.email || APP_NAME;
+  const modeName = mode === "services" ? orgT("servicesModeTitle") : role === "donor" ? t("donorLabel") : role === "seeker" ? t("seekerLabel") : "";
+  const subtitle = drawerSubtitle(mode, modeName, donor);
+  const out = isRTL ? width : -width;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-    >
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: d.scrim }]}
-        onPress={onClose}
-      />
+    <Modal visible={shown} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: d.scrim, opacity: slide }]}>
+        <Pressable testID="drawer-scrim" accessibilityRole="button" accessibilityLabel={t("closeLabel")} style={{ flex: 1 }} onPress={onClose} />
+      </Animated.View>
       <Animated.View
+        testID="drawer"
+        accessibilityViewIsModal
         style={[
           styles.panel,
-          {
-            width: WIDTH,
-            backgroundColor: d.surface,
-            transform: [{ translateX }],
-          },
+          isRTL ? styles.right : styles.left,
+          { width, backgroundColor: d.surface, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [out, 0] }) }] },
         ]}
       >
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingTop: Math.max(insets.top, 28) + 8 }}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Brand + profile card */}
-          <View style={{ paddingHorizontal: 18, paddingBottom: 16 }}>
-            {/* <View style={{ flexDirection: rowDir, alignItems: "center" }}>
-              <View
-                style={[
-                  styles.tile,
-                  { backgroundColor: d.logoBottom, overflow: "hidden" },
-                ]}
-              >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[d.logoTop, d.logoBottom]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <Icon symbol="bloodtype" size="medium" color="#FFFFFF" />
-              </View>
-              <Text
-                style={[
-                  styles.brand,
-                  { color: d.ink },
-                  isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                ]}
-              >
-                {APP_NAME}
-              </Text>
-            </View> */}
-
-            <Pressable
-              onPress={() => go("/role-select")}
-              accessibilityRole="button"
-              accessibilityLabel={t("drawerSwitchRole")}
-              style={[
-                styles.card,
-                {
-                  flexDirection: rowDir,
-                  backgroundColor: d.cardBg,
-                  borderColor: d.borderSoft,
-                },
-              ]}
-            >
-              <UserAvatar
-                user={user}
-                name={displayName}
-                size={34}
-                fontSize={15}
-                backgroundColor={d.dark ? "#8FE3CB" : "#BFEBE0"}
-                textColor={d.dark ? "#06402F" : d.teal}
-              />
-              <View
-                style={[
-                  { flex: 1 },
-                  isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.name, { color: d.ink, textAlign: align }]}
-                >
-                  {displayName}
-                </Text>
-                {!!roleLabel && (
-                  <Text
-                    style={[styles.sub, { color: d.muted, textAlign: align }]}
-                  >
-                    {roleLabel}
-                  </Text>
-                )}
-              </View>
-              <Icon symbol="swapHoriz" size="small" tone="secondary" />
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 14, paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
+          <View style={[styles.person, { flexDirection: row }]}>
+            <UserAvatar user={user} name={name} size={48} fontSize={18} backgroundColor={d.buttonBottom} textColor="#FFFFFF" />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText variant="h3" numberOfLines={1} style={{ color: d.ink, textAlign: align }}>{name}</AppText>
+              {!!subtitle && <AppText testID="drawer-subtitle" variant="label" weight="regular" numberOfLines={1} style={{ color: d.muted, textAlign: align }}>{subtitle}</AppText>}
+            </View>
+            <Pressable testID="drawer-close" onPress={onClose} hitSlop={4} accessibilityRole="button" accessibilityLabel={t("closeLabel")} style={[styles.close, { backgroundColor: d.surface, borderColor: d.border }]}>
+              <Icon symbol="close" size={20} color={d.ink} />
             </Pressable>
-            <ModeSwitch style={{ marginTop: 10 }} onSwitched={onClose} />
           </View>
-          <View style={{ height: 1, backgroundColor: d.divider }} />
+          <ModeSwitch onSwitched={onClose} />
 
-          {/* NAVIGATE */}
-          <View style={{ paddingHorizontal: 10 }}>
-            <Text
-              style={[
-                styles.section,
-                { color: d.muted, textAlign: align, marginTop: 20 },
-              ]}
-            >
-              {t("navigateSectionLabel").toUpperCase()}
-            </Text>
-            {NAV_LINKS.map(renderRow)}
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: d.divider, marginTop: 14 },
-              ]}
-            />
-
-            {/* MANAGE */}
-            <Text
-              style={[
-                styles.section,
-                { color: d.muted, textAlign: align, marginTop: 13 },
-              ]}
-            >
-              {t("manageSectionLabel").toUpperCase()}
-            </Text>
-            {MANAGE_LINKS.map(renderRow)}
-          </View>
+          {heading(t("navigateSectionLabel"))}
+          {main.map(link)}
+          {heading(t("manageSectionLabel"))}
+          {manage.map(link)}
+          {heading(t("preferencesSectionLabel"))}
+          <Segmented
+            label={t("themeLabel")}
+            options={[
+              { key: "light", label: t("themeLight") },
+              { key: "dark", label: t("themeDark") },
+              { key: "auto", label: t("themeAuto") },
+            ]}
+            active={themeMode}
+            onPick={setTheme}
+          />
+          <Segmented
+            label={t("languageMenuPrefix")}
+            options={[
+              { key: "en", label: "English" },
+              { key: "ur", label: "اردو" },
+            ]}
+            active={language}
+            onPick={setLanguage}
+          />
         </ScrollView>
 
-        {/* PREFERENCES + Log out — pinned to the bottom */}
-        <View
-          style={{
-            paddingHorizontal: 10,
-            paddingBottom: Math.max(insets.bottom, 0) + 14,
-          }}
-        >
-          <View style={[styles.divider, { backgroundColor: d.divider }]} />
-          <Text
-            style={[
-              styles.section,
-              {
-                color: d.muted,
-                textAlign: align,
-                marginTop: 12,
-                marginBottom: 9,
-              },
-            ]}
-          >
-            {t("preferencesSectionLabel").toUpperCase()}
-          </Text>
-
-          <View style={[styles.prefRow, { flexDirection: rowDir }]}>
-            <Text style={[styles.prefLabel, { color: d.ink }]}>
-              {t("themeLabel")}
-            </Text>
-            <Segmented
-              options={[
-                { key: "light", label: t("themeLight") },
-                { key: "dark", label: t("themeDark") },
-              ]}
-              active={theme.mode}
-              onPick={(k) => setMode(k as "light" | "dark")}
-            />
-          </View>
-          <View
-            style={[styles.prefRow, { flexDirection: rowDir, marginTop: 16 }]}
-          >
-            <Text style={[styles.prefLabel, { color: d.ink }]}>
-              {t("languageMenuPrefix")}
-            </Text>
-            <Segmented
-              options={[
-                { key: "en", label: "EN" },
-                { key: "ur", label: "اردو" },
-              ]}
-              active={language}
-              onPick={(k) => setLanguage(k as "en" | "ur")}
-            />
-          </View>
-
-          <View
-            style={[
-              styles.divider,
-              { backgroundColor: d.divider, marginTop: 12 },
-            ]}
-          />
-          <Pressable
-            onPress={logout}
-            accessibilityRole="button"
-            style={[
-              styles.row,
-              { flexDirection: rowDir, marginTop: 2, marginBottom: 0 },
-            ]}
-          >
-            <Icon symbol="logout" size="medium" color={d.red} />
-            <Text
-              style={[
-                styles.rowLabel,
-                { fontFamily: F.sansSemi, color: d.red, textAlign: align },
-                isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-              ]}
-            >
-              {t("logOut")}
-            </Text>
+        <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: insets.bottom + 10, borderTopWidth: 1, borderTopColor: d.divider }}>
+          <Pressable testID="drawer-logout" onPress={logout} accessibilityRole="button" style={({ pressed }) => [styles.link, { flexDirection: row, backgroundColor: pressed ? d.redTint : "transparent" }]}>
+            <Icon symbol="logout" size={22} color={d.red} />
+            <AppText variant="button" style={{ flex: 1, color: d.red, textAlign: align }}>{t("logOut")}</AppText>
           </Pressable>
         </View>
       </Animated.View>
@@ -469,72 +223,15 @@ export default function SideDrawer({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1 },
-  panel: { position: "absolute", left: 0, top: 0, bottom: 0 },
-  tile: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brand: { ...textStyle("bodyLarge", "semibold") },
-  card: {
-    marginTop: 12,
-    borderWidth: 1,
-    borderRadius: 18,
-    paddingVertical: 9.5,
-    paddingHorizontal: 9.5,
-    alignItems: "center",
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: "#FFFFFF", ...textStyle("body", "semibold") },
-  name: { ...textStyle("body", "semibold") },
-  sub: { ...textStyle("bodySmall"), marginTop: 1 },
-  section: {
-    fontFamily: F.monoSemi,
-    fontSize: 10,
-    lineHeight: 12,
-    paddingHorizontal: 10,
-    marginBottom: 5,
-  },
-  row: {
-    height: 46,
-    borderRadius: 14,
-    alignItems: "center",
-    paddingHorizontal: 10,
-    marginBottom: 2,
-  },
-  rowLabel: { flex: 1, ...textScale("body") },
-  badge: {
-    minWidth: 22,
-    height: 20,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 5,
-  },
-  badgeText: { ...textStyle("bodySmall", "semibold", "mono") },
-  divider: { height: 1 },
-  prefRow: {
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 10,
-  },
-  prefLabel: { ...textStyle("body") },
-  segTrack: { flexDirection: "row", borderRadius: 14, padding: 4 },
-  segItem: {
-    height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  panel: { position: "absolute", top: 0, bottom: 0, overflow: "hidden" },
+  left: { left: 0, borderTopRightRadius: 28, borderBottomRightRadius: 28 },
+  right: { right: 0, borderTopLeftRadius: 28, borderBottomLeftRadius: 28 },
+  person: { alignItems: "center", gap: 12, paddingHorizontal: 4, paddingBottom: 14 },
+  close: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  heading: { marginTop: 16, marginBottom: 4, marginHorizontal: 12 },
+  link: { minHeight: 48, borderRadius: 14, alignItems: "center", gap: 14, paddingHorizontal: 12, paddingVertical: 6 },
+  badge: { minWidth: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  pref: { alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, minHeight: 52, paddingHorizontal: 12 },
+  track: { borderWidth: 1, borderRadius: 16, padding: 3 },
+  segment: { minHeight: 38, minWidth: 44, borderRadius: 13, paddingHorizontal: 11, alignItems: "center", justifyContent: "center" },
 });

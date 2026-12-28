@@ -8,7 +8,7 @@ import AppText from "../components/AppText";
 import Icon from "../components/Icon";
 import Skeleton from "../components/Skeleton";
 import { LargeButton } from "../components/DesignKit";
-import { SettingsRow, SettingsSection } from "../components/SettingsKit";
+import { SettingsFailed, SettingsRow, SettingsSection } from "../components/SettingsKit";
 import { useLanguage } from "../context/LanguageContext";
 import { useDesign } from "../theme/redesign";
 import { addressText, primaryAddress, type DonorSummary, type SavedAddresses } from "./profileModel";
@@ -109,13 +109,8 @@ export function DonorFailed({ onRetry, children }: { onRetry: () => void; childr
   const { t } = useSide();
   return (
     <SettingsSection title={t("identitySectionLabel")}>
-      <View testID="profile-donor-failed" style={[styles.message, { alignItems: "center", borderBottomWidth: 1, borderBottomColor: d.divider }]}>
-        <View style={[styles.bigTile, { backgroundColor: d.warnBg, borderRadius: 26 }]}>
-          <Icon name="cloud-offline-outline" size={27} color={d.warnIcon} />
-        </View>
-        <AppText variant="h3" style={{ color: d.ink, textAlign: "center", marginTop: 12 }}>{t("profLoadFailedTitle")}</AppText>
-        <AppText variant="body" style={{ color: d.text2, textAlign: "center", marginTop: 4, marginBottom: 16 }}>{t("profLoadFailedBody")}</AppText>
-        <LargeButton label={t("profTryAgain")} variant="outline" onPress={onRetry} style={{ alignSelf: "stretch" }} />
+      <View style={{ borderBottomWidth: 1, borderBottomColor: d.divider }}>
+        <SettingsFailed testID="profile-donor-failed" title={t("profLoadFailedTitle")} body={t("profLoadFailedBody")} onRetry={onRetry} />
       </View>
       {children}
     </SettingsSection>

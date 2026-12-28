@@ -1,231 +1,93 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
-import { userApi, NotificationPrefs } from "../src/api/user";
 import { apiError } from "../src/api/client";
-import { useChatText, type ChatTextKey } from "../src/i18n/chatTranslations";
-import { useRole } from "../src/context/RoleContext";
-import { useAlert } from "../src/context/AlertContext";
+import { userApi, type NotificationPrefs } from "../src/api/user";
+import { DetailHeader } from "../src/components/DesignKit";
 import ScreenLoader from "../src/components/ScreenLoader";
-import { AuthHeader } from "../src/components/AuthKit";
-import {
-  Card,
-  Divider,
-  SectionLabel,
-  Toggle,
-} from "../src/components/DesignKit";
+import { SettingsCard, SettingsFailed, SettingsNote, SettingsSection, SettingsSwitch, settingsPage } from "../src/components/SettingsKit";
+import { useAlert } from "../src/context/AlertContext";
+import { useRole } from "../src/context/RoleContext";
+import { useChatText, type ChatTextKey } from "../src/i18n/chatTranslations";
+import type { TranslationKey } from "../src/i18n/translations";
 import { useDesign } from "../src/theme/redesign";
-import { TranslationKey } from "../src/i18n/translations";
-import { textStyle } from "../src/theme/typography";
-import Icon from "../src/components/Icon";
 
-type PrefKey = keyof NotificationPrefs;
-const DEFAULTS: NotificationPrefs = {
-  pushEnabled: true,
-  newRequests: true,
-  statusChanges: true,
-  chatMessages: true,
-  messagePreviews: true,
-  onlineStatus: true,
-  incomingCalls: true,
-  eligibilityReminders: true,
-};
-type Row = { key: PrefKey; title: TranslationKey | ChatTextKey; desc: TranslationKey | ChatTextKey };
+type Key = TranslationKey | ChatTextKey;
+type Row = [pref: keyof NotificationPrefs, title: Key, hint: Key];
 const SECTIONS: { title: TranslationKey; rows: Row[] }[] = [
+  { title: "notifMain", rows: [["pushEnabled", "pushNotifications", "pushNotificationsDesc"]] },
   {
     title: "notifSecRequests",
     rows: [
-      {
-        key: "newRequests",
-        title: "notifNewRequests",
-        desc: "notifNewRequestsDesc",
-      },
-      {
-        key: "statusChanges",
-        title: "notifStatusChanges",
-        desc: "notifStatusChangesDesc",
-      },
+      ["newRequests", "notifNewRequests", "notifNewRequestsDesc"],
+      ["statusChanges", "notifStatusChanges", "notifStatusChangesDesc"],
     ],
   },
   {
     title: "notifSecMessages",
     rows: [
-      { key: "chatMessages", title: "notifChat", desc: "notifChatDesc" },
-      { key: "messagePreviews", title: "chatPrefPreviews", desc: "chatPrefPreviewsDesc" },
-      { key: "incomingCalls", title: "notifCalls", desc: "notifCallsDesc" },
-      { key: "onlineStatus", title: "chatPrefOnline", desc: "chatPrefOnlineDesc" },
+      ["chatMessages", "notifChat", "notifChatDesc"],
+      ["messagePreviews", "chatPrefPreviews", "chatPrefPreviewsDesc"],
+      ["incomingCalls", "notifCalls", "notifCallsDesc"],
+      ["onlineStatus", "chatPrefOnline", "chatPrefOnlineDesc"],
     ],
   },
-  {
-    title: "notifSecCommunity",
-    rows: [
-      {
-        key: "eligibilityReminders",
-        title: "notifEligibility",
-        desc: "notifEligibilityDesc",
-      },
-    ],
-  },
+  { title: "notifSecCommunity", rows: [["eligibilityReminders", "notifEligibility", "notifEligibilityDesc"]] },
 ];
 
-// Layout measured from the redesign PDF, screen 27 "Notification preferences".
-// Every switch is stored on the account (PUT /user/preferences) and enforced by
-// the backend when it sends a notification. Emergency alerts for an active
-// donor are never held back by these settings.
+// Every switch is stored on the account (PUT /user/preferences) and enforced by the backend
+// when it sends a notification. Emergency alerts for an active donor are never held back.
 export default function NotificationPreferences() {
   const d = useDesign();
-  const { t, isRTL } = useChatText();
-  const { role } = useRole();
+  const { t } = useChatText();
+  const { mode } = useRole();
   const alert = useAlert();
   const router = useRouter();
-  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULTS);
-  const [loading, setLoading] = useState(true);
-  const align = isRTL ? "right" : "left";
-  const rowDir = isRTL ? "row-reverse" : "row";
+  // undefined: loading, null: could not be loaded, so no switch is shown in a made-up position
+  const [prefs, setPrefs] = useState<NotificationPrefs | null | undefined>(undefined);
 
-  useEffect(() => {
-    userApi
-      .getPreferences()
-      .then((res) => setPrefs({ ...DEFAULTS, ...res.data.notificationPrefs }))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  const load = useCallback(() => {
+    setPrefs(undefined);
+    userApi.getPreferences().then((res) => setPrefs(res.data.notificationPrefs)).catch(() => setPrefs(null));
   }, []);
+  useEffect(load, [load]);
 
-  const togglePref = async (key: PrefKey, value: boolean) => {
-    setPrefs((p) => ({ ...p, [key]: value }));
+  const put = (key: keyof NotificationPrefs, value: boolean) => setPrefs((p) => p && { ...p, [key]: value });
+  const change = async (key: keyof NotificationPrefs, value: boolean) => {
+    put(key, value);
     try {
       await userApi.updatePreferences({ notificationPrefs: { [key]: value } });
-    } catch (err: any) {
-      setPrefs((p) => ({ ...p, [key]: !value }));
+    } catch (err) {
+      put(key, !value);
       alert(t("couldntSave"), apiError(err).message);
     }
   };
 
-  const header = (
-    <AuthHeader
-      title={t("notificationPreferencesTitle")}
-      onBack={() => router.back()}
-    />
-  );
-  if (loading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        {header}
-        <ScreenLoader />
-      </View>
-    );
-  }
-
-  const renderRow = (
-    title: string,
-    desc: string,
-    value: boolean,
-    onChange: (v: boolean) => void,
-    last: boolean,
-  ) => (
-    <View key={title}>
-      <View style={[styles.row, { flexDirection: rowDir }]}>
-        <View style={{ flex: 1, [isRTL ? "marginLeft" : "marginRight"]: 12 }}>
-          <Text style={[styles.rowTitle, { color: d.ink, textAlign: align }]}>
-            {title}
-          </Text>
-          <Text style={[styles.rowDesc, { color: d.muted, textAlign: align }]}>
-            {desc}
-          </Text>
-        </View>
-        <Toggle value={value} onChange={onChange} />
-      </View>
-      {!last && <Divider />}
-    </View>
-  );
-
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      {header}
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 17,
-          paddingTop: 14,
-          paddingBottom: 100,
-        }}
-      >
-        {role === "donor" && (
-          <View
-            style={[
-              styles.banner,
-              {
-                flexDirection: rowDir,
-                backgroundColor: d.redTint,
-                borderColor: d.dark ? d.red + "66" : "#F1CFCB",
-              },
-            ]}
-          >
-            <Icon symbol="emergency" size="small" color={d.red} />
-            <Text
-              style={[
-                styles.bannerText,
-                { color: d.dark ? d.red : "#8E2A21", textAlign: align },
-                isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-              ]}
-            >
-              {t("notifEmergencyBanner")}
-            </Text>
-          </View>
-        )}
-
-        {/* Master push switch — the real, server-stored setting */}
-        <SectionLabel style={{ marginTop: 16 }}>
-          {t("pushNotifications")}
-        </SectionLabel>
-        <Card style={{ marginTop: 5 }}>
-          {renderRow(
-            t("pushNotifications"),
-            t("pushNotificationsDesc"),
-            prefs.pushEnabled,
-            (v) => togglePref("pushEnabled", v),
-            true,
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      <DetailHeader title={t("notificationPreferencesTitle")} onBack={() => router.back()} />
+      {prefs === undefined ? (
+        <ScreenLoader />
+      ) : (
+        <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
+          {mode === "donor" && <SettingsNote symbol="emergency" tone="warn">{t("notifEmergencyBanner")}</SettingsNote>}
+          {prefs === null ? (
+            <View style={{ marginTop: 16 }}>
+              <SettingsCard>
+                <SettingsFailed testID="prefs-failed" title={t("notifLoadFailed")} body={t("setLoadFailedBody")} onRetry={load} />
+              </SettingsCard>
+            </View>
+          ) : (
+            SECTIONS.map(({ title, rows }) => (
+              <SettingsSection key={title} title={t(title)}>
+                {rows.map(([key, label, hint], i) => (
+                  <SettingsSwitch key={key} testID={`pref-${key}`} label={t(label)} hint={t(hint)} value={prefs[key] !== false} onChange={(v) => change(key, v)} last={i === rows.length - 1} />
+                ))}
+              </SettingsSection>
+            ))
           )}
-        </Card>
-
-        {SECTIONS.map((sec) => (
-          <View key={sec.title}>
-            <SectionLabel style={{ marginTop: 16 }}>
-              {t(sec.title)}
-            </SectionLabel>
-            <Card style={{ marginTop: 5 }}>
-              {sec.rows.map((r, i) =>
-                renderRow(
-                  t(r.title),
-                  t(r.desc),
-                  prefs[r.key],
-                  (v) => togglePref(r.key, v),
-                  i === sec.rows.length - 1,
-                ),
-              )}
-            </Card>
-          </View>
-        ))}
-
-      </ScrollView>
+        </ScrollView>
+      )}
     </View>
   );
 }
-
-const styles = {
-  row: {
-    alignItems: "center" as const,
-    minHeight: 65,
-    paddingVertical: 13,
-    paddingHorizontal: 15,
-  },
-  rowTitle: { ...textStyle("body", "semibold") },
-  rowDesc: { ...textStyle("bodySmall"), marginTop: 2 },
-  banner: {
-    borderWidth: 1,
-    borderRadius: 11,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    alignItems: "flex-start" as const,
-  },
-  bannerText: { flex: 1, ...textStyle("label", "regular") },
-};

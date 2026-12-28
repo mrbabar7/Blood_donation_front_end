@@ -165,6 +165,8 @@ type OtpProps = {
   variant?: "default" | "verified";
   compact?: boolean; // reset-password uses 55px boxes / 22px digits
   autoFocus?: boolean;
+  /** Several digits at once: pasted, or filled in by the phone. */
+  onFill?: (value: string, index: number) => void;
 };
 
 /** Six code boxes: 1px border, teal 2px + tint when focused, green when verified. */
@@ -175,6 +177,7 @@ export function OtpBoxes({
   variant = "default",
   compact,
   autoFocus,
+  onFill,
 }: OtpProps) {
   const d = useDesign();
   const { isRTL } = useLanguage();
@@ -195,13 +198,15 @@ export function OtpBoxes({
             autoFocus={autoFocus && i === 0}
             onFocus={() => setFocused(i)}
             onBlur={() => setFocused((f) => (f === i ? null : f))}
-            onChangeText={(val) => onChangeDigit(val, i)}
+            onChangeText={(val) => (onFill && val.length > 1 ? onFill(val, i) : onChangeDigit(val, i))}
             onKeyPress={(e) => {
               if (e.nativeEvent.key === "Backspace" && !v && i > 0)
                 inputs.current[i - 1]?.focus();
             }}
             keyboardType="number-pad"
-            maxLength={1}
+            maxLength={onFill ? undefined : 1}
+            textContentType={onFill ? "oneTimeCode" : undefined}
+            autoComplete={onFill && i === 0 ? "one-time-code" : undefined}
             selectTextOnFocus
             caretHidden={false}
             cursorColor={d.teal}
@@ -490,6 +495,7 @@ const styles = StyleSheet.create({
   title: { ...textStyle("h1"), fontSize: 30, lineHeight: 38 },
   subtitle: { ...textStyle("bodyLarge", "regular"), marginTop: 8 },
   box: {
+    minWidth: 0,
     flex: 1,
     borderRadius: 14,
     textAlign: "center",

@@ -1,51 +1,48 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { userApi, BlockedUser } from "../src/api/user";
 import { apiError } from "../src/api/client";
-import { useLanguage } from "../src/context/LanguageContext";
-import { useAlert } from "../src/context/AlertContext";
-import ScreenLoader from "../src/components/ScreenLoader";
-import { AuthHeader } from "../src/components/AuthKit";
-import { Avatar, BloodTag, Card, Divider, SmallButton } from "../src/components/DesignKit";
-import { useDesign } from "../src/theme/redesign";
-import { textStyle } from "../src/theme/typography";
-import Icon from "../src/components/Icon";
+import { userApi, type BlockedUser } from "../src/api/user";
+import AppText from "../src/components/AppText";
+import BlockedRow from "../src/components/BlockedRow";
 import BlockedOrganizations from "../src/components/chat/BlockedOrganizations";
+import { DetailHeader } from "../src/components/DesignKit";
+import Icon from "../src/components/Icon";
+import ScreenLoader from "../src/components/ScreenLoader";
+import { SettingsCard, SettingsFailed, settingsPage } from "../src/components/SettingsKit";
+import { useAlert } from "../src/context/AlertContext";
+import { useLanguage } from "../src/context/LanguageContext";
+import { useToast } from "../src/context/ToastContext";
+import { useDesign } from "../src/theme/redesign";
 
-// Privacy & data > Blocked users. Lists everyone the signed-in user has
-// blocked (GET /user/blocked) with an Unblock action (DELETE /user/block/:id).
+// Privacy & data > Blocked users: everyone the person has blocked (GET /user/blocked), with
+// Unblock (DELETE /user/block/:id), and the organizations they blocked.
 export default function BlockedUsers() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
+  const toast = useToast();
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [items, setItems] = useState<BlockedUser[]>([]);
+  // undefined: loading, null: could not be loaded, which is not the same as nobody
+  const [people, setPeople] = useState<BlockedUser[] | null | undefined>(undefined);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const align = isRTL ? "right" : "left";
-  const rowDir = isRTL ? "row-reverse" : "row";
 
   const load = useCallback(() => {
-    userApi
-      .listBlocked()
-      .then((res) => setItems(res.data.blocked ?? []))
-      .catch((err: any) => alert(t("errorTitle"), apiError(err).message))
-      .finally(() => setLoading(false));
+    userApi.listBlocked().then((res) => setPeople(res.data.blocked ?? [])).catch(() => setPeople((old) => old ?? null));
   }, []);
+  useFocusEffect(load);
+  const retry = () => {
+    setPeople(undefined);
+    load();
+  };
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
-
-  const unblock = async (u: BlockedUser) => {
-    setBusyId(u.userId);
+  const unblock = async (person: BlockedUser) => {
+    setBusyId(person.userId);
     try {
-      await userApi.unblockUser(u.userId);
-      setItems((list) => list.filter((x) => x.userId !== u.userId));
-    } catch (err: any) {
+      await userApi.unblockUser(person.userId);
+      setPeople((list) => list?.filter((x) => x.userId !== person.userId));
+      toast(t("unblockedToast").replace("{name}", person.name));
+    } catch (err) {
       alert(t("errorTitle"), apiError(err).message);
     } finally {
       setBusyId(null);
@@ -53,37 +50,35 @@ export default function BlockedUsers() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <AuthHeader title={t("blockedUsersTitle")} onBack={() => router.back()} />
-      {loading ? (
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      <DetailHeader title={t("blockedUsersTitle")} onBack={() => router.back()} />
+      {people === undefined ? (
         <ScreenLoader />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 17, paddingTop: 15, paddingBottom: 48 }}>
-          {items.length === 0 ? (
-            <Card style={{ alignItems: "center", paddingVertical: 28, paddingHorizontal: 20 }}>
-              <Icon symbol="block" size="large" tone="secondary" />
-              <Text style={{ ...textStyle("body"), color: d.text2, marginTop: 12, textAlign: "center" }}>{t("noBlockedUsers")}</Text>
-            </Card>
-          ) : (
-            <Card style={{ overflow: "hidden" }}>
-              {items.map((u, i) => (
-                <View key={u.userId}>
-                  {i > 0 && <Divider />}
-                  <View style={{ flexDirection: rowDir, alignItems: "center", paddingVertical: 12, paddingHorizontal: 15 }}>
-                    <Avatar letter={u.name} size={38} />
-                    <View style={[{ flex: 1 }, isRTL ? { marginRight: 12 } : { marginLeft: 12 }]}>
-                      <Text style={{ ...textStyle("body", "semibold"), color: d.ink, textAlign: align }} numberOfLines={1}>{u.name}</Text>
-                      {!!u.city && <Text style={{ ...textStyle("bodySmall"), color: d.muted, textAlign: align }}>{u.city}</Text>}
-                    </View>
-                    {!!u.bloodType && <BloodTag group={u.bloodType} />}
-                    <View style={{ width: 8 }} />
-                    <SmallButton label={t("unblockWord")} variant="outline" ink height={38} disabled={busyId === u.userId} style={{ borderRadius: 14 }} onPress={() => unblock(u)} />
-                  </View>
-                </View>
-              ))}
-            </Card>
-          )}
-          <Text style={{ ...textStyle("bodySmall"), color: d.muted, marginTop: 14, textAlign: align }}>{t("blockedUsersNote")}</Text>
+        <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
+          <AppText variant="body" style={{ color: d.text2, textAlign: isRTL ? "right" : "left", marginBottom: 14 }}>{t("blockedUsersNote")}</AppText>
+          <SettingsCard>
+            {people === null ? (
+              <SettingsFailed testID="blocked-failed" title={t("blockedLoadFailed")} body={t("setLoadFailedBody")} onRetry={retry} />
+            ) : people.length === 0 ? (
+              <View style={{ alignItems: "center", gap: 12, paddingVertical: 28, paddingHorizontal: 20 }}>
+                <Icon symbol="block" size={28} color={d.muted} />
+                <AppText variant="body" style={{ color: d.text2, textAlign: "center" }}>{t("noBlockedUsers")}</AppText>
+              </View>
+            ) : (
+              people.map((person, i) => (
+                <BlockedRow
+                  key={person.userId}
+                  name={person.name}
+                  detail={[person.bloodType && `\u2066${person.bloodType}\u2069`, person.city].filter(Boolean).join(" · ")}
+                  busy={busyId === person.userId}
+                  disabled={!!busyId}
+                  last={i === people.length - 1}
+                  onUnblock={() => unblock(person)}
+                />
+              ))
+            )}
+          </SettingsCard>
           <BlockedOrganizations />
         </ScrollView>
       )}

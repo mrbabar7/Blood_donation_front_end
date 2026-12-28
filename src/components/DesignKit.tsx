@@ -490,7 +490,10 @@ export function Toggle({
   value,
   onChange,
   disabled,
+  label,
 }: {
+  /** What the switch turns on, for screen readers. */
+  label?: string;
   value: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
@@ -509,6 +512,7 @@ export function Toggle({
     <Pressable
       onPress={() => !disabled && onChange(!value)}
       accessibilityRole="switch"
+      accessibilityLabel={label}
       accessibilityState={{ checked: value, disabled }}
       hitSlop={6}
       style={[
@@ -531,16 +535,20 @@ export function FormField({
   style,
   error,
   premium = false,
+  secureToggle = false,
   ...rest
 }: TextInputProps & {
   label: string;
+  /** A password: hidden, with a button that shows it. */
+  secureToggle?: boolean;
   prefix?: string;
   error?: string;
   premium?: boolean;
 }) {
   const d = useDesign();
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(true);
   return (
     <View>
       <Text
@@ -607,11 +615,24 @@ export function FormField({
             },
             style,
           ]}
+          accessibilityLabel={label}
           {...rest}
+          {...(secureToggle && { secureTextEntry: hidden, autoCapitalize: "none" as const, autoCorrect: false })}
         />
+        {secureToggle && (
+          <Pressable
+            onPress={() => setHidden((h) => !h)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t(hidden ? "showPassword" : "hidePassword")}
+          >
+            <Icon symbol={hidden ? "visibility" : "visibilityOff"} size="medium" tone="secondary" />
+          </Pressable>
+        )}
       </View>
       {!!error && (
         <Text
+          accessibilityRole="alert"
           style={{
             ...textStyle("bodySmall"),
             color: d.red,

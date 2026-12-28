@@ -147,7 +147,7 @@ test("the dock steps through campaigns and cards alike", () => {
 
 test("the Requests badge and the drawer show the same number as the dock", () => {
   assert.match(read("src/hooks/useTabCounts.ts"), /setRequests\(await fetchRequestBadge\(/);
-  assert.match(read("src/components/SideDrawer.tsx"), /fetchRequestBadge\(role\)/);
+  assert.match(read("src/components/SideDrawer.tsx"), /fetchRequestBadge\(mode\)/);
 });
 
 test("campaign, calendar and alert texts exist in both languages", () => {

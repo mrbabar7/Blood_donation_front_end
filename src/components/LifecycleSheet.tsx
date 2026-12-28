@@ -2,7 +2,7 @@
 // scrim that closes it, a grab handle and, when the server refuses, the reason inside
 // the sheet, where it is seen.
 import React from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import AppText from "./AppText";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -10,8 +10,10 @@ import { useReduceMotion } from "../hooks/useReduceMotion";
 import { useNearEndScope } from "../hooks/useNearEnd";
 import { StickyFooterOutlet, StickyFooterScope } from "./StickyFooter";
 
-export default function LifecycleSheet({ visible, onClose, error, children, testID }: {
+export default function LifecycleSheet({ visible, onClose, error, children, testID, hasInput = false }: {
   visible: boolean; onClose: () => void; error?: string | null; children: React.ReactNode; testID: string;
+  /** Something is typed in it: it stays above the keyboard. */
+  hasInput?: boolean;
 }) {
   const d = useDesign();
   const { isRTL } = useLanguage();
@@ -19,6 +21,7 @@ export default function LifecycleSheet({ visible, onClose, error, children, test
   const { NearEndScope, scrollProps } = useNearEndScope();
   return (
     <Modal visible={visible} transparent animationType={still ? "none" : "slide"} onRequestClose={onClose}>
+      <KeyboardAvoidingView enabled={hasInput} style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Pressable testID={`${testID}-scrim`} style={{ flex: 1, minHeight: 60, backgroundColor: d.scrim }} onPress={onClose} />
       <View style={{ backgroundColor: d.canvasAlt, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "88%" }}>
         <StickyFooterScope>
@@ -35,6 +38,7 @@ export default function LifecycleSheet({ visible, onClose, error, children, test
         <StickyFooterOutlet />
         </StickyFooterScope>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

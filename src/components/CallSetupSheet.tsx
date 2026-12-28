@@ -53,11 +53,8 @@ export default function CallSetupSheet({ onDone }: { onDone: () => void }) {
           <Text style={[styles.title, { color: d.ink, textAlign: align }]}>
             {c.title}
           </Text>
-          <Text style={[styles.body, { color: d.muted, textAlign: align }]}>
-            {c.intro}
-          </Text>
           <ScrollView
-            style={{ flexGrow: 0 }}
+            style={{ flexGrow: 0, marginTop: 10 }}
             showsVerticalScrollIndicator={false}
           >
             <CallAlertsChecklist />
@@ -81,5 +78,4 @@ const styles = StyleSheet.create({
     maxHeight: "92%",
   },
   title: { ...textStyle("h3") },
-  body: { ...textStyle("body"), marginTop: 6, marginBottom: 14 },
 });
