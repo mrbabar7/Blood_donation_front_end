@@ -6,28 +6,53 @@ import type { TranslationKey } from "../i18n/translations";
 
 export type RequestAck = { ok: boolean; callId?: string; reason?: string; message?: string; alreadyRinging?: boolean; ringSeconds?: number };
 
-export type FailureInfo = { key: TranslationKey | ""; offerChat: boolean; title?: TranslationKey };
+/** How a call finished, or why it never started. */
+export type CallEnd = {
+  kind: "ended" | "noAgent" | "noAnswer" | "dropped" | "failed" | "mic";
+  title: TranslationKey;
+  body: TranslationKey;
+};
 
-/** Why the server refused to ring the support team -> which message to show and whether to suggest chat instead. */
-export function refusalInfo(reason?: string): FailureInfo {
+const NO_AGENT: CallEnd = { kind: "noAgent", title: "spUnavailable", body: "supportCallNoAgents" };
+const NOT_STARTED: CallEnd = { kind: "failed", title: "supportCallError", body: "spTryAgain" };
+export const MIC_DENIED: CallEnd = { kind: "mic", title: "micPermissionTitle", body: "micPermissionBody" };
+
+/** Why the server refused to ring the support team. */
+export function refusalInfo(reason?: string): CallEnd {
   switch (reason) {
-    case "no_agents": return { key: "supportCallNoAgents", offerChat: true, title: "spUnavailable" };
-    case "disabled": return { key: "supportCallDisabled", offerChat: true };
-    case "not_signed_in": return { key: "supportCallSignIn", offerChat: false };
-    default: return { key: "supportCallError", offerChat: true };
+    case "no_agents": return NO_AGENT;
+    case "disabled": return { kind: "noAgent", title: "spOff", body: "supportCallDisabled" };
+    case "not_signed_in": return { ...NOT_STARTED, body: "supportCallSignIn" };
+    default: return NOT_STARTED;
   }
 }
 
-/** Why a call that was ringing or live ended -> message + whether to suggest chat. */
-export function endedInfo(reason?: string, wasConnected = false): FailureInfo {
+/** Why a call that was ringing or live ended. */
+export function endedInfo(reason?: string, wasConnected = false): CallEnd {
   switch (reason) {
-    case "no_answer": return { key: "supportCallNoAnswer", offerChat: true };
-    case "no_agents": return { key: "supportCallNoAgents", offerChat: true, title: "spUnavailable" };
-    case "agent_disconnected": return { key: "supportCallAgentLeft", offerChat: true };
-    case "failed": return { key: "supportCallFailed", offerChat: true };
-    case "superseded": return { key: "supportCallError", offerChat: false };
-    default: return { key: wasConnected ? "supportCallEnded" : "supportCallError", offerChat: !wasConnected };
+    case "no_answer": return { kind: "noAnswer", title: "spNoAnswer", body: "supportCallNoAnswer" };
+    case "no_agents": return NO_AGENT;
+    case "agent_disconnected": return { kind: "dropped", title: "spDropped", body: "supportCallAgentLeft" };
+    case "failed": return { kind: "dropped", title: "spDropped", body: "supportCallFailed" };
+    case "superseded": return NOT_STARTED;
+    default: return wasConnected ? { kind: "ended", title: "callEndedStatus", body: "spSpoke" } : { kind: "dropped", title: "spDropped", body: "spTryLater" };
   }
+}
+
+const NEEDS_CHAT: TranslationKey[] = ["supportCallNoAgents", "supportCallDisabled", "supportCallNoAnswer"];
+/** The explanation, without sending anyone to Help Chat while Admin has it turned off. */
+export const endBody = (end: CallEnd, chat: boolean): TranslationKey => (!chat && NEEDS_CHAT.includes(end.body) ? "spTryLater" : end.body);
+
+export type CallAction = "start" | "chat" | "again" | "settings" | "done" | "close";
+/** The main button and the one under it. A new call is offered only while an agent is free. */
+export function actionsFor(kind: CallEnd["kind"] | "before", { chat, canCall }: { chat: boolean; canCall: boolean }): CallAction[] {
+  const wanted: (CallAction | false)[] =
+    kind === "before" ? ["start", chat && "chat"]
+      : kind === "ended" ? ["done", chat && "chat"]
+        : kind === "mic" ? ["settings", chat && "chat"]
+          : kind === "noAgent" ? [chat && "chat", "close"]
+            : [chat && "chat", canCall && "again", "close"];
+  return wanted.filter((a): a is CallAction => !!a).slice(0, 2);
 }
 
 /**
@@ -61,6 +86,9 @@ export const plainSdp = (d: any) => ({ type: d?.type, sdp: d?.sdp });
 export const OFFER_RESEND_MS = 2000;
 export const MAX_OFFER_SENDS = 4;
 export const shouldResendOffer = (sentCount: number, answered: boolean) => !answered && sentCount < MAX_OFFER_SENDS;
+
+/** How long to wait for the audio after an agent answers. */
+export const CONNECT_MS = 30000;
 
 export const formatTimer = (totalSeconds: number) => {
   const s = Math.max(0, Math.floor(totalSeconds || 0));

@@ -25,7 +25,8 @@ type Props = {
   onSend: (text: string) => void;
   onSaveEdit: (text: string) => void;
   onCancel: () => void;
-  onAttach: () => void;
+  /** Left out where only text can be sent (Help Chat). */
+  onAttach?: () => void;
   onTyping: (on: boolean) => void;
 };
 
@@ -83,7 +84,7 @@ export default forwardRef<ComposerHandle, Props>(function Composer({ myId, maxLe
         </View>
       ) : null}
       <View style={{ flexDirection: row, alignItems: "flex-end", gap: 6, paddingHorizontal: 8, paddingTop: 8 }}>
-        {editing ? null : <RoundButton testID="chat-attach" icon="add" label={t("chatAttach")} onPress={onAttach} color={d.teal} background={d.tealTint} />}
+        {editing || !onAttach ? null : <RoundButton testID="chat-attach" icon="add" label={t("chatAttach")} onPress={onAttach} color={d.teal} background={d.tealTint} />}
         <View style={{ flex: 1, flexDirection: row, alignItems: "flex-end", borderRadius: 22, borderWidth: 1, borderColor: d.border, backgroundColor: d.canvasAlt }}>
           <TextInput
             ref={input}

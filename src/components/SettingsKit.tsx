@@ -158,13 +158,13 @@ export function SettingsChoice({ label, hint, selected, onPress, disabled, last,
 }
 
 /** Something to know about the page: blue for information, amber for a caution. */
-export function SettingsNote({ children, symbol, tone = "info", style }: { children: string; symbol: MaterialSymbolName; tone?: "info" | "warn"; style?: React.ComponentProps<typeof View>["style"] }) {
+export function SettingsNote({ children, symbol, icon, tone = "info", style }: { children: string; symbol?: MaterialSymbolName; icon?: IconName; tone?: "info" | "warn"; style?: React.ComponentProps<typeof View>["style"] }) {
   const d = useDesign();
   const { align, row } = useSide();
   const c = tone === "info" ? { bg: d.infoBg, line: d.infoBorder, icon: d.infoIcon, text: d.infoText } : { bg: d.warnBg, line: d.warnBorder, icon: d.warnIcon, text: d.warnText };
   return (
     <View style={[styles.note, { flexDirection: row, backgroundColor: c.bg, borderColor: c.line }, style]}>
-      <Icon symbol={symbol} size={19} color={c.icon} />
+      <Icon symbol={symbol} name={icon} size={19} color={c.icon} />
       <AppText variant="label" weight="regular" style={{ flex: 1, color: c.text, textAlign: align }}>{children}</AppText>
     </View>
   );

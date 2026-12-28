@@ -30,6 +30,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useAuth } from "../../context/AuthContext";
 import { useFeatureFlag } from "../../context/FeatureFlagContext";
 import { useSocket } from "../../context/SocketContext";
+import { useKeyboardShown } from "../../hooks/useKeyboardShown";
 import { useNow } from "../../hooks/useNow";
 import { useChatText } from "../../i18n/chatTranslations";
 import { openAppSettings } from "../../services/permissionService";
@@ -63,7 +64,7 @@ export default function ConversationScreen({ chatKey, name, photo }: { chatKey: 
   const now = useNow() + chat.clockOffset;
   const liveShares = useLiveShares();
 
-  const [keyboard, setKeyboard] = useState(false);
+  const keyboard = useKeyboardShown();
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [reply, setReply] = useState<LocalMessage | null>(null);
@@ -81,17 +82,6 @@ export default function ConversationScreen({ chatKey, name, photo }: { chatKey: 
   const list = useRef<FlatList<Row>>(null);
   const markTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The composer's bottom space and the keyboard padding follow one flag, so they never
-  // both apply (Android can keep a leftover inset after the keyboard closes).
-  useEffect(() => {
-    const ios = Platform.OS === "ios";
-    const up = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () => setKeyboard(true));
-    const down = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboard(false));
-    return () => {
-      up.remove();
-      down.remove();
-    };
-  }, []);
   useEffect(() => () => void (markTimer.current && clearTimeout(markTimer.current)), []);
 
   const hiddenList = async (): Promise<string[]> => {
