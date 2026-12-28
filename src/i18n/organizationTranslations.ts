@@ -9,8 +9,6 @@ const en = {
   // Other Services home, its bottom bar and Choose a workplace
   tabServices: "Services",
   tabMyRequests: "My requests",
-  tabChats: "Chats",
-  tabProfile: "Profile",
   myAmbulanceRequests: "My ambulance requests",
   servicesBloodBanks: "Blood Banks",
   servicesBloodBanksBody: "Find blood, send a request and collect it",
@@ -1920,8 +1918,6 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   // Other Services home, its bottom bar and Choose a workplace
   tabServices: "سروسز",
   tabMyRequests: "میری درخواستیں",
-  tabChats: "چیٹس",
-  tabProfile: "پروفائل",
   myAmbulanceRequests: "میری ایمبولینس کی درخواستیں",
   servicesBloodBanks: "بلڈ بینک",
   servicesBloodBanksBody: "خون تلاش کریں، درخواست بھیجیں اور وصول کریں",

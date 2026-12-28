@@ -4,31 +4,22 @@ import { Tabs, useFocusEffect, useRouter, useSegments } from "expo-router";
 
 import RequireAuth from "../../src/components/RequireAuth";
 import AppTabBar from "../../src/components/AppTabBar";
-import ServicesTabBar, { SERVICES_TABS } from "../../src/components/ServicesTabBar";
 import { useRole } from "../../src/context/RoleContext";
+import { tabRoute } from "../../src/navigation/tabs";
 import WhatsNewModal from "../../src/components/WhatsNewModal";
 import AnnouncementModal from "../../src/components/AnnouncementModal";
 
-// Donor and Seeker share one home; Other Services has its own home and its own bar.
+// Donor and Seeker share one home; Other Services has its own. The bar is the same.
 function CustomTabBar({ state, navigation }: any) {
   const { mode } = useRole();
   const focused = state.routes[state.index]?.name;
-  const start = mode === "services" ? "services" : "home";
+  const start = tabRoute("home", mode);
   const wrongHome = !!mode && (focused === "home" || focused === "services") && focused !== start;
   useEffect(() => {
     if (wrongHome) navigation.dispatch({ type: "JUMP_TO", payload: { name: start }, target: state.key });
   }, [wrongHome, start, navigation, state.key]);
 
-  if (mode === "services")
-    return <ServicesTabBar focusedName={focused} onNavigate={(name) => navigation.navigate(name)} refreshKey={state.index} />;
-  return (
-    <AppTabBar
-      focusedName={focused}
-      routeNames={state.routes.map((route: any) => route.name)}
-      onNavigate={(name) => navigation.navigate(name)}
-      refreshKey={state.index}
-    />
-  );
+  return <AppTabBar focusedName={focused} onNavigate={(route) => navigation.navigate(route)} refreshKey={state.index} />;
 }
 
 /** Android Back from a tab of Other Services returns to its home, and from there leaves the app. */
@@ -36,7 +27,7 @@ function useServicesBack() {
   const { mode } = useRole();
   const router = useRouter();
   const tab = String((useSegments() as string[])[1] ?? "");
-  const own = mode === "services" && SERVICES_TABS.some((x) => x.name === tab);
+  const own = mode === "services" && !!tab;
   useFocusEffect(
     useCallback(() => {
       if (!own) return;
@@ -63,13 +54,6 @@ export default function TabsLayout() {
 
           sceneStyle: {
             backgroundColor: "transparent",
-          },
-
-          tabBarStyle: {
-            position: "absolute",
-            backgroundColor: "transparent",
-            borderTopWidth: 0,
-            elevation: 0,
           },
         }}
         tabBar={(props) => <CustomTabBar {...props} />}

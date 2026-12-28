@@ -8,6 +8,7 @@ import AppText from "./AppText";
 import BrandMark from "./BrandMark";
 import Icon from "./Icon";
 import KeyboardFormView from "./KeyboardFormView";
+import RoundButton from "./RoundButton";
 import { CODE_LENGTH, codeFrom } from "../account/accountRules";
 import type { AuthNotice } from "../auth/problems";
 import { APP_NAME } from "../constants/brand";
@@ -24,18 +25,11 @@ export function AuthHeader({ title, onBack }: { title: string; onBack: () => voi
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: d.canvas }}>
       <View style={[styles.header, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-        <Pressable
-          testID="page-back"
-          onPress={onBack}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("goBackLabel")}
-          style={({ pressed }) => [styles.back, { backgroundColor: pressed ? d.tealTint : d.surface, borderColor: d.border }]}
-        >
+        <RoundButton testID="page-back" label={t("goBackLabel")} onPress={onBack}>
           <View style={isRTL ? { transform: [{ scaleX: -1 }] } : undefined}>
             <Icon symbol="arrowBack" size={22} color={d.ink} />
           </View>
-        </Pressable>
+        </RoundButton>
         <AppText variant="h3" weight="semibold" accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>
           {title}
         </AppText>
@@ -208,7 +202,6 @@ export function CodeStep({ code, onChange, error, wait, resending, onResend, bus
 
 const styles = StyleSheet.create({
   header: { height: 56, alignItems: "center", gap: 12, paddingHorizontal: 16 },
-  back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   headerTitle: { flex: 1, fontSize: 17, lineHeight: 26 },
   brand: { height: 56, alignItems: "center", gap: 10, paddingHorizontal: 24 },
   brandName: { fontSize: 18, lineHeight: 26 },

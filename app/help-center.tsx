@@ -86,7 +86,7 @@ export default function HelpCenter() {
         <HelpChat chat={chat} onBack={() => setChatOpen(false)} onCall={availability === "available" ? openCall : null} />
       ) : (
         <>
-          <DetailHeader flat title={t("hcTitle")} onBack={() => router.back()} />
+          <DetailHeader title={t("hcTitle")} onBack={() => router.back()} />
           <View style={[styles.search, { flexDirection: row, backgroundColor: d.surface, borderColor: d.border }]}>
             <Icon symbol="search" size={21} color={d.teal} />
             <TextInput

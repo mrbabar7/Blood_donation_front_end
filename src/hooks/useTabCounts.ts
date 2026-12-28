@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { chatsApi } from "../api/chats";
 import { fetchRequestBadge } from "../api/requests";
 import { useRole } from "../context/RoleContext";
@@ -12,17 +12,39 @@ import { keepChatNotifications, shownChatNotifications } from "../services/chatP
 //
 //   donor  -> requests waiting for the donor's reply
 //   seeker -> active requests (a campaign counts once)
-export function useTabCounts(refreshKey: unknown) {
-  const { role } = useRole();
+//   Other Services -> none: its requests have no count
+export type TabCounts = { requests: number; chats: number };
+
+// The counts of the tab pages, for the same bar under a page opened over them.
+let shared: TabCounts | null = null;
+const readers = new Set<() => void>();
+const publish = (counts: TabCounts | null) => {
+  shared = counts;
+  readers.forEach((read) => read());
+};
+export const useSharedTabCounts = () =>
+  useSyncExternalStore(
+    (read) => {
+      readers.add(read);
+      return () => void readers.delete(read);
+    },
+    () => shared,
+  );
+
+export function useTabCounts(refreshKey: unknown, { share = false } = {}): TabCounts {
+  const { role, mode } = useRole();
+  const side = mode === "services" ? null : role === "seeker" ? "seeker" : "donor";
   const socket = useSocket();
-  const [requests, setRequests] = useState(0);
+  // Kept with the side it is for, so a count never shows in another mode.
+  const [open, setOpen] = useState<{ side: typeof side; count: number }>({ side, count: 0 });
   const [chats, setChats] = useState(0);
   const load = useCallback(async () => {
     // The two counts are independent, so fetch them at the same time instead
     // of one after the other (halves the wait on every tab switch).
     const loadRequests = async () => {
+      if (!side) return;
       try {
-        setRequests(await fetchRequestBadge(role === "seeker" ? "seeker" : "donor"));
+        setOpen({ side, count: await fetchRequestBadge(side) });
       } catch {
         // Keep the last known count: a dropped connection is not "nothing to do".
       }
@@ -39,7 +61,7 @@ export function useTabCounts(refreshKey: unknown) {
       }
     };
     await Promise.all([loadRequests(), loadChats()]);
-  }, [role]);
+  }, [side]);
 
   // Every tab switch, role change and (debounced) socket event asks for a
   // refresh. Previously each ask fired its own pair of requests, so quickly
@@ -104,6 +126,12 @@ export function useTabCounts(refreshKey: unknown) {
       events.forEach((e) => socket.off(e, scheduleLoad));
     };
   }, [socket, scheduleLoad]);
+
+  const requests = side && open.side === side ? open.count : 0;
+  useEffect(() => {
+    if (share) publish({ requests, chats });
+  }, [share, requests, chats]);
+  useEffect(() => (share ? () => publish(null) : undefined), [share]);
 
   return { requests, chats };
 }

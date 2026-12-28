@@ -766,7 +766,6 @@ function SharedDirectoryList() {
     <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
       <View style={{ backgroundColor: d.canvas }}>
         <DetailHeader
-          flat
           title={orgLabel}
           subtitle={subtitle}
           onBack={() => router.back()}

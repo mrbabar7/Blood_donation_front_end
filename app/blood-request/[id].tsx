@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import RequireAuth from "../../src/components/RequireAuth";
-import { ServicesPageBar } from "../../src/components/ServicesTabBar";
+import { ServicesPageBar } from "../../src/components/AppTabBar";
 import { openConversation } from "../../src/chat/openConversation";
 import { useAlert } from "../../src/context/AlertContext";
 import { useLanguage } from "../../src/context/LanguageContext";

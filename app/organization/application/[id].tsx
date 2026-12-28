@@ -15,7 +15,7 @@ import Icon from "../../../src/components/Icon";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useAlert } from "../../../src/context/AlertContext";
-import { ServicesPageBar } from "../../../src/components/ServicesTabBar";
+import { ServicesPageBar } from "../../../src/components/AppTabBar";
 import BankApplicationStatus from "../../../src/organizations/BankApplicationStatus";
 import { LoadFailed } from "../../../src/organizations/BankFormParts";
 import { BankLoading } from "../../../src/organizations/BankKit";
@@ -125,7 +125,7 @@ function ApplicationStatus() {
         </Card>
       </View>
     );
-  if (!app) return blood ? <BankLoading title={called || t("applicationTitle")} onBack={goHome}><ServicesPageBar from="services" /></BankLoading> : <OtherLoading title={t("applicationTitle")} onBack={goHome} />;
+  if (!app) return blood ? <BankLoading title={called || t("applicationTitle")} onBack={goHome}><ServicesPageBar from="home" /></BankLoading> : <OtherLoading title={t("applicationTitle")} onBack={goHome} />;
   if (app.form === BLOOD_FORM) return <BankApplicationStatus app={app} onBack={goHome} onWithdraw={withdraw} withdrawing={busy} />;
 
   const review = app.review;

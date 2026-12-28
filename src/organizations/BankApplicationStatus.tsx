@@ -3,7 +3,7 @@
 import React from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ServicesPageBar } from "../components/ServicesTabBar";
+import { ServicesPageBar } from "../components/AppTabBar";
 import { useAlert } from "../context/AlertContext";
 import { useOrgText, type OrgTextKey } from "../i18n/organizationTranslations";
 import type { OrganizationApplication } from "../api/organizations";
@@ -139,7 +139,7 @@ export default function BankApplicationStatus({ app, onBack, onWithdraw, withdra
           {app.canWithdraw && <BankButton kind="plain" label={t("bsWithdraw")} onPress={onWithdraw} loading={withdrawing} style={{ flex: 1 }} />}
         </View>
       </ScrollView>
-      <ServicesPageBar from="services" />
+      <ServicesPageBar from="home" />
     </View>
   );
 }
