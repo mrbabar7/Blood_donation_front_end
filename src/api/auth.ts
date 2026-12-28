@@ -16,11 +16,12 @@ export type SessionTokens = {
   sessionExpiresAt?: string;
 };
 
-export const googleAuthUrl = () => {
+/** `challenge` ties the answer to this phone (src/auth/pkce.ts). */
+export const googleAuthUrl = (challenge: string) => {
   const redirectUri = `${APP_SCHEME}://google-auth-success`;
 
   return {
-    url: `${API_URL.replace(/\/+$/, "")}/auth/google?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}`,
+    url: `${API_URL.replace(/\/+$/, "")}/auth/google?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}`,
     redirectUri,
   };
 };
@@ -97,14 +98,14 @@ export const authApi = {
       };
     }>("/auth/verify", { timeout: timeoutMs }),
 
-  exchangeGoogleCode: (code: string) =>
+  exchangeGoogleCode: (code: string, codeVerifier: string) =>
     apiClient.post<{
       success: boolean;
       token: string;
       refreshToken: string;
       sessionExpiresAt: string;
       user: AuthUser;
-    }>("/auth/google/exchange", { code }),
+    }>("/auth/google/exchange", { code, codeVerifier }),
   /** chatPushVersion 2: this app draws grouped chat notifications itself (services/chatPush.ts). */
   savePushToken: (token: string, chatPushVersion?: number) => {
     phoneTokens.pushToken = token;
@@ -122,7 +123,7 @@ export const authApi = {
   },
 
   requestPhoneOtp: (phone: string) =>
-    apiClient.post("/auth/phone/request-otp", { phone }),
+    apiClient.post<{ success: boolean; retryAfterSeconds?: number }>("/auth/phone/request-otp", { phone }),
 
   verifyPhoneOtp: (phone: string, otp: string, name?: string) =>
     apiClient.post<{

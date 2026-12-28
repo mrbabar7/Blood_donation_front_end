@@ -3,19 +3,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { codeAfter, contactProblem, emptyCode, passwordProblem } from "../src/account/accountRules.ts";
+import { codeFrom, contactProblem, passwordProblem } from "../src/account/accountRules.ts";
 import { privacyOf, visibilityUpdate } from "../src/account/donorVisibility.ts";
 import { drawerSubtitle, homeOf, isOpenPage, showsDonorCard } from "../src/navigation/drawerLinks.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-test("the code boxes take one digit, a pasted code, and a deletion", () => {
-  assert.equal(codeAfter(emptyCode(), 0, "4").join("|"), "4|||||");
-  assert.equal(codeAfter(emptyCode(), 0, "417205").join(""), "417205");
-  assert.equal(codeAfter(emptyCode(), 3, "417 205").join(""), "417205"); // pasted in the middle
-  assert.equal(codeAfter([..."41720"].concat(""), 4, "").join("|"), "4|1|7|2||");
-  assert.equal(codeAfter(emptyCode(), 0, "x").join(""), "");
-  assert.equal(codeAfter(emptyCode(), 4, "123").length, 6);
+test("the code takes one digit, a pasted code, and a deletion", () => {
+  assert.equal(codeFrom("", "4"), "4");
+  assert.equal(codeFrom("41720", "4172"), "4172");
+  assert.equal(codeFrom("", "417 205"), "417205");
+  assert.equal(codeFrom("41", "41417205"), "417205"); // a whole code pasted behind two typed digits
+  assert.equal(codeFrom("417205", "4172059"), "417205"); // a seventh digit changes nothing
+  assert.equal(codeFrom("", "Your code is 417205."), "417205");
+  assert.equal(codeFrom("", "\u06F4\u06F1\u06F7\u0662\u0660\u0665"), "417205"); // Urdu and Arabic digits
+  assert.equal(codeFrom("", "x"), "");
 });
 
 test("a new email or number is checked before a code is asked for", () => {
@@ -28,11 +30,11 @@ test("a new email or number is checked before a code is asked for", () => {
 });
 
 test("password problems point at the field that has them", () => {
-  const ok = { current: "old-one", next: "secret1", again: "secret1" };
+  const ok = { current: "old-one", next: "secret12", again: "secret12" };
   assert.equal(passwordProblem(ok), null);
   assert.equal(passwordProblem({ ...ok, current: "" }).field, "current");
-  assert.equal(passwordProblem({ ...ok, next: "12345", again: "12345" }).field, "next");
-  assert.equal(passwordProblem({ ...ok, again: "secret2" }).field, "again");
+  assert.equal(passwordProblem({ ...ok, next: "1234567", again: "1234567" }).field, "next");
+  assert.equal(passwordProblem({ ...ok, again: "secret13" }).field, "again");
 });
 
 test("visibility is read by the server's rules and hiding also leaves the public search", () => {

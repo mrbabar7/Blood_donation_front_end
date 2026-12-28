@@ -1,373 +1,228 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  TextInput,
-} from "react-native";
+// The parts the sign-in pages are made of: the page itself with its fixed header, titles,
+// notices and the code boxes. AuthHeader is also the header of the request pages.
+import React, { useRef, useState } from "react";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AppButton from "./AppButton";
+import AppText from "./AppText";
+import BrandMark from "./BrandMark";
+import Icon from "./Icon";
+import KeyboardFormView from "./KeyboardFormView";
+import { CODE_LENGTH, codeFrom } from "../account/accountRules";
+import type { AuthNotice } from "../auth/problems";
+import { APP_NAME } from "../constants/brand";
 import { useLanguage } from "../context/LanguageContext";
+import { clock } from "../hooks/useCountdown";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
-import { MaterialSymbolName } from "../theme/materialSymbolPaths";
-import { textStyle } from "../theme/typography";
-import AppButton from "./AppButton";
-import Icon from "./Icon";
-import { LinearGradient } from "expo-linear-gradient";
-import { cardDepth } from "../theme/depth";
 
-// Shared pieces for the auth flow screens (phone OTP, email OTP, forgot /
-// reset password). Every size, colour and font here was measured from the
-// redesign PDF (screens 06-09).
-
-/** Back arrow + 16px SemiBold title, hairline underneath (top inset aware). */
-export function AuthHeader({
-  title,
-  onBack,
-}: {
-  title: string;
-  onBack: () => void;
-}) {
+/** Round back button and the name of the page; stays in place while the page scrolls. */
+export function AuthHeader({ title, onBack }: { title: string; onBack: () => void }) {
   const d = useDesign();
   const insets = useSafeAreaInsets();
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: d.canvas }}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[d.glow, d.canvas]}
-        start={{ x: 1, y: 0 }}
-        end={{ x: 0.4, y: 1 }}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: insets.top + 90,
-        }}
-      />
-      <View
-        style={[
-          styles.headerRow,
-          { flexDirection: isRTL ? "row-reverse" : "row" },
-        ]}
-      >
+      <View style={[styles.header, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
         <Pressable
+          testID="page-back"
           onPress={onBack}
-          hitSlop={12}
+          hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={[
-            styles.backBtn,
-            cardDepth(d.dark, 1),
-            { backgroundColor: d.surface, borderColor: d.border },
-          ]}
+          accessibilityLabel={t("goBackLabel")}
+          style={({ pressed }) => [styles.back, { backgroundColor: pressed ? d.tealTint : d.surface, borderColor: d.border }]}
         >
           <View style={isRTL ? { transform: [{ scaleX: -1 }] } : undefined}>
-            <Icon symbol="arrowBack" size="medium" tone="primary" />
+            <Icon symbol="arrowBack" size={22} color={d.ink} />
           </View>
         </Pressable>
-        <Text
-          numberOfLines={1}
-          accessibilityRole="header"
-          style={[
-            styles.headerTitle,
-            { color: d.ink },
-            isRTL ? { marginRight: 12 } : { marginLeft: 12 },
-          ]}
-        >
+        <AppText variant="h3" weight="semibold" accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>
           {title}
-        </Text>
+        </AppText>
       </View>
     </View>
   );
 }
 
-/** Two 4px progress segments + mono "STEP n/2" label. */
-export function StepBar({ step, total = 2 }: { step: number; total?: number }) {
+/** A sign-in page: its header, and a form that keeps clear of the keyboard. */
+export function AuthPage({ title, onBack, children }: { title?: string; onBack?: () => void; children: React.ReactNode }) {
+  const d = useDesign();
+  const insets = useSafeAreaInsets();
+  const { isRTL } = useLanguage();
+  return (
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      {onBack ? (
+        <AuthHeader title={title ?? ""} onBack={onBack} />
+      ) : (
+        <View style={{ paddingTop: insets.top }}>
+          <View style={[styles.brand, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+            <BrandMark size={36} />
+            <AppText variant="h3" weight="semibold" style={[styles.brandName, { color: d.ink }]}>{APP_NAME}</AppText>
+          </View>
+        </View>
+      )}
+      <KeyboardFormView contentContainerStyle={[styles.page, { paddingTop: onBack ? 24 : 20 }]}>{children}</KeyboardFormView>
+    </View>
+  );
+}
+
+export function AuthTitle({ title, body, large }: { title: string; body?: string; large?: boolean }) {
+  const d = useDesign();
+  const { isRTL } = useLanguage();
+  const align = isRTL ? "right" : "left";
+  return (
+    <View style={{ gap: 6 }}>
+      <AppText variant="h1" weight="bold" accessibilityRole="header" style={[large ? styles.titleLarge : styles.title, { color: d.ink, textAlign: align }, isRTL && { lineHeight: 48 }]}>{title}</AppText>
+      {body ? <AppText variant="body" weight="medium" style={[styles.body, { color: d.text2, textAlign: align }, isRTL && { lineHeight: 28 }]}>{body}</AppText> : null}
+    </View>
+  );
+}
+
+/** What went wrong and what to do about it, above the fields it is about. */
+export function Notice({ tone, title, body }: AuthNotice) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
+  const align = isRTL ? "right" : "left";
+  const look = {
+    error: { face: d.redTint, line: d.dark ? d.red : "#F3BFC8", ink: d.errorInk, icon: "alert-circle-outline" },
+    offline: { face: d.warnBg, line: d.warnBorder, ink: d.warnText, icon: "cloud-offline-outline" },
+    info: { face: d.infoBg, line: d.infoBorder, ink: d.infoText, icon: "information-circle-outline" },
+  }[tone];
   return (
-    <View
-      style={[styles.stepRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}
-    >
-      {Array.from({ length: total }).map((_, i) => (
-        <View
-          key={i}
-          style={[styles.seg, { backgroundColor: i < step ? d.teal : d.track }]}
-        />
-      ))}
-      <Text style={[styles.stepLabel, { color: d.muted }]}>
-        {t("stepLabel")} {step}/{total}
-      </Text>
+    <View testID={`auth-notice-${tone}`} accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.notice, { flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: look.face, borderColor: look.line }]}>
+      <Icon name={look.icon as any} size={20} color={look.ink} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <AppText variant="body" weight="bold" style={{ color: look.ink, textAlign: align }}>{t(title)}</AppText>
+        <AppText variant="label" weight="medium" style={{ color: look.ink, textAlign: align }}>{t(body)}</AppText>
+      </View>
     </View>
   );
 }
 
-/** Screen title (26px SemiBold, -0.02em) + optional subtitle. */
-export function AuthTitle({
-  title,
-  children,
-}: {
-  title: string;
-  children?: React.ReactNode;
-}) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  return (
-    <View>
-      <Text
-        style={[
-          styles.title,
-          { color: d.ink, textAlign: isRTL ? "right" : "left" },
-          isRTL && { lineHeight: 50 },
-        ]}
-      >
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-export function AuthSubtitle({ children }: { children: React.ReactNode }) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  return (
-    <Text
-      style={[
-        styles.subtitle,
-        { color: d.text2, textAlign: isRTL ? "right" : "left" },
-      ]}
-    >
-      {children}
-    </Text>
-  );
-}
-
-/** Monospace Medium inline value used inside subtitles (phone / email). */
-export function Mono({ children }: { children: React.ReactNode }) {
+/** Text that works like a button, with a full-size touch area. */
+export function LinkText({ label, onPress, disabled, align = "center" }: { label: string; onPress?: () => void; disabled?: boolean; align?: "left" | "right" | "center" }) {
   const d = useDesign();
   return (
-    <Text style={{ fontFamily: F.monoMed, color: d.ink }}>{children}</Text>
-  );
-}
-
-type OtpProps = {
-  digits: string[];
-  onChangeDigit: (value: string, index: number) => void;
-  inputs: React.MutableRefObject<Array<TextInput | null>>;
-  variant?: "default" | "verified";
-  compact?: boolean; // reset-password uses 55px boxes / 22px digits
-  autoFocus?: boolean;
-  /** Several digits at once: pasted, or filled in by the phone. */
-  onFill?: (value: string, index: number) => void;
-};
-
-/** Six code boxes: 1px border, teal 2px + tint when focused, green when verified. */
-export function OtpBoxes({
-  digits,
-  onChangeDigit,
-  inputs,
-  variant = "default",
-  compact,
-  autoFocus,
-  onFill,
-}: OtpProps) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  const [focused, setFocused] = useState<number | null>(autoFocus ? 0 : null);
-  const verified = variant === "verified";
-  return (
-    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8 }}>
-      {digits.map((v, i) => {
-        const isFocus = focused === i && !verified;
-        return (
-          <TextInput
-            key={i}
-            ref={(r) => {
-              inputs.current[i] = r;
-            }}
-            value={v}
-            editable={!verified}
-            autoFocus={autoFocus && i === 0}
-            onFocus={() => setFocused(i)}
-            onBlur={() => setFocused((f) => (f === i ? null : f))}
-            onChangeText={(val) => (onFill && val.length > 1 ? onFill(val, i) : onChangeDigit(val, i))}
-            onKeyPress={(e) => {
-              if (e.nativeEvent.key === "Backspace" && !v && i > 0)
-                inputs.current[i - 1]?.focus();
-            }}
-            keyboardType="number-pad"
-            maxLength={onFill ? undefined : 1}
-            textContentType={onFill ? "oneTimeCode" : undefined}
-            autoComplete={onFill && i === 0 ? "one-time-code" : undefined}
-            selectTextOnFocus
-            caretHidden={false}
-            cursorColor={d.teal}
-            selectionColor={d.teal}
-            style={[
-              styles.box,
-              { height: compact ? 55 : 61, fontSize: compact ? 22 : 24 },
-              verified
-                ? {
-                    backgroundColor: d.okBg,
-                    borderColor: d.okBorder,
-                    borderWidth: 1,
-                    color: d.okIcon,
-                  }
-                : isFocus
-                  ? {
-                      backgroundColor: d.tealTint,
-                      borderColor: d.teal,
-                      borderWidth: 2,
-                      color: d.ink,
-                    }
-                  : {
-                      backgroundColor: d.surface,
-                      borderColor: d.border,
-                      borderWidth: 1,
-                      color: d.ink,
-                    },
-            ]}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
-/** Banner: warning (amber) / info (indigo) / success (green), icon + text. */
-export function Banner({
-  kind,
-  text,
-  icon,
-}: {
-  kind: "warn" | "info" | "ok";
-  text: string;
-  icon: MaterialSymbolName;
-}) {
-  const d = useDesign();
-  const { isRTL } = useLanguage();
-  const c =
-    kind === "warn"
-      ? {
-          bg: d.warnBg,
-          border: d.warnBorder,
-          icon: d.warnIcon,
-          text: d.warnText,
-        }
-      : kind === "info"
-        ? {
-            bg: d.infoBg,
-            border: d.infoBorder,
-            icon: d.infoIcon,
-            text: d.infoText,
-          }
-        : { bg: d.okBg, border: d.okBorder, icon: d.okIcon, text: d.okText };
-  return (
-    <View
-      style={[
-        styles.banner,
-        {
-          backgroundColor: c.bg,
-          borderColor: c.border,
-          flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: kind === "ok" ? "center" : "flex-start",
-        },
-      ]}
-    >
-      <Icon symbol={icon} size={kind === "ok" ? 20 : 19} color={c.icon} />
-      <Text
-        style={[
-          kind === "ok" ? styles.bannerTextOk : styles.bannerText,
-          { color: c.text, textAlign: isRTL ? "right" : "left" },
-          isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-        ]}
-      >
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-/** The main button of a sign-in step; `spinnerLabel` replaces the label while it works. */
-export function PrimaryButton({
-  label,
-  onPress,
-  loading = false,
-  spinnerLabel,
-  disabled,
-}: {
-  label: string;
-  onPress?: () => unknown;
-  loading?: boolean;
-  spinnerLabel?: string;
-  disabled?: boolean;
-}) {
-  return <AppButton label={label} onPress={onPress} isLoading={loading} loadingLabel={spinnerLabel} disabled={disabled} />;
-}
-
-export { default as AuthField } from "./Field";
-
-/** 12px Plex Sans/Mono link-style text button, e.g. "Back to login". */
-export function LinkText({
-  label,
-  onPress,
-  muted,
-}: {
-  label: string;
-  onPress?: () => void;
-  muted?: boolean;
-}) {
-  const d = useDesign();
-  return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button">
-      <Text
-        style={{
-          ...textStyle("body", "semibold"),
-          color: muted ? d.muted : d.teal,
-          textAlign: "center",
-        }}
-      >
-        {label}
-      </Text>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} hitSlop={{ left: 8, right: 8 }} style={({ pressed }) => [styles.link, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}>
+      <AppText variant="button" weight="bold" style={{ color: d.teal, textAlign: align }}>{label}</AppText>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  headerRow: { height: 56, alignItems: "center", paddingHorizontal: 17 },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: { flex: 1, ...textStyle("h3"), fontSize: 20, lineHeight: 26 },
+/**
+ * The six boxes of a code. They only show it: one field lies over them, so typing, deleting,
+ * pasting and the code the phone offers all work as in any other field. A code is always
+ * read from left to right, in Urdu too.
+ */
+export function OtpBoxes({ code, onChange, error, disabled, autoFocus, ref }: { code: string; onChange: (code: string) => void; error?: boolean; disabled?: boolean; autoFocus?: boolean; ref?: React.Ref<TextInput> }) {
+  const d = useDesign();
+  const { t } = useLanguage();
+  const [focused, setFocused] = useState(false);
+  const next = Math.min(code.length, CODE_LENGTH - 1);
+  return (
+    <View style={styles.boxes}>
+      {Array.from({ length: CODE_LENGTH }, (_, i) => {
+        const here = focused && i === next && !disabled;
+        return (
+          <View key={i} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.box, { backgroundColor: disabled ? d.divider : d.surface, borderColor: error ? d.red : here ? d.teal : d.field, borderWidth: error || here ? 2 : 1 }]}>
+            {code[i] ? <AppText variant="h2" weight="bold" maxFontSizeMultiplier={1.2} style={[styles.digit, { color: d.ink }]}>{code[i]}</AppText> : here ? <View style={[styles.caret, { backgroundColor: d.teal }]} /> : null}
+          </View>
+        );
+      })}
+      <TextInput
+        ref={ref}
+        testID="code-input"
+        accessibilityLabel={t("authCodeField")}
+        value={code}
+        onChangeText={(typed) => onChange(codeFrom(code, typed))}
+        editable={!disabled}
+        autoFocus={autoFocus}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        keyboardType="number-pad"
+        textContentType="oneTimeCode"
+        autoComplete="one-time-code"
+        caretHidden
+        style={styles.typing}
+      />
+    </View>
+  );
+}
 
-  stepRow: { alignItems: "center", height: 16, gap: 8 },
-  seg: { flex: 1, height: 4, borderRadius: 2 },
-  stepLabel: { ...textStyle("bodySmall", "medium", "mono") },
-  title: { ...textStyle("h1"), fontSize: 30, lineHeight: 38 },
-  subtitle: { ...textStyle("bodyLarge", "regular"), marginTop: 8 },
-  box: {
-    minWidth: 0,
-    flex: 1,
-    borderRadius: 14,
-    textAlign: "center",
-    fontFamily: F.monoSemi,
-    padding: 0,
-  },
-  banner: {
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingVertical: 13,
-    paddingHorizontal: 13,
-  },
-  bannerText: { flex: 1, ...textStyle("label", "regular") },
-  bannerTextOk: { flex: 1, ...textStyle("body", "medium") },
+type CodeStepProps = {
+  code: string;
+  onChange: (code: string) => void;
+  /** Under the boxes. */
+  error?: string;
+  /** Seconds until another code can be asked for. */
+  wait: number;
+  resending: boolean;
+  onResend: () => void;
+  busy?: boolean;
+  busyLabel?: string;
+  label: string;
+  onSubmit: () => void;
+  /** Goes back to the number or address the code was sent to. */
+  wrongLabel: string;
+  onWrong: () => void;
+};
+
+/** Everything under the title of a page that asks for a code; the same by SMS and by email. */
+export function CodeStep({ code, onChange, error, wait, resending, onResend, busy = false, busyLabel, label, onSubmit, wrongLabel, onWrong }: CodeStepProps) {
+  const d = useDesign();
+  const { t, isRTL } = useLanguage();
+  const field = useRef<TextInput>(null);
+  const row = isRTL ? "row-reverse" : "row";
+  const [start, end] = isRTL ? (["right", "left"] as const) : (["left", "right"] as const);
+  return (
+    <>
+      <View style={{ gap: 10 }}>
+        <OtpBoxes ref={field} code={code} onChange={onChange} error={!!error} disabled={busy} autoFocus />
+        {error ? (
+          <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ flexDirection: row, gap: 8, alignItems: "flex-start" }}>
+            <Icon name="alert-circle-outline" size={18} color={d.red} />
+            <AppText variant="body" weight="medium" style={{ flex: 1, color: d.red, textAlign: start }}>{error}</AppText>
+          </View>
+        ) : null}
+      </View>
+      <AppButton testID="code-submit" label={label} onPress={onSubmit} disabled={code.length < CODE_LENGTH} isLoading={busy} loadingLabel={busyLabel} />
+      <View style={[styles.links, { flexDirection: row }]}>
+        {wait > 0 ? (
+          <AppText variant="body" weight="medium" style={{ color: d.text2 }}>{t("resendInTemplate").replace("{time}", `\u2066${clock(wait)}\u2069`)}</AppText>
+        ) : (
+          <LinkText
+            label={resending ? t("pleaseWait") : t("resendCode")}
+            align={start}
+            disabled={resending || busy}
+            onPress={() => {
+              field.current?.focus();
+              onResend();
+            }}
+          />
+        )}
+        <LinkText label={wrongLabel} align={end} disabled={busy} onPress={onWrong} />
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { height: 56, alignItems: "center", gap: 12, paddingHorizontal: 16 },
+  back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  headerTitle: { flex: 1, fontSize: 17, lineHeight: 26 },
+  brand: { height: 56, alignItems: "center", gap: 10, paddingHorizontal: 24 },
+  brandName: { fontSize: 18, lineHeight: 26 },
+  page: { width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 24, paddingBottom: 24, gap: 22 },
+  title: { fontSize: 26, lineHeight: 34 },
+  titleLarge: { fontSize: 28, lineHeight: 36 },
+  body: { fontSize: 15, lineHeight: 22 },
+  notice: { gap: 10, alignItems: "flex-start", borderWidth: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+  link: { minHeight: 44, justifyContent: "center" },
+  links: { alignItems: "center", justifyContent: "space-between", minHeight: 44, gap: 16 },
+  boxes: { flexDirection: "row", gap: 8 },
+  box: { flex: 1, height: 58, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  digit: { fontFamily: F.display, fontSize: 22, lineHeight: 28 },
+  caret: { width: 2, height: 22, borderRadius: 1 },
+  // The tiny text keeps the cursor behind the last digit, wherever the boxes are touched
+  typing: { ...StyleSheet.absoluteFillObject, color: "transparent", backgroundColor: "transparent", fontSize: 1, padding: 0 },
 });

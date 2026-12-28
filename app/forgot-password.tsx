@@ -1,82 +1,69 @@
 import React, { useState } from "react";
-import { View } from "react-native";
-import { BottomInset } from "../src/components/StickyFooter";
-import KeyboardScroll from "../src/components/KeyboardScroll";
-import KeyboardSafeView from "../src/components/KeyboardSafeView";
-import { useRouter } from "expo-router";
-import { useLanguage } from "../src/context/LanguageContext";
-import { useAlert } from "../src/context/AlertContext";
+import { Keyboard } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import AppButton from "../src/components/AppButton";
+import AppText from "../src/components/AppText";
+import { AuthPage, AuthTitle, Notice } from "../src/components/AuthKit";
+import Field from "../src/components/Field";
+import { emailIsWhole, emailOf } from "../src/account/accountRules";
 import { authApi } from "../src/api/auth";
-import { apiError } from "../src/api/client";
+import { generalNotice, type AuthNotice } from "../src/auth/problems";
+import { useLanguage } from "../src/context/LanguageContext";
 import { useDesign } from "../src/theme/redesign";
-import { AuthHeader, StepBar, AuthTitle, AuthSubtitle, AuthField, PrimaryButton, Banner, LinkText } from "../src/components/AuthKit";
 
-// Step 1 of password recovery — maps to POST /auth/forgot-password
-// (controllers/authController/forgotPassword.js), which emails a 6-digit
-// OTP to the account and hands off to app/reset-password.tsx.
-// Layout measured from the redesign PDF, screen 08 "Forgot Password".
+/** Emails a code to the account; reset-password.tsx asks for it. */
 export default function ForgotPassword() {
   const d = useDesign();
   const { t } = useLanguage();
-  const alert = useAlert();
   const router = useRouter();
-
-  const [email, setEmail] = useState("");
+  const { email: typedBefore } = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(typedBefore ?? "");
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<AuthNotice | null>(null);
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
-    const trimmed = email.trim();
-    if (!trimmed) return alert(t("errorTitle"), t("enterEmailBody"));
+    if (loading) return;
+    setNotice(null);
+    if (!emailIsWhole(email)) return setError(t("authEmailBad"));
+    setError(undefined);
+    Keyboard.dismiss();
+    const address = emailOf(email);
     setLoading(true);
     try {
-      await authApi.forgotPassword(trimmed);
-      router.push({ pathname: "/reset-password", params: { email: trimmed } });
+      await authApi.forgotPassword(address);
+      router.push({ pathname: "/reset-password", params: { email: address } });
     } catch (err: any) {
-      alert(t("couldntSendResetCode"), apiError(err).message);
+      if (err?.response?.status === 404) setError(t("authEmailUnknown"));
+      else setNotice(generalNotice(err));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvas }}>
-      <AuthHeader title={t("resetAccessTitle")} onBack={() => router.back()} />
-      <KeyboardSafeView>
-        <KeyboardScroll contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 27, paddingBottom: 32 }}>
-          <StepBar step={1} />
-          <View style={{ marginTop: 22 }}>
-            <AuthTitle title={t("forgotPasswordTitle")}>
-              <AuthSubtitle>{t("forgotSubtitleDesign")}</AuthSubtitle>
-            </AuthTitle>
-          </View>
-
-          <View style={{ marginTop: 22 }}>
-            <AuthField
-              label={t("emailAddress")}
-              icon="mail"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              placeholder="you@example.com"
-            />
-          </View>
-
-          <View style={{ marginTop: 22 }}>
-            <PrimaryButton label={t("emailMyResetCode")} onPress={submit} loading={loading} />
-          </View>
-
-          <View style={{ marginTop: 22 }}>
-            <Banner kind="info" icon="info" text={t("resetSecurityNote")} />
-          </View>
-
-          <View style={{ marginTop: 18 }}>
-            <LinkText label={t("backToLogin")} onPress={() => router.back()} />
-          </View>
-          <BottomInset />
-        </KeyboardScroll>
-      </KeyboardSafeView>
-    </View>
+    <AuthPage title={t("authResetFlow")} onBack={() => router.back()}>
+      <AuthTitle title={t("forgotPasswordTitle")} body={t("forgotSubtitleDesign")} />
+      {notice ? <Notice {...notice} /> : null}
+      <Field
+        testID="forgot-email"
+        label={t("emailAddress")}
+        icon="mail"
+        value={email}
+        error={error}
+        editable={!loading}
+        onChangeText={(v) => (setEmail(v), setError(undefined), setNotice(null))}
+        autoFocus
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="username"
+        keyboardType="email-address"
+        returnKeyType="done"
+        onSubmitEditing={submit}
+      />
+      <AppButton testID="forgot-submit" label={t("emailMyResetCode")} onPress={submit} isLoading={loading} loadingLabel={t("pleaseWait")} />
+      <AppText variant="body" weight="medium" style={{ color: d.text2, textAlign: "center" }}>{t("authResetNote")}</AppText>
+    </AuthPage>
   );
 }
