@@ -7,6 +7,7 @@ import Dropdown from "../components/Dropdown";
 import { Card, FormField, LargeButton } from "../components/DesignKit";
 import LocationFields from "../components/location/LocationFields";
 import { useLanguage } from "../context/LanguageContext";
+import { useDonorTypeText } from "../i18n/donorTypeStrings";
 import { useDesign } from "../theme/redesign";
 import { GENDERS, phoneFrom, phonePrefix, phoneTyped } from "./registrationRules";
 import type { DonorRegistration } from "./useDonorRegistration";
@@ -17,6 +18,7 @@ export default function DonorRegistrationForm({ form, onCancel }: { form: DonorR
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const align = isRTL ? "right" : "left";
+  const donorText = useDonorTypeText();
   const { answers, set, place } = form;
   const genderName: Record<string, string> = { Male: t("maleLabel"), Female: t("femaleLabel"), Other: t("otherLabel") };
   const heading = (text: string) => <AppText variant="button" accessibilityRole="header" style={{ color: d.ink, textAlign: align, marginBottom: 12 }}>{text}</AppText>;
@@ -46,6 +48,7 @@ export default function DonorRegistrationForm({ form, onCancel }: { form: DonorR
         <LocationFields form={place} errors={form.placeProblems} title={null} />
       </Card>
       <Card style={CARD}>
+        {heading(donorText("donorTypeQuestion"))}
         <DonorTypePicker value={form.donorKind} onChange={form.setDonorKind} />
       </Card>
       <LargeButton label={t("regSaveJoin")} onPress={form.save} loading={form.saving} disabled={place.busy} height={54} />

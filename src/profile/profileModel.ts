@@ -38,9 +38,10 @@ export type SavedAddresses = Address[] | null | undefined;
 
 export const primaryAddress = (list: SavedAddresses): Address | null => list?.find((a) => a.isPrimary) ?? list?.[0] ?? null;
 
-/** "House 12, Main Bazaar, Renala Khurd", without saying the city twice. */
-export function addressText(a: Pick<Address, "addressLine" | "city">): string {
+/** "House 12, Main Bazaar, Renala Khurd", without saying the city twice. `cityName`: the city in the person's language. */
+export function addressText(a: Pick<Address, "addressLine" | "city">, cityName = a.city, isRTL = false): string {
   const line = (a.addressLine ?? "").trim();
-  const city = (a.city ?? "").trim();
-  return !city || line.toLowerCase().includes(city.toLowerCase()) ? line || city : [line, city].filter(Boolean).join(", ");
+  const names = [a.city, cityName].map((c) => (c ?? "").trim()).filter(Boolean);
+  if (line && names.some((c) => line.toLowerCase().includes(c.toLowerCase()))) return line;
+  return [line, names.at(-1)].filter(Boolean).join(isRTL ? "، " : ", ");
 }

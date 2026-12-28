@@ -189,13 +189,10 @@ export function Card({
   children,
   style,
   tone = "default",
-  premium = false,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   tone?: "default" | "danger" | "soft";
-  /** Opt-in elevated surface for the donor profile and other premium forms. */
-  premium?: boolean;
 }) {
   const d = useDesign();
   return (
@@ -204,10 +201,10 @@ export function Card({
         styles.card,
         cardDepth(d.dark, 2),
         {
-          backgroundColor: premium && !d.dark ? "#FFFAFA" : d.surface,
-          borderRadius: premium ? 30 : 24,
-          overflow: premium ? "hidden" : "visible",
-          borderWidth: premium ? 1.2 : 1,
+          backgroundColor: d.surface,
+          borderRadius: 24,
+          overflow: "visible",
+          borderWidth: 1,
           borderColor:
             tone === "danger"
               ? d.dark
@@ -215,11 +212,7 @@ export function Card({
                 : "#F1CFCB"
               : tone === "soft"
                 ? d.borderSoft
-                : premium
-                  ? d.dark
-                    ? d.border
-                    : "#F0D5DA"
-                  : d.dark
+                : d.dark
                     ? d.border
                     : "#CDE9E1",
         },
@@ -238,7 +231,7 @@ export function Card({
             left: 0,
             right: 0,
             bottom: 0,
-            borderRadius: premium ? 30 : 23,
+            borderRadius: 23,
           }}
         />
       )}
@@ -534,7 +527,6 @@ export function FormField({
   prefix,
   style,
   error,
-  premium = false,
   secureToggle = false,
   ...rest
 }: TextInputProps & {
@@ -543,7 +535,6 @@ export function FormField({
   secureToggle?: boolean;
   prefix?: string;
   error?: string;
-  premium?: boolean;
 }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
@@ -566,19 +557,13 @@ export function FormField({
             borderColor: error
               ? d.red
               : focused
-                ? premium
-                  ? d.red
-                  : d.teal
-                : premium
-                  ? d.dark
-                    ? d.border
-                    : "#EBCBD1"
-                  : d.border,
-            backgroundColor: premium && !d.dark ? "#FFF8F9" : d.surface,
-            borderRadius: premium ? 28 : 14,
-            borderWidth: premium ? 1.35 : 1,
-            height: premium ? 60 : 54,
-            paddingHorizontal: premium ? 19 : 14,
+                ? d.teal
+                : d.border,
+            backgroundColor: d.surface,
+            borderRadius: 14,
+            borderWidth: 1,
+            height: 54,
+            paddingHorizontal: 14,
             flexDirection: isRTL ? "row-reverse" : "row",
           },
         ]}
@@ -867,7 +852,6 @@ export function LargeButton({
   disabled,
   loading,
   style,
-  premium = false,
 }: {
   label: string;
   onPress?: () => void;
@@ -878,8 +862,6 @@ export function LargeButton({
   /** Shows a spinner in place of the icon and blocks presses; the label is kept. */
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
-  /** Opt-in 30px pill-like treatment without changing existing screens. */
-  premium?: boolean;
 }) {
   const d = useDesign();
   const bg =
@@ -901,23 +883,23 @@ export function LargeButton({
       style={({ pressed }) => [
         styles.largeBtn,
         {
-          height: premium ? Math.max(height, 56) : height,
+          height,
           backgroundColor: bg,
-          borderRadius: premium ? 30 : BUTTON_RADIUS,
+          borderRadius: BUTTON_RADIUS,
           opacity: disabled ? 0.5 : 1,
         },
         variant === "outline"
           ? {
               borderWidth: 1,
-              borderColor: premium ? (d.dark ? d.border : "#E8C9CF") : d.border,
-              backgroundColor: premium && !d.dark ? "#FFFAFA" : d.surface,
+              borderColor: d.border,
+              backgroundColor: d.surface,
               opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
             }
           : buttonDepth(bg, pressed && !disabled, 4),
         style,
       ]}
     >
-      <ButtonFace variant={variant} radius={premium ? 30 : BUTTON_RADIUS} />
+      <ButtonFace variant={variant} radius={BUTTON_RADIUS} />
       {loading ? (
         <ActivityIndicator
           size="small"

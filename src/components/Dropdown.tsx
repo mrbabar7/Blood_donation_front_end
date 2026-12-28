@@ -47,7 +47,6 @@ export default function Dropdown({
   disabled,
   compact,
   searchable,
-  premium = false,
   optionLabel = asIs,
   error = false,
 }: {
@@ -61,8 +60,6 @@ export default function Dropdown({
   compact?: boolean;
 
   searchable?: boolean;
-  /** Matches the elevated donor-profile input treatment. */
-  premium?: boolean;
   /** What an option is called on screen (its Urdu name); the value stays the option itself. */
   optionLabel?: (option: string) => string;
   /** Red outline: the choice is missing or no longer valid. */
@@ -159,12 +156,12 @@ export default function Dropdown({
           style={[
             styles.compactField,
             {
-              borderColor: error ? d.red : premium ? (d.dark ? d.border : "#EBCBD1") : d.border,
-              backgroundColor: premium && !d.dark ? "#FFF8F9" : d.surface,
-              borderRadius: premium ? 28 : 14,
-              borderWidth: premium ? 1.35 : 1,
-              height: premium ? 60 : 54,
-              paddingHorizontal: premium ? 19 : 14,
+              borderColor: error ? d.red : d.border,
+              backgroundColor: d.surface,
+              borderRadius: 14,
+              borderWidth: 1,
+              height: 54,
+              paddingHorizontal: 14,
               opacity: disabled || options.length === 0 ? 0.55 : 1,
               flexDirection: isRTL ? "row-reverse" : "row",
             },

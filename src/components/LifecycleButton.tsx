@@ -7,7 +7,7 @@ import AppText from "./AppText";
 import { useDesign } from "../theme/redesign";
 import { createPressLock } from "../utils/pressLock";
 
-export type LcButtonKind = "primary" | "outline" | "ending";
+export type LcButtonKind = "primary" | "outline" | "soft" | "ending";
 
 export default function LifecycleButton({
   label,
@@ -32,7 +32,7 @@ export default function LifecycleButton({
   useEffect(() => () => lock.dispose(), [lock]);
   const look = disabled
     ? { bg: d.segment, fg: d.muted, line: d.border }
-    : { primary: { bg: d.teal, fg: d.onTeal, line: d.teal }, outline: { bg: d.surface, fg: d.teal, line: d.border }, ending: { bg: d.surface, fg: d.red, line: d.red + "55" } }[kind];
+    : { primary: { bg: d.teal, fg: d.onTeal, line: d.teal }, outline: { bg: d.surface, fg: d.teal, line: d.border }, soft: { bg: d.tealTint, fg: d.teal, line: d.tealTint }, ending: { bg: d.surface, fg: d.red, line: d.red + "55" } }[kind];
   const off = disabled || busy;
   return (
     <Pressable
