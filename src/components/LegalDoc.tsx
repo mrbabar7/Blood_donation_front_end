@@ -1,351 +1,125 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  StyleSheet,
-  Share,
-} from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { APP_NAME } from "../constants/brand";
 import { miscApi } from "../api/misc";
+import { legalDocument, type LegalKind, type PublishedPage } from "../content/legalText";
 import { useLanguage } from "../context/LanguageContext";
+import type { TranslationKey } from "../i18n/translations";
+import { cardDepth } from "../theme/depth";
 import { useDesign } from "../theme/redesign";
-import { F } from "../theme/fonts";
-import { Card, DetailHeader } from "./DesignKit";
-import { textStyle, textScale } from "../theme/typography";
+import AppText from "./AppText";
+import { DetailHeader } from "./DesignKit";
 import Icon from "./Icon";
+import { SettingsCard, SettingsFailed, SettingsNote, settingsPage } from "./SettingsKit";
+import Skeleton from "./Skeleton";
 
-export type LegalKind = "terms" | "privacy";
-type Section = { title: string; body: string[] };
+const TABS: { kind: LegalKind; label: TranslationKey; title: TranslationKey; route: "/legal/terms" | "/legal/privacy" }[] = [
+  { kind: "terms", label: "legalTabTerms", title: "termsTitle", route: "/legal/terms" },
+  { kind: "privacy", label: "legalTabPrivacy", title: "privacyTitle", route: "/legal/privacy" },
+];
 
-// Bundled fallback — shown only until an admin publishes real, lawyer-reviewed
-// text for the "terms" / "privacy" page in the admin dashboard's Content (CMS)
-// screen. Left in English on purpose: legal clauses should get a professional
-// translation review before an Urdu version ships. Have the English reviewed by
-// a lawyer and publish it via the CMS to replace this.
-const FALLBACK_UPDATED = "2026-08-12";
-const fallback: Record<LegalKind, Section[]> = {
-  terms: [
-    {
-      title: "Acceptance of terms",
-      body: [
-        `By creating an account you agree to coordinate blood donation through ${APP_NAME} in good faith, and to provide accurate information about your health, blood group and location.`,
-        "The platform facilitates contact between donors, patients and facilities. It does not perform medical screening; the collecting facility remains responsible for all clinical checks.",
-      ],
-    },
-    {
-      title: "Eligibility to donate",
-      body: [
-        "Donors must be between 18 and 65 years old and meet the eligibility criteria of the facility where the donation takes place.",
-      ],
-    },
-    {
-      title: "User responsibilities",
-      body: [
-        "No harassment, false requests, or misuse of contact information shared through the platform. Violations may result in suspension.",
-      ],
-    },
-    {
-      title: "Privacy & data use",
-      body: [
-        "How we collect, use and protect your information is described in our Privacy policy.",
-      ],
-    },
-    {
-      title: "Limitation of liability",
-      body: [
-        `${APP_NAME} facilitates connections between donors and seekers but cannot guarantee availability, response time or donation outcomes. It is not a substitute for professional medical services or emergency care.`,
-      ],
-    },
-    {
-      title: "Changes to these terms",
-      body: [
-        "We may update these terms from time to time. When we do, the date at the top of this page changes, and continued use of the app means you accept the update.",
-      ],
-    },
-  ],
-  privacy: [
-    {
-      title: "What we collect",
-      body: [
-        "Name, contact details, blood group, and approximate location — only what's needed to match donors and seekers safely.",
-      ],
-    },
-    {
-      title: "How your contact info is shared",
-      body: [
-        "Phone numbers stay hidden until the seeker and the donor have a confirmed arrangement. Chat and calls happen inside the app.",
-      ],
-    },
-    {
-      title: "Data storage & security",
-      body: [
-        "Data is encrypted in transit. Sensitive fields are visible only to you and, where required, verified partner facilities.",
-      ],
-    },
-    {
-      title: "Your rights",
-      body: [
-        "You can request a copy of your data or delete your account at any time from Profile → Privacy & data.",
-      ],
-    },
-    {
-      title: "Third parties",
-      body: [
-        "We never sell personal data. Limited data is shared with partner hospitals and blood banks only for services you ask them for.",
-      ],
-    },
-  ],
-};
+type State = { status: "loading" | "failed" } | { status: "ready"; page: PublishedPage };
 
-// Admin-written CMS text is one blob. If it uses numbered headings
-// ("1. Title" / "01 · Title" on their own line) split on them so the Contents
-// list works; otherwise show it as a single block.
-function parseCms(text: string): Section[] {
-  const lines = text.replace(/\r/g, "").split("\n");
-  const heading = /^\s*0?(\d{1,2})\s*[.)·:\-–]\s*(\S.{1,70})$/;
-  const out: Section[] = [];
-  let cur: Section | null = null;
-  for (const line of lines) {
-    const m = line.match(heading);
-    if (m && !/[.!?]$/.test(m[2].trim())) {
-      cur = { title: m[2].trim(), body: [] };
-      out.push(cur);
-    } else if (line.trim()) {
-      if (!cur) {
-        cur = { title: "", body: [] };
-        out.push(cur);
-      }
-      cur.body.push(line.trim());
-    }
-  }
-  return out.filter((s) => s.title || s.body.length);
-}
-
-/** Shared layout for the Terms of service and Privacy policy pages (screen 45). */
+/** Terms & Conditions and Privacy Policy: Admin's published text, or the one in the app. */
 export default function LegalDoc({ kind }: { kind: LegalKind }) {
   const d = useDesign();
   const { t, isRTL, language } = useLanguage();
   const router = useRouter();
-  const [cms, setCms] = useState<{
-    en: string | null;
-    ur: string | null;
-    updatedAt?: string;
-  }>({ en: null, ur: null });
-  const scrollRef = useRef<ScrollView>(null);
-  const offsets = useRef<Record<number, number>>({});
-  const align = isRTL ? "right" : "left";
-  const rowDir = isRTL ? "row-reverse" : "row";
+  const [state, setState] = useState<State>({ status: "loading" });
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    let alive = true;
+    setState({ status: "loading" });
     miscApi
       .getPage(kind)
-      .then((res) => {
-        const p = res.data.page;
-        if (p?.contentEn)
-          setCms({
-            en: p.contentEn,
-            ur: p.contentUr || null,
-            updatedAt: p.updatedAt,
-          });
-      })
-      .catch(() => {});
+      .then((res) => alive && setState({ status: "ready", page: res.data.page }))
+      // Not found: Admin has published nothing, so the app's own text applies. Any other
+      // failure says so, because a newer published text may exist.
+      .catch((err) => alive && setState(err?.response?.status === 404 ? { status: "ready", page: null } : { status: "failed" }));
+    return () => {
+      alive = false;
+    };
   }, [kind]);
+  useEffect(load, [load]);
 
-  const cmsText = (language === "ur" && cms.ur) || cms.en;
-  const sections = useMemo<Section[]>(() => {
-    if (!cmsText) return fallback[kind];
-    const parsed = parseCms(cmsText);
-    return parsed.length ? parsed : [{ title: "", body: [cmsText] }];
-  }, [cmsText, kind]);
-  const titled = sections.filter((s) => s.title).length >= 2;
+  const doc = useMemo(() => (state.status === "ready" ? legalDocument(kind, language, state.page) : null), [state, kind, language]);
+  const title = t(TABS.find((tab) => tab.kind === kind)!.title);
+  const updated = doc?.updated
+    ? t("legalUpdated").replace("{date}", new Date(doc.updated).toLocaleDateString(language === "ur" ? "ur-PK" : "en-GB", { day: "numeric", month: "long", year: "numeric" }))
+    : undefined;
+  // An English text keeps its own direction on the Urdu page
+  const align = doc?.language === "ur" ? "right" : "left";
+  const direction = { textAlign: align, writingDirection: doc?.language === "ur" ? "rtl" : "ltr" } as const;
 
-  const updated = new Date(
-    cms.updatedAt ?? FALLBACK_UPDATED,
-  ).toLocaleDateString(language === "ur" ? "ur-PK" : "en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const title =
-    kind === "terms" ? t("legalTermsHeader") : t("legalPrivacyHeader");
-  const num = (i: number) => String(i + 1).padStart(2, "0");
-
-  const share = () =>
-    Share.share({
-      title,
-      message:
-        `${title}\n\n` +
-        sections
-          .map((s, i) => `${num(i)} · ${s.title}\n${s.body.join("\n")}`)
-          .join("\n\n"),
-    }).catch(() => {});
-
-  const tabs: {
-    key: LegalKind;
-    label: string;
-    route: "/legal/terms" | "/legal/privacy";
-  }[] = [
-    { key: "terms", label: t("legalTabTerms"), route: "/legal/terms" },
-    { key: "privacy", label: t("legalTabPrivacy"), route: "/legal/privacy" },
-  ];
+  const share = () => {
+    if (!doc) return;
+    Share.share({ title, message: [title, updated, ...doc.sections.map((s) => [s.title, ...s.body].filter(Boolean).join("\n"))].filter(Boolean).join("\n\n") }).catch(() => {});
+  };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <View
-        style={{
-          backgroundColor: d.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: d.borderSoft,
-        }}
-      >
-        <DetailHeader
-          flat
-          title={title}
-          subtitle={t("legalUpdated").replace("{date}", updated)}
-          onBack={() => router.back()}
-          right={
-            <Pressable
-              onPress={share}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Share"
-            >
-              <Icon name="share-outline" size="medium" tone="primary" />
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      <DetailHeader
+        title={title}
+        subtitle={updated}
+        onBack={() => router.back()}
+        right={
+          doc ? (
+            <Pressable testID="legal-share" onPress={share} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("heroShare")} style={[styles.share, cardDepth(d.dark, 1), { backgroundColor: d.surface, borderColor: d.border }]}>
+              <Icon name="share-social-outline" size={20} tone="primary" />
             </Pressable>
-          }
-        />
-        <View style={[styles.tabs, { flexDirection: rowDir }]}>
-          {tabs.map((tab) => {
-            const on = tab.key === kind;
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => !on && router.replace(tab.route)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                style={[
-                  styles.tab,
-                  { borderBottomColor: on ? d.teal : "transparent" },
-                  isRTL ? { marginLeft: 26 } : { marginRight: 26 },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontFamily: on ? F.sansSemi : F.sans,
-                    ...textScale("h3"),
-                    color: on ? d.teal : d.muted,
-                  }}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+          ) : undefined
+        }
+      />
+      <View accessibilityRole="tablist" style={[styles.tabs, { flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: d.surface, borderColor: d.border }]}>
+        {TABS.map((tab) => {
+          const on = tab.kind === kind;
+          return (
+            <Pressable key={tab.kind} testID={`legal-${tab.kind}`} onPress={() => !on && router.replace(tab.route)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              style={({ pressed }) => [styles.tab, { backgroundColor: on ? d.buttonBottom : "transparent", opacity: pressed ? 0.8 : 1 }]}>
+              <AppText variant="label" weight="semibold" style={{ color: on ? "#FFFFFF" : d.text2 }}>{t(tab.label)}</AppText>
+            </Pressable>
+          );
+        })}
       </View>
 
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {titled && (
-          <Card style={{ overflow: "hidden", marginBottom: 22 }}>
-            <View
-              style={[
-                styles.contentsHead,
-                {
-                  backgroundColor: d.dark ? d.canvasAlt : "#F7F8F9",
-                  borderBottomColor: d.divider,
-                },
-              ]}
-            >
-              <Text style={[styles.mono, { color: d.muted, textAlign: align }]}>
-                {t("legalContents").toUpperCase()}
-              </Text>
-            </View>
-            {sections.map((s, i) => (
-              <Pressable
-                key={i}
-                onPress={() =>
-                  scrollRef.current?.scrollTo({
-                    y: Math.max(0, (offsets.current[i] ?? 0) - 8),
-                    animated: true,
-                  })
-                }
-                accessibilityRole="button"
-                style={[
-                  styles.contentsRow,
-                  { flexDirection: rowDir },
-                  i > 0 && { borderTopWidth: 1, borderTopColor: d.divider },
-                ]}
-              >
-                <Text style={[styles.contentsNum, { color: d.muted }]}>
-                  {num(i)}
-                </Text>
-                <Text
-                  style={[
-                    styles.contentsTitle,
-                    { color: d.ink, textAlign: align },
-                    isRTL ? { marginRight: 16 } : { marginLeft: 16 },
-                  ]}
-                >
-                  {s.title}
-                </Text>
-              </Pressable>
-            ))}
-          </Card>
-        )}
-
-        {sections.map((s, i) => (
-          <View
-            key={i}
-            onLayout={(e) => {
-              // y of the section inside the scroll content = its y + the contents card above it
-              offsets.current[i] = e.nativeEvent.layout.y;
-            }}
-            style={{ marginBottom: 26 }}
-          >
-            {!!s.title && (
-              <Text style={[styles.h, { color: d.ink, textAlign: align }]}>
-                {titled ? `${num(i)} · ` : ""}
-                {s.title}
-              </Text>
-            )}
-            {s.body.map((para, j) => (
-              <Text
-                key={j}
-                style={[styles.p, { color: d.text2, textAlign: align }]}
-              >
-                {para}
-              </Text>
+      <ScrollView key={kind} contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
+        {state.status === "failed" ? (
+          <View style={{ marginTop: 14 }}>
+            <SettingsCard>
+              <SettingsFailed testID="legal-failed" title={t("legalLoadFailed")} body={t("setLoadFailedBody")} onRetry={load} />
+            </SettingsCard>
+          </View>
+        ) : !doc ? (
+          <View testID="legal-loading" accessible accessibilityLabel={t("loadingPage")} style={{ alignItems: isRTL ? "flex-end" : "flex-start" }}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={{ alignSelf: "stretch", alignItems: isRTL ? "flex-end" : "flex-start", gap: 9, marginTop: 24 }}>
+                <Skeleton width="48%" height={18} />
+                <Skeleton height={12} />
+                <Skeleton height={12} />
+                <Skeleton width="62%" height={12} />
+              </View>
             ))}
           </View>
-        ))}
+        ) : (
+          <>
+            {doc.language !== language ? <SettingsNote symbol="info" style={{ marginTop: 14 }}>{t("legalEnglishOnly")}</SettingsNote> : null}
+            {doc.sections.map((s, i) => (
+              <View key={i} style={{ marginTop: 22, gap: 8 }}>
+                {s.title ? <AppText variant="h4" accessibilityRole="header" style={[{ color: d.ink }, direction]}>{s.title}</AppText> : null}
+                {s.body.map((text, j) => (
+                  <AppText key={j} variant="body" style={[{ color: d.text2 }, direction]}>{text}</AppText>
+                ))}
+              </View>
+            ))}
+          </>
+        )}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tabs: { paddingHorizontal: 16 },
-  tab: { paddingTop: 6, paddingBottom: 12, borderBottomWidth: 3 },
-  contentsHead: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  mono: { ...textStyle("bodySmall", "medium", "mono") },
-  contentsRow: {
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 17,
-  },
-  contentsNum: { ...textStyle("bodyLarge", "regular", "mono") },
-  contentsTitle: { flex: 1, ...textStyle("bodyLarge", "semibold") },
-  h: { ...textStyle("h2"), marginBottom: 10 },
-  p: { ...textStyle("bodyLarge", "regular"), marginBottom: 14 },
+  share: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  tabs: { marginHorizontal: 16, marginTop: 6, marginBottom: 2, padding: 4, borderRadius: 18, borderWidth: 1 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
 });
