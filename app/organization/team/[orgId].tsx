@@ -95,7 +95,7 @@ function TeamScreen({ work }: { work: OrgTeam }) {
 
   if (failed && !team)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("teamTitle")} onBack={goBack} />
         <Card style={styles.card}>
           <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{t("couldntLoadTeam")}</Text>
@@ -107,7 +107,7 @@ function TeamScreen({ work }: { work: OrgTeam }) {
   const me = team?.members.find((m) => m.you);
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("teamTitle")} onBack={goBack} />
       <KeyboardFormView
         contentContainerStyle={styles.content}

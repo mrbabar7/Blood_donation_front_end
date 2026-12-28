@@ -35,7 +35,7 @@ function EditProfileScreen() {
   const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile")), [router]);
   if (mine.status === "registered") return <EditForm donor={mine.donor} leave={leave} />;
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("editDonorProfile")} onBack={leave} />
       {mine.status === "loading" ? (
         <ScreenLoader />
@@ -112,7 +112,7 @@ function EditForm({ donor, leave }: { donor: MyDonor; leave: () => void }) {
   const align = isRTL ? "right" : "left";
   const error = (key?: Parameters<typeof t>[0]) => (checked && key ? t(key) : undefined);
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       {gesture}
       <DetailHeader title={t("editDonorProfile")} onBack={back} />
       <KeyboardFormView

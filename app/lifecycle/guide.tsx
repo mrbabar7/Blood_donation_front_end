@@ -28,7 +28,7 @@ export default function HowRequestsWork() {
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"));
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={tr("lc2GuideTitle")} onBack={close} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 20, paddingBottom: 32, gap: 18 }}>
         {/* Seeker / donor parts: each side can skip to its own. */}

@@ -31,7 +31,7 @@ function DonorCardScreen() {
   const mine = useMyDonor();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"));
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("digitalDonorCard")} onBack={goBack} />
       <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
         {mine.status === "registered" ? (

@@ -35,7 +35,7 @@ function RequestScreen({ work }: { work: OrgRequestWork }) {
 
   if (failed)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("requestTitle")} onBack={goBack} />
         <Card style={styles.card}>
           <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{t("couldntLoadRequest")}</Text>
@@ -56,7 +56,7 @@ function RequestScreen({ work }: { work: OrgRequestWork }) {
     ) : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t(requestTypeKey(req.type))} subtitle={[req.organizationName, branch].filter(Boolean).join(" · ")} onBack={goBack} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Card style={styles.card}>

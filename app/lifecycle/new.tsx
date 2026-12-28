@@ -228,7 +228,7 @@ export default function NewLifecycleRequest() {
   // ---------------------------------------------------------------- the type (from a donor's card only)
   if (!method)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <AuthHeader title={t("lc2NewTitle")} onBack={back} />
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + insets.bottom, gap: 12 }}>
           <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{t("lc2NewMethod")}</AppText>
@@ -470,7 +470,7 @@ export default function NewLifecycleRequest() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={tr(METHOD_LOOK[method].name)} onBack={back} />
       <KeyboardSafeView>
         <KeyboardScroll ref={scroll} {...scrollProps} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}>

@@ -103,7 +103,7 @@ export default function EditLifecycleRequest() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={t("lc2EditRequest")} onBack={() => router.back()} />
       {loading ? (
         <ScreenLoader />

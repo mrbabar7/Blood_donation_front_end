@@ -178,7 +178,7 @@ function DashboardScreen() {
 
   if (state === "failed" || state === "gone")
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("organizationTitle")} onBack={goHome} />
         <Card style={styles.card}>
           <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>
@@ -191,7 +191,7 @@ function DashboardScreen() {
 
   if (!dash)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("organizationTitle")} onBack={goHome} />
         <View style={styles.content}>
           {[0, 1, 2].map((i) => (
@@ -316,7 +316,7 @@ function DashboardScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={org.name} subtitle={t(roleLabelKey(dash.you.role))} onBack={goHome} />
       <KeyboardFormView
         {...coachScroll.props}

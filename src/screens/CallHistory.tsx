@@ -675,7 +675,7 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
   const sheetDuration = sheetItem ? durationOf(sheetItem) : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader
         title={t("callHistoryTitle")}
         menu={asTab}

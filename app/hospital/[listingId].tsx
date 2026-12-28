@@ -55,7 +55,7 @@ export default function HospitalScreen() {
     router.push({ pathname: "/hospital-ask/[listingId]", params: { listingId: String(params.listingId), departmentId: dept.id, serviceId: s.id, name } });
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={name} subtitle={t("servicesAndBeds")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/directory/hospitals"))} />
       <ScrollView
         contentContainerStyle={styles.content}

@@ -130,7 +130,7 @@ function RequestScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("requestAmbulance")} subtitle={params.name ? String(params.name) : undefined} onBack={() => (router.canGoBack() ? router.back() : router.replace("/directory/ambulances"))} />
       <KeyboardSafeView>
         <KeyboardScroll contentContainerStyle={styles.content}>

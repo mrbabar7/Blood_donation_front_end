@@ -18,7 +18,7 @@ export default function Requests() {
   const side = role === "donor" ? "donor" : "seeker";
   if (mode === "services") return <MyServiceRequests />;
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <LifecycleRequestsView
         key={`${side}:${lcTab ?? ""}:${lcChip ?? ""}:${n ?? ""}`}
         title={t(side === "seeker" ? "myRequests" : "lc2RequestsForYou")}

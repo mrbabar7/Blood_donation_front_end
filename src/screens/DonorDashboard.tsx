@@ -200,7 +200,7 @@ export default function DonorDashboard() {
       { label: t("dhStepLocation"), done: false },
     ];
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <AppHeader />
         <ScrollView
           style={{ flex: 1 }}
@@ -309,7 +309,7 @@ export default function DonorDashboard() {
     .join(" · ");
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AppHeader />
       <ModeSwitch style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
       <ScrollView

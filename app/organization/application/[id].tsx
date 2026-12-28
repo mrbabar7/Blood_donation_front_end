@@ -117,7 +117,7 @@ function ApplicationStatus() {
   if (failed && blood) return <LoadFailed title={called || t("applicationTitle")} text={t("couldntLoadApplications")} onBack={goHome} onRetry={load} />;
   if (failed)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("applicationTitle")} onBack={goHome} />
         <Card style={{ margin: 20, padding: 18 }}>
           <Text style={[styles.h, { color: d.ink, textAlign: align }]}>{t("couldntLoadApplications")}</Text>
@@ -180,7 +180,7 @@ function ApplicationStatus() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("applicationTitle")} onBack={goHome} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Card style={styles.card}>

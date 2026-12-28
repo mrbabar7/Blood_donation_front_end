@@ -22,7 +22,7 @@ export default function LifecycleUnitHistory({ title, attempts, onClose, onOpenC
   const align = isRTL ? "right" : "left";
   return (
     <Modal visible={!!attempts} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <AuthHeader title={title} onBack={onClose} />
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 8 }}>
           <AppText variant="bodySmall" weight="bold" style={{ color: d.ink, textAlign: align }}>{t("lc2UnitHistoryLead").replace("{n}", attemptsText(attempts?.length ?? 0, t))}</AppText>

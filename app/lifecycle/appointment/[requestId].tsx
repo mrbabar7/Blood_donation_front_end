@@ -138,7 +138,7 @@ export default function AppointmentScreen() {
   if (loading) return <ScreenLoader />;
   if (!a)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <AuthHeader title={t("lc2ApptTitle")} onBack={() => router.back()} />
         <LifecycleMessage
           testID="lc-appt-failed"
@@ -156,7 +156,7 @@ export default function AppointmentScreen() {
   const small = (text: string) => <AppText variant="caption" style={{ color: d.muted, textAlign: align }}>{text}</AppText>;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={[a.location?.city, group].filter(Boolean).join(" · ")} onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}
