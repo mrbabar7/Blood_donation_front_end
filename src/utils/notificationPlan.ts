@@ -11,7 +11,7 @@ import type { RouteTarget, TapSource } from "./notificationRouting";
  */
 export type NotificationSide = "services" | "personal" | "own" | "donor" | "seeker" | "any";
 
-const ANY_SIDE = ["/about", "/contact", "/heroes", "/help-center", "/language", "/legal/", "/reviews", "/team", "/privacy-data", "/notification-preferences", "/role-select"];
+const ANY_SIDE = ["/about", "/call-history", "/contact", "/heroes", "/help-center", "/language", "/legal/", "/reviews", "/team", "/privacy-data", "/notification-preferences", "/role-select"];
 
 const OWN_SIDE = ["/blood-request/", "/ambulance-trip/", "/hospital-request/"];
 

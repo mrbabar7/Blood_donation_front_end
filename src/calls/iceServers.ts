@@ -13,10 +13,16 @@ const validServer = (s: any): s is IceServer => {
   return true;
 };
 
-/** Server answer if it has at least one usable server, otherwise the bundled fallback. */
+const relays = (s: IceServer) => [s.urls].flat().some((u) => /^turns?:/i.test(u));
+
+/**
+ * The server's list, or the bundled one. Two phones on mobile data often reach each other only through
+ * a relay (TURN), so when the server's list has none the bundled relay is added.
+ */
 export function resolveIceServers(fetched: unknown, fallback: IceServer[]): IceServer[] {
   const list = Array.isArray(fetched) ? fetched.filter(validServer) : [];
-  return list.length ? list : fallback;
+  if (!list.length) return fallback;
+  return list.some(relays) ? list : [...list, ...fallback.filter(relays)];
 }
 
 /** Races the request against a timeout so a slow network never delays ringing / answering. */

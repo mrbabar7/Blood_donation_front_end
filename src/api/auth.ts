@@ -27,7 +27,7 @@ export const googleAuthUrl = (challenge: string) => {
 };
 
 // The push tokens registered since the app started; every start registers them again.
-let phoneTokens: { pushToken?: string; expoPushToken?: string; voipToken?: string } = {};
+let phoneTokens: { pushToken?: string; expoPushToken?: string } = {};
 
 // Maps 1:1 to routes/authRouter.js on the existing backend.
 export const authApi = {
@@ -115,11 +115,6 @@ export const authApi = {
   saveExpoPushToken: (token: string) => {
     phoneTokens.expoPushToken = token;
     return apiClient.post("/auth/save-expo-push-token", { token });
-  },
-
-  saveVoipToken: (voipToken: string) => {
-    phoneTokens.voipToken = voipToken;
-    return apiClient.post("/auth/save-voip-token", { voipToken });
   },
 
   requestPhoneOtp: (phone: string) =>

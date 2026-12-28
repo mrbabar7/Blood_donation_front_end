@@ -33,8 +33,7 @@ export function parseLinkPayload(raw: any): Omit<LinkNotificationTap, "kind" | "
   const id = str(raw.notificationId);
   const note = { ...(OBJECT_ID.test(id) ? { notificationId: id } : {}), ...(raw.role ? { role: str(raw.role) } : {}) };
   const link = str(raw.link || raw.url);
-  // A call is never opened as a plain page: SocketContext checks that it is still live.
-  if (!link || link.startsWith("/call/") || !isKnownRoute(link)) return null;
+  if (!link || !isKnownRoute(link)) return null;
   const params = parseParams(raw.params);
   return { link, ...(Object.keys(params).length ? { params } : {}), ...note };
 }

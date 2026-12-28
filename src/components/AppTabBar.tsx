@@ -8,6 +8,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useRole } from "../context/RoleContext";
 import { useSharedTabCounts, useTabCounts, type TabCounts } from "../hooks/useTabCounts";
 import { activeTab, TABS, tabRoute, type TabId, type TabRoute } from "../navigation/tabs";
+import { useMissedCalls } from "../calls";
 import { useDesign } from "../theme/redesign";
 import AppText from "./AppText";
 import CountBadge from "./CountBadge";
@@ -19,11 +20,12 @@ function TabBar({ active, counts, onOpen }: { active: TabId | null; counts: TabC
   const insets = useSafeAreaInsets();
   const { t, isRTL } = useLanguage();
   const { mode } = useRole();
+  const missed = useMissedCalls();
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: d.surface, borderTopColor: d.border, paddingBottom: insets.bottom }]}>
       {TABS.map(({ id, icon, label }) => {
         const on = id === active;
-        const count = id === "requests" || id === "chats" ? counts[id] : 0;
+        const count = id === "requests" || id === "chats" ? counts[id] : id === "calls" ? missed : 0;
         return (
           <Pressable
             key={id}

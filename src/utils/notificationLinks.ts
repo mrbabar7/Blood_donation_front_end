@@ -10,7 +10,7 @@ const KNOWN_ROUTE_PREFIXES = [
   "/notification-preferences", "/onboarding", "/otp", "/phone-login",
   "/privacy-data", "/reviews", "/role-select", "/team",
   "/help-center", "/guided-search", "/legal/terms", "/legal/privacy",
-  "/call/", "/chat/", "/directory/", "/donor-profile/",
+  "/call-history", "/chat/", "/directory/", "/donor-profile/",
   "/organization", "/organization/",
   "/ambulance-trip/", "/ambulance-trips", "/ambulance-request/",
   "/blood-request/", "/blood-bank/",
