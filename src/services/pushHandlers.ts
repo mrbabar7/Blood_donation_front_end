@@ -7,7 +7,7 @@
 // routed by src/utils/notificationRouting.ts to the exact request in the Requests tab.
 //
 // Both native modules are loaded defensively: without them the app still works.
-import { AppRegistry } from "react-native";
+import { AppRegistry, Platform } from "react-native";
 import { handleChatDataMessage, handleChatNotifeeEvent } from "./chatPush";
 import { getMessagingApi } from "./firebaseMessaging";
 
@@ -27,7 +27,7 @@ export function registerPushHandlers() {
   registered = true;
   // Started and ended by the native side for the length of a call: Android then keeps this app's timers going
   // in the background (see IncomingCallsModule.kt)
-  AppRegistry.registerHeadlessTask("OngoingCall", () => () => new Promise(() => {}));
+  if (Platform.OS === "android") AppRegistry.registerHeadlessTask("OngoingCall", () => () => new Promise(() => {}));
   try {
     const messaging = getMessagingApi();
     if (!messaging) {

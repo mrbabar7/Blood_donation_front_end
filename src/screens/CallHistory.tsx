@@ -7,6 +7,7 @@ import { callApi, type CallHistoryItem } from "../api/call";
 import { apiError } from "../api/client";
 import { calls, useMissedCalls } from "../calls";
 import { byDay, lookOf, type CallLook } from "../calls/history";
+import { callClock } from "../calls/types";
 import AppText from "../components/AppText";
 import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import CallAlertsHint from "../components/CallAlertsHint";
@@ -87,6 +88,8 @@ const CallRow = React.memo(function CallRow({ call: c, canCall, onOpen, onCall, 
   const align = isRTL ? "right" : "left";
   const length = words.length(c);
   const name = words.name(c);
+  // Each part keeps its own direction, or Urdu mixes up the numbers
+  const parts = [words.time(c), c.outcome === "answered" && c.durationSeconds ? callClock(c.durationSeconds) : ""].filter(Boolean).map((p) => ` · \u2068${p.replace(" ", "\u00a0")}\u2069`).join("");
   return (
     <Swipeable
       ref={swipe}
@@ -116,9 +119,9 @@ const CallRow = React.memo(function CallRow({ call: c, canCall, onOpen, onCall, 
             <AppText variant="bodyLarge" weight={look.tone === "missed" ? "semibold" : "medium"} numberOfLines={1} style={{ color: look.tone === "missed" ? d.red : d.ink, textAlign: align }}>{name}</AppText>
             <View style={{ flexDirection: row, alignItems: "center", gap: 5, marginTop: 2 }}>
               <Icon name={mark.icon} size={14} color={color} style={mark.turn ? { transform: [{ rotate: mark.turn }] } : undefined} />
-              <AppText variant="bodySmall" numberOfLines={1} style={{ color: d.muted, flexShrink: 1, textAlign: align }}>
+              <AppText variant="bodySmall" numberOfLines={2} style={{ color: d.muted, flexShrink: 1, textAlign: align }}>
                 <AppText variant="bodySmall" weight="medium" style={{ color }}>{t(look.label)}</AppText>
-                {` · ${words.time(c)}${length ? ` · ${length}` : ""}`}
+                {parts}
               </AppText>
             </View>
           </View>

@@ -1,4 +1,5 @@
 // Texts of the "Call alerts" checklist, with the way to each switch on the phones that have their own.
+// \u2066…\u2069 keeps a menu path left to right inside an Urdu sentence.
 import { useLanguage } from "../context/LanguageContext";
 import type { PhoneStatus } from "../../modules/incoming-calls";
 
@@ -8,7 +9,7 @@ export const callAlertsTexts = {
   en: {
     title: "Call alerts",
     ready: "Calls can ring on this phone",
-    missing: "{n} to fix",
+    missing: "Needs attention: {n}",
     intro: "Calls ring inside the app without any of this. To ring while the app is closed, your phone needs the first group.",
     needed: "Needed for calls",
     optional: "Optional, if calls still don't ring",
@@ -77,17 +78,17 @@ export const callAlertsTexts = {
 
 /** Where the auto-start switch is, by the maker's own menu names. They can differ between versions. */
 export const autoStartSteps: Partial<Record<Brand, { en: string; ur: string }>> = {
-  xiaomi: { en: "Security app > Manage apps > Permissions > Background autostart. Turn on Blood Donation.", ur: "Security ایپ > Manage apps > Permissions > Background autostart میں Blood Donation آن کریں۔" },
-  oppo: { en: "Settings > Apps > Auto launch. Turn on Blood Donation. In Settings > Battery, allow its background activity.", ur: "Settings > Apps > Auto launch میں Blood Donation آن کریں۔ Settings > Battery میں اس کی بیک گراؤنڈ سرگرمی کی اجازت دیں۔" },
-  realme: { en: "Settings > Apps > Auto launch. Turn on Blood Donation. In Settings > Battery, allow its background activity.", ur: "Settings > Apps > Auto launch میں Blood Donation آن کریں۔ Settings > Battery میں اس کی بیک گراؤنڈ سرگرمی کی اجازت دیں۔" },
-  vivo: { en: "Settings > Apps > Permission management > Autostart. Turn on Blood Donation. In Battery, allow high background power use.", ur: "Settings > Apps > Permission management > Autostart میں Blood Donation آن کریں۔ Battery میں زیادہ بیک گراؤنڈ استعمال کی اجازت دیں۔" },
-  infinix: { en: "Phone Master app > Toolbox > Auto-start management. Turn on Blood Donation.", ur: "Phone Master ایپ > Toolbox > Auto-start management میں Blood Donation آن کریں۔" },
-  tecno: { en: "Phone Master app > Toolbox > Auto-start management. Turn on Blood Donation.", ur: "Phone Master ایپ > Toolbox > Auto-start management میں Blood Donation آن کریں۔" },
-  huawei: { en: "Settings > Battery > App launch. Switch Blood Donation to manual and turn on all three.", ur: "Settings > Battery > App launch میں Blood Donation کو Manual کریں اور تینوں سوئچ آن کریں۔" },
+  xiaomi: { en: "Security app > Manage apps > Permissions > Background autostart. Turn on Blood Donation.", ur: "\u2066Security app > Manage apps > Permissions > Background autostart\u2069 میں Blood Donation آن کریں۔" },
+  oppo: { en: "Settings > Apps > Auto launch. Turn on Blood Donation. In Settings > Battery, allow its background activity.", ur: "\u2066Settings > Apps > Auto launch\u2069 میں Blood Donation آن کریں۔ \u2066Settings > Battery\u2069 میں اس کی بیک گراؤنڈ سرگرمی کی اجازت دیں۔" },
+  realme: { en: "Settings > Apps > Auto launch. Turn on Blood Donation. In Settings > Battery, allow its background activity.", ur: "\u2066Settings > Apps > Auto launch\u2069 میں Blood Donation آن کریں۔ \u2066Settings > Battery\u2069 میں اس کی بیک گراؤنڈ سرگرمی کی اجازت دیں۔" },
+  vivo: { en: "Settings > Apps > Permission management > Autostart. Turn on Blood Donation. In Battery, allow high background power use.", ur: "\u2066Settings > Apps > Permission management > Autostart\u2069 میں Blood Donation آن کریں۔ Battery میں زیادہ بیک گراؤنڈ استعمال کی اجازت دیں۔" },
+  infinix: { en: "Phone Master app > Toolbox > Auto-start management. Turn on Blood Donation.", ur: "\u2066Phone Master app > Toolbox > Auto-start management\u2069 میں Blood Donation آن کریں۔" },
+  tecno: { en: "Phone Master app > Toolbox > Auto-start management. Turn on Blood Donation.", ur: "\u2066Phone Master app > Toolbox > Auto-start management\u2069 میں Blood Donation آن کریں۔" },
+  huawei: { en: "Settings > Battery > App launch. Switch Blood Donation to manual and turn on all three.", ur: "\u2066Settings > Battery > App launch\u2069 میں Blood Donation کو Manual کریں اور تینوں سوئچ آن کریں۔" },
 };
 /** Samsung has no auto-start switch, but puts apps to sleep. */
 export const batterySteps: Partial<Record<Brand, { en: string; ur: string }>> = {
-  samsung: { en: "Choose \"Unrestricted\" for Blood Donation. In Battery > Background usage limits, make sure it is not under \"Sleeping apps\".", ur: "Blood Donation کے لیے \"Unrestricted\" منتخب کریں۔ Battery > Background usage limits میں دیکھیں کہ یہ \"Sleeping apps\" میں نہ ہو۔" },
+  samsung: { en: "Choose \"Unrestricted\" for Blood Donation. In Battery > Background usage limits, make sure it is not under \"Sleeping apps\".", ur: "Blood Donation کے لیے \"Unrestricted\" منتخب کریں۔ \u2066Battery > Background usage limits\u2069 میں دیکھیں کہ یہ \"Sleeping apps\" میں نہ ہو۔" },
 };
 
 export function useCallAlertsText() {

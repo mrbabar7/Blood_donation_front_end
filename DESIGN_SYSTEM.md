@@ -55,7 +55,6 @@ No Urdu-capable font is bundled: Plus Jakarta Sans and Sora are Latin-only, so U
 - `src/components/AuthKit.tsx:131` — glyph/emoji or display size 22/24 (`fontSize: compact ? 22 : 24`)
 - `src/components/DeleteAccountModal.tsx:59` — glyph/emoji or display size 26 (`fontSize: 26`)
 - `src/components/DesignKit.tsx:465` — micro size 10 (badge/eyebrow in fixed container) (`fontSize: 10`)
-- `src/components/IncomingCallOverlay.tsx:153` — display size 32 (outside 8-role scale) (`fontSize: 32`)
 - `src/components/SideDrawer.tsx:302` — micro size 10 (badge/eyebrow in fixed container) (`fontSize: 10`)
 
 Other deliberate cases: conditional emphasis families (`selected ? F.sansSemi : F.sansMed`) are kept as-is.

@@ -98,11 +98,12 @@ export default function CallAlertsChecklist() {
       <SettingsNote icon={missing ? "alert-circle-outline" : "checkmark-circle-outline"} tone={missing ? "warn" : "info"} style={{ marginBottom: 12 }}>
         {missing ? c.missing.replace("{n}", String(missing)) : c.ready}
       </SettingsNote>
-      <AppText variant="body" style={{ color: d.text2, textAlign: align, marginBottom: 6 }}>{c.intro}</AppText>
+      <AppText variant="body" style={{ color: d.text2, textAlign: align, marginBottom: 14 }}>{c.intro}</AppText>
       <SettingsHeading>{c.needed}</SettingsHeading>
       {group(needed, true)}
       {optional.length ? (
         <>
+          <View style={{ height: 14 }} />
           <SettingsHeading>{c.optional}</SettingsHeading>
           <AppText variant="label" weight="regular" style={{ color: d.text2, textAlign: align, marginBottom: 12 }}>{c.optionalIntro}</AppText>
           {group(optional, false)}
