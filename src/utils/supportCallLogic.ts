@@ -2,14 +2,16 @@
 // The signalling itself is the backend's existing in-app support-call protocol (services/supportCallService.js):
 //   request -> accepted -> app sends offer -> agent answers -> ICE both ways -> end.
 
+import type { TranslationKey } from "../i18n/translations";
+
 export type RequestAck = { ok: boolean; callId?: string; reason?: string; message?: string; alreadyRinging?: boolean; ringSeconds?: number };
 
-export type FailureInfo = { key: string; offerChat: boolean };
+export type FailureInfo = { key: TranslationKey | ""; offerChat: boolean; title?: TranslationKey };
 
 /** Why the server refused to ring the support team -> which message to show and whether to suggest chat instead. */
 export function refusalInfo(reason?: string): FailureInfo {
   switch (reason) {
-    case "no_agents": return { key: "supportCallNoAgents", offerChat: true };
+    case "no_agents": return { key: "supportCallNoAgents", offerChat: true, title: "spUnavailable" };
     case "disabled": return { key: "supportCallDisabled", offerChat: true };
     case "not_signed_in": return { key: "supportCallSignIn", offerChat: false };
     default: return { key: "supportCallError", offerChat: true };
@@ -20,7 +22,7 @@ export function refusalInfo(reason?: string): FailureInfo {
 export function endedInfo(reason?: string, wasConnected = false): FailureInfo {
   switch (reason) {
     case "no_answer": return { key: "supportCallNoAnswer", offerChat: true };
-    case "no_agents": return { key: "supportCallNoAgents", offerChat: true };
+    case "no_agents": return { key: "supportCallNoAgents", offerChat: true, title: "spUnavailable" };
     case "agent_disconnected": return { key: "supportCallAgentLeft", offerChat: true };
     case "failed": return { key: "supportCallFailed", offerChat: true };
     case "superseded": return { key: "supportCallError", offerChat: false };

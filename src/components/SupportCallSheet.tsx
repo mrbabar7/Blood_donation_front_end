@@ -60,8 +60,8 @@ const ICE_FALLBACK = [
 type Props = {
   visible: boolean;
   onClose: () => void;
-  /** Offered when nobody can take the call — opens the Help Center's existing live chat. */
-  onChatInstead: () => void;
+  /** Offered when nobody can take the call: opens Help Chat. Left out while chat is turned off in Admin. */
+  onChatInstead?: () => void;
 };
 
 export default function SupportCallSheet({
@@ -478,7 +478,7 @@ export default function SupportCallSheet({
             ? agentName || t("supportCallAgent")
             : failure?.micDenied
               ? t("micPermissionTitle")
-              : t("supportCallTitle");
+              : t(failure?.title ?? "supportCallTitle");
   const sub =
     phase === "ringing"
       ? `${t("supportCallWaiting")} · ${ringLeft}s`
@@ -611,7 +611,7 @@ export default function SupportCallSheet({
 
           {phase === "ended" && (
             <View style={{ width: "100%", gap: 10, marginTop: 20 }}>
-              {failure?.offerChat && (
+              {failure?.offerChat && onChatInstead && (
                 <Pressable
                   onPress={() => {
                     hangUp();
@@ -625,7 +625,7 @@ export default function SupportCallSheet({
                 >
                   <Icon name="chatbubbles" size={18} color="#fff" />
                   <Text style={[textStyle("button"), { color: "#fff" }]}>
-                    {t("chatWithSupport")}
+                    {t("spOpenChat")}
                   </Text>
                 </Pressable>
               )}
