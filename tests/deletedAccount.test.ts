@@ -41,7 +41,9 @@ test("a request with a deleted person names them neutrally in Urdu too", () => {
 
 test("nobody can be called back once their account is gone", () => {
   const s = read("src/screens/CallHistory.tsx");
-  assert.equal((s.match(/otherDeleted/g) ?? []).length, 4, "the row, both sheets and the missed call banner");
+  assert.match(s, /const canCall = .*!c\.otherDeleted/);
+  assert.match(s, /canCall=\{canCall\(/, "the row");
+  assert.match(s, /canCall\(open\)/, "the details");
 });
 
 test("the delete-account texts say that the messages stay with the other person", () => {

@@ -1,7 +1,7 @@
 // Run with:  node --experimental-strip-types --test tests/iceServers.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveIceServers, loadIceServers } from "../src/services/iceServers.ts";
+import { resolveIceServers, loadIceServers } from "../src/calls/iceServers.ts";
 
 const FALLBACK = [{ urls: "stun:fallback.example.com:19302" }];
 const GOOD = [
@@ -22,6 +22,13 @@ test("falls back on missing / malformed / empty answers", () => {
 test("a TURN entry without credentials is dropped, valid STUN is kept", () => {
   const out = resolveIceServers([{ urls: "turn:t:3478" }, { urls: "stun:s:19302" }], FALLBACK);
   assert.deepEqual(out, [{ urls: "stun:s:19302" }]);
+});
+
+test("a list without a relay gets the bundled one, or two phones on mobile data may never hear each other", () => {
+  const relay = { urls: "turn:own.example.com:3478", username: "u", credential: "c" };
+  const stun = { urls: "stun:s:19302" };
+  assert.deepEqual(resolveIceServers([stun], [...FALLBACK, relay]), [stun, relay]);
+  assert.deepEqual(resolveIceServers(GOOD, [...FALLBACK, relay]), GOOD);
 });
 
 test("loadIceServers: success, request failure and timeout never throw", async () => {
