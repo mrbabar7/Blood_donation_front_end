@@ -17,6 +17,9 @@ test("the first screen: introduction, permissions, then Home of the mode in use"
   assert.equal(firstScreen(ready), "/(tabs)/home");
   assert.equal(firstScreen({ ...ready, mode: "services" }), "/(tabs)/services");
   assert.equal(firstScreen({ ...ready, mode: null }), "/role-select");
+  // A saved session the server could not confirm opens nothing of the account, also for a call
+  assert.equal(firstScreen({ ...ready, signedIn: false, unconfirmed: true }), "/offline");
+  assert.equal(firstScreen({ ...ready, signedIn: false, unconfirmed: true, permissionsDone: false, fromCall: true }), "/offline");
 });
 
 test("nothing that is slow or fails keeps the splash up", async () => {
@@ -35,4 +38,9 @@ test("the splash credits Web Ventures and continues the phone's own splash", () 
   const splash = read("src/components/AnimatedSplash.tsx");
   assert.ok(splash.includes(`LIGHT = { bg: "${plugin.backgroundColor}"`));
   assert.ok(splash.includes(`DARK = { bg: "${plugin.dark.backgroundColor}"`));
+});
+
+test("only our server's own refusal ends a session, not a firewall or a Wi-Fi sign-in page", () => {
+  const renew = read("src/api/client.ts").split("async function performRefresh")[1].split("export function refreshSessionNow")[0];
+  assert.match(renew, /const ours = err\?\.response\?\.data\?\.success === false;\s*if \(ours && /);
 });

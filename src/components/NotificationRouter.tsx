@@ -29,7 +29,7 @@ import { currentLink, signedInStart } from "../navigation/workspaceStore";
 export default function NotificationRouter() {
   const router = useRouter();
   const navState = useRootNavigationState();
-  const { booting, token, user } = useAuth();
+  const { booting, token, user, unconfirmed } = useAuth();
   const { role, mode, loadingRole, setMode } = useRole();
   const navigation = useNavigationContainerRef();
   const place = String(useSegments()[0] ?? "");
@@ -197,10 +197,11 @@ export default function NotificationRouter() {
   }, [ready, drain]);
 
   // Auth finished and there is no session: nothing to open. Drop queued taps
-  // so one can't fire after a later, unrelated login.
+  // so one can't fire after a later, unrelated login. While the session waits to be
+  // confirmed the tap waits with it.
   useEffect(() => {
-    if (!booting && !token) clearPendingNotificationTaps();
-  }, [booting, token]);
+    if (!booting && !token && !unconfirmed) clearPendingNotificationTaps();
+  }, [booting, token, unconfirmed]);
 
   return null;
 }

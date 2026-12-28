@@ -152,10 +152,11 @@ export const chatsListTarget = (): RouteTarget => ({ pathname: "/(tabs)/chats", 
 /**
  * The launch splash (app/index.tsx) replaces the whole stack once its
  * animation ends. Nothing may navigate before that, or the destination is
- * thrown away. The splash route is "/".
+ * thrown away. The splash route is "/". The offline page does the same once the
+ * session is confirmed.
  */
 export const isLaunchSettled = (pathname: string | null | undefined) =>
-  !!pathname && pathname !== "/";
+  !!pathname && pathname !== "/" && pathname !== "/offline";
 
 let pending: AnyNotificationTap[] = [];
 const listeners = new Set<() => void>();

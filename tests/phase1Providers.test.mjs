@@ -46,9 +46,10 @@ if (REAL_AUTH) {
   const Probe = () => { last = useAuth(); return null; };
   const boot = async () => { const m = await mount(h(AuthProvider, null, h(Probe))); await settle(5); await settle(5); return m; };
   // Seeds through the real storage API (like a previous app session would have), never behind the cache.
-  const seed = async ({ access = "acc1", refresh = "ref1", user = { userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" }, keep } = {}) => {
+  const seed = async ({ access = "acc1", refresh = "ref1", user = { userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" }, keep, endsIn } = {}) => {
     await ss.clearAllCredentials();
-    if (access) await ss.saveTokens({ access, refresh });
+    if (access) await ss.saveTokens({ access, refresh, sessionExpiresAt: endsIn === undefined ? null : new Date(Date.now() + endsIn).toISOString() });
+    else if (refresh) secure.store.set(ss.REFRESH_KEY, refresh);
     if (user) await ss.saveUser(user);
     if (keep === false) await ss.setKeepSignedIn(false);
     secure.reads = secure.writes = secure.deletes = 0;
@@ -61,15 +62,143 @@ if (REAL_AUTH) {
     assert.equal(globalThis.__v.calls.length, 0); await m.unmount();
   });
 
-  test("AuthProvider: a server that never answers opens the app with the saved session after 8 seconds", async (t) => {
-    resetWorld(); await seed();
-    globalThis.__v.verifySession = () => new Promise(() => {});
-    const real = globalThis.setTimeout;
-    t.mock.method(globalThis, "setTimeout", (f, ms, ...rest) => real(f, ms === 8000 ? 60 : ms, ...rest));
+  const DAY = 24 * 60 * 60 * 1000;
+  const ann = { userId: "u1", name: "Ann", email: "a@x.io", profilePicture: "p.png" };
+  const valid = async () => ({ data: { success: true, user: ann } });
+  const unreachable = async () => { throw new Error("Network Error"); };
+  const refused = async () => { throw Object.assign(new Error("401"), { response: { status: 401, data: { success: false, code: "SESSION_REVOKED" } } }); };
+  const closed = (why) => { assert.equal(last.booting, false); assert.equal(last.token, null); assert.equal(last.user, null); assert.equal(last.unconfirmed, why); };
+  const kept = () => { assert.equal(secure.store.get(KEYS.TOKEN), "acc1"); assert.equal(secure.store.get(KEYS.REFRESH), "ref1"); };
+  // Long waits pass in moments, the others stay as they are
+  const quick = (t, waits) => { const real = globalThis.setTimeout; t.mock.method(globalThis, "setTimeout", (f, ms, ...rest) => real(f, waits[ms] ?? ms, ...rest)); };
+
+  test("AuthProvider: a server that never answers keeps the account closed after 8 seconds; a late answer opens it", async (t) => {
+    resetWorld(); await seed({ endsIn: DAY });
+    const answer = deferred();
+    globalThis.__v.verifySession = () => answer.promise;
+    quick(t, { 8000: 60 });
     const m = await boot();
     assert.equal(last.booting, true);
     await settle(100);
-    assert.equal(last.booting, false); assert.equal(last.token, "acc1"); assert.equal(last.user.userId, "u1");
+    closed("offline"); kept();
+    answer.resolve(await valid()); await settle(5);
+    assert.equal(last.token, "acc1"); assert.equal(last.user.name, "Ann"); assert.equal(last.unconfirmed, null);
+    await m.unmount();
+  });
+
+  test("AuthProvider: offline with a session that ran out: closed, and nothing of the account is handed out", async () => {
+    resetWorld(); await seed({ endsIn: -1000 });
+    globalThis.__v.verifySession = unreachable;
+    const m = await boot();
+    closed("expired");
+    assert.deepEqual(globalThis.__v.calls, [], "no request is made for the account");
+    await m.unmount();
+  });
+
+  test("AuthProvider: a phone clock that is wrong signs nobody out once the server answers", async () => {
+    resetWorld(); await seed({ endsIn: -1000 });
+    globalThis.__v.verifySession = valid;
+    const m = await boot();
+    assert.equal(last.token, "acc1"); assert.equal(last.unconfirmed, null);
+    await m.unmount();
+  });
+
+  test("AuthProvider: offline with only a refresh token waits too, and opens when it is renewed", async () => {
+    resetWorld(); await seed({ access: null });
+    globalThis.__v.refreshSessionNow = async () => "transient";
+    const m = await boot();
+    closed("offline"); assert.equal(secure.store.get(KEYS.REFRESH), "ref1");
+    globalThis.__v.refreshSessionNow = async () => { await ss.saveTokens({ access: "acc2", refresh: "ref2" }); return "ok"; };
+    globalThis.__v.verifySession = valid;
+    await React.act(async () => { assert.equal(await last.confirmSession(), true); });
+    assert.equal(last.token, "acc2");
+    await m.unmount();
+  });
+
+  test("AuthProvider: back online, the session is confirmed by itself and only then opens", async (t) => {
+    resetWorld(); await seed({ endsIn: DAY });
+    let asked = 0;
+    globalThis.__v.verifySession = async () => { asked++; return unreachable(); };
+    quick(t, { 3000: 20, 6000: 20, 12000: 20, 30000: 20 });
+    const m = await boot();
+    closed("offline"); assert.equal(asked, 1);
+    await settle(30);
+    closed("offline"); assert.ok(asked >= 2, "asked again");
+    globalThis.__v.verifySession = valid;
+    await settle(60);
+    assert.equal(last.token, "acc1"); assert.equal(last.unconfirmed, null);
+    await m.unmount();
+  });
+
+  test("AuthProvider: opening the app again asks at once; in the background nothing is asked", async (t) => {
+    resetWorld(); await seed({ endsIn: DAY });
+    let asked = 0;
+    globalThis.__v.verifySession = async () => { asked++; return unreachable(); };
+    quick(t, { 3000: 20 });
+    const m = await boot();
+    await React.act(async () => globalThis.__appState("background"));
+    await settle(50);
+    assert.equal(asked, 1);
+    globalThis.__v.verifySession = valid;
+    await React.act(async () => globalThis.__appState("active")); await settle(5);
+    assert.equal(last.token, "acc1");
+    await m.unmount();
+  });
+
+  for (const what of ["revoked", "of a deleted account"]) {
+    test(`AuthProvider: back online with a session ${what}: signed out and wiped`, async () => {
+      resetWorld(); await seed({ endsIn: DAY });
+      globalThis.__v.verifySession = unreachable;
+      const m = await boot();
+      closed("offline");
+      globalThis.__v.verifySession = refused;
+      await React.act(async () => { await last.confirmSession(); }); await settle(5);
+      closed(null);
+      assert.deepEqual(globalThis.__v.calls, ["session ended"], "the login page says why");
+      for (const k of [KEYS.TOKEN, KEYS.REFRESH, ss.USER_KEY, ss.SESSION_EXPIRY_KEY]) assert.equal(secure.store.has(k), false, k);
+      await m.unmount();
+    });
+  }
+
+  test("AuthProvider: an answer from something that is not our server ends no session", async () => {
+    resetWorld(); await seed({ endsIn: DAY });
+    globalThis.__v.verifySession = async () => ({ data: "<html>Sign in to Wi-Fi</html>" });
+    const m = await boot();
+    closed("offline"); kept();
+    await m.unmount();
+  });
+
+  test("AuthProvider: logging out while offline wins over an answer that comes later", async () => {
+    resetWorld(); await seed({ endsIn: DAY });
+    globalThis.__v.verifySession = unreachable;
+    const m = await boot();
+    const late = deferred(); globalThis.__v.verifySession = () => late.promise;
+    const asking = last.confirmSession();
+    await React.act(async () => { await last.signOut(); });
+    late.resolve(await valid()); await React.act(async () => { await asking; });
+    closed(null); assert.equal(secure.store.has(KEYS.TOKEN), false);
+    await m.unmount();
+  });
+
+  test("AuthProvider: losing the connection does not close an account the server confirmed", async () => {
+    resetWorld(); await seed({ endsIn: DAY });
+    globalThis.__v.verifySession = valid;
+    const m = await boot();
+    globalThis.__v.verifySession = unreachable;
+    await React.act(async () => globalThis.__appState("background"));
+    await React.act(async () => globalThis.__appState("active")); await settle(5);
+    assert.equal(last.token, "acc1"); assert.equal(last.unconfirmed, null);
+    await m.unmount();
+  });
+
+  test("AuthProvider: a session that runs out while the app is open closes the account when offline", async () => {
+    resetWorld(); await seed({ endsIn: 80 });
+    globalThis.__v.verifySession = valid;
+    const m = await boot();
+    assert.equal(last.token, "acc1");
+    globalThis.__v.verifySession = unreachable;
+    await settle(120);
+    closed("expired"); kept();
     await m.unmount();
   });
 
@@ -100,16 +229,6 @@ if (REAL_AUTH) {
     const m = await boot();
     assert.equal(last.token, null); assert.equal(secure.store.has(KEYS.TOKEN), false); assert.equal(secure.store.has(KEYS.REFRESH), false);
     assert.equal(await ss.getAccessToken(), null, "token cache cleared too");
-    await m.unmount();
-  });
-
-  test("AuthProvider: offline at startup keeps the session and still syncs the profile later", async () => {
-    resetWorld(); await seed();
-    globalThis.__v.verifySession = async () => { const e = new Error("network"); throw e; };
-    globalThis.__v.apiGet = async (url) => { globalThis.__v.calls.push(`GET ${url}`); return { data: { user: { profilePicture: "srv.png" } } }; };
-    const m = await boot();
-    assert.equal(last.token, "acc1");
-    assert.deepEqual(globalThis.__v.calls, ["GET /user/profile"], "offline start has no verify photo, so the sync request still runs");
     await m.unmount();
   });
 
@@ -376,6 +495,51 @@ if (REAL_AUTH) {
     resetWorld(); const v = globalThis.__v; v.axiosGet = async () => { throw new Error("down"); };
     const m = await mount(h(FeatureFlagProvider, null, h(FP))); await settle(); await settle();
     assert.equal(flagFn, true); await m.unmount();
+  });
+
+  // ================= A session that waits to be confirmed: SessionBridge, OfflineGate (real) =================
+  const { SessionBridge } = await import("../src/store/StoreProvider.tsx");
+  const { default: OfflineGate } = await import("../src/components/OfflineGate.tsx");
+  const wiped = ["donors cleared", "chats cleared", "chat notifications cleared"];
+  const bridge = async (...states) => {
+    resetWorld(); const v = globalThis.__v; const out = [];
+    v.auth = { booting: true, token: null, user: null, unconfirmed: null };
+    const m = await mount(h(SessionBridge)); await settle();
+    for (const auth of states) {
+      v.calls = []; v.auth = { booting: false, token: null, user: null, unconfirmed: null, ...auth };
+      await m.rerender(h(SessionBridge)); await settle();
+      out.push(v.calls);
+    }
+    await m.unmount();
+    return out;
+  };
+  const ann = { token: "t", user: { userId: "A" } };
+
+  test("Private history: kept unread while a good session waits, gone when it turns out to be over", async () => {
+    assert.deepEqual(await bridge({ unconfirmed: "offline" }, ann), [[], []]);
+    assert.deepEqual(await bridge({ unconfirmed: "offline" }, {}), [[], wiped]);
+  });
+
+  test("Private history: gone at once when the session ran out, or ended while the app was closed", async () => {
+    assert.deepEqual(await bridge({ unconfirmed: "expired" }), [wiped]);
+    assert.deepEqual(await bridge({}), [wiped]);
+    assert.deepEqual(await bridge(ann, {}), [[], [...wiped, "live location ended"]]);
+  });
+
+  test("OfflineGate: closes every page of the app for the offline page, and only then", async () => {
+    const seen = async (pathname, unconfirmed) => {
+      resetWorld(); const v = globalThis.__v; const went = [];
+      v.pathname = pathname; v.auth = { unconfirmed };
+      v.router = { canDismiss: () => true, dismissAll: () => went.push("close all"), replace: (x) => went.push(x), push: () => {} };
+      const m = await mount(h(OfflineGate)); await settle(); await m.unmount();
+      return went;
+    };
+    for (const p of ["/home", "/chats", "/chat/abc", "/account-settings", "/lifecycle/card/1", "/donor-card", "/requests/1", "/login"]) {
+      assert.deepEqual(await seen(p, "offline"), ["close all", "/offline"], p);
+      assert.deepEqual(await seen(p, "expired"), ["close all", "/offline"], p);
+      assert.deepEqual(await seen(p, null), [], p);
+    }
+    for (const p of ["/", "/onboarding", "/permissions", "/offline"]) assert.deepEqual(await seen(p, "offline"), [], p);
   });
 
   // ======================= Role / Language providers (real) =======================

@@ -14,19 +14,21 @@ type Stage = "checking" | "permissions" | "callsetup" | "routing";
 
 export default function FirstRunSetupRoute() {
   const router = useRouter();
-  const { booting, token } = useAuth();
+  const { booting, token, unconfirmed } = useAuth();
   const { mode, loadingRole } = useRole();
   const [stage, setStage] = useState<Stage>("checking");
   const routedRef = useRef(false);
-  const latest = useRef({ token, mode });
-  latest.current = { token, mode };
+  const latest = useRef({ token, unconfirmed, mode });
+  latest.current = { token, unconfirmed, mode };
 
   const routeToDestination = useCallback(() => {
     if (routedRef.current) return;
     routedRef.current = true;
     const { token: currentToken, mode: currentMode } = latest.current;
 
-    if (!currentToken) {
+    if (latest.current.unconfirmed) {
+      router.replace("/offline");
+    } else if (!currentToken) {
       router.replace("/guest-home");
     } else {
       router.replace(signedInStart(currentMode) as any);
