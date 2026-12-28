@@ -4,26 +4,25 @@ import React, { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { BottomInset } from "../components/StickyFooter";
 import { useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BloodBankRequests from "../components/BloodBankRequests";
+import { DetailHeader } from "../components/DesignKit";
 import { useOrgText } from "../i18n/organizationTranslations";
 import { BankText, LineIcon, useBankLook, PAGE_END } from "./BankKit";
+import { useDesign } from "../theme/redesign";
 
 const TABS = [["active", "requestsActive"], ["history", "requestsHistory"]] as const;
 const OTHER = [["ambulance", "myAmbulanceRequests", "/ambulance-trips"], ["hospital", "myHospitalRequests", "/hospital-requests"]] as const;
 
 export default function MyServiceRequests() {
   const { c, row } = useBankLook();
+  const { canvas } = useDesign();
   const { t } = useOrgText();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<"active" | "history">("active");
   const [refreshes, setRefreshes] = useState(0);
   return (
-    <View style={{ flex: 1, backgroundColor: c.page }}>
-      <View style={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 4 }}>
-        <BankText size="page">{t("tabMyRequests")}</BankText>
-      </View>
+    <View style={{ flex: 1, backgroundColor: canvas }}>
+      <DetailHeader title={t("tabMyRequests")} menu />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={() => setRefreshes((n) => n + 1)} />}>
         <View accessibilityRole="tablist" style={[styles.track, { flexDirection: row, backgroundColor: c.surface, borderColor: c.line }]}>
           {TABS.map(([key, label]) => {

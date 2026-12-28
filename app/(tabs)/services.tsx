@@ -3,7 +3,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AppHeader from "../../src/components/AppHeader";
 import CoachMarks from "../../src/components/CoachMarks";
 import ModeSwitch from "../../src/components/ModeSwitch";
 import { useAlert } from "../../src/context/AlertContext";
@@ -17,19 +17,19 @@ import { mustChoose, orgLine } from "../../src/organizations/workplaces";
 import ApplicationCard from "../../src/organizations/ApplicationCard";
 import PlaceRow from "../../src/organizations/PlaceRow";
 import ServiceCards from "../../src/organizations/ServiceCards";
-import BankBell from "../../src/organizations/BankBell";
 import { BankButton, BankCard, BankLink, BankPill, BankText, LoadingCards, OrgInitials, useBankLook, PAGE_END } from "../../src/organizations/BankKit";
+import { useDesign } from "../../src/theme/redesign";
 
 // Closed applications are on the registration page.
 const SHOWN = ["draft", "submitted", "in_review", "changes_requested", "rejected"];
 
 export default function OtherServicesHome() {
   const { c, row } = useBankLook();
+  const { canvas } = useDesign();
   const { t } = useOrgText();
   const { t: appText } = useLanguage();
   const router = useRouter();
   const alert = useAlert();
-  const insets = useSafeAreaInsets();
   const [apps, setApps] = useState<OrganizationApplication[] | null>(null);
   const [orgs, setOrgs] = useState<WorkspaceOrganization[]>([]);
   const [incoming, setIncoming] = useState<OrganizationRequest[]>([]);
@@ -79,11 +79,8 @@ export default function OtherServicesHome() {
   const shownApps = (apps ?? []).filter((a) => SHOWN.includes(a.status));
   const loading = apps === null && !failed;
   return (
-    <View style={{ flex: 1, backgroundColor: c.page }}>
-      <View style={[styles.header, { flexDirection: row, paddingTop: insets.top + 16 }]}>
-        <BankText size="page" style={{ flex: 1 }}>{t("servicesModeTitle")}</BankText>
-        <BankBell />
-      </View>
+    <View style={{ flex: 1, backgroundColor: canvas }}>
+      <AppHeader />
       <ScrollView
         {...coachScroll.props}
         contentContainerStyle={styles.content}
@@ -175,7 +172,6 @@ export default function OtherServicesHome() {
 }
 
 const styles = StyleSheet.create({
-  header: { alignItems: "center", gap: 12, paddingHorizontal: 16, paddingBottom: 4 },
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 18, paddingBottom: PAGE_END },
+  content: { gap: 16, paddingHorizontal: 16, paddingTop: 4, paddingBottom: PAGE_END },
   stack: { gap: 16 },
 });

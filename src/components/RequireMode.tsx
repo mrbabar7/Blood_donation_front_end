@@ -60,7 +60,7 @@ export default function RequireMode({
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt, alignItems: "center", justifyContent: "center", padding: 24 }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas, alignItems: "center", justifyContent: "center", padding: 24 }}>
       <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: d.tealTint, alignItems: "center", justifyContent: "center", marginBottom: 18 }}>
         <Icon symbol="volunteerActivism" size="large" color={d.teal} />
       </View>

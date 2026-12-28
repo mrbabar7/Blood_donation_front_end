@@ -149,7 +149,7 @@ function DriveScreen() {
   const block = you ? driverBlockKey(you.block) : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("driveTitle")} onBack={goBack} />
       <KeyboardFormView
         contentContainerStyle={styles.content}

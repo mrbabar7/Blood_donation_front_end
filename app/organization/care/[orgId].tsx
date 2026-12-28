@@ -301,7 +301,7 @@ function CareScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("careTitle")} onBack={goBack} />
       <KeyboardFormView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         {failed && !data ? (

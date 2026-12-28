@@ -354,7 +354,7 @@ function AddressesScreen() {
   // ---------------------------------------------------------------- Add / edit form
   if (mode === "form") {
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         {gesture}
         <DetailHeader title={editingId ? t("editAddressTitle") : t("addAddressTitle")} onBack={leaveForm} />
         <KeyboardFormView
@@ -412,7 +412,7 @@ function AddressesScreen() {
   const failed = !loading && loadError && addresses.length === 0;
   const empty = !loading && !loadError && addresses.length === 0;
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("manageAddressesLabel")} onBack={goBack} />
       <ScrollView
         style={{ flex: 1 }}

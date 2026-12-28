@@ -1,8 +1,7 @@
 // Request status on both Homes (UI/UX F, N-1; boards 04, 05, 10, 11), shown while the user
 // has an active request. Closed it is one compact bar: what is most urgent, with whom, and
 // how long is left. A tap opens the sheet with every active request and its actions.
-// The bar has its own band above the tab bar, clear of its raised button, so it never
-// covers Home content. It never opens by itself and shows only what the server returns.
+// The bar has its own band above the tab bar, so it never covers Home content. It never opens by itself and shows only what the server returns.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";

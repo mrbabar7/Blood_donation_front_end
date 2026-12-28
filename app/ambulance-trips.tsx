@@ -43,7 +43,7 @@ function TripsScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("ambulanceRequestsTitle")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/directory/ambulances"))} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         {failed && !trips ? (

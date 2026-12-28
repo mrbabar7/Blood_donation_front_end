@@ -29,7 +29,7 @@ function BranchesScreen({ work }: { work: OrgBranches }) {
 
   if (failed && !data)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("branchesTitle")} onBack={goBack} />
         <Card style={styles.card}>
           <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{t("couldntLoadBranches")}</Text>
@@ -41,7 +41,7 @@ function BranchesScreen({ work }: { work: OrgBranches }) {
   const hours = (b: OrgBranch) => (b.open24h ? t("hours24") : `${formatClock(b.openMinutes)} to ${formatClock(b.closeMinutes)}`);
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("branchesTitle")} onBack={goBack} />
       <KeyboardFormView
         contentContainerStyle={styles.content}

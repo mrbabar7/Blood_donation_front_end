@@ -16,7 +16,6 @@ import { useCoachScroll } from "../hooks/useCoachScroll";
 import DirectoryGrid from "../components/DirectoryGrid";
 import {
   Card as DCard,
-  HomeHeader,
   LargeButton,
   SectionLabel,
 } from "../components/DesignKit";
@@ -28,6 +27,7 @@ import { textStyle } from "../theme/typography";
 import Icon from "../components/Icon";
 import AppText from "../components/AppText";
 import { HOME_GAP, HomeDivider, HomeGroup, HomeNotice, HomePanel, HomeRow, HomeTitle } from "../components/HomeKit";
+import AppHeader from "../components/AppHeader";
 import ModeSwitch from "../components/ModeSwitch";
 import LifecycleAvailabilitySwitch from "../components/LifecycleAvailabilitySwitch";
 import LifecycleDonorHome from "../components/LifecycleDonorHome";
@@ -200,8 +200,8 @@ export default function DonorDashboard() {
       { label: t("dhStepLocation"), done: false },
     ];
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-        <HomeHeader showBell={false} compact />
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
+        <AppHeader />
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
@@ -309,8 +309,8 @@ export default function DonorDashboard() {
     .join(" · ");
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <HomeHeader compact />
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      <AppHeader />
       <ModeSwitch style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
       <ScrollView
         {...coachScroll.props}

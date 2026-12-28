@@ -616,7 +616,7 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader
         title={t(STEP_TITLE[step]!)}
         subtitle={t("stepOfTemplate", { n: stepIndex + 1, total: steps.length })}
@@ -735,7 +735,7 @@ function ApplicationWizard() {
   if (work.loadFailed && blood) return <LoadFailed title={t("applyTitle")} text={t("couldntLoadApplications")} onBack={leave} onRetry={work.load} />;
   if (work.loadFailed)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("applicationTitle")} onBack={leave} />
         <Card style={{ margin: 20, padding: 18 }}>
           <Text style={[styles.h, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>{t("couldntLoadApplications")}</Text>

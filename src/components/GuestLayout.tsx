@@ -29,7 +29,7 @@ export default function GuestLayout({ children }: { children: React.ReactNode })
 
   return (
     <GuestLayoutCtx.Provider value={value}>
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>{children}</View>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>{children}</View>
       <AppModal
         visible={promptOpen}
         onClose={() => setPromptOpen(false)}

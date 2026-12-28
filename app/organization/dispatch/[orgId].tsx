@@ -398,7 +398,7 @@ function DispatchScreen() {
   const openCount = Object.values(data?.counts ?? {}).reduce((a, n) => a + (n ?? 0), 0);
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("dispatchTitle")} subtitle={branchId ? stations.find((s) => s.id === branchId)?.name : undefined} onBack={goBack} />
       <KeyboardFormView
         contentContainerStyle={styles.content}

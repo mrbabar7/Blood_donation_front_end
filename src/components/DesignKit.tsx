@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLanguage } from "../context/LanguageContext";
-import { useUnreadCount } from "../context/NotificationsContext";
 import { useDesign } from "../theme/redesign";
 import { F } from "../theme/fonts";
 import { cardDepth, buttonDepth } from "../theme/depth";
@@ -19,16 +18,12 @@ import { BUTTON_RADIUS } from "../theme/tokens";
 import { LinearGradient } from "expo-linear-gradient";
 import { MaterialSymbolName } from "../theme/materialSymbolPaths";
 import SideDrawer from "./SideDrawer";
-import { useRouter } from "expo-router";
-import { useAuth } from "../context/AuthContext";
-import { useRole } from "../context/RoleContext";
-import HeaderCallButton from "./HeaderCallButton";
+import LineIcon from "./LineIcon";
+import RoundButton from "./RoundButton";
 import { textStyle, textScale, urduLineHeight } from "../theme/typography";
 import AppButton from "./AppButton";
 import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
-import { GradientBox } from "./GradientTile";
-import BrandMark from "./BrandMark";
 
 // Shared building blocks for the redesigned tab / settings screens. Every
 // number here was measured from the redesign PDF (px = PDF pt / 0.75).
@@ -65,26 +60,19 @@ export function TabHeader({
   tabs,
   activeTab,
   onTab,
-  tall,
-  showCall = true,
 }: {
   title: string;
   right?: React.ReactNode;
   tabs?: HeaderTab[];
   activeTab?: string;
   onTab?: (key: string) => void;
-  tall?: boolean; // true when the right slot holds a 33px button
-  showCall?: boolean; // Calls History entry point (phone icon) before the right slot
 }) {
   const d = useDesign();
   const { isRTL } = useLanguage();
   const rowDir = isRTL ? "row-reverse" : "row";
-  // New design: the same top bar as Home (menu / brand / call / bell / avatar), then a large
-  // page title with an optional action on the opposite side, then pill tabs.
   return (
     <View style={{ backgroundColor: d.canvas }}>
-      {/* <HomeHeader showBell={showCall} compact /> */}
-      <DetailHeader title={title} menu={true} />
+      <DetailHeader title={title} menu right={right} />
 
       {!!tabs && (
         <View
@@ -528,210 +516,6 @@ export function Divider() {
   return <View style={{ height: 1, backgroundColor: d.divider }} />;
 }
 
-/**
- * Header of the two Home dashboards (screens 11 / 11b / 12): menu, brand name
- * with the active-role line under it ("DONOR MODE" in teal, "SEEKER MODE" in
- * red), a bell with an unread count and the account avatar.
- */
-/**
- * Home top bar. `compact` is the dashboard variant from the design: brand tile + name (tap opens the
- * side menu), the bell and the avatar - no menu / call buttons or role line.
- */
-export function HomeHeader({
-  showBell = true,
-  compact = false,
-}: {
-  showBell?: boolean;
-  compact?: boolean;
-}) {
-  const d = useDesign();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const { user } = useAuth();
-  const { role } = useRole();
-  const { t, isRTL } = useLanguage();
-  const unreadCount = useUnreadCount();
-  const [open, setOpen] = useState(false);
-  const isSeeker = role === "seeker";
-  const roleColor = isSeeker ? d.red : d.teal;
-  const roleLabel = isSeeker ? t("seekerModeLabel") : t("donorModeLabel");
-  const rowDir = isRTL ? "row-reverse" : "row";
-  const round = [
-    styles.roundBtn,
-    cardDepth(d.dark, 1),
-    { backgroundColor: d.surface, borderColor: d.border },
-  ];
-  if (compact) {
-    return (
-      <View style={{ backgroundColor: d.canvas, paddingTop: insets.top }}>
-        <View style={[styles.homeRow, { flexDirection: rowDir }]}>
-          <Pressable
-            onPress={() => setOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Menu"
-            hitSlop={8}
-            style={{ flex: 1, flexDirection: rowDir, alignItems: "center" }}
-          >
-            <GradientBox size={40} radius={13} colors={["#D3F3EC", "#F1FAF7"]}>
-              <BrandMark size={28} />
-            </GradientBox>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              accessibilityRole="header"
-              style={[
-                styles.homeBrand,
-                { color: d.ink, flexShrink: 1 },
-                isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-              ]}
-            >
-              Blood Donation
-            </Text>
-          </Pressable>
-          {showBell && (
-            <Pressable
-              onPress={() => router.push("/(tabs)/alerts")}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-              style={[
-                styles.squareBtn,
-                cardDepth(d.dark, 1),
-                { backgroundColor: d.surface, borderColor: d.border },
-                isRTL ? { marginLeft: 10 } : { marginRight: 10 },
-              ]}
-            >
-              <Icon symbol="notifications" size="medium" tone="primary" />
-              {unreadCount > 0 && (
-                <View
-                  style={[
-                    styles.bellBadge,
-                    { backgroundColor: d.red, borderColor: d.canvas },
-                  ]}
-                >
-                  <Text style={styles.bellBadgeText}>
-                    {unreadCount > 9 ? "9+" : unreadCount}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-          )}
-          <Pressable
-            onPress={() => router.push("/(tabs)/profile")}
-            accessibilityRole="button"
-            accessibilityLabel="Profile"
-          >
-            <UserAvatar
-              user={user}
-              size={42}
-              fontSize={16}
-              backgroundColor="#6E7BE8"
-              textColor="#FFFFFF"
-            />
-          </Pressable>
-        </View>
-        <SideDrawer visible={open} onClose={() => setOpen(false)} />
-      </View>
-    );
-  }
-  return (
-    <View style={{ backgroundColor: d.canvas, paddingTop: insets.top }}>
-      <View style={[styles.homeRow, { flexDirection: rowDir }]}>
-        <Pressable
-          onPress={() => setOpen(true)}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Menu"
-          style={round}
-        >
-          <Icon symbol="menu" size="medium" tone="primary" />
-        </Pressable>
-        <View
-          style={[
-            { flex: 1, flexDirection: rowDir, alignItems: "center" },
-            isRTL ? { marginRight: 8 } : { marginLeft: 8 },
-          ]}
-        >
-          <GradientBox size={38} radius={12} colors={["#D3F3EC", "#F1FAF7"]}>
-            <BrandMark size={28} />
-          </GradientBox>
-          <View
-            style={[
-              { flex: 1 },
-              isRTL ? { marginRight: 8 } : { marginLeft: 8 },
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              accessibilityRole="header"
-              style={[
-                styles.homeBrand,
-                { color: d.ink, textAlign: isRTL ? "right" : "left" },
-              ]}
-            >
-              Blood Donation
-            </Text>
-            <Text
-              style={[
-                styles.homeRole,
-                { color: roleColor, textAlign: isRTL ? "right" : "left" },
-              ]}
-            >
-              {roleLabel.toUpperCase()}
-            </Text>
-          </View>
-        </View>
-        {showBell && (
-          <HeaderCallButton
-            color={d.ink}
-            style={[round, isRTL ? { marginLeft: 6 } : { marginRight: 6 }]}
-          />
-        )}
-        {showBell && (
-          <Pressable
-            onPress={() => router.push("/(tabs)/alerts")}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Notifications"
-            style={[round, isRTL ? { marginLeft: 6 } : { marginRight: 6 }]}
-          >
-            <Icon symbol="notifications" size="medium" tone="primary" />
-            {unreadCount > 0 && (
-              <View
-                style={[
-                  styles.bellBadge,
-                  { backgroundColor: d.red, borderColor: d.canvas },
-                ]}
-              >
-                <Text style={styles.bellBadgeText}>
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        )}
-        <Pressable
-          onPress={() => router.push("/(tabs)/profile")}
-          accessibilityRole="button"
-          accessibilityLabel="Profile"
-        >
-          <UserAvatar
-            user={user}
-            size={38}
-            fontSize={14}
-            backgroundColor={d.dark ? "#8FE3CB" : "#BFEBE0"}
-            textColor={d.dark ? "#06402F" : d.teal}
-          />
-        </Pressable>
-      </View>
-      <SideDrawer visible={open} onClose={() => setOpen(false)} />
-    </View>
-  );
-}
-
 /** Full-width action button (Register as a donor, Find donors, ...). */
 export function LargeButton({
   icon,
@@ -762,7 +546,6 @@ export function DetailHeader({
   subtitle,
   onBack,
   right,
-  flat,
   menu,
 }: {
   title: string;
@@ -770,7 +553,6 @@ export function DetailHeader({
   onBack?: () => void; // not needed with `menu`
   menu?: boolean; // hamburger (opens the side drawer) instead of the back arrow
   right?: React.ReactNode;
-  flat?: boolean; // no bottom border (when something sits directly underneath in the same bar)
 }) {
   const d = useDesign();
   const insets = useSafeAreaInsets();
@@ -779,56 +561,24 @@ export function DetailHeader({
   const [drawer, setDrawer] = useState(false);
   return (
     <View style={{ backgroundColor: d.canvas, paddingTop: insets.top }}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[d.glow, d.canvas]}
-        start={{ x: 1, y: 0 }}
-        end={{ x: 0.4, y: 1 }}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-        }}
-      />
-      {/* The glow ends before the bar does, so no line shows above the page */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[d.canvas + "00", d.canvas]}
-        locations={[0.35, 1]}
-        style={StyleSheet.absoluteFill}
-      />
       <View
         style={[
           styles.detailRow,
           {
             flexDirection: isRTL ? "row-reverse" : "row",
-            minHeight: subtitle ? 68 : 62,
+            minHeight: subtitle ? 64 : 56,
           },
         ]}
       >
-        <Pressable
-          onPress={menu ? () => setDrawer(true) : onBack}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t(menu ? "menuLabel" : "goBackLabel")}
-          style={[
-            styles.headerBtn,
-            cardDepth(d.dark, 1),
-            { backgroundColor: d.surface, borderColor: d.border },
-          ]}
-        >
-          <View
-            style={!menu && isRTL ? { transform: [{ scaleX: -1 }] } : undefined}
-          >
-            <Icon
-              symbol={menu ? "menu" : "arrowBack"}
-              size="medium"
-              tone="primary"
-            />
-          </View>
-        </Pressable>
+        <RoundButton testID={menu ? "header-menu" : "page-back"} label={t(menu ? "menuLabel" : "goBackLabel")} onPress={menu ? () => setDrawer(true) : onBack}>
+          {menu ? (
+            <LineIcon name="menu" size={22} color={d.ink} />
+          ) : (
+            <View style={isRTL ? { transform: [{ scaleX: -1 }] } : undefined}>
+              <Icon symbol="arrowBack" size={22} color={d.ink} />
+            </View>
+          )}
+        </RoundButton>
         <View
           style={[
             { flex: 1 },
@@ -862,73 +612,6 @@ const styles = StyleSheet.create({
   detailRow: { alignItems: "center", paddingHorizontal: 16 },
   detailTitle: { ...textStyle("h3"), fontSize: 20, lineHeight: 26 },
   detailSub: { ...textStyle("label", "regular"), marginTop: 1 },
-  homeRow: {
-    alignItems: "center",
-    paddingHorizontal: 16,
-    minHeight: 60,
-    paddingBottom: 6,
-  },
-  squareBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  roundBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandTile: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  homeBrand: { ...textStyle("bodyLarge", "semibold") },
-  homeRole: { ...textStyle("bodySmall", "semibold"), fontSize: 10 },
-  homeAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bellBadge: {
-    position: "absolute",
-    top: -6,
-    right: -8,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 3,
-  },
-  bellBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    lineHeight: 13,
-    fontFamily: F.sansSemi,
-  },
-  titleRow: { alignItems: "center", paddingHorizontal: 16 },
-  title: { flex: 1, ...textStyle("h1"), fontSize: 22, lineHeight: 30 },
   pillTab: {
     height: 38,
     minWidth: 64,
@@ -939,19 +622,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  menuDot: {
-    position: "absolute",
-    top: -1,
-    right: -2,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    borderWidth: 1.5,
-  },
   tabsRow: { paddingHorizontal: 16, marginTop: 8 },
-  tab: { paddingTop: 0 },
   tabText: { ...textScale("body"), paddingBottom: 6 },
-  tabLine: { height: 2, borderRadius: 1 },
   section: { ...textStyle("bodySmall", "semibold", "mono") },
 
   card: { borderWidth: 1, borderRadius: 24 },

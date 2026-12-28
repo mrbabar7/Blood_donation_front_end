@@ -112,7 +112,7 @@ function TripScreen() {
 
   if (state === "failed" || state === "gone")
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("ambulanceRequestTitle")} onBack={goBack} />
         <Card style={styles.card}>
           <Text style={[styles.cardTitle, { color: d.ink, textAlign: align }]}>{state === "gone" ? t("requestNotFound") : t("couldntLoadTrip")}</Text>
@@ -123,7 +123,7 @@ function TripScreen() {
 
   if (!trip)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("ambulanceRequestTitle")} onBack={goBack} />
         <View style={styles.content}>
           <Card style={styles.card}>
@@ -153,7 +153,7 @@ function TripScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("ambulanceRequestTitle")} subtitle={trip.serviceName} onBack={goBack} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         <Card style={[styles.card, open ? { borderColor: d.red, borderWidth: 1 } : null]}>

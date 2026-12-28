@@ -426,7 +426,7 @@ export default function Alerts() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       {selecting ? (
         <View style={{ backgroundColor: d.surface, borderBottomWidth: 1, borderBottomColor: d.borderSoft, paddingTop: insets.top }}>
           <View style={{ flexDirection: rowDir, alignItems: "center", minHeight: 42, paddingHorizontal: 16 }}>

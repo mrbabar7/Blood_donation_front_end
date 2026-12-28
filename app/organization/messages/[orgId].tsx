@@ -128,7 +128,7 @@ function StaffMessagesScreen() {
     );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("convStaffInboxTitle")} subtitle={t("convStaffInboxSub")} onBack={goBack} />
       <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
         <SmallButton label={t("convFilterAll")} variant={unreadOnly ? "outline" : "dark"} height={34} onPress={() => setUnreadOnly(false)} />

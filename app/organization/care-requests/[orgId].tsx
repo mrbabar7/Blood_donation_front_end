@@ -250,7 +250,7 @@ function CareRequestsScreen() {
 
   const items = list?.items ?? [];
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("careRequestsTitle")} onBack={() => (router.canGoBack() ? router.back() : router.replace({ pathname: "/organization/org/[orgId]", params: { orgId } }))} />
       <KeyboardFormView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         <View style={[styles.tabs, { flexDirection: rowDir }]}>

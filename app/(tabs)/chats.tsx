@@ -213,7 +213,7 @@ export default function Chats() {
 
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
-      <DetailHeader title={t("tabChats")} menu onBack={() => {}} flat />
+      <DetailHeader title={t("tabChats")} menu />
       <View style={{ paddingHorizontal: 16, paddingBottom: 10, gap: 10 }}>
         <View style={{ flexDirection: row, alignItems: "center", minHeight: 46, borderRadius: 23, borderWidth: 1, borderColor: d.border, backgroundColor: d.surface, paddingHorizontal: 14 }}>
           <Icon name="search" size={19} color={d.muted} />

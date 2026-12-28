@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import StickyFooter from "../components/StickyFooter";
 import BottomSheet, { SheetTitle } from "../components/BottomSheet";
 import { useGuestLayout } from "../components/GuestLayout";
-import { ServicesPageBar } from "../components/ServicesTabBar";
+import { ServicesPageBar } from "../components/AppTabBar";
 import { directoryApi, type PublicBloodBank } from "../api/directory";
 import { useRegions } from "../hooks/useRegions";
 import { useSearchPlace } from "../hooks/useSearchPlace";
@@ -234,7 +234,7 @@ export default function BloodFinder() {
           </View>
         }
       />
-      <ServicesPageBar from="services" />
+      <ServicesPageBar from="home" />
 
       {sheet && (
         <BottomSheet visible onClose={close} testID="finder-sheet">

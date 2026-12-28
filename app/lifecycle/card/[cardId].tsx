@@ -75,7 +75,7 @@ export default function LifecycleCardScreen() {
   }, [cardRole, router, sent]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={t("lc2RequestCard")} onBack={() => router.back()} />
       {loading ? (
         <ScreenLoader />

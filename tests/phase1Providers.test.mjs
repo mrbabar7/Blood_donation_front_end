@@ -256,7 +256,7 @@ if (REAL_AUTH) {
   });
 
   // =========================== useTabCounts (real) ===========================
-  const { useTabCounts } = await import("../src/hooks/useTabCounts.ts");
+  const { useTabCounts, useSharedTabCounts } = await import("../src/hooks/useTabCounts.ts");
   let counts;
   const TC = ({ k }) => { counts = useTabCounts(k); return null; };
 
@@ -304,6 +304,41 @@ if (REAL_AUTH) {
     await settle(1100);
     assert.equal(calls, 2, "5 events -> 1 extra load");
     await m.unmount(); assert.equal(v.socket.count("chat:message"), 0);
+  });
+
+  test("TabCounts: Other Services has no request count and doesn't ask for one; a count never shows in another mode", async () => {
+    resetWorld(); const v = globalThis.__v; const seen = [];
+    v.requestBadge = async (side) => { seen.push(side); return 4; };
+    v.chatSummary = async () => ({ unreadMessages: 2, unreadChats: 1, unreadKeys: [] });
+    v.role = { role: "seeker", mode: "seeker" };
+    const m = await mount(h(TC, { k: 0 })); await settle();
+    assert.deepEqual(counts, { requests: 4, chats: 2 });
+    v.role = { role: "seeker", mode: "services" }; await m.rerender(h(TC, { k: 0 }));
+    assert.deepEqual(counts, { requests: 0, chats: 2 }, "at once, not after the next answer");
+    await settle();
+    assert.deepEqual(seen, ["seeker"]);
+    const answer = deferred(); v.requestBadge = () => answer.promise;
+    v.role = { role: "donor", mode: "donor" }; await m.rerender(h(TC, { k: 0 })); await settle();
+    assert.equal(counts.requests, 0, "not the seeker's number while the donor's loads");
+    answer.resolve(1); await settle();
+    assert.equal(counts.requests, 1);
+    await m.unmount();
+  });
+
+  test("TabCounts: the bar under another page shows the tab pages' counts without asking again", async () => {
+    resetWorld(); const v = globalThis.__v; let calls = 0; let seen;
+    v.chatSummary = async () => { calls++; return { unreadMessages: 5, unreadChats: 1, unreadKeys: [] }; };
+    v.role = { role: "donor", mode: "services" };
+    const Tabs = () => { useTabCounts(0, { share: true }); return null; };
+    const Page = () => { seen = useSharedTabCounts(); return null; };
+    const page = await mount(h(Page)); await settle();
+    assert.equal(seen, null);
+    const tabs = await mount(h(Tabs)); await settle();
+    assert.deepEqual(seen, { requests: 0, chats: 5 });
+    assert.equal(calls, 1);
+    await tabs.unmount(); await settle();
+    assert.equal(seen, null, "gone after signing out");
+    await page.unmount();
   });
 
   // ========================== FeatureFlagProvider (real) ==========================

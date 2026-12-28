@@ -1,49 +1,60 @@
+// The top of Home in every mode: menu, the name of the app, notifications and Profile.
 import React, { useState } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAppTheme } from "../theme/ThemeContext";
-import { typography, radii } from "../theme/tokens";
-import { useAuth } from "../context/AuthContext";
-import { useUnreadCount } from "../context/NotificationsContext";
-import { useRole } from "../context/RoleContext";
-import { useLanguage } from "../context/LanguageContext";
 import { APP_NAME } from "../constants/brand";
-import { HomeHeader } from "./DesignKit";
+import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import { useUnreadCount } from "../context/NotificationsContext";
+import { useDesign } from "../theme/redesign";
+import { F } from "../theme/fonts";
+import AppText from "./AppText";
+import BrandMark from "./BrandMark";
+import LineIcon from "./LineIcon";
+import RoundButton from "./RoundButton";
 import SideDrawer from "./SideDrawer";
-import HeaderCallButton from "./HeaderCallButton";
-import { textStyle, textScale, sansWeight } from "../theme/typography";
-import Icon from "./Icon";
 import UserAvatar from "./UserAvatar";
 
-// Persistent top bar for the main tab screens — was missing entirely before
-// (Tabs had headerShown:false with nothing built to replace it). Shows the
-// drawer trigger + brand mark + a real unread-notification badge + a
-// tap-through to Profile.
-export default function AppHeader(_props: { title?: string }) {
-  // New design: every tab screen shares the Home top bar (menu / brand tile / call / bell / avatar).
-  return <HomeHeader compact />;
+/** Below this width the name takes two smaller lines. */
+const NARROW = 350;
+
+export default function AppHeader() {
+  const d = useDesign();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { user } = useAuth();
+  const { t, isRTL } = useLanguage();
+  const unread = useUnreadCount();
+  const narrow = useWindowDimensions().width < NARROW;
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ backgroundColor: d.canvas, paddingTop: insets.top }}>
+      <View style={[styles.row, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+        <RoundButton testID="header-menu" label={t("menuLabel")} onPress={() => setOpen(true)}>
+          <LineIcon name="menu" size={22} color={d.ink} />
+        </RoundButton>
+        <View style={[styles.brand, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+          <BrandMark size={28} />
+          <AppText accessibilityRole="header" numberOfLines={narrow ? 2 : 1} maxFontSizeMultiplier={1.15} style={[styles.name, narrow && styles.nameNarrow, { color: d.ink, textAlign: isRTL ? "right" : "left" }]}>
+            {APP_NAME}
+          </AppText>
+        </View>
+        <RoundButton testID="header-bell" label={t("notificationsTitle")} count={unread} onPress={() => router.push("/(tabs)/alerts")}>
+          <LineIcon name="bell" size={22} color={d.ink} />
+        </RoundButton>
+        <Pressable testID="header-profile" onPress={() => router.push("/(tabs)/profile")} hitSlop={4} accessibilityRole="button" accessibilityLabel={t("tabProfile")} style={({ pressed }) => pressed && { opacity: 0.8 }}>
+          <UserAvatar user={user} size={44} fontSize={16} backgroundColor={d.btn} textColor={d.btnInk} />
+        </Pressable>
+      </View>
+      <SideDrawer visible={open} onClose={() => setOpen(false)} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 54,
-    paddingBottom: 12,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-  },
-  dropBadge: {
-    width: 26, height: 26, borderRadius: radii.sm,
-    alignItems: "center", justifyContent: "center", marginRight: 8,
-  },
-  iconBtn: { position: "relative" },
-  badge: {
-    position: "absolute", top: -4, right: -6, minWidth: 16, height: 16, borderRadius: 8,
-    alignItems: "center", justifyContent: "center", paddingHorizontal: 3,
-  },
-  badgeText: { color: "#fff", fontSize: 9, fontFamily: sansWeight("bold") },
-  avatar: { width: 30, height: 30, borderRadius: radii.pill, alignItems: "center", justifyContent: "center" },
+  row: { height: 56, alignItems: "center", gap: 10, paddingHorizontal: 16 },
+  brand: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
+  name: { flex: 1, fontFamily: F.monoMed, fontSize: 17, lineHeight: 24 },
+  nameNarrow: { fontSize: 15, lineHeight: 18 },
 });

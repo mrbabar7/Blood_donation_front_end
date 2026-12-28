@@ -15,7 +15,7 @@ import Icon from "../../../src/components/Icon";
 import { useDesign } from "../../../src/theme/redesign";
 import { textStyle } from "../../../src/theme/typography";
 import { useAlert } from "../../../src/context/AlertContext";
-import { ServicesPageBar } from "../../../src/components/ServicesTabBar";
+import { ServicesPageBar } from "../../../src/components/AppTabBar";
 import BankApplicationStatus from "../../../src/organizations/BankApplicationStatus";
 import { LoadFailed } from "../../../src/organizations/BankFormParts";
 import { BankLoading } from "../../../src/organizations/BankKit";
@@ -117,7 +117,7 @@ function ApplicationStatus() {
   if (failed && blood) return <LoadFailed title={called || t("applicationTitle")} text={t("couldntLoadApplications")} onBack={goHome} onRetry={load} />;
   if (failed)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("applicationTitle")} onBack={goHome} />
         <Card style={{ margin: 20, padding: 18 }}>
           <Text style={[styles.h, { color: d.ink, textAlign: align }]}>{t("couldntLoadApplications")}</Text>
@@ -125,7 +125,7 @@ function ApplicationStatus() {
         </Card>
       </View>
     );
-  if (!app) return blood ? <BankLoading title={called || t("applicationTitle")} onBack={goHome}><ServicesPageBar from="services" /></BankLoading> : <OtherLoading title={t("applicationTitle")} onBack={goHome} />;
+  if (!app) return blood ? <BankLoading title={called || t("applicationTitle")} onBack={goHome}><ServicesPageBar from="home" /></BankLoading> : <OtherLoading title={t("applicationTitle")} onBack={goHome} />;
   if (app.form === BLOOD_FORM) return <BankApplicationStatus app={app} onBack={goHome} onWithdraw={withdraw} withdrawing={busy} />;
 
   const review = app.review;
@@ -180,7 +180,7 @@ function ApplicationStatus() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("applicationTitle")} onBack={goHome} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Card style={styles.card}>

@@ -43,7 +43,7 @@ function RequestsScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("myHospitalRequests")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/directory/hospitals"))} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         {failed && !items ? (

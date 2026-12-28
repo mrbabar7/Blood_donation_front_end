@@ -9,7 +9,7 @@ import { useDesign } from "../theme/redesign";
 export default function OtherLoading({ title, onBack }: { title: string; onBack: () => void }) {
   const d = useDesign();
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={title} onBack={onBack} />
       <View testID="loading-cards" style={{ padding: 20, gap: 14 }}>
         {[0, 1, 2].map((i) => (

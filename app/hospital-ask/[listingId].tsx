@@ -132,7 +132,7 @@ function AskScreen() {
 
   const title = found ? svcName(found.s) : t("askHospitalTitle");
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={title} subtitle={params.name ? String(params.name) : undefined} onBack={() => (router.canGoBack() ? router.back() : router.replace("/directory/hospitals"))} />
       <KeyboardSafeView>
         <KeyboardScroll contentContainerStyle={styles.content}>

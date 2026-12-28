@@ -330,7 +330,6 @@ export default function LifecycleRequestsView({
       <DetailHeader
         title={title}
         menu
-        onBack={() => {}}
         right={
           <View style={{ flexDirection: row, gap: 8 }}>
             {roundButton("lc-search-toggle", tr("lc2SearchRequests"), () => { if (searching && search) setSearch(""); setSearching((x) => !x); }, <Icon name={searching ? "close" : "search"} size={18} color={d.ink} />)}

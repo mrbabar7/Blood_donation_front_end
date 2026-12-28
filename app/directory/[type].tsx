@@ -763,10 +763,9 @@ function SharedDirectoryList() {
       : t("dtListed").replace("{n}", String(listedTotal));
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <View style={{ backgroundColor: d.canvas }}>
         <DetailHeader
-          flat
           title={orgLabel}
           subtitle={subtitle}
           onBack={() => router.back()}

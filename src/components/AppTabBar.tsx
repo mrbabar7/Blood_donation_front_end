@@ -1,421 +1,84 @@
+// The bar at the bottom of the main pages. The same five tabs in the same places in every
+// mode; only the Home behind the first one differs.
 import React from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-} from "react-native";
-
+import { Pressable, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { useLanguage } from "../context/LanguageContext";
+import { useRole } from "../context/RoleContext";
+import { useSharedTabCounts, useTabCounts, type TabCounts } from "../hooks/useTabCounts";
+import { activeTab, TABS, tabRoute, type TabId, type TabRoute } from "../navigation/tabs";
 import { useDesign } from "../theme/redesign";
-import { useTabCounts } from "../hooks/useTabCounts";
-import { F } from "../theme/fonts";
-import { urduLineHeight } from "../theme/typography";
+import AppText from "./AppText";
+import CountBadge from "./CountBadge";
+import { useGuestLayout } from "./GuestLayout";
+import LineIcon from "./LineIcon";
 
-import Icon from "./Icon";
-
-type IonName = React.ComponentProps<typeof Icon>["name"];
-
-const TAB_ITEMS: {
-  name: string;
-  icon: IonName;
-  center?: boolean;
-}[] = [
-  { name: "home", icon: "home-outline" },
-  { name: "chats", icon: "chatbubble-ellipses-outline" },
-  { name: "requests", icon: "clipboard-outline", center: true },
-  { name: "calls", icon: "call-outline" },
-  { name: "profile", icon: "person-outline" },
-];
-
-/**
- * Fixed navigation dimensions.
- *
- * The actual tab bar remains consistent across devices.
- * Only the center button and small internal dimensions
- * scale slightly on narrower screens.
- */
-const BAR_HEIGHT = 76;
-const CENTER_SIZE = 58;
-
-export default function AppTabBar({
-  focusedName,
-  routeNames,
-  onNavigate,
-  refreshKey,
-}: {
-  focusedName: string | null;
-  routeNames: string[];
-  onNavigate: (name: string) => void;
-  refreshKey?: unknown;
-}) {
+function TabBar({ active, counts, onOpen }: { active: TabId | null; counts: TabCounts; onOpen: (route: TabRoute) => void }) {
   const d = useDesign();
   const insets = useSafeAreaInsets();
-
-  const { width } = useWindowDimensions();
   const { t, isRTL } = useLanguage();
-
-  const { requests: requestCount, chats: chatCount } = useTabCounts(refreshKey);
-
-  /**
-   * Responsive scaling:
-   * - Normal dimensions on regular and larger screens.
-   * - Slightly smaller center button on compact screens.
-   * - Prevents the five tabs from becoming crowded.
-   */
-  const scale = Math.min(1, Math.max(0.86, width / 390));
-
-  const centerSize = CENTER_SIZE * scale;
-  const centerOuterSize = centerSize + 10 * scale;
-
-  const bottomInset = Math.max(insets.bottom, 0);
-
-  const labels: Record<string, string> = {
-    home: t("tabHome"),
-    chats: t("tabChats"),
-    requests: t("tabRequests"),
-    calls: t("tabCalls"),
-    profile: t("tabProfile"),
-  };
-
-  const getBadgeCount = (name: string) => {
-    if (name === "requests") return requestCount;
-    if (name === "chats") return chatCount;
-
-    return 0;
-  };
-
-  const renderBadge = (name: string) => {
-    const count = getBadgeCount(name);
-
-    if (!count) return null;
-
-    return (
-      <View
-        style={[
-          styles.badge,
-          {
-            backgroundColor: name === "requests" ? "#9A6207" : "#C4223B",
-            borderColor: d.surface,
-          },
-        ]}
-      >
-        <Text style={styles.badgeText}>{count > 9 ? "9+" : count}</Text>
-      </View>
-    );
-  };
-
-  const renderItem = (item: (typeof TAB_ITEMS)[number]) => {
-    const { name, icon, center } = item;
-
-    if (!routeNames.includes(name)) {
-      return <View key={name} style={styles.tabItem} />;
-    }
-
-    const focused = focusedName === name;
-
-    /**
-     * Center Requests tab.
-     */
-    if (center) {
-      return (
-        <View key={name} style={styles.centerSlot}>
-          <Pressable
-            onPress={() => onNavigate(name)}
-            accessibilityRole="tab"
-            accessibilityLabel={labels[name]}
-            accessibilityState={{ selected: focused }}
-            style={({ pressed }) => [
-              styles.centerOuter,
-              {
-                backgroundColor: d.surface,
-                width: centerOuterSize,
-                height: centerOuterSize,
-                borderRadius: centerOuterSize / 2,
-                marginTop: -13 * scale,
-              },
-              pressed && styles.pressed,
-            ]}
-          >
-            <View
-              style={[
-                styles.centerButton,
-                {
-                  backgroundColor: d.buttonBottom,
-                  borderColor: focused ? d.teal : d.surface,
-                  width: centerSize,
-                  height: centerSize,
-                  borderRadius: centerSize / 2,
-                  gap: 2 * scale,
-                },
-              ]}
-            >
-              <Icon name={icon} size="large" color="#FFFFFF" />
-
-              {renderBadge(name)}
-            </View>
-          </Pressable>
-          <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1} style={[styles.centerLabel, { fontSize: 11 * scale, lineHeight: urduLineHeight(14 * scale, isRTL), color: focused ? d.teal : d.muted }]}>
-            {labels[name]}
-          </Text>
-        </View>
-      );
-    }
-
-    /**
-     * Regular navigation tabs.
-     */
-    return (
-      <Pressable
-        key={name}
-        onPress={() => onNavigate(name)}
-        accessibilityRole="tab"
-        accessibilityLabel={labels[name]}
-        accessibilityState={{ selected: focused }}
-        style={({ pressed }) => [styles.tabItem, pressed && styles.pressed]}
-      >
-        <View
-          style={[
-            styles.iconTile,
-            {
-              width: 43 * scale,
-              height: 35 * scale,
-              borderRadius: 10 * scale,
-            },
-            focused && { backgroundColor: d.tealTint },
-          ]}
-        >
-          <Icon
-            name={icon}
-            size="medium"
-            color={focused ? d.teal : d.muted}
-          />
-
-          {renderBadge(name)}
-        </View>
-
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={1.1}
-          style={[
-            styles.label,
-            {
-              color: focused ? d.teal : d.muted,
-              fontFamily: focused ? F.sansSemi : F.sansMed,
-              fontSize: 11 * scale,
-              lineHeight: urduLineHeight(14 * scale, isRTL),
-              marginTop: 4 * scale,
-            },
-          ]}
-        >
-          {labels[name]}
-        </Text>
-      </Pressable>
-    );
-  };
-
+  const { mode } = useRole();
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          height: BAR_HEIGHT + bottomInset,
-        },
-      ]}
-    >
-      <View
-        pointerEvents="none"
-        style={[styles.svgBackground, { height: BAR_HEIGHT, backgroundColor: d.surface, borderColor: d.dark ? d.border : "#E5EEEB" }]}
-      />
-
-      {/*
-        Safe-area background.
-
-        This fills only the bottom system-inset area.
-        It does not paint the curved center notch.
-      */}
-      {bottomInset > 0 && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.safeAreaFill,
-            {
-              height: bottomInset,
-              backgroundColor: d.surface,
-            },
-          ]}
-        />
-      )}
-
-      {/* Navigation items */}
-      <View
-        style={[
-          styles.row,
-          {
-            flexDirection: isRTL ? "row-reverse" : "row",
-          },
-        ]}
-      >
-        {TAB_ITEMS.map(renderItem)}
-      </View>
+    <View accessibilityRole="tablist" style={[styles.bar, { flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: d.surface, borderTopColor: d.border, paddingBottom: insets.bottom }]}>
+      {TABS.map(({ id, icon, label }) => {
+        const on = id === active;
+        const count = id === "requests" || id === "chats" ? counts[id] : 0;
+        return (
+          <Pressable
+            key={id}
+            testID={`tab-${id}`}
+            onPress={() => onOpen(tabRoute(id, mode))}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={count > 0 ? `${t(label)}, ${count}` : t(label)}
+            style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}
+          >
+            {on && <View style={[styles.mark, { backgroundColor: d.teal }]} />}
+            <View>
+              <LineIcon name={icon} color={on ? d.teal : d.text2} weight={2} />
+              <CountBadge count={count} edge={d.surface} style={styles.badge} />
+            </View>
+            <AppText variant="bodySmall" weight={on ? "bold" : "semibold"} numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.label, { color: on ? d.teal : d.text2 }, isRTL && styles.labelUrdu]}>
+              {t(label)}
+            </AppText>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
+/** The bar of the tab pages. It loads the counts, also for the bars under other pages. */
+export default function AppTabBar({ focusedName, onNavigate, refreshKey }: { focusedName: string | null; onNavigate: (route: TabRoute) => void; refreshKey?: unknown }) {
+  const counts = useTabCounts(refreshKey, { share: true });
+  return <TabBar active={activeTab(focusedName)} counts={counts} onOpen={onNavigate} />;
+}
+
+/** The same bar under a page of Other Services that was opened from a tab. Donors, seekers
+ *  and visitors who get there another way don't see it. */
+export function ServicesPageBar({ from }: { from: TabId }) {
+  const { mode } = useRole();
+  const shared = useSharedTabCounts();
+  if (useGuestLayout() || mode !== "services") return null;
+  // A page opened from a notification can have no tab pages behind it to share their counts.
+  return shared ? <PageBar from={from} counts={shared} /> : <CountingPageBar from={from} />;
+}
+
+function CountingPageBar({ from }: { from: TabId }) {
+  return <PageBar from={from} counts={useTabCounts(0)} />;
+}
+
+function PageBar({ from, counts }: { from: TabId; counts: TabCounts }) {
+  const router = useRouter();
+  return <TabBar active={from} counts={counts} onOpen={(route) => router.dismissTo(`/(tabs)/${route}` as "/(tabs)/services")} />;
+}
+
 const styles = StyleSheet.create({
-  /**
-   * Main container must remain transparent.
-   *
-   * This is what allows the screen behind the
-   * center notch to remain visible.
-   */
-  container: {
-    position: "relative",
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
-
-  /**
-   * Navigation surface with a soft elevated top edge.
-   */
-  svgBackground: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    shadowColor: "#153B32",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.07,
-    shadowRadius: 12,
-    elevation: 12,
-  },
-
-  /**
-   * Background only for the system safe area.
-   */
-  safeAreaFill: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-
-  row: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: BAR_HEIGHT,
-
-    alignItems: "stretch",
-    justifyContent: "space-around",
-    backgroundColor: "transparent",
-  },
-
-  tabItem: {
-    flex: 1,
-    minWidth: 0,
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    paddingTop: 9,
-  },
-
-  pressed: {
-    opacity: 0.78,
-    transform: [{ scale: 0.96 }],
-  },
-
-  /**
-   * Regular tab icon background.
-   */
-  iconTile: {
-
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  label: {
-    textAlign: "center",
-    includeFontPadding: false,
-    maxWidth: "100%",
-  },
-
-  /**
-   * Center Requests tab.
-   */
-  centerSlot: {
-    flex: 1,
-    minWidth: 0,
-
-    alignItems: "center",
-    justifyContent: "flex-start",
-    paddingTop: 0,
-    zIndex: 5,
-  },
-
-  centerOuter: {
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    shadowColor: "#000000",
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    shadowOpacity: 0.12,
-    shadowRadius: 7,
-
-    elevation: 8,
-  },
-
-  centerButton: {
-    borderWidth: 3,
-
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  centerLabel: {
-    fontFamily: F.sansSemi,
-    textAlign: "center",
-    includeFontPadding: false,
-    maxWidth: "90%",
-  },
-
-  /**
-   * Notification badges.
-   */
-  badge: {
-    position: "absolute",
-    top: -6,
-    right: -6,
-
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
-
-    borderWidth: 1.5,
-
-    alignItems: "center",
-    justifyContent: "center",
-
-    paddingHorizontal: 3,
-  },
-
-  badgeText: {
-    color: "#FFFFFF",
-    fontSize: 9,
-    fontFamily: F.sansSemi,
-    includeFontPadding: false,
-  },
+  bar: { borderTopWidth: 1, paddingHorizontal: 4 },
+  tab: { flex: 1, minWidth: 0, height: 64, alignItems: "center", justifyContent: "center", gap: 4 },
+  mark: { position: "absolute", top: -1, width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+  badge: { top: -7, left: 13 },
+  label: { fontSize: 12, lineHeight: 16, textAlign: "center" },
+  labelUrdu: { lineHeight: 22 },
 });

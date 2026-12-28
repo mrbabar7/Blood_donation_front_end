@@ -241,7 +241,7 @@ export default function GuidedSearch() {
           ? ""
           : [tr("selCount", { n: picked.length, units }), chosen.open === 0 ? "" : tr("gsMoreNeeded", { n: chosen.open })].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ");
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("gsResultsTitle")} onBack={change} />
         <FlatList
           testID="gs-donors"
@@ -351,7 +351,7 @@ export default function GuidedSearch() {
   const box = { backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 18, padding: 14, gap: 12 } as const;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("guidedSearchLabel")} onBack={leave} />
       <ScrollView {...coachScroll.props} contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 22 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ borderRadius: 24, overflow: "hidden", padding: 18, flexDirection: row, alignItems: "center", gap: 14, borderWidth: 1, borderColor: d.border }}>

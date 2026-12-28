@@ -215,7 +215,7 @@ export default function DonorProfile() {
 
   if (!donor) {
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <DetailHeader title={t("donorProfileTitle")} onBack={goBack} />
         <View style={{ padding: 16 }}>
           <DCard style={{ padding: 16 }}>
@@ -376,11 +376,11 @@ export default function DonorProfile() {
     </View>
   );
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("donorProfileTitle")} onBack={goBack} />
       {toast}
       <KeyboardFormView
-        style={{ flex: 1, backgroundColor: d.canvasAlt }}
+        style={{ flex: 1, backgroundColor: d.canvas }}
         contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
       >

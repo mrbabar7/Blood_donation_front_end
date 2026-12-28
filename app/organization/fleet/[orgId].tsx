@@ -355,7 +355,7 @@ function FleetScreen() {
   const ready = fleet ? fleet.vehicles.filter((v) => !v.dispatchBlock).length : 0;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("fleetTitle")} onBack={goBack} />
       <KeyboardFormView
         contentContainerStyle={styles.content}

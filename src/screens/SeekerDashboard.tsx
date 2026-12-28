@@ -27,7 +27,7 @@ import AppModal from "../components/AppModal";
 
 import RescueEmergency from "../components/RescueEmergency";
 import DirectoryGrid from "../components/DirectoryGrid";
-import { HomeHeader } from "../components/DesignKit";
+import AppHeader from "../components/AppHeader";
 import AppText from "../components/AppText";
 import { HOME_GAP, HomeIcon, HomeNotice, HomePanel, HomeTitle } from "../components/HomeKit";
 import LifecycleButton from "../components/LifecycleButton";
@@ -808,8 +808,8 @@ export default function SeekerDashboard() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
-      <HomeHeader compact />
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      <AppHeader />
       <ModeSwitch style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
       <FlatList
         {...coachScroll.props}

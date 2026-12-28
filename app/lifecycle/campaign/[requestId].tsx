@@ -193,7 +193,7 @@ export default function CampaignScreen() {
   if (loading) return <ScreenLoader />;
   if (!c)
     return (
-      <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
         <AuthHeader title={t("lc2CampaignTitle")} onBack={() => router.back()} />
         <LifecycleMessage
           testID="lc-campaign-failed"
@@ -228,7 +228,7 @@ export default function CampaignScreen() {
         : c.cd ? { label: tr("lc2CampaignDeadline"), value: pktLabel(c.cd, l), at: c.cd } : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: d.canvasAlt }}>
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={title} onBack={() => router.back()} />
       <ScrollView
         {...coachScroll.props}
