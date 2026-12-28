@@ -52,7 +52,7 @@ export default function DonorCardFace({ donor, city, onQr, picture = false }: { 
       <Pressable testID="donor-card-qr" onPress={onQr} disabled={picture} accessibilityRole="button" accessibilityLabel={t("dcShowLargeQr")} style={({ pressed }) => [styles.qr, { flexDirection: row, opacity: pressed ? 0.9 : 1 }]}>
         <QRCode value={donor._id} size={120} backgroundColor="#FFFFFF" color="#000000" />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText variant="button" style={{ color: INK, textAlign: align }}>{t("dcScan")}</AppText>
+          <AppText variant="button" style={{ color: INK, textAlign: align }}>{t("dcQrTitle")}</AppText>
           {picture ? null : <AppText variant="label" weight="regular" style={{ color: "#546966", textAlign: align, marginTop: 4 }}>{t("dcTapLarger")}</AppText>}
         </View>
       </Pressable>

@@ -139,7 +139,6 @@ function CardPage({ donor }: { donor: MyDonor }) {
         {shareEnabled ? <LargeButton label={t("heroShare")} loading={busy === "share"} disabled={busy === "save"} onPress={share} icon={<Icon name="share-social-outline" size={20} color="#FFFFFF" />} style={button} /> : null}
         <LargeButton label={t("save")} variant="outline" loading={busy === "save"} disabled={busy === "share"} onPress={save} icon={<Icon name="download-outline" size={20} color={d.ink} />} style={button} />
       </View>
-      <AppText variant="label" weight="regular" style={{ color: d.muted, textAlign: "center", marginTop: 14 }}>{t("dcShowStaff")}</AppText>
 
       <LargeQr donor={donor} visible={bigQr} onClose={() => setBigQr(false)} />
     </>

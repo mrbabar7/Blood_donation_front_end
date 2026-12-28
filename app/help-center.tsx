@@ -16,6 +16,8 @@ import { useRouter } from "expo-router";
 import { supportApi, SupportMessage } from "../src/api/support";
 import { apiClient, apiError } from "../src/api/client";
 import SupportCallSheet from "../src/components/SupportCallSheet";
+import SupportCard from "../src/components/SupportCard";
+import { useSupportAvailability } from "../src/hooks/useSupportAvailability";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useAlert } from "../src/context/AlertContext";
 import { DetailHeader, LargeButton } from "../src/components/DesignKit";
@@ -246,11 +248,11 @@ export default function HelpCenter() {
 
   const [query, setQuery] = useState("");
 
-  // Server-controlled support availability.
+  // Whether an agent is free, live from the server; it decides again when the call is placed.
+  const { state: availability, check: checkSupport } = useSupportAvailability();
   const [callOpen, setCallOpen] = useState(false);
   const [support, setSupport] = useState({
     chat: true,
-    calls: true,
     hours: "",
   });
 
@@ -265,14 +267,12 @@ export default function HelpCenter() {
         if (alive && c) {
           setSupport({
             chat: c.supportChatEnabled !== false,
-            calls: c.supportCallsEnabled !== false,
             hours: c.supportHours || "",
           });
         }
       })
       .catch(() => {
-        // Keep both options available if configuration cannot be loaded.
-        // The server still enforces its own support availability rules.
+        // Keep Help Chat if configuration cannot be loaded; the server still enforces it.
       });
 
     return () => {
@@ -602,104 +602,16 @@ export default function HelpCenter() {
       >
         {/* HERO / SUPPORT OPTIONS */}
 
-        {!query && (support.chat || support.calls) ? (
+        {!query && (support.chat || availability !== "disabled") ? (
           <FadeUp delay={0}>
-            <View
-              style={[
-                styles.heroCard,
-                {
-                  borderColor: d.teal + "35",
-                  backgroundColor: d.surface,
-                },
-              ]}
-            >
-              <View style={[styles.heroTop, { flexDirection: rowDir }]}>
-                <GradientTile kind="teal" size={57}>
-                  <Icon name="headset-outline" size="large" color="#FFFFFF" />
-                </GradientTile>
-
-                <View
-                  style={[styles.heroBadge, { backgroundColor: d.canvasAlt }]}
-                >
-                  <View
-                    style={[styles.onlineDot, { backgroundColor: d.teal }]}
-                  />
-                  <Text style={[styles.heroBadgeText, { color: d.teal }]}>
-                    {t("hcTalkToTeam")}
-                  </Text>
-                </View>
-              </View>
-
-              <Text
-                style={[
-                  styles.heroTitle,
-                  {
-                    color: d.ink,
-                    textAlign: align,
-                  },
-                ]}
-              >
-                {t("hcTalkToTeam")}
-              </Text>
-
-              {!!support.hours && (
-                <Text
-                  style={[
-                    styles.heroDescription,
-                    {
-                      color: d.text2,
-                      textAlign: align,
-                    },
-                  ]}
-                >
-                  {t("hcSupportHoursLabel")}: {support.hours}
-                </Text>
-              )}
-
-              <View style={[styles.supportActions, { flexDirection: rowDir }]}>
-                {support.chat && (
-                  <LargeButton
-                    label={t("hcLiveChat")}
-                    height={54}
-                    onPress={openChat}
-                    icon={<Icon name="chatbubbles" size={20} color="#FFFFFF" />}
-                    style={{
-                      flex: 1,
-                      borderRadius: 18,
-                    }}
-                  />
-                )}
-
-                {support.calls && (
-                  <LargeButton
-                    label={t("hcCallSupport")}
-                    height={54}
-                    variant="outline"
-                    onPress={() => setCallOpen(true)}
-                    icon={<Icon name="call" size={20} color={d.teal} />}
-                    style={{
-                      flex: 1,
-                      borderRadius: 18,
-                    }}
-                  />
-                )}
-              </View>
-
-              <View
-                style={[
-                  styles.heroFooter,
-                  {
-                    borderTopColor: d.divider,
-                    flexDirection: rowDir,
-                  },
-                ]}
-              >
-                <Icon name="heart-outline" size="small" color={d.teal} />
-                <Text style={[styles.heroFooterText, { color: d.muted }]}>
-                  {t("appTagline")}
-                </Text>
-              </View>
-            </View>
+            <SupportCard
+              state={availability}
+              chat={support.chat}
+              hours={support.hours}
+              onChat={openChat}
+              onCall={() => setCallOpen(true)}
+              onCheck={checkSupport}
+            />
           </FadeUp>
         ) : null}
 
@@ -896,7 +808,7 @@ export default function HelpCenter() {
       <SupportCallSheet
         visible={callOpen}
         onClose={() => setCallOpen(false)}
-        onChatInstead={openChat}
+        onChatInstead={support.chat ? openChat : undefined}
       />
     </View>
   );
@@ -951,70 +863,11 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
 
-  /* HERO */
-
-  heroCard: {
-    padding: 18,
-    borderRadius: 23,
-    borderWidth: 1,
-    marginBottom: 26,
-    overflow: "hidden",
-  },
-
-  heroTop: {
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 17,
-  },
-
-  heroBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 30,
-  },
-
   onlineDot: {
     width: 7,
     height: 7,
     borderRadius: 5,
     marginRight: 7,
-  },
-
-  heroBadgeText: {
-    ...textStyle("label", "semibold"),
-    fontSize: 10,
-  },
-
-  heroTitle: {
-    ...textStyle("h2", "bold"),
-    fontSize: 21,
-    lineHeight: 30,
-  },
-
-  heroDescription: {
-    ...textStyle("bodyLarge"),
-    lineHeight: 24,
-    marginTop: 8,
-  },
-
-  supportActions: {
-    gap: 10,
-    marginTop: 17,
-  },
-
-  heroFooter: {
-    alignItems: "center",
-    gap: 8,
-    borderTopWidth: 1,
-    marginTop: 16,
-    paddingTop: 13,
-  },
-
-  heroFooterText: {
-    ...textStyle("label", "medium"),
-    fontSize: 10,
   },
 
   /* CATEGORY */
