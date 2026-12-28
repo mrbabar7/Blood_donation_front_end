@@ -76,7 +76,7 @@
           "imageWidth": 288,
           "resizeMode": "contain",
           "dark": {
-            "backgroundColor": "#E4F6F2",
+            "backgroundColor": "#06100F",
             "image": "./assets/images/splash-icon.png"
           }
         }

@@ -58,10 +58,12 @@ function ThemedStack() {
     <>
       <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
       <Stack
-        screenOptions={{
+        // The first screen after the splash or a sign-in fades in; screens opened from it slide
+        screenOptions={({ route, navigation }) => ({
           headerShown: false,
           contentStyle: { backgroundColor: theme.bg },
-        }}
+          animation: navigation.getState().routes[0]?.key === route.key ? "fade" : "default",
+        })}
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
