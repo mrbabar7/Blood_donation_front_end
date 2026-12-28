@@ -24,6 +24,7 @@ export const senderRoleKey = (role: string) =>
     driver: "roleDriver",
     coordinator: "roleCoordinator",
     reception: "roleReception",
+    support: "spSupport",
   } as Record<string, string>)[role] ?? "convRoleStaff";
 
 /** Text key of what the conversation is about, for lists. */

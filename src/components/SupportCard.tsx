@@ -4,8 +4,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useDesign } from "../theme/redesign";
 import type { SupportState } from "../utils/supportAvailability";
 import AppText from "./AppText";
-import { LargeButton } from "./DesignKit";
-import GradientTile from "./GradientTile";
+import { Card, LargeButton } from "./DesignKit";
 import Icon from "./Icon";
 import type { TranslationKey } from "../i18n/translations";
 
@@ -37,11 +36,11 @@ export default function SupportCard({ state, chat, hours, onChat, onCall, onChec
   const tone = state === "available" ? d.teal : d.muted;
   const quiet = { backgroundColor: d.canvasAlt, borderColor: d.border };
   return (
-    <View style={[styles.card, { backgroundColor: d.surface, borderColor: d.border }]}>
+    <Card style={styles.card}>
       <View style={{ flexDirection: row, alignItems: "center", gap: 14 }}>
-        <GradientTile kind="teal" size={52}>
-          <Icon name="headset-outline" size="large" color="#FFFFFF" />
-        </GradientTile>
+        <View style={[styles.tile, { backgroundColor: d.tealTint }]}>
+          <Icon name="headset-outline" size={28} color={d.teal} />
+        </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <AppText variant="h3" style={{ color: d.ink, textAlign: align }}>{t("hcTalkToTeam")}</AppText>
           <View testID={`support-${state}`} accessible accessibilityLiveRegion="polite" accessibilityLabel={t(LINE[state].key)} style={{ flexDirection: row, alignItems: "center", gap: 7, marginTop: 4 }}>
@@ -72,12 +71,13 @@ export default function SupportCard({ state, chat, hours, onChat, onCall, onChec
       </View>
       {state === "available" ? <AppText variant="label" weight="regular" style={[styles.foot, { color: d.muted }]}>{t("spInApp")}</AppText> : null}
       {hours ? <AppText variant="label" weight="regular" style={[styles.foot, { color: d.muted }]}>{`${t("hcSupportHoursLabel")}: ${hours}`}</AppText> : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 18, borderRadius: 20, borderWidth: 1, marginBottom: 26 },
+  card: { padding: 18, borderRadius: 20 },
+  tile: { width: 52, height: 52, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   note: { alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1 },
   waiting: { height: 50, borderRadius: 26, borderWidth: 1 },
   foot: { textAlign: "center", marginTop: 10 },

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ANSWER_MS, RECHECK_MS, supportState, watchSupport } from "../src/utils/supportAvailability.ts";
-import { endedInfo, refusalInfo } from "../src/utils/supportCallLogic.ts";
+import { actionsFor, endBody, endedInfo, refusalInfo } from "../src/utils/supportCallLogic.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -92,7 +92,38 @@ test("leaving the screen stops everything", (t) => {
 });
 
 test("a call nobody can take says so and offers Help Chat, before or while ringing", () => {
-  for (const info of [refusalInfo("no_agents"), endedInfo("no_agents")]) assert.deepEqual(info, { key: "supportCallNoAgents", offerChat: true, title: "spUnavailable" });
+  for (const info of [refusalInfo("no_agents"), endedInfo("no_agents")]) assert.deepEqual(info, { kind: "noAgent", title: "spUnavailable", body: "supportCallNoAgents" });
+  assert.deepEqual(actionsFor("noAgent", { chat: true, canCall: false }), ["chat", "close"]);
+});
+
+test("each way a call can finish has its own words, and only a real conversation says how long it was", () => {
+  assert.equal(endedInfo("ended", true).body, "spSpoke");
+  assert.equal(endedInfo("ended", false).kind, "dropped");
+  assert.equal(endedInfo("no_answer").title, "spNoAnswer");
+  for (const why of ["failed", "agent_disconnected"]) for (const live of [true, false]) assert.equal(endedInfo(why, live).title, "spDropped");
+  assert.equal(refusalInfo(undefined).kind, "failed");
+});
+
+test("a call can be placed again only while an agent is free, and chat is never offered while it is off", () => {
+  const kinds = ["before", "ended", "noAgent", "noAnswer", "dropped", "failed", "mic"];
+  for (const k of kinds) {
+    assert.ok(!actionsFor(k, { chat: true, canCall: false }).includes("again"), k);
+    assert.ok(!actionsFor(k, { chat: false, canCall: true }).includes("chat"), k);
+    assert.ok(actionsFor(k, { chat: false, canCall: false }).length > 0, k);
+  }
+  assert.deepEqual(actionsFor("dropped", { chat: true, canCall: true }), ["chat", "again"]);
+  const text = read("src/i18n/translations.ts");
+  for (const end of [refusalInfo("no_agents"), refusalInfo("disabled"), endedInfo("no_answer")]) {
+    assert.equal(endBody(end, true), end.body);
+    assert.doesNotMatch(new RegExp(`${endBody(end, false)}:\\s*"([^"]*)"`).exec(text)[1], /chat|message/i);
+  }
+});
+
+test("the call is timed from the real audio connection, not from the arriving track", () => {
+  const sheet = read("src/components/SupportCallSheet.tsx");
+  const track = sheet.slice(sheet.indexOf("pc.ontrack"), sheet.indexOf("pc.onconnectionstatechange"));
+  assert.doesNotMatch(track, /connected|setSeconds/);
+  assert.match(sheet, /pc\.connectionState !== "connected"/);
 });
 
 test("the call button is there only while an agent is available, and nothing dials a phone", () => {

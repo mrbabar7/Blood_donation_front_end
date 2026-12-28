@@ -26,7 +26,8 @@ type Props = {
   /** Whether a live location is still running at the time of drawing. */
   now: number;
   onReply: (m: LocalMessage) => void;
-  onMenu: (m: LocalMessage) => void;
+  /** Left out where a message has no actions (Help Chat). */
+  onMenu?: (m: LocalMessage) => void;
   onRetry: (m: LocalMessage) => void;
   onQuote: (id: string) => void;
   onReactions: (m: LocalMessage) => void;
@@ -49,7 +50,7 @@ function MessageBubble({ message: m, first, last, myId, showSender, canReply, hi
 
   if (m.type === "deleted")
     return (
-      <Pressable onLongPress={() => onMenu(m)} accessibilityLabel={`${t("chatDeleted")}, ${time}`}
+      <Pressable onLongPress={onMenu && (() => onMenu(m))} accessibilityLabel={`${t("chatDeleted")}, ${time}`}
         style={{ alignSelf: right ? "flex-end" : "flex-start", marginTop: first ? 8 : 2, marginHorizontal: 12, flexDirection: rowDir, alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: d.border }}>
         <Icon name="ban-outline" size={15} color={d.muted} />
         <AppText variant="bodySmall" style={{ color: d.text2 }}>{t("chatDeleted")}</AppText>
@@ -69,12 +70,12 @@ function MessageBubble({ message: m, first, last, myId, showSender, canReply, hi
       {/* A layout box, not one accessible element: the quote, photo and map inside are buttons */}
       <Pressable
         testID={`message-${m.id}`}
-        onLongPress={() => onMenu(m)}
+        onLongPress={onMenu && (() => onMenu(m))}
         onPress={m.local === "failed" ? () => onRetry(m) : undefined}
         delayLongPress={300}
         accessibilityLabel={`${right ? t("chatYou") : shown(m.senderName)}: ${words}, ${time}${m.editedAt ? `, ${t("chatEdited")}` : ""}`}
-        accessibilityActions={[{ name: "longpress", label: t("chatMenu") }]}
-        onAccessibilityAction={() => onMenu(m)}
+        accessibilityActions={onMenu && [{ name: "longpress", label: t("chatMenu") }]}
+        onAccessibilityAction={onMenu && (() => onMenu(m))}
         style={{
           maxWidth: "82%",
           borderRadius: 18,
@@ -110,7 +111,7 @@ function MessageBubble({ message: m, first, last, myId, showSender, canReply, hi
         {m.type === "image" ? (
           <View>
             <ConversationImage path={m.image?.path ?? ""} localUri={m.file?.uri} width={m.image?.width} height={m.image?.height} failedText={t("chatPhotoFailed")} label={t("chatOpenPhoto")}
-              onPress={() => (m.local === "failed" ? onRetry(m) : onPhoto(m))} onLongPress={() => onMenu(m)} />
+              onPress={() => (m.local === "failed" ? onRetry(m) : onPhoto(m))} onLongPress={onMenu && (() => onMenu(m))} />
             {m.local === "sending" && m.progress !== undefined ? (
               <View accessibilityLabel={`${t("chatTickSending")} ${Math.round(m.progress * 100)}%`} style={{ position: "absolute", left: 10, right: 10, bottom: 10, height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.45)" }}>
                 <View style={{ width: `${Math.max(4, Math.round(m.progress * 100))}%`, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" }} />
@@ -119,7 +120,7 @@ function MessageBubble({ message: m, first, last, myId, showSender, canReply, hi
           </View>
         ) : null}
         {loc ? (
-          <Pressable onPress={() => onLocation(m)} onLongPress={() => onMenu(m)} accessibilityRole="button" accessibilityLabel={`${t("chatOpenMap")}, ${loc.label || t("chatLocationShared")}`} style={{ width: 240 }}>
+          <Pressable onPress={() => onLocation(m)} onLongPress={onMenu && (() => onMenu(m))} accessibilityRole="button" accessibilityLabel={`${t("chatOpenMap")}, ${loc.label || t("chatLocationShared")}`} style={{ width: 240 }}>
             <MapView style={{ width: 240, height: 130, borderRadius: 14, overflow: "hidden" }} pointerEvents="none" liteMode={Platform.OS === "android"} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false} toolbarEnabled={false}
               region={{ latitude: loc.latitude, longitude: loc.longitude, latitudeDelta: 0.008, longitudeDelta: 0.008 }}>
               <Marker coordinate={{ latitude: loc.latitude, longitude: loc.longitude }} />
