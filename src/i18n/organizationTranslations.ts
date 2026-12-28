@@ -119,7 +119,6 @@ const en = {
   servicesRoleTitle: "I run a health service",
   servicesRoleDesc: "Register and manage a blood bank. Ambulance and hospital services will follow.",
   continueToServices: "Continue to Other Services",
-  switchToServices: "Other Services: register your organization",
 
   // home
   whatYouNeed: "What you'll need",
@@ -2029,7 +2028,6 @@ const ur: Partial<Record<OrgTextKey, string>> = {
   servicesRoleTitle: "میں صحت کی سروس چلاتا ہوں",
   servicesRoleDesc: "بلڈ بینک رجسٹر اور منظم کریں۔ ایمبولینس اور ہسپتال کی سروسز بعد میں آئیں گی۔",
   continueToServices: "دیگر خدمات پر جائیں",
-  switchToServices: "دیگر خدمات: اپنا ادارہ رجسٹر کریں",
   whatYouNeed: "آپ کو کیا درکار ہوگا",
   needLicence: "آپ کا PBTA لائسنس: نمبر، اجرا اور میعاد ختم ہونے کی تاریخیں، اور ایک کاپی",
   needRegistration: "آپ کے ادارے کی قانونی رجسٹریشن کا ثبوت",

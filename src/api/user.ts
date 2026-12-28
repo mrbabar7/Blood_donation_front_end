@@ -1,6 +1,8 @@
 import { apiClient } from "./client";
 
 export type NotificationPrefs = {
+  /** The main push switch, for every account. */
+  pushEnabled: boolean;
   newRequests: boolean;
   statusChanges: boolean;
   chatMessages: boolean;

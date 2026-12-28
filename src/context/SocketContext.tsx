@@ -460,6 +460,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       // Consumers must stop holding the closed socket (previously they kept it
       // until some unrelated re-render).
       setSocketInstance(null);
+      lastPushRegistration = null; // signing out removed this phone's token on the server
       return;
     }
 

@@ -13,23 +13,11 @@ import { useLanguage } from "../context/LanguageContext";
 import { useDesign } from "../theme/redesign";
 import { useTabCounts } from "../hooks/useTabCounts";
 import { F } from "../theme/fonts";
+import { urduLineHeight } from "../theme/typography";
 
 import Icon from "./Icon";
 
 type IonName = React.ComponentProps<typeof Icon>["name"];
-
-const COLORS = {
-  white: "#FFFFFF",
-
-  green: "#168B72",
-  greenDark: "#08775F",
-
-  greenLight: "#E9F5F1",
-  greenBorder: "#B9DED3",
-
-  inactive: "#89939D",
-  border: "#E9ECEF",
-};
 
 const TAB_ITEMS: {
   name: string;
@@ -110,7 +98,8 @@ export default function AppTabBar({
         style={[
           styles.badge,
           {
-            backgroundColor: name === "requests" ? d.amber : d.red,
+            backgroundColor: name === "requests" ? "#9A6207" : "#D12B45",
+            borderColor: d.surface,
           },
         ]}
       >
@@ -142,6 +131,7 @@ export default function AppTabBar({
             style={({ pressed }) => [
               styles.centerOuter,
               {
+                backgroundColor: d.surface,
                 width: centerOuterSize,
                 height: centerOuterSize,
                 borderRadius: centerOuterSize / 2,
@@ -154,20 +144,21 @@ export default function AppTabBar({
               style={[
                 styles.centerButton,
                 {
+                  backgroundColor: d.buttonBottom,
+                  borderColor: focused ? d.teal : d.surface,
                   width: centerSize,
                   height: centerSize,
                   borderRadius: centerSize / 2,
                   gap: 2 * scale,
                 },
-                focused && styles.centerButtonActive,
               ]}
             >
-              <Icon name={icon} size="large" color={COLORS.white} />
+              <Icon name={icon} size="large" color="#FFFFFF" />
 
               {renderBadge(name)}
             </View>
           </Pressable>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.centerLabel, { fontSize: 10 * scale, color: focused ? COLORS.green : COLORS.inactive }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1} style={[styles.centerLabel, { fontSize: 11 * scale, lineHeight: urduLineHeight(14 * scale, isRTL), color: focused ? d.teal : d.muted }]}>
             {labels[name]}
           </Text>
         </View>
@@ -194,13 +185,13 @@ export default function AppTabBar({
               height: 35 * scale,
               borderRadius: 10 * scale,
             },
-            focused && styles.iconTileActive,
+            focused && { backgroundColor: d.tealTint },
           ]}
         >
           <Icon
             name={icon}
             size="medium"
-            color={focused ? COLORS.green : COLORS.inactive}
+            color={focused ? d.teal : d.muted}
           />
 
           {renderBadge(name)}
@@ -209,13 +200,14 @@ export default function AppTabBar({
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.1}
           style={[
             styles.label,
             {
-              color: focused ? COLORS.green : COLORS.inactive,
+              color: focused ? d.teal : d.muted,
               fontFamily: focused ? F.sansSemi : F.sansMed,
-              fontSize: 10 * scale,
-              lineHeight: 14 * scale,
+              fontSize: 11 * scale,
+              lineHeight: urduLineHeight(14 * scale, isRTL),
               marginTop: 4 * scale,
             },
           ]}
@@ -237,7 +229,7 @@ export default function AppTabBar({
     >
       <View
         pointerEvents="none"
-        style={[styles.svgBackground, { height: BAR_HEIGHT }]}
+        style={[styles.svgBackground, { height: BAR_HEIGHT, backgroundColor: d.surface, borderColor: d.dark ? d.border : "#E5EEEB" }]}
       />
 
       {/*
@@ -253,6 +245,7 @@ export default function AppTabBar({
             styles.safeAreaFill,
             {
               height: bottomInset,
+              backgroundColor: d.surface,
             },
           ]}
         />
@@ -287,18 +280,16 @@ const styles = StyleSheet.create({
   },
 
   /**
-   * Clean white navigation surface with a soft elevated top edge.
+   * Navigation surface with a soft elevated top edge.
    */
   svgBackground: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: COLORS.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    borderColor: "#E5EEEB",
     shadowColor: "#153B32",
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.07,
@@ -307,14 +298,13 @@ const styles = StyleSheet.create({
   },
 
   /**
-   * White background only for the system safe area.
+   * Background only for the system safe area.
    */
   safeAreaFill: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: COLORS.white,
   },
 
   row: {
@@ -348,17 +338,9 @@ const styles = StyleSheet.create({
    * Regular tab icon background.
    */
   iconTile: {
-    borderWidth: 1,
-    borderColor: "transparent",
-    backgroundColor: "#F5F7F8",
 
     alignItems: "center",
     justifyContent: "center",
-  },
-
-  iconTileActive: {
-    backgroundColor: COLORS.greenLight,
-    borderColor: COLORS.greenBorder,
   },
 
   label: {
@@ -381,7 +363,6 @@ const styles = StyleSheet.create({
   },
 
   centerOuter: {
-    backgroundColor: COLORS.white,
 
     alignItems: "center",
     justifyContent: "center",
@@ -398,22 +379,13 @@ const styles = StyleSheet.create({
   },
 
   centerButton: {
-    backgroundColor: COLORS.green,
-
     borderWidth: 3,
-    borderColor: "#FFFFFF",
 
     alignItems: "center",
     justifyContent: "center",
   },
 
-  centerButtonActive: {
-    backgroundColor: COLORS.greenDark,
-    borderColor: "#A9D9CA",
-  },
-
   centerLabel: {
-    color: COLORS.white,
     fontFamily: F.sansSemi,
     textAlign: "center",
     includeFontPadding: false,
@@ -433,7 +405,6 @@ const styles = StyleSheet.create({
     borderRadius: 9,
 
     borderWidth: 1.5,
-    borderColor: COLORS.white,
 
     alignItems: "center",
     justifyContent: "center",
@@ -442,7 +413,7 @@ const styles = StyleSheet.create({
   },
 
   badgeText: {
-    color: COLORS.white,
+    color: "#FFFFFF",
     fontSize: 9,
     fontFamily: F.sansSemi,
     includeFontPadding: false,

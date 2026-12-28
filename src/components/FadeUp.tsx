@@ -6,10 +6,12 @@ import { Animated, AccessibilityInfo, Easing, StyleProp, ViewStyle } from "react
 export default function FadeUp({
   children,
   delay = 0,
+  duration = 480,
   style,
 }: {
   children: React.ReactNode;
   delay?: number;
+  duration?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -20,12 +22,12 @@ export default function FadeUp({
       .then((reduce) => {
         if (cancelled) return;
         if (reduce) return v.setValue(1);
-        Animated.timing(v, { toValue: 1, duration: 480, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+        Animated.timing(v, { toValue: 1, duration, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       });
     return () => {
       cancelled = true;
     };
-  }, [v, delay]);
+  }, [v, delay, duration]);
   return (
     <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>
       {children}

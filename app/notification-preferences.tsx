@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { donorApi } from "../src/api/donor";
 import { userApi, NotificationPrefs } from "../src/api/user";
 import { apiError } from "../src/api/client";
 import { useChatText, type ChatTextKey } from "../src/i18n/chatTranslations";
@@ -22,6 +21,7 @@ import Icon from "../src/components/Icon";
 
 type PrefKey = keyof NotificationPrefs;
 const DEFAULTS: NotificationPrefs = {
+  pushEnabled: true,
   newRequests: true,
   statusChanges: true,
   chatMessages: true,
@@ -70,8 +70,7 @@ const SECTIONS: { title: TranslationKey; rows: Row[] }[] = [
 
 // Layout measured from the redesign PDF, screen 27 "Notification preferences".
 // Every switch is stored on the account (PUT /user/preferences) and enforced by
-// the backend when it sends a notification; the master push switch is the
-// donor profile's pushNotificationsEnabled. Emergency alerts for an active
+// the backend when it sends a notification. Emergency alerts for an active
 // donor are never held back by these settings.
 export default function NotificationPreferences() {
   const d = useDesign();
@@ -79,51 +78,25 @@ export default function NotificationPreferences() {
   const { role } = useRole();
   const alert = useAlert();
   const router = useRouter();
-  const [pushEnabled, setPushEnabled] = useState(true);
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULTS);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const align = isRTL ? "right" : "left";
   const rowDir = isRTL ? "row-reverse" : "row";
 
   useEffect(() => {
-    Promise.all([
-      donorApi
-        .checkStatus()
-        .then((res) => {
-          if (res.data.registered)
-            setPushEnabled(res.data.donor.pushNotificationsEnabled ?? true);
-        })
-        .catch(() => {}),
-      userApi
-        .getPreferences()
-        .then((res) => {
-          setPrefs({ ...DEFAULTS, ...res.data.notificationPrefs });
-        })
-        .catch(() => {}),
-    ]).finally(() => setLoading(false));
+    userApi
+      .getPreferences()
+      .then((res) => setPrefs({ ...DEFAULTS, ...res.data.notificationPrefs }))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
-  const togglePush = async (value: boolean) => {
-    setPushEnabled(value);
-    setSaving(true);
-    try {
-      await donorApi.updateProfile({ pushNotificationsEnabled: value });
-    } catch (err: any) {
-      setPushEnabled(!value);
-      alert(t("couldntSave"), apiError(err).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const togglePref = async (key: PrefKey, value: boolean) => {
-    const previous = prefs;
-    setPrefs({ ...prefs, [key]: value });
+    setPrefs((p) => ({ ...p, [key]: value }));
     try {
       await userApi.updatePreferences({ notificationPrefs: { [key]: value } });
     } catch (err: any) {
-      setPrefs(previous);
+      setPrefs((p) => ({ ...p, [key]: !value }));
       alert(t("couldntSave"), apiError(err).message);
     }
   };
@@ -149,7 +122,6 @@ export default function NotificationPreferences() {
     value: boolean,
     onChange: (v: boolean) => void,
     last: boolean,
-    disabled?: boolean,
   ) => (
     <View key={title}>
       <View style={[styles.row, { flexDirection: rowDir }]}>
@@ -161,7 +133,7 @@ export default function NotificationPreferences() {
             {desc}
           </Text>
         </View>
-        <Toggle value={value} onChange={onChange} disabled={disabled} />
+        <Toggle value={value} onChange={onChange} />
       </View>
       {!last && <Divider />}
     </View>
@@ -209,10 +181,9 @@ export default function NotificationPreferences() {
           {renderRow(
             t("pushNotifications"),
             t("pushNotificationsDesc"),
-            pushEnabled,
-            togglePush,
+            prefs.pushEnabled,
+            (v) => togglePref("pushEnabled", v),
             true,
-            saving,
           )}
         </Card>
 

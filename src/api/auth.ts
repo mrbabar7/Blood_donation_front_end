@@ -25,6 +25,9 @@ export const googleAuthUrl = () => {
   };
 };
 
+// The push tokens registered since the app started; every start registers them again.
+let phoneTokens: { pushToken?: string; expoPushToken?: string; voipToken?: string } = {};
+
 // Maps 1:1 to routes/authRouter.js on the existing backend.
 export const authApi = {
   signUp: (name: string, email: string, password: string) =>
@@ -65,11 +68,15 @@ export const authApi = {
       { email, otp, newPassword },
     ),
 
+  // Sends the push tokens this phone registered, so the server stops notifying it.
   logOut: async () => {
     const refreshToken = await getRefreshToken();
+    const tokens = phoneTokens;
+    phoneTokens = {};
     return apiClient.post(
       "/auth/logout",
-      refreshToken ? { refreshToken } : undefined,
+      { ...(refreshToken ? { refreshToken } : {}), ...tokens },
+      { timeout: 8000 },
     );
   },
 
@@ -99,14 +106,20 @@ export const authApi = {
       user: AuthUser;
     }>("/auth/google/exchange", { code }),
   /** chatPushVersion 2: this app draws grouped chat notifications itself (services/chatPush.ts). */
-  savePushToken: (token: string, chatPushVersion?: number) =>
-    apiClient.post("/auth/save-push-token", { token, ...(chatPushVersion ? { chatPushVersion } : {}) }),
+  savePushToken: (token: string, chatPushVersion?: number) => {
+    phoneTokens.pushToken = token;
+    return apiClient.post("/auth/save-push-token", { token, ...(chatPushVersion ? { chatPushVersion } : {}) });
+  },
   // Expo push token (ExponentPushToken[...]) — chat pushes prefer it when present.
-  saveExpoPushToken: (token: string) =>
-    apiClient.post("/auth/save-expo-push-token", { token }),
+  saveExpoPushToken: (token: string) => {
+    phoneTokens.expoPushToken = token;
+    return apiClient.post("/auth/save-expo-push-token", { token });
+  },
 
-  saveVoipToken: (voipToken: string) =>
-    apiClient.post("/auth/save-voip-token", { voipToken }),
+  saveVoipToken: (voipToken: string) => {
+    phoneTokens.voipToken = voipToken;
+    return apiClient.post("/auth/save-voip-token", { voipToken });
+  },
 
   requestPhoneOtp: (phone: string) =>
     apiClient.post("/auth/phone/request-otp", { phone }),
