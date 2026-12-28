@@ -22,11 +22,12 @@ export default function RequireAuth({
   redirectTo?: any;
 }) {
   const router = useRouter();
-  const { booting, token } = useAuth();
+  const { booting, token, unconfirmed } = useAuth();
   const admitted = useRef(false);
 
   if (!booting && token) admitted.current = true;
-  const blocked = !booting && !token && !admitted.current;
+  // While the session waits to be confirmed, OfflineGate shows the offline page instead
+  const blocked = !booting && !token && !unconfirmed && !admitted.current;
 
   useEffect(() => {
     if (!blocked) return;

@@ -4,7 +4,7 @@ import { useRouter, useRootNavigationState, usePathname } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { useRole } from "../context/RoleContext";
 import { useNotificationActions } from "../context/NotificationsContext";
-import { cardTarget } from "../utils/notificationRouting";
+import { cardTarget, isLaunchSettled } from "../utils/notificationRouting";
 import { clearPendingEmailRequestId, parseEmailRequestUrl, queueEmailRequestId, readPendingEmailRequestId, subscribeEmailRequestLinks } from "../utils/emailRequestLink";
 
 /**
@@ -20,7 +20,7 @@ export default function EmailRequestLinkRouter() {
   const { mode, loadingRole } = useRole();
   const { markReadByRequest } = useNotificationActions();
   const running = useRef(false);
-  const ready = !booting && !!token && !!user && !loadingRole && !!navState?.key && !!mode && pathname !== "/" && pathname !== "/role-select" && !["/login", "/otp", "/phone-login"].includes(pathname) && !pathname.startsWith("/requests/");
+  const ready = !booting && !!token && !!user && !loadingRole && !!navState?.key && !!mode && isLaunchSettled(pathname) && pathname !== "/role-select" && !["/login", "/otp", "/phone-login"].includes(pathname) && !pathname.startsWith("/requests/");
 
   const processPending = useCallback(async () => {
     if (!ready || running.current) return;

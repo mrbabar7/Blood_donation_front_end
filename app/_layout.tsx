@@ -20,6 +20,7 @@ import ChatMessageBannerHost from "../src/components/ChatMessageBanner";
 import LifecycleNotificationBannerHost from "../src/components/LifecycleNotificationBanner";
 import GlobalCallHost from "../src/components/GlobalCallHost";
 import CallNotificationHost from "../src/components/CallNotificationHost";
+import OfflineGate from "../src/components/OfflineGate";
 import SessionExpiryHost from "../src/components/SessionExpiryHost";
 import UpdateRequiredHost from "../src/components/UpdateRequiredHost";
 import { ReduxProvider, SessionBridge } from "../src/store/StoreProvider";
@@ -68,6 +69,7 @@ function ThemedStack() {
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="permissions" />
+        <Stack.Screen name="offline" />
         <Stack.Screen name="guest-home" />
         <Stack.Screen name="login" />
         <Stack.Screen name="otp" />
@@ -100,6 +102,7 @@ export default function RootLayout() {
                           <SocketProvider>
                             <NotificationsProvider>
                               <ThemedStack />
+                              <OfflineGate />
                               <NativeSplashGuard />
 
                               <ChatMessageBannerHost />

@@ -13,7 +13,7 @@ import { useAuth } from "../context/AuthContext";
 // when the signed-in user changes or logs out, the previous account's donor
 // results are discarded from memory AND from the persisted first-page cache.
 function SessionBridge() {
-  const { user, booting } = useAuth();
+  const { user, booting, unconfirmed } = useAuth();
   const dispatch = useAppDispatch();
   const userId = user?.userId ?? null;
   const previous = useRef<string | null | undefined>(undefined);
@@ -27,17 +27,18 @@ function SessionBridge() {
     // Another account must never be served a list that was requested for this one.
     resetRequestSharing();
     dispatch(sessionChanged(userId));
-    // The persisted cache is also owner-checked on read; clearing it when an
-    // account signs out / switches just removes the data from disk sooner.
-    if (previous.current && previous.current !== userId) {
+    const left = !!previous.current && previous.current !== userId;
+    // The persisted cache is also owner-checked on read. Private message history must not
+    // outlive the session that fetched it, also when that session ended while the app was
+    // closed. Only a session that may still be good keeps it, unread, until the server answers.
+    if (left || (!userId && unconfirmed !== "offline")) {
       void clearDonorSearchCache();
-      // Private message history must not outlive the session that fetched it.
       void clearChatCache();
       void clearChatNotifications();
-      endAllLiveShares();
     }
+    if (left) endAllLiveShares();
     previous.current = userId;
-  }, [userId, booting, dispatch]);
+  }, [userId, booting, unconfirmed, dispatch]);
 
   return null;
 }

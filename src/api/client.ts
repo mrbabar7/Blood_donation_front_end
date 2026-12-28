@@ -60,6 +60,11 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
   unauthorizedHandler = handler;
 }
 
+/** The server said the stored session is over: the same sign-out as after a refused request. */
+export function reportSessionEnded(): void {
+  unauthorizedHandler?.();
+}
+
 const CREDENTIAL_ENDPOINTS = [
   "/auth/login",
   "/auth/signup",
@@ -101,7 +106,10 @@ async function performRefresh(): Promise<RefreshOutcome> {
     return "ok";
   } catch (err: any) {
     const status = err?.response?.status;
-    if (status === 401 || status === 403 || status === 400) {
+    // Only our server's own answer ends a session, not a refusal from something in between
+    // (a Wi-Fi sign-in page, a firewall, a gateway while the server restarts).
+    const ours = err?.response?.data?.success === false;
+    if (ours && (status === 401 || status === 403 || status === 400)) {
       if ((await getRefreshToken()) === refreshToken) await clearTokens();
       return "dead";
     }

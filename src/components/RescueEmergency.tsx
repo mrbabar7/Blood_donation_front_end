@@ -8,7 +8,7 @@ import Icon from "./Icon";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 
-export default function RescueEmergency() {
+export default function RescueEmergency({ line }: { line?: string }) {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -33,7 +33,7 @@ export default function RescueEmergency() {
   return (
     <>
       <HomePanel style={{ paddingVertical: 4 }}>
-        <HomeRow testID="home-rescue" icon={{ line: "siren" }} bg={d.redTint} fg={d.red} title={t("rescueEmergencyTitle")} line={t("homeRescueLine")} onPress={() => show(true)} />
+        <HomeRow testID="home-rescue" icon={{ line: "siren" }} bg={d.redTint} fg={d.red} title={t("rescueEmergencyTitle")} line={line ?? t("homeRescueLine")} onPress={() => show(true)} />
       </HomePanel>
       <BottomSheet visible={open} onClose={() => show(false)} testID="rescue-sheet" error={failed ? `${t("rescueCallErrorTitle")}. ${t("rescueCallErrorBody")}` : null}>
         <SheetTitle>{t("rescueEmergencyTitle")}</SheetTitle>

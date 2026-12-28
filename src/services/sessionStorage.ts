@@ -100,6 +100,15 @@ export function warmSessionCache(): void {
 export const getRefreshToken = () => safeGet(REFRESH_KEY);
 export const getKeepSignedIn = () => safeGet(KEEP_KEY);
 
+/**
+ * How long the stored session still has, by this phone's clock. Zero or less: it is over.
+ * Null: not known. Only ever used to close the app earlier, never to let anyone in.
+ */
+export async function getSessionTimeLeft(now: number = Date.now()): Promise<number | null> {
+  const at = Date.parse((await safeGet(SESSION_EXPIRY_KEY)) ?? "");
+  return Number.isNaN(at) ? null : at - now;
+}
+
 export async function getStoredUser<T = any>(): Promise<T | null> {
   const raw = await safeGet(USER_KEY);
   if (!raw) return null;

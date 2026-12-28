@@ -11,19 +11,21 @@ import { goToLogin } from "../navigation/stackReset";
 // on a cold start with a stale token. On the first 401 from an authenticated
 // request it: clears the stored token + cached user and resets auth state
 // (AuthContext.signOut), sends the user to /login, and shows a themed
-// "Session Expired" modal over the login screen.
+// "Session Expired" modal over the login screen. The same happens when the server ends a
+// session that was still waiting to be confirmed (see AuthContext).
 export default function SessionExpiryHost() {
   const router = useRouter();
-  const { token, signOut } = useAuth();
+  const { token, unconfirmed, signOut } = useAuth();
   const { t } = useLanguage();
   const [visible, setVisible] = useState(false);
 
   // Refs so the handler registered with the API client never goes stale and
   // so a burst of parallel 401s (dashboard fires several calls at once)
   // produces exactly one modal and one logout.
-  const tokenRef = useRef(token);
+  const session = !!token || !!unconfirmed;
+  const sessionRef = useRef(session);
   const handlingRef = useRef(false);
-  tokenRef.current = token;
+  sessionRef.current = session;
 
   useEffect(() => {
     // A fresh login re-arms the handler for the next expiry.
@@ -33,7 +35,7 @@ export default function SessionExpiryHost() {
   const handleExpired = useCallback(async () => {
     // Ignore 401s from requests that were in flight when the user logged out
     // themselves, or that arrive after we've already handled expiry.
-    if (!tokenRef.current || handlingRef.current) return;
+    if (!sessionRef.current || handlingRef.current) return;
     handlingRef.current = true;
     try {
       await signOut();

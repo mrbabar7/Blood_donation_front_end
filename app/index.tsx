@@ -69,7 +69,7 @@ async function readStart(fromCall: boolean) {
 // Shows the splash until the app knows who is signed in, then opens the first screen once.
 export default function Splash() {
   const router = useRouter();
-  const { booting, token } = useAuth();
+  const { booting, token, unconfirmed } = useAuth();
   const { mode, loadingRole } = useRole();
   const [shown, setShown] = useState(false);
   const [start, setStart] = useState<Awaited<ReturnType<typeof readStart>> | null>(null);
@@ -90,8 +90,8 @@ export default function Splash() {
   useEffect(() => {
     if (!shown || !start || booting || loadingRole || left.current) return;
     left.current = true;
-    router.replace(firstScreen({ ...start, signedIn: !!token, mode }) as any);
-  }, [shown, start, booting, loadingRole, token, mode, router]);
+    router.replace(firstScreen({ ...start, signedIn: !!token, unconfirmed: !!unconfirmed, mode }) as any);
+  }, [shown, start, booting, loadingRole, token, unconfirmed, mode, router]);
 
   return <AnimatedSplash onComplete={handleShown} />;
 }

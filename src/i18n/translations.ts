@@ -692,6 +692,12 @@ export const translations = {
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "OK",
     doneLabel: "Done",
+    offlineTitle: "You're offline",
+    offlineBody: "We can't reach the server to confirm your sign-in. Your account stays closed until we can. It opens by itself when you're back online.",
+    offlineExpiredBody: "Your sign-in has run out. Connect to the internet to sign in again.",
+    offlineStill: "Still no connection. We'll keep trying.",
+    offlineChecking: "Checking…",
+    offlineRescueHint: "These calls work without internet.",
     sessionExpiredTitle: "Session Expired",
     sessionExpiredMessage:
       "Your session has expired for security reasons. Please log in again.",
@@ -2852,6 +2858,12 @@ export const translations = {
     // Shared pop-up modal (replaces Alert.alert app-wide)
     okLabel: "ٹھیک ہے",
     doneLabel: "ہو گیا",
+    offlineTitle: "آپ آف لائن ہیں",
+    offlineBody: "آپ کے لاگ ان کی تصدیق کے لیے سرور سے رابطہ نہیں ہو رہا۔ تصدیق ہونے تک آپ کا اکاؤنٹ بند رہے گا۔ انٹرنیٹ بحال ہوتے ہی یہ خود کھل جائے گا۔",
+    offlineExpiredBody: "آپ کے لاگ ان کی مدت ختم ہو گئی ہے۔ دوبارہ لاگ ان کرنے کے لیے انٹرنیٹ سے جڑیں۔",
+    offlineStill: "ابھی تک رابطہ نہیں ہوا۔ ہم کوشش جاری رکھیں گے۔",
+    offlineChecking: "چیک کیا جا رہا ہے…",
+    offlineRescueHint: "یہ کالیں انٹرنیٹ کے بغیر بھی ہو سکتی ہیں۔",
     sessionExpiredTitle: "سیشن ختم ہو گیا",
     sessionExpiredMessage:
       "سیکیورٹی کی وجہ سے آپ کا سیشن ختم ہو گیا ہے۔ براہ کرم دوبارہ لاگ اِن کریں۔",
