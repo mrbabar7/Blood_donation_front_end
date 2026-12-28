@@ -6,12 +6,13 @@ import { F } from "../theme/fonts";
 import { BankCard, BankText, OrgInitials, useBankLook } from "./BankKit";
 import { useStockText } from "./BloodStockParts";
 import { agoView } from "./workspace";
+import { useShownName } from "../hooks/useShownName";
 
 /** One conversation in a blood bank's messages: who writes, about which request, and the last words. */
 export default function BankConversationRow({ row: item, onPress }: { row: InboxRow; onPress: () => void }) {
   const { c, row, isRTL } = useBankLook();
   const { t } = useStockText();
-  const name = item.requesterName || t("convRoleRequester");
+  const name = useShownName()(item.requesterName) || t("convRoleRequester");
   const preview = previewOf(item.lastMessage);
   const words = preview.key ? t(preview.key) : preview.text;
   const ago = agoView(item.lastMessageAt);

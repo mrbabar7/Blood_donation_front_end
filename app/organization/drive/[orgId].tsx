@@ -16,6 +16,7 @@ import { dispatchApi, fleetApi, DriverTrips, StaffTrip } from "../../../src/api/
 import { errorCode, errorMessage, isoToDisplayDate } from "../../../src/organizations/wizard";
 import { agoView } from "../../../src/organizations/workspace";
 import { conditionKey, driverBlockKey, kindKey, nextActionKey, shouldTrack, tripMeta, tripStatusKey } from "../../../src/organizations/ambulance";
+import { useShownName } from "../../../src/hooks/useShownName";
 
 const POLL_MS = 15000;
 
@@ -26,6 +27,7 @@ const POLL_MS = 15000;
 function DriveScreen() {
   const d = useDesign();
   const { t: tk, isRTL } = useOrgText();
+  const shown = useShownName();
   const t = (k: string, vars?: Record<string, string | number>) => tk(k as OrgTextKey, vars);
   const router = useRouter();
   const alert = useAlert();
@@ -195,8 +197,8 @@ function DriveScreen() {
                   </>
                 ) : null}
                 <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>
-                  {current.requesterName || t("theRequester")}
-                  {current.patientName ? ` · ${t("patientLine", { name: current.patientName })}` : ""}
+                  {shown(current.requesterName) || t("theRequester")}
+                  {current.patientName ? ` · ${t("patientLine", { name: shown(current.patientName) })}` : ""}
                 </Text>
                 {!!current.note && <Text style={[styles.body, { color: d.ink, textAlign: align }]}>“{current.note}”</Text>}
                 {!!current.staffNote && <Text style={[styles.meta, { color: d.muted, textAlign: align }]}>{t("fromDispatch", { note: current.staffNote })}</Text>}

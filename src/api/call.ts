@@ -6,6 +6,8 @@ export type CallHistoryItem = {
   otherUserId: string;
   otherName: string;
   otherProfilePicture?: string;
+  /** The other person has no account any more: nobody to call back. */
+  otherDeleted?: boolean;
   direction: "incoming" | "outgoing";
   status: "ringing" | "accepted" | "rejected" | "missed" | "busy" | "completed";
   missed: boolean;

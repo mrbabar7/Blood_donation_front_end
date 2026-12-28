@@ -13,6 +13,7 @@ import { careApi, CareRequestList, StaffCareRequest } from "../../../src/api/hos
 import { errorCode, errorMessage, fieldErrors, formatWhen } from "../../../src/organizations/wizard";
 import { agoView } from "../../../src/organizations/workspace";
 import { DECLINE_REASONS, bedKey, careDeclineKey, careMeta, careStatusKey, pkDay, pkInstant, serviceKey, windowKey } from "../../../src/organizations/hospital";
+import { useShownName } from "../../../src/hooks/useShownName";
 
 const POLL_MS = 30000;
 type Panel =
@@ -27,6 +28,7 @@ type Panel =
 function CareRequestsScreen() {
   const d = useDesign();
   const { t: tk, isRTL } = useOrgText();
+  const shown = useShownName();
   const t = (k: string, vars?: Record<string, string | number>) => tk(k as OrgTextKey, vars);
   const router = useRouter();
   const alert = useAlert();
@@ -211,7 +213,7 @@ function CareRequestsScreen() {
         </View>
         {r.status === "pending" && r.expiresAt ? <Text style={[styles.meta, { color: r.mode === "bed" ? d.red : "#B26A00", textAlign: align }]}>{t("answerWithin", { time: left(r.expiresAt) })}</Text> : null}
         <Text style={[styles.body, { color: d.ink, textAlign: align, marginTop: 8 }]}>
-          {[r.patient.name, r.patient.age != null ? t("ageYears", { age: r.patient.age }) : "", r.patient.sex ? t(`sex_${r.patient.sex}`) : "", r.patient.relation !== "self" ? t(`relation_${r.patient.relation}`) : ""].filter(Boolean).join(" · ")}
+          {[shown(r.patient.name), r.patient.age != null ? t("ageYears", { age: r.patient.age }) : "", r.patient.sex ? t(`sex_${r.patient.sex}`) : "", r.patient.relation !== "self" ? t(`relation_${r.patient.relation}`) : ""].filter(Boolean).join(" · ")}
         </Text>
         {r.mode === "bed" && r.bedKind ? <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{t(bedKey(r.bedKind))}</Text> : null}
         {r.preferredDate ? <Text style={[styles.meta, { color: d.text2, textAlign: align }]}>{t("preferredLabel", { date: r.preferredDate, window: t(windowKey(r.preferredWindow)) })}</Text> : null}

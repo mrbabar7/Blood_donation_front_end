@@ -76,7 +76,7 @@ export type Conversation = {
   key: string;
   kind: ChatKind;
   me: { userId: string; name: string; photo: string; role: string };
-  other: { userId: string | null; name: string; photo: string; role: string; presence: Presence };
+  other: { userId: string | null; name: string; photo: string; role: string; presence: Presence; /** No account any more. */ deleted?: boolean };
   access: Access;
   blockedByMe: boolean;
   canBlock: boolean;
@@ -95,7 +95,7 @@ export type Conversation = {
 export type ChatRow = {
   key: string;
   kind: ChatKind;
-  other: { userId: string | null; name: string; photo: string; role: string; online: boolean; verified?: boolean };
+  other: { userId: string | null; name: string; photo: string; role: string; online: boolean; verified?: boolean; deleted?: boolean };
   myRole: string;
   reference: string;
   request: { cardId: string; method: string; bloodGroup: string; stage: string | null; holdReasons: string[]; final: { status: string } | null } | null;

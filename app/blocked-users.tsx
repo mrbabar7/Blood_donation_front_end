@@ -14,11 +14,13 @@ import { useAlert } from "../src/context/AlertContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useToast } from "../src/context/ToastContext";
 import { useDesign } from "../src/theme/redesign";
+import { useShownName } from "../src/hooks/useShownName";
 
 // Privacy & data > Blocked users: everyone the person has blocked (GET /user/blocked), with
 // Unblock (DELETE /user/block/:id), and the organizations they blocked.
 export default function BlockedUsers() {
   const d = useDesign();
+  const shown = useShownName();
   const { t, isRTL } = useLanguage();
   const alert = useAlert();
   const toast = useToast();
@@ -41,7 +43,7 @@ export default function BlockedUsers() {
     try {
       await userApi.unblockUser(person.userId);
       setPeople((list) => list?.filter((x) => x.userId !== person.userId));
-      toast(t("unblockedToast").replace("{name}", person.name));
+      toast(t("unblockedToast").replace("{name}", shown(person.name)));
     } catch (err) {
       alert(t("errorTitle"), apiError(err).message);
     } finally {
@@ -69,7 +71,7 @@ export default function BlockedUsers() {
               people.map((person, i) => (
                 <BlockedRow
                   key={person.userId}
-                  name={person.name}
+                  name={shown(person.name)}
                   detail={[person.bloodType && `\u2066${person.bloodType}\u2069`, person.city].filter(Boolean).join(" · ")}
                   busy={busyId === person.userId}
                   disabled={!!busyId}

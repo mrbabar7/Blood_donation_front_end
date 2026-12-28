@@ -19,8 +19,8 @@ type Props = {
 // app/account-settings.tsx and app/privacy-data.tsx. Both screens call the
 // same donorApi.deleteAccount() endpoint (routes/donorRoutes.js DELETE
 // /delete-account), which already deletes the User record AND the linked
-// Donor profile in one transaction-like operation
-// (controllers/donor&seekerController/deleteAccount.js) — this component
+// Donor profile (services/accountDeletion.js on the server; chats stay with
+// the other person, without a name) — this component
 // only replaces the old bare Alert.alert confirmation with a proper modal
 // that explains the consequences and requires the user to type the
 // confirmation phrase before the button becomes active.
@@ -72,6 +72,7 @@ export default function DeleteAccountModal({ visible, loading, onCancel, onConfi
             <Text style={[styles.bullet, { color: theme.textSecondary, textAlign: isRTL ? "right" : "left" }]}>• {t("deleteAccountBulletAccount")}</Text>
             <Text style={[styles.bullet, { color: theme.textSecondary, textAlign: isRTL ? "right" : "left" }]}>• {t("deleteAccountBulletDonorProfile")}</Text>
             <Text style={[styles.bullet, { color: theme.textSecondary, textAlign: isRTL ? "right" : "left" }]}>• {t("deleteAccountBulletRequests")}</Text>
+            <Text style={[styles.bullet, { color: theme.textSecondary, textAlign: isRTL ? "right" : "left" }]}>• {t("deleteAccountBulletChats")}</Text>
             <Text style={[styles.bullet, { color: theme.accent, textAlign: isRTL ? "right" : "left", fontFamily: sansWeight("bold") }]}>• {t("deleteAccountBulletIrreversible")}</Text>
           </View>
 

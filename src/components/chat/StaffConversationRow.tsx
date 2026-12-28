@@ -7,6 +7,7 @@ import { useOrgText, OrgTextKey } from "../../i18n/organizationTranslations";
 import type { InboxRow } from "../../api/conversations";
 import { kindKey, previewOf } from "../../chat/conversationModel";
 import { agoView } from "../../organizations/workspace";
+import { useShownName } from "../../hooks/useShownName";
 
 const KIND_ICON: Record<string, any> = {
   bloodbank_request: "water-outline",
@@ -18,12 +19,13 @@ const KIND_ICON: Record<string, any> = {
 export default function StaffConversationRow({ row, onPress }: { row: InboxRow; onPress: () => void }) {
   const d = useDesign();
   const { t: tk, isRTL } = useOrgText();
+  const shown = useShownName();
   const t = (k: string, vars?: Record<string, string | number>) => tk(k as OrgTextKey, vars);
   const align = isRTL ? "right" : "left";
   const preview = previewOf(row.lastMessage);
   const fromMe = row.lastMessage && row.lastMessage.side === "org";
   const ago = row.lastMessageAt ? agoView(row.lastMessageAt) : null;
-  const name = row.requesterName || t("convRoleRequester");
+  const name = shown(row.requesterName) || t("convRoleRequester");
   return (
     <Pressable
       onPress={onPress}

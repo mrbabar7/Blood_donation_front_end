@@ -9,6 +9,7 @@ import { refText, rowLabel, rowStatus } from "../../chat/context";
 import { ms, previewOf, tickOf } from "../../chat/model";
 import type { ChatRow } from "../../api/chats";
 import type { Lang } from "../../utils/lifecycleTime";
+import { useShownName } from "../../hooks/useShownName";
 
 type Props = {
   row: ChatRow;
@@ -24,6 +25,7 @@ type Props = {
 // One conversation: who, about what and how it stands, the last message and what is unread.
 const ChatListRow = forwardRef<View, Props>(function ChatListRow({ row, now, typing, canCall, onOpen, onMenu, onCall, callRef }, ref) {
   const d = useDesign();
+  const name = useShownName()(row.other.name);
   const { t, isRTL, language } = useChatText();
   const lang: Lang = language === "ur" ? "ur" : "en";
   const dir = isRTL ? ("row-reverse" as const) : ("row" as const);
@@ -45,7 +47,7 @@ const ChatListRow = forwardRef<View, Props>(function ChatListRow({ row, now, typ
       onLongPress={() => onMenu(row)}
       delayLongPress={350}
       accessibilityRole="button"
-      accessibilityLabel={[row.other.name, row.other.online ? t("chatOnline") : "", label, status?.text, `#${row.reference}`, text, unread ? t("chatUnreadLabel", { n: row.unread }) : "", muted ? t("chatMuted") : "", row.state.pinned ? t("chatPinned") : ""].filter(Boolean).join(", ")}
+      accessibilityLabel={[name, row.other.online ? t("chatOnline") : "", label, status?.text, `#${row.reference}`, text, unread ? t("chatUnreadLabel", { n: row.unread }) : "", muted ? t("chatMuted") : "", row.state.pinned ? t("chatPinned") : ""].filter(Boolean).join(", ")}
       accessibilityActions={[{ name: "longpress", label: t("chatMenu") }]}
       onAccessibilityAction={() => onMenu(row)}
       style={({ pressed }) => ({ flexDirection: dir, alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 11, backgroundColor: pressed ? d.divider : d.surface, borderBottomWidth: 1, borderColor: d.divider })}
@@ -53,7 +55,7 @@ const ChatListRow = forwardRef<View, Props>(function ChatListRow({ row, now, typ
       <PresenceAvatar name={row.other.name} photo={row.other.photo} online={row.other.online} size={52} />
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <View style={{ flexDirection: dir, alignItems: "center", gap: 6 }}>
-          <AppText variant="bodyLarge" weight={unread ? "bold" : "semibold"} numberOfLines={1} style={{ color: d.ink, flexShrink: 1, textAlign: align }}>{row.other.name}</AppText>
+          <AppText variant="bodyLarge" weight={unread ? "bold" : "semibold"} numberOfLines={1} style={{ color: d.ink, flexShrink: 1, textAlign: align }}>{name}</AppText>
           {row.other.verified ? <Icon symbol="verified" size={15} color={d.teal} /> : null}
           <View style={{ flex: 1 }} />
           {row.state.pinned ? <Icon name="pin" size={13} color={d.muted} /> : null}
@@ -83,7 +85,7 @@ const ChatListRow = forwardRef<View, Props>(function ChatListRow({ row, now, typ
       </View>
       {canCall ? (
         <View ref={callRef} collapsable={false}>
-          <RoundButton icon="call-outline" label={`${t("chatCall")}, ${row.other.name}`} onPress={() => onCall(row)} color={d.teal} background={d.tealTint} size={44} />
+          <RoundButton icon="call-outline" label={`${t("chatCall")}, ${name}`} onPress={() => onCall(row)} color={d.teal} background={d.tealTint} size={44} />
         </View>
       ) : null}
     </Pressable>

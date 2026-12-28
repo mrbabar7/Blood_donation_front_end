@@ -12,6 +12,7 @@ import type { TranslationKey } from "../i18n/translations";
 import { presentCard, type LcCardState } from "../utils/lifecyclePresentation";
 import { actionLabelKey, compactTitle, countdown, leftText, methodTag, nextLineText, primaryAction, type LcCardView } from "../utils/lifecycleCardModel";
 import { lang } from "../utils/lifecycleTime";
+import { useShownName } from "../hooks/useShownName";
 
 export default function LifecycleCardRow({ card, needsYou, onPress }: { card: LcCardView; needsYou?: boolean; onPress: () => void }) {
   const d = useDesign();
@@ -23,7 +24,7 @@ export default function LifecycleCardRow({ card, needsYou, onPress }: { card: Lc
   const cd = countdown(card, now, l);
   const next = nextLineText(card, tr, l);
   const primary = needsYou ? primaryAction(card) : null;
-  const name = (card.role === "seeker" ? card.donor.name : card.seeker.name) || tr(card.role === "seeker" ? "lc2Donor" : "lc2Seeker");
+  const name = useShownName()(card.role === "seeker" ? card.donor.name : card.seeker.name) || tr(card.role === "seeker" ? "lc2Donor" : "lc2Seeker");
   const status = `${look.held ? `${tr("lc2TileOnHold")} · ` : ""}${tr(look.nameKey)}`;
   const row = isRTL ? "row-reverse" : "row";
   const align = isRTL ? "right" : "left";

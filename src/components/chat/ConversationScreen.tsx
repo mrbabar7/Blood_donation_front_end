@@ -36,6 +36,7 @@ import { openAppSettings } from "../../services/permissionService";
 import { useDesign } from "../../theme/redesign";
 import { startVoiceCall } from "../../utils/callActions";
 import { lang as langOf, pktKey } from "../../utils/lifecycleTime";
+import { useShownName } from "../../hooks/useShownName";
 
 const MAX_PHOTO = 5 * 1024 * 1024;
 const HIDDEN_KEY = "chat_suggestions_hidden";
@@ -47,6 +48,7 @@ const AFTER_DEADLINE_MS = 2000;
 // conversation; who I am in it and what is allowed come from the server.
 export default function ConversationScreen({ chatKey, name, photo }: { chatKey: string; /** Known before the chat loads. */ name?: string; photo?: string }) {
   const d = useDesign();
+  const shown = useShownName();
   const { t, isRTL, language } = useChatText();
   const lang = langOf(language);
   const router = useRouter();
@@ -273,7 +275,7 @@ export default function ConversationScreen({ chatKey, name, photo }: { chatKey: 
 
   const gone = chat.failure && (chat.failure.status === 403 || chat.failure.status === 404);
   const block = c?.access.block ?? null;
-  const blockText = !c ? "" : ({ UNAVAILABLE: t("chatUnavailable"), PAUSED: t("chatPaused"), ENDED: t("chatEnded"), CHAT_MUTED: c.access.text || t("chatRestricted") } as Record<string, string>)[block ?? ""] ?? (service ? t(writeBlockKey(block) ?? "chatClosed") : t("chatClosed"));
+  const blockText = !c ? "" : ({ ACCOUNT_DELETED: t("chatAccountDeleted"), UNAVAILABLE: t("chatUnavailable"), PAUSED: t("chatPaused"), ENDED: t("chatEnded"), CHAT_MUTED: c.access.text || t("chatRestricted") } as Record<string, string>)[block ?? ""] ?? (service ? t(writeBlockKey(block) ?? "chatClosed") : t("chatClosed"));
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: d.canvas }} behavior="padding" enabled={Platform.OS === "ios" || keyboard}>
@@ -408,7 +410,7 @@ export default function ConversationScreen({ chatKey, name, photo }: { chatKey: 
             send({ file: picked, text });
           }} />
       ) : null}
-      {viewing ? <PhotoViewer message={viewing} title={`${viewing.from === "me" ? t("chatYou") : viewing.senderName} · ${chatDateTime(viewing.createdAt, now, lang)}`} onClose={() => setViewing(null)} /> : null}
+      {viewing ? <PhotoViewer message={viewing} title={`${viewing.from === "me" ? t("chatYou") : shown(viewing.senderName)} · ${chatDateTime(viewing.createdAt, now, lang)}`} onClose={() => setViewing(null)} /> : null}
       {locating && c ? (
         <LocationSheet canLive={c.canShareLive} onClose={() => setLocating(false)}
           branch={service?.branchLocation && chatKey[0] === "o" ? { ...service.branchLocation, name: [service.branch.name, service.branch.city].filter(Boolean).join(", ") } : null}

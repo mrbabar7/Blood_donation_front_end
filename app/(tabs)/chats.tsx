@@ -29,6 +29,7 @@ import { textStyle } from "../../src/theme/typography";
 import { startVoiceCall } from "../../src/utils/callActions";
 import { isActiveChat } from "../../src/utils/chatPresence";
 import { chatTarget } from "../../src/utils/notificationRouting";
+import { useShownName } from "../../src/hooks/useShownName";
 
 const FILTERS: { filter: ChatFilter; key: string }[] = [
   { filter: "all", key: "chatFilterAll" },
@@ -41,6 +42,7 @@ const TYPING_MS = 6000;
 // banks, ambulance services and hospitals. The server sorts, searches and filters.
 export default function Chats() {
   const d = useDesign();
+  const nameOf = useShownName();
   const { t, isRTL } = useChatText();
   const router = useRouter();
   const socket = useSocket();
@@ -294,7 +296,7 @@ export default function Chats() {
         <LifecycleSheet visible onClose={closeMenu} error={menuError} testID="chat-row-menu">
           {menu.step === "menu" ? (
             <>
-              <AppText variant="h4" weight="semibold" numberOfLines={1} style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>{m.other.name}</AppText>
+              <AppText variant="h4" weight="semibold" numberOfLines={1} style={{ color: d.ink, textAlign: isRTL ? "right" : "left" }}>{nameOf(m.other.name)}</AppText>
               {m.state.archived ? null : <SheetRow testID="row-pin" icon={m.state.pinned ? "pin" : "pin-outline"} title={t(m.state.pinned ? "chatUnpin" : "chatPin")} onPress={() => patch(m, { pinned: !m.state.pinned })} />}
               {isMuted(m.state, now)
                 ? <SheetRow icon="notifications-outline" title={t("chatUnmute")} onPress={() => patch(m, { mute: "off" })} />
@@ -305,7 +307,7 @@ export default function Chats() {
           ) : menu.step === "mute" ? (
             <MuteChoices onChoose={(mute) => patch(m, { mute })} />
           ) : (
-            <ConfirmBody title={t("chatRemoveTitle")} lines={[t("chatRemoveBody", { name: m.other.name })]} confirm={t("chatRemove")} onCancel={closeMenu}
+            <ConfirmBody title={t("chatRemoveTitle")} lines={[t("chatRemoveBody", { name: nameOf(m.other.name) })]} confirm={t("chatRemove")} onCancel={closeMenu}
               onConfirm={() => run(async () => {
                 await chatsApi.removeConversation(m.key);
                 setRows((all) => all.filter((x) => x.key !== m.key));
