@@ -14,5 +14,6 @@ yarn-error.log*
 .env
 google-services.json
 GoogleService-info-plist
-android/
-ios/
+# Generated native projects at the root. The app's own native code is in modules/*/android and modules/*/ios.
+/android/
+/ios/
