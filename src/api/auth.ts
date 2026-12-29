@@ -20,8 +20,12 @@ export type SessionTokens = {
 export const googleAuthUrl = (challenge: string) => {
   const redirectUri = `${APP_SCHEME}://google-auth-success`;
 
+  // return {
+  //   url: `${API_URL.replace(/\/+$/, "")}/auth/google?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}`,
+  //   redirectUri,
+  // };
   return {
-    url: `${API_URL.replace(/\/+$/, "")}/auth/google?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}`,
+    url: `${API_URL}/api/auth/google?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}`,
     redirectUri,
   };
 };
@@ -105,11 +109,14 @@ export const authApi = {
       refreshToken: string;
       sessionExpiresAt: string;
       user: AuthUser;
-    }>("/auth/google/exchange", { code, codeVerifier }),
+    }>("/api/auth/google/exchange", { code, codeVerifier }),
   /** chatPushVersion 2: this app draws grouped chat notifications itself (services/chatPush.ts). */
   savePushToken: (token: string, chatPushVersion?: number) => {
     phoneTokens.pushToken = token;
-    return apiClient.post("/auth/save-push-token", { token, ...(chatPushVersion ? { chatPushVersion } : {}) });
+    return apiClient.post("/auth/save-push-token", {
+      token,
+      ...(chatPushVersion ? { chatPushVersion } : {}),
+    });
   },
   // Expo push token (ExponentPushToken[...]) — chat pushes prefer it when present.
   saveExpoPushToken: (token: string) => {
@@ -118,7 +125,10 @@ export const authApi = {
   },
 
   requestPhoneOtp: (phone: string) =>
-    apiClient.post<{ success: boolean; retryAfterSeconds?: number }>("/auth/phone/request-otp", { phone }),
+    apiClient.post<{ success: boolean; retryAfterSeconds?: number }>(
+      "/auth/phone/request-otp",
+      { phone },
+    ),
 
   verifyPhoneOtp: (phone: string, otp: string, name?: string) =>
     apiClient.post<{

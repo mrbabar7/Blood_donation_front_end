@@ -15,9 +15,6 @@
       "developmentClient": false,
       "android": {
         "buildType": "apk"
-      },
-      "env": {
-        "EXPO_PUBLIC_TEST_BUILD": "1"
       }
     },
     "production": {
