@@ -40,6 +40,8 @@ export type EngineDeps = {
   };
   audio: { start(): void; stop(): void; speaker(on: boolean): void; ringback(on: boolean): void };
   /** Asks for the microphone if needed. Throws when it is not allowed. */
+  allowMicrophone(): Promise<void>;
+  /** Asks too, and switches it on. */
   microphone(): Promise<any>;
   createConnection(iceServers: any[]): any;
   createPeer(o: PeerOptions): { begin(): void; receive(s: Signal): void; close(): void };
@@ -282,10 +284,19 @@ export function createCallEngine(deps: EngineDeps) {
     if (inCall()) return;
     const mine = open({ kind: "personal", id: null, requestId: to.requestId, role: "caller", peer: to.person, phase: "calling" });
     const key = deps.newKey();
-    if (!(await microphone(mine))) return;
+    try {
+      await deps.allowMicrophone();
+    } catch {
+      if (mine === run) finish("microphone");
+      return;
+    }
+    if (mine !== run) return;
+    // The other phone starts to ring while this one's microphone is being switched on
+    const micReady = microphone(mine);
     let answer: Answer;
     try {
       answer = await insist(() => deps.api.start({ requestId: to.requestId, toUserId: to.person.id, key }));
+      if (answer.call) await micReady;
     } catch (err) {
       if (mine === run) finish(statusOf(err) === 0 || statusOf(err) >= 500 ? "offline" : refusalOf(codeOf(err)));
       return;
@@ -293,7 +304,7 @@ export function createCallEngine(deps: EngineDeps) {
     const view = answer.call;
     if (!view) return void (mine === run && finish("failed"));
     if (mine !== run) {
-      // Cancelled before the server had answered
+      // Cancelled before the server had answered, or the microphone failed
       void insist(() => deps.api.end(view.callId)).catch(() => {});
       return;
     }

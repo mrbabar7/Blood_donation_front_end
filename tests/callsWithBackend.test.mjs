@@ -110,7 +110,8 @@ async function phone(user) {
       startOngoing: note("startOngoing"), updateOngoing: note("updateOngoing"), stopOngoing: note("stopOngoing"), clearMissed: note("clearMissed"),
     },
     audio: { start() {}, stop() {}, speaker() {}, ringback: (on) => { p.ringback.push(on); } },
-    microphone: async () => { if (!p.mic) throw new Error("denied"); const s = microphone(); p.streams.push(s); return s; },
+    allowMicrophone: async () => { if (!p.mic) throw new Error("denied"); },
+    microphone: async () => { await p.micBusy; if (!p.mic) throw new Error("denied"); const s = microphone(); p.streams.push(s); return s; },
     createConnection: () => new FakeConnection(),
     createPeer: (o) => new Peer(o),
     newKey: () => `press-${++n}-${Date.now()}`,
@@ -328,6 +329,32 @@ it("without the microphone no call starts, and an answered one does not leave th
   await sana.is("ended");
   assert.equal(sana.calls.current().end, "microphone");
   await ali.is("ended");
+});
+
+it("the other phone rings while the caller's microphone is still being switched on; if that fails, the call ends", async () => {
+  const { ali, sana, dial } = await pair();
+  let ready;
+  ali.micBusy = new Promise((r) => { ready = r; });
+  void dial();
+  await until(() => sana.shown.length === 1, "rings");
+  assert.equal(ali.streams.length, 0);
+  ready();
+  await sana.accept();
+  await ali.is("active");
+  ali.calls.hangUp();
+  await sana.is("ended");
+  ali.calls.close();
+  sana.calls.close();
+
+  ali.micBusy = new Promise((r) => { ready = r; });
+  void dial();
+  await until(() => sana.shown.length === 2, "rings again");
+  ali.mic = false; // used by another app
+  ready();
+  await ali.is("ended");
+  assert.equal(ali.calls.current().end, "microphone");
+  const id = sana.shown[1].id;
+  await until(async () => !["ringing", "accepted"].includes((await M.Call.findById(id).lean()).status), "nobody is left ringing");
 });
 
 it("a third person hears busy, offline says offline, and one tap more never starts a second call", async () => {

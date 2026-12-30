@@ -22,6 +22,11 @@ function iceServers() {
   return ice.list;
 }
 
+async function allowMicrophone() {
+  const allowed = await checkAndRequestPermission("microphone");
+  if (allowed === "denied" || allowed === "blocked") throw new Error("microphone not allowed");
+}
+
 export const calls = createCallEngine({
   api: {
     start: (body) => callApi.start(body).then((r) => r.data),
@@ -35,9 +40,9 @@ export const calls = createCallEngine({
   },
   native: IncomingCalls,
   audio: callAudio,
+  allowMicrophone,
   async microphone() {
-    const allowed = await checkAndRequestPermission("microphone");
-    if (allowed === "denied" || allowed === "blocked") throw new Error("microphone not allowed");
+    await allowMicrophone();
     return mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } as any, video: false });
   },
   createConnection: (servers) => new RTCPeerConnection({ iceServers: servers }),
