@@ -70,3 +70,32 @@ test("code boxes read left to right in Urdu, and Back leaves the code before the
   assert.match(read("src/components/AuthKit.tsx"), /autoComplete="one-time-code"/);
   for (const f of ["app/phone-login.tsx", "app/reset-password.tsx"]) assert.match(read(f), /hardwareBackPress/, f);
 });
+
+test("Google sign-in opens the server's own route in each environment, and never another server's", async () => {
+  const ts = (await import("typescript")).default;
+  const load = (file, need, env) => {
+    const module = { exports: {} };
+    const js = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+    new Function("require", "module", "exports", "process", "__DEV__", js)((id) => need[id] ?? {}, module, module.exports, { env }, false);
+    return module.exports;
+  };
+  const railway = "https://blooddonationbackend-production-d21d4279.up.railway.app";
+  const live = "https://blooddonation.pk/api";
+  const from = (env) => {
+    const config = load("src/config.ts", { "expo-constants": { expoConfig: { extra: { apiUrl: live } } } }, env);
+    const posted = [];
+    const api = load("src/api/auth.ts", { "../config": config, "../constants/brand": { APP_SCHEME: "blooddonation" }, "./client": { apiClient: { post: (path) => posted.push(path) } } }, env);
+    api.authApi.exchangeGoogleCode("c", "v");
+    const url = new URL(api.googleAuthUrl("x".repeat(43)).url);
+    assert.equal(url.searchParams.get("redirect_uri"), "blooddonation://google-auth-success");
+    return { start: url.origin + url.pathname, exchange: config.API_URL.replace(/\/+$/, "") + posted[0], sockets: config.API_URL_SOCKETS };
+  };
+  const testing = { start: `${railway}/api/auth/google`, exchange: `${railway}/api/auth/google/exchange`, sockets: railway };
+  // The live site removes its own /api before the server sees the request
+  const production = { start: `${live}/api/auth/google`, exchange: `${live}/api/auth/google/exchange`, sockets: "https://blooddonation.pk" };
+  assert.deepEqual(from({ EXPO_PUBLIC_API_URL: railway, EXPO_PUBLIC_API_URL_SOCKETS: railway }), testing);
+  assert.deepEqual(from({ EXPO_PUBLIC_API_URL: `${railway}/`, EXPO_PUBLIC_API_URL_SOCKETS: railway }), testing);
+  assert.deepEqual(from({ EXPO_PUBLIC_API_URL: live, EXPO_PUBLIC_API_URL_SOCKETS: "https://blooddonation.pk" }), production);
+  assert.equal(from({}).start, production.start);
+  assert.match(from({ EXPO_PUBLIC_TEST_BUILD: "1" }).start, /\.invalid\//);
+});

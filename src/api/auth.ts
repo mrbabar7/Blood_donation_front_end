@@ -16,16 +16,15 @@ export type SessionTokens = {
   sessionExpiresAt?: string;
 };
 
+// The server's own path for Google sign-in, added to whatever address this build uses. Live, the
+// address already ends in /api, which the live site removes, so /api/api there is right.
+const GOOGLE_PATH = "/api/auth/google";
+
 /** `challenge` ties the answer to this phone (src/auth/pkce.ts). */
 export const googleAuthUrl = (challenge: string) => {
   const redirectUri = `${APP_SCHEME}://google-auth-success`;
-
-  // return {
-  //   url: `${API_URL.replace(/\/+$/, "")}/auth/google?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}`,
-  //   redirectUri,
-  // };
   return {
-    url: `${API_URL}/api/auth/google?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}`,
+    url: `${API_URL.replace(/\/+$/, "")}${GOOGLE_PATH}?platform=mobile&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}`,
     redirectUri,
   };
 };
@@ -109,7 +108,7 @@ export const authApi = {
       refreshToken: string;
       sessionExpiresAt: string;
       user: AuthUser;
-    }>("/api/auth/google/exchange", { code, codeVerifier }),
+    }>(`${GOOGLE_PATH}/exchange`, { code, codeVerifier }),
   savePushToken: (token: string) => {
     phoneTokens.pushToken = token;
     return apiClient.post("/auth/save-push-token", {
