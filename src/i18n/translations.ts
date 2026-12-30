@@ -567,6 +567,8 @@ export const translations = {
     donatedToAnon: "Donated to a seeker",
     sendBloodRequestBtn: "Send blood request",
     donorNotFoundLabel: "Donor not found.",
+    dpLoadFailed: "Couldn't load this profile",
+    dpRating: "Rating",
 
     // Profile screen
     yourProfile: "Your profile",
@@ -2632,6 +2634,8 @@ export const translations = {
     donatedToAnon: "ایک ضرورت مند کو عطیہ دیا",
     sendBloodRequestBtn: "خون کی درخواست بھیجیں",
     donorNotFoundLabel: "عطیہ دہندہ نہیں ملا۔",
+    dpLoadFailed: "یہ پروفائل لوڈ نہیں ہو سکی",
+    dpRating: "ریٹنگ",
 
     // Profile screen
     yourProfile: "آپ کی پروفائل",
