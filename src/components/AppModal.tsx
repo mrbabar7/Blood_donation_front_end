@@ -73,7 +73,7 @@ export default function AppModal({
       <KeyboardSafeView style={[styles.overlay, { backgroundColor: d.scrim }]}>
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={busy ? undefined : onClose} />
         <View accessibilityViewIsModal style={[styles.card, { backgroundColor: d.surface }, d.dark && { borderWidth: 1, borderColor: d.border }]}>
-          <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, busy && styles.bodyAlone]}>
             <View style={[styles.tile, { backgroundColor: look.tint }]}>
               {busy ? <ActivityIndicator size="large" color={look.ink} /> : <Icon name={icon ?? TONE_ICON[tone]} size={28} color={look.ink} />}
             </View>
@@ -100,6 +100,8 @@ const styles = StyleSheet.create({
   overlay: { alignItems: "center", justifyContent: "center", padding: 24 },
   card: { width: "100%", maxWidth: 420, maxHeight: "100%", borderRadius: 24, overflow: "hidden" },
   body: { alignItems: "center", paddingHorizontal: 24, paddingTop: 24 },
+  // Without the buttons the text ends the card, so it needs their space below it
+  bodyAlone: { paddingBottom: 28 },
   tile: { width: 56, height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center", marginBottom: 16 },
   title: { fontSize: 20, lineHeight: 26, textAlign: "center" },
   buttons: { gap: 10, padding: 24, paddingTop: 20 },
