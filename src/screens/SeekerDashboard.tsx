@@ -250,7 +250,7 @@ export default function SeekerDashboard() {
   const d = useDesign();
   const { t, isRTL } = useLanguage();
   const router = useRouter();
-  const lifecycleButtons = useLifecycleDiscovery(null, null, "simple");
+  const lifecycleButtons = useLifecycleDiscovery();
   const { user } = useAuth();
   const bloodGroupCoachRef = useRef<View>(null);
   const locationCoachRef = useRef<View>(null);

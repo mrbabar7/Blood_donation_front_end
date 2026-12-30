@@ -3238,7 +3238,7 @@ export const translations = {
     gsEmptyArea: "کسی قریبی شہر میں تلاش کریں، یا معاوضہ والے عطیہ دہندگان بھی شامل کریں۔",
     gsChangeSearch: "تلاش تبدیل کریں",
     gsSearchArea: "کسی شہر میں تلاش کریں",
-    newForDonor: "{name} کے لیے۔ مناسب قسم چنیں؛ تفصیلات اگلے مرحلے میں۔",
+    newForDonor: "\u200F{name} کے لیے۔ مناسب قسم چنیں؛ تفصیلات اگلے مرحلے میں۔",
     newContinueWith: "{type} کے ساتھ آگے بڑھیں",
     newStepOf: "مرحلہ {n} از 3: {name}",
     newGroupFromDonors: "آپ کے منتخب عطیہ دہندگان کا گروپ۔",

@@ -58,8 +58,8 @@ const STEPS: { key: RequestStep; label: string }[] = [
 
 export default function NewLifecycleRequest() {
   // `donors`: chosen before this screen, as JSON [{ id, name }]; `units`: how many the
-  // seeker asked for there; `preselect`: the type shown selected when none was chosen yet
-  const params = useLocalSearchParams<{ method?: string; bloodGroup?: string; donors?: string; city?: string; units?: string; preselect?: string }>();
+  // seeker asked for there
+  const params = useLocalSearchParams<{ method?: string; bloodGroup?: string; donors?: string; city?: string; units?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const d = useDesign();
@@ -73,8 +73,8 @@ export default function NewLifecycleRequest() {
   const carried = useMemo(() => parsePicked(params.donors), [params.donors]);
   const unitsAsked = parseInt(params.units ?? "", 10) || 1;
   const [method, setMethod] = useState<StartMethod | null>(isStartMethod(params.method) ? params.method : null);
-  /** The type marked in the choice of types, before Continue. Null: a tap goes straight on. */
-  const [marked, setMarked] = useState<StartMethod | null>(isStartMethod(params.preselect) ? params.preselect : null);
+  /** The type marked in the choice of types, before Continue: Simple, wherever the request was started. */
+  const [marked, setMarked] = useState<StartMethod>("simple");
   const [step, setStep] = useState<RequestStep>("details");
   const [bloodGroup, setBloodGroup] = useState<string | null>(params.bloodGroup || null);
   const [chosen, setChosen] = useState<PickedDonor[]>(carried);
@@ -225,7 +225,7 @@ export default function NewLifecycleRequest() {
   const unitsText = (n: number) => (n === 1 ? t("lc2OneUnit") : tr("lc2UnitsCount", { n }));
   const cityOf = (a: Address) => [names.cityLabel(a.province, a.city), names.provinceLabel(a.province)].filter(Boolean).join(isRTL ? "، " : ", ");
 
-  // ---------------------------------------------------------------- the type (from a donor's card only)
+  // ---------------------------------------------------------------- the type (asked when none was chosen before)
   if (!method)
     return (
       <View style={{ flex: 1, backgroundColor: d.canvas }}>
@@ -233,17 +233,15 @@ export default function NewLifecycleRequest() {
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + insets.bottom, gap: 12 }}>
           <AppText variant="h3" weight="bold" accessibilityRole="header" style={{ color: d.ink, textAlign: align }}>{t("lc2NewMethod")}</AppText>
           {carried[0]?.name ? hint(tr("newForDonor", { name: carried[0].name })) : null}
-          <View testID="lc-method-step" accessibilityRole={marked ? "radiogroup" : undefined} style={{ gap: 10 }}>
+          <View testID="lc-method-step" accessibilityRole="radiogroup" style={{ gap: 10 }}>
             {START_METHODS.map((m) => (
-              <LifecycleMethodCard key={m} method={m} selected={marked ? m === marked : undefined} testID={`lc-method-${m}`} onPress={() => (marked ? setMarked(m) : setMethod(m))} />
+              <LifecycleMethodCard key={m} method={m} selected={m === marked} testID={`lc-method-${m}`} onPress={() => setMarked(m)} />
             ))}
           </View>
         </ScrollView>
-        {marked ? (
-          <FooterBar>
-            <LifecycleButton testID="lc-method-continue" kind="primary" label={tr("newContinueWith", { type: tr(METHOD_LOOK[marked].name) })} onPress={() => setMethod(marked)} style={{ minHeight: 50 }} />
-          </FooterBar>
-        ) : null}
+        <FooterBar>
+          <LifecycleButton testID="lc-method-continue" kind="primary" label={tr("newContinueWith", { type: tr(METHOD_LOOK[marked].name) })} onPress={() => setMethod(marked)} style={{ minHeight: 50 }} />
+        </FooterBar>
       </View>
     );
 
