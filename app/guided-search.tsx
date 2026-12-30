@@ -448,9 +448,9 @@ export default function GuidedSearch() {
         screen="guided-search"
         scroller={coachScroll.scroller}
         steps={[
-          { title: t("coachGuidedTypeTitle"), description: t("coachGuidedTypeBody"), target: typeCoachRef },
-          { title: t("coachGuidedBloodTitle"), description: t("coachGuidedBloodBody"), target: groupCoachRef },
-          { title: t("coachGuidedWhereTitle"), description: t("coachGuidedWhereBody"), target: whereCoachRef },
+          { id: "type", title: t("coachGuidedTypeTitle"), description: t("coachGuidedTypeBody"), target: typeCoachRef },
+          { id: "blood", title: t("coachGuidedBloodTitle"), description: t("coachGuidedBloodBody"), target: groupCoachRef },
+          { id: "where", title: t("coachGuidedWhereTitle"), description: t("coachGuidedWhereBody"), target: whereCoachRef },
         ]}
       />
     </View>

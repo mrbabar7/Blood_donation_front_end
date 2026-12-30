@@ -221,8 +221,8 @@ export default function BankHome({ page, dash, requests, branchId, reload, busy,
         screen="org-bloodbank"
         scroller={coachScroll.scroller}
         steps={[
-          { title: appText("coachOrgAlertsTitle"), description: appText("coachOrgAlertsBody"), target: attentionRef },
-          { title: appText("coachOrgToolsTitle"), description: appText("coachOrgToolsBloodBank"), target: barRef, fixed: true },
+          { id: "alerts", title: appText("coachOrgAlertsTitle"), description: appText("coachOrgAlertsBody"), target: attentionRef },
+          { id: "tools", title: appText("coachOrgToolsTitle"), description: appText("coachOrgToolsBloodBank"), target: barRef, fixed: true, when: can(you, "reservations.view") && can(you, "inventory.view") },
         ]}
       />
     </View>

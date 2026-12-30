@@ -417,8 +417,8 @@ export default function CampaignScreen() {
         screen="lc-campaign"
         scroller={coachScroll.scroller}
         steps={[
-          { title: t("lc2CoachUnitTitle"), description: t("lc2CoachUnitBody"), target: unitCoachRef },
-          { title: t("lc2CoachCdTitle"), description: t("lc2CoachCdBody"), target: deadlineCoachRef },
+          { id: "unit", title: t("lc2CoachUnitTitle"), description: t("lc2CoachUnitBody"), target: unitCoachRef },
+          { id: "deadline", title: t("lc2CoachCdTitle"), description: t("lc2CoachCdBody"), target: deadlineCoachRef },
         ]}
       />
       <LifecycleCampaignSheets sheet={sheet} c={c} now={now} busy={busy} error={error} onSheet={setSheet} onAct={act} onFind={sendFind} onFill={(unitId, donorId, key) => requestsV2Api.findAnotherDonor(c.id, unitId, donorId, key)} onReload={load} />

@@ -31,6 +31,7 @@ import {
   SORT_CHOICES,
   sortLabelKey,
   type DateRange,
+  itemCountdown,
 } from "../utils/lifecycleListModel";
 import type { LcCardView } from "../utils/lifecycleCardModel";
 import { dayMonth, lang, pktDate, pktKey } from "../utils/lifecycleTime";
@@ -62,7 +63,6 @@ export default function LifecycleRequestsView({
   const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const { user } = useAuth();
-  const tabsCoachRef = useRef<View>(null);
   const needsYouCoachRef = useRef<View>(null);
   const cardCoachRef = useRef<View>(null);
   const historyCoachRef = useRef<View>(null);
@@ -250,7 +250,7 @@ export default function LifecycleRequestsView({
       </View>
       ) : null}
       {/* Active / History tabs with counts */}
-      <View ref={tabsCoachRef} collapsable={false} style={{ flexDirection: row, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 999, padding: 4 }}>
+      <View style={{ flexDirection: row, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 999, padding: 4 }}>
         {(["active", "history"] as Tab[]).map((k) => {
           const on = tab === k;
           const count = page ? page.tabs[k] : null;
@@ -310,6 +310,8 @@ export default function LifecycleRequestsView({
   );
   const heading = (k: string) => <AppText variant="caption" weight="bold" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>{tr(k)}</AppText>;
   const narrowed = !!search.trim() || !!filters;
+  // The guidance explains a card it is true of: one this donor can accept, one with a deadline for the seeker
+  const coachCard = items.findIndex((x) => (role === "donor" ? !isCampaignItem(x) && x.allowedActions.some((a) => a.action === "accept" && a.enabled) : !!itemCountdown(x, Date.now(), l)));
   const empty = failed ? (
     <LifecycleMessage testID="lc-list-failed" symbol="error" title={tr("lc2ListFailed")} action={{ label: tr("retryLabel"), onPress: () => { setLoading(true); reload(); } }} />
   ) : narrowed ? (
@@ -347,7 +349,7 @@ export default function LifecycleRequestsView({
           contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
           ListHeaderComponent={header}
           renderItem={({ item, index }) => (
-            <View ref={index ? undefined : cardCoachRef} collapsable={false}>
+            <View ref={index === coachCard ? cardCoachRef : undefined} collapsable={false}>
               <LifecycleItemRow item={item} live="full" onCard={replaceCard} onReload={reload} />
             </View>
           )}
@@ -416,11 +418,11 @@ export default function LifecycleRequestsView({
         screen={`lc-requests-${role}`}
         scroller={coachScroll.scroller}
         steps={[
-          { title: tr("lc2CoachRequestsTitle"), description: tr("lc2CoachRequestsBody"), target: page?.chips.some((c) => c.chip === "needs_you") ? needsYouCoachRef : tabsCoachRef },
-          ...(role === "donor"
-            ? [{ title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody"), ...(items.length ? { target: cardCoachRef } : {}) }]
-            : [{ title: tr("lc2CoachDeadlineTitle"), description: tr("lc2CoachDeadlineBody"), target: cardCoachRef }]),
-          { title: tr("lc2CoachHistoryTitle"), description: tr("lc2CoachHistoryBody"), target: historyCoachRef },
+          { id: "needs-you", title: tr("lc2CoachRequestsTitle"), description: tr("lc2CoachRequestsBody"), target: needsYouCoachRef },
+          role === "donor"
+            ? { id: "accept", title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody"), target: cardCoachRef }
+            : { id: "deadline", title: tr("lc2CoachDeadlineTitle"), description: tr("lc2CoachDeadlineBody"), target: cardCoachRef },
+          { id: "history", title: tr("lc2CoachHistoryTitle"), description: tr("lc2CoachHistoryBody"), target: historyCoachRef, when: !!page?.tabs.history },
         ]}
       />
     </View>

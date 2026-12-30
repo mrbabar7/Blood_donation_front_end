@@ -82,7 +82,11 @@ export default function Profile() {
   });
 
   const sections = profileSections(mode, donor.status);
-  const addressesRow = <AddressesRow addresses={addresses} onPress={() => router.push("/manage-addresses")} />;
+  const addressesRow = (
+    <View ref={addressCoachRef} collapsable={false}>
+      <AddressesRow addresses={addresses} onPress={() => router.push("/manage-addresses")} />
+    </View>
+  );
   const show: Record<ProfileSection, () => React.ReactNode> = {
     identity: () => (
       <DonorIdentity donor={donor.status === "registered" ? donor.donor : {}} onCard={() => router.push("/donor-card")} onEdit={() => router.push("/edit-profile")}>
@@ -135,13 +139,11 @@ export default function Profile() {
           <ModeSwitch />
         </View>
 
-        <View ref={addressCoachRef} collapsable={false}>
-          <FadeUp key={mode} duration={240}>
-            {sections.map((s) => (
-              <React.Fragment key={s}>{show[s]()}</React.Fragment>
-            ))}
-          </FadeUp>
-        </View>
+        <FadeUp key={mode} duration={240}>
+          {sections.map((s) => (
+            <React.Fragment key={s}>{show[s]()}</React.Fragment>
+          ))}
+        </FadeUp>
 
         <View ref={accountCoachRef} collapsable={false}>
           <SettingsSection title={t("accountSectionLabel")}>
@@ -180,10 +182,10 @@ export default function Profile() {
         screen="profile"
         scroller={coachScroll.scroller}
         steps={[
-          { title: t("coachProfileModeTitle"), description: t("coachProfileModeBody"), target: modeCoachRef },
-          { title: t("coachProfileAddressTitle"), description: t("coachProfileAddressBody"), target: addressCoachRef },
-          { title: t("coachProfileAccountTitle"), description: t("coachProfileAccountBody"), target: accountCoachRef },
-          { title: t("coachProfileHelpTitle"), description: t("coachProfileHelpBody"), target: helpCoachRef },
+          { id: "mode", title: t("coachProfileModeTitle"), description: t("coachProfileModeBody"), target: modeCoachRef },
+          { id: "address", title: t("coachProfileAddressTitle"), description: t("coachProfileAddressBody"), target: addressCoachRef },
+          { id: "account", title: t("coachProfileAccountTitle"), description: t("coachProfileAccountBody"), target: accountCoachRef },
+          { id: "help", title: t("coachProfileHelpTitle"), description: t("coachProfileHelpBody"), target: helpCoachRef },
         ]}
       />
     </View>

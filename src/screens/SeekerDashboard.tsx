@@ -21,7 +21,6 @@ import { useCityOf } from "../hooks/useCityHere";
 import { useRegions } from "../hooks/useRegions";
 import FilterSheet, { Filters } from "../components/FilterSheet";
 import CoachMarks from "../components/CoachMarks";
-import { dockCoachTarget } from "../components/coachTargets";
 import { useCoachScroll } from "../hooks/useCoachScroll";
 import Skeleton from "../components/Skeleton";
 import AppModal from "../components/AppModal";
@@ -264,7 +263,7 @@ export default function SeekerDashboard() {
   // The list is below the other sections: bring it up under the header.
   const top = useSafeAreaInsets().top + 68;
   const showList = useCallback(() => {
-    listRef.current?.measureInWindow((_x, y) => coachScroll.scroller.by(y - top));
+    listRef.current?.measure((_x, _y, _w, _h, _pageX, pageY) => coachScroll.scroller.by(pageY - top));
   }, [coachScroll.scroller, top]);
 
   const [locationChoiceVisible, setLocationChoiceVisible] = useState(false);
@@ -865,14 +864,13 @@ export default function SeekerDashboard() {
         screen="seeker-home"
         scroller={coachScroll.scroller}
         steps={[
-          { title: t("coachHomeGuidedTitle"), description: t("coachHomeGuidedBody"), target: guidedSearchCoachRef },
-          { title: t("coachHomeFiltersTitle"), description: t("coachHomeFiltersBody"), target: filtersCoachRef },
-          { title: t("coachHomeStartTitle"), description: t("coachHomeStartBody"), target: startCoachRef },
-          { title: t("coachHomeDirectoriesTitle"), description: t("coachHomeDirectoriesBody"), target: directoriesCoachRef },
-          { title: t("coachHomeBloodTitle"), description: t("coachHomeBloodBody"), target: bloodGroupCoachRef },
-          { title: t("coachHomeLocationTitle"), description: t("coachHomeLocationBody"), target: locationCoachRef },
-          { title: t("coachHomeResultsTitle"), description: t("coachHomeResultsBody"), target: resultsCoachRef },
-          { title: t("lc2CoachDockTitle"), description: t("lc2CoachDockBody"), target: dockCoachTarget, fixed: true, covers: "lc-dock" },
+          { id: "guided", title: t("coachHomeGuidedTitle"), description: t("coachHomeGuidedBody"), target: guidedSearchCoachRef },
+          { id: "filters", title: t("coachHomeFiltersTitle"), description: t("coachHomeFiltersBody"), target: filtersCoachRef },
+          { id: "start", title: t("coachHomeStartTitle"), description: t("coachHomeStartBody"), target: startCoachRef },
+          { id: "services", title: t("coachHomeDirectoriesTitle"), description: t("coachHomeDirectoriesBody"), target: directoriesCoachRef },
+          { id: "blood", title: t("coachHomeBloodTitle"), description: t("coachHomeBloodBody"), target: bloodGroupCoachRef },
+          { id: "location", title: t("coachHomeLocationTitle"), description: t("coachHomeLocationBody"), target: locationCoachRef },
+          { id: "results", title: t("coachHomeResultsTitle"), description: t("coachHomeResultsBody"), target: resultsCoachRef, when: donorsReady },
         ]}
       />
     </View>

@@ -361,8 +361,8 @@ export default function CallHistory({ asTab = false }: { asTab?: boolean }) {
         screen="calls"
         scroller={coachScroll.scroller}
         steps={[
-          { title: common("coachCallsTitle"), description: common("coachCallsBody"), ...(items.length ? { target: firstRow } : {}) },
-          ...(items.length ? [{ title: common("coachCallActionsTitle"), description: common("coachCallActionsBody"), target: firstRow }] : []),
+          { id: "calls", title: common("coachCallsTitle"), description: common("coachCallsBody"), target: firstRow },
+          { id: "actions", title: common("coachCallActionsTitle"), description: common("coachCallActionsBody"), target: firstRow },
         ]}
       />
 

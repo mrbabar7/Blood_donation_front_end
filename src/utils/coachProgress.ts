@@ -1,28 +1,22 @@
-// Which screens this installation has already guided. Only uninstalling clears it.
+// Which steps of the guidance this installation has already shown. Only uninstalling clears it.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { coachKey, wasGuided } from "./coachModel";
+import { coachKey, guidedSteps } from "./coachModel";
 
 const done = new Set<string>();
-const listeners = new Set<() => void>();
 
-export async function isGuided(screen: string): Promise<boolean> {
-  if (done.has(screen)) return true;
+export async function stepsGuided(screen: string, steps: string[]): Promise<ReadonlySet<string>> {
   try {
-    const seen = wasGuided(await AsyncStorage.getAllKeys(), screen);
-    if (seen) done.add(screen);
-    return seen;
+    guidedSteps(await AsyncStorage.getAllKeys(), screen, steps).forEach((s) => done.add(coachKey(screen, s)));
   } catch {
-    return true; // storage can't be read: better no guidance than the same one on every visit
+    return new Set(steps); // storage can't be read: better no guidance than the same one on every visit
   }
+  return new Set(steps.filter((s) => done.has(coachKey(screen, s))));
 }
 
-export function markGuided(screens: string[]) {
-  screens.forEach((s) => done.add(s));
-  listeners.forEach((f) => f());
-  screens.forEach((s) => void AsyncStorage.setItem(coachKey(s), "1").catch(() => {}));
-}
-
-export function onGuided(f: () => void) {
-  listeners.add(f);
-  return () => void listeners.delete(f);
+export function markGuided(screen: string, steps: string[]) {
+  for (const key of steps.map((s) => coachKey(screen, s))) {
+    if (done.has(key)) continue;
+    done.add(key);
+    void AsyncStorage.setItem(key, "1").catch(() => {});
+  }
 }

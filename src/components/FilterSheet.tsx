@@ -485,9 +485,9 @@ export default function FilterSheet({
       screen="seeker-filters"
       scroller={coachScroll.scroller}
       steps={[
-        { title: t("coachFilterBloodTitle"), description: t("coachFilterBloodBody"), target: bloodGroupsCoachRef },
-        { title: t("coachFilterLocationTitle"), description: t("coachFilterLocationBody"), target: locationCoachRef },
-        { title: t("coachFilterRadiusTitle"), description: t("coachFilterRadiusBody"), target: radiusCoachRef },
+        { id: "blood", title: t("coachFilterBloodTitle"), description: t("coachFilterBloodBody"), target: bloodGroupsCoachRef },
+        { id: "location", title: t("coachFilterLocationTitle"), description: t("coachFilterLocationBody"), target: locationCoachRef },
+        { id: "radius", title: t("coachFilterRadiusTitle"), description: t("coachFilterRadiusBody"), target: radiusCoachRef },
       ]}
     />
     </>

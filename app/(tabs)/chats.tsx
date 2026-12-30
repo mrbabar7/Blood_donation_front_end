@@ -319,8 +319,8 @@ export default function Chats() {
         screen="chats"
         scroller={coachScroll.scroller}
         steps={[
-          { title: t("coachChatsTitle"), description: t("coachChatsBody"), ...(rows.length ? { target: firstRow } : {}) },
-          ...(callingOn && firstWithCall >= 0 ? [{ title: t("coachChatCallTitle"), description: t("coachChatCallBody"), target: firstCall }] : []),
+          { id: "chats", title: t("coachChatsTitle"), description: t("coachChatsBody"), target: firstRow },
+          { id: "call", title: t("coachChatCallTitle"), description: t("coachChatCallBody"), target: firstCall, when: callingOn },
         ]}
       />
     </View>
