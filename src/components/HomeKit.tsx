@@ -59,7 +59,7 @@ export function HomeCounts({ items }: { items: HomeCount[] }) {
   const d = useDesign();
   const { isRTL } = useLanguage();
   return (
-    <HomePanel style={{ flexDirection: isRTL ? "row-reverse" : "row", paddingVertical: 12, paddingHorizontal: 8 }}>
+    <HomePanel style={{ flexDirection: isRTL ? "row-reverse" : "row", paddingVertical: 12, paddingHorizontal: 4 }}>
       {items.map((it, i) => (
         <Pressable
           key={it.id}
@@ -67,14 +67,14 @@ export function HomeCounts({ items }: { items: HomeCount[] }) {
           accessibilityRole="button"
           accessibilityLabel={`${it.label}: ${it.n ?? "…"}`}
           onPress={it.onPress}
-          style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: "center", gap: 2, paddingHorizontal: 4, paddingVertical: 4, opacity: pressed ? 0.6 : 1, [isRTL ? "borderRightWidth" : "borderLeftWidth"]: i ? 1 : 0, borderColor: d.divider })}
+          style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: "center", gap: 2, paddingHorizontal: 2, paddingVertical: 4, opacity: pressed ? 0.6 : 1, [isRTL ? "borderRightWidth" : "borderLeftWidth"]: i ? 1 : 0, borderColor: d.divider })}
         >
           {it.n === undefined ? (
             <Skeleton width={28} height={22} style={{ marginVertical: 3 }} />
           ) : (
             <AppText variant="h3" weight="bold" style={{ color: it.hot && it.n > 0 ? d.red : d.ink }}>{it.n}</AppText>
           )}
-          <AppText variant="caption" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ color: d.text2, textAlign: "center" }}>{it.label}</AppText>
+          <AppText variant="caption" numberOfLines={3} maxFontSizeMultiplier={items.length > 3 ? 1.05 : 1.15} style={{ color: d.text2, textAlign: "center" }}>{it.label}</AppText>
         </Pressable>
       ))}
     </HomePanel>

@@ -23,7 +23,8 @@ import { createPressLock } from "../utils/pressLock";
 //   * While `isLoading` the button is non-interactive, keeps FULL opacity (no
 //     blur/fade) and shows a contrasting <ActivityIndicator> inline, in the same
 //     slot an icon would use, followed by `loadingLabel` (or the normal label).
-//   * Height is fixed, so the button never changes size while loading.
+//   * `height` is the least height: the button grows only when a long or enlarged label needs a
+//     second line, and doesn't change size while loading.
 //   * Duplicate taps are blocked synchronously (a ref lock, not just state), so
 //     two taps in the same frame cannot start two requests. If `onPress` returns
 //     a promise the lock is released when it settles; otherwise after a short
@@ -108,7 +109,7 @@ export default function AppButton({
       accessibilityLiveRegion="polite"
       style={({ pressed }) => [
         styles.base,
-        { height, flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: off ? (outlined ? d.surface : d.btnOff) : pressed ? look.pressed : look.face },
+        { minHeight: height, flexDirection: isRTL ? "row-reverse" : "row", backgroundColor: off ? (outlined ? d.surface : d.btnOff) : pressed ? look.pressed : look.face },
         outlined && { borderWidth: 1, borderColor: look.line },
         pressed && !inactive && { transform: [{ scale: 0.98 }] },
         style,
@@ -131,6 +132,6 @@ export default function AppButton({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: BUTTON_RADIUS, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 18 },
+  base: { borderRadius: BUTTON_RADIUS, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 18, paddingVertical: 4 },
   large: { fontSize: 16, lineHeight: 22 },
 });

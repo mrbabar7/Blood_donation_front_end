@@ -88,6 +88,7 @@ const DonorRowSkeleton = ({
   last: boolean;
 }) => {
   const d = useDesign();
+  const { isRTL } = useLanguage();
   return (
     <View
       style={[
@@ -107,11 +108,12 @@ const DonorRowSkeleton = ({
       <View
         style={[
           styles.rowInner,
+          { flexDirection: isRTL ? "row-reverse" : "row" },
           !first && { borderTopWidth: 1, borderTopColor: d.divider },
         ]}
       >
         <Skeleton width={40} height={40} radius={20} />
-        <View style={{ flex: 1, marginLeft: 12, marginRight: 10 }}>
+        <View style={{ flex: 1, marginHorizontal: 12, alignItems: isRTL ? "flex-end" : "flex-start" }}>
           <Skeleton width="55%" height={13} style={{ marginBottom: 8 }} />
           <Skeleton width="35%" height={10} />
         </View>
@@ -652,7 +654,7 @@ export default function SeekerDashboard() {
                 <LifecycleButton testID="home-filters" icon="filter" style={{ minHeight: 48 }} label={activeFilterCount > 0 ? `${t("shFilterCount")} (${activeFilterCount})` : t("shFilterCount")} onPress={openSheet} />
               </View>
               {hasGroup ? (
-                <View testID="home-see-donors" style={{ flex: 1.4 }}>
+                <View testID="home-see-donors" style={{ flex: 1 }}>
                   <LifecycleButton
                     kind="primary"
                     style={{ minHeight: 48 }}

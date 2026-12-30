@@ -141,7 +141,7 @@ const DonorRow = React.memo(function DonorRow({
           ]}
         >
           <Text
-            numberOfLines={1}
+            numberOfLines={2}
             style={[
               styles.donorName,
               { color: d.ink, textAlign: isRTL ? "right" : "left" },
@@ -187,7 +187,7 @@ const DonorRow = React.memo(function DonorRow({
             </Text>
           </View>
           {donor.lifecycle && (donor.lifecycle.pending || donor.lifecycle.accepted || donor.lifecycle.seekability != null) ? (
-            <Text testID="donor-seekability" numberOfLines={1} style={[styles.donorStatus, { color: d.text2, marginTop: 2, textAlign: isRTL ? "right" : "left" }]}>
+            <Text testID="donor-seekability" numberOfLines={2} style={[styles.donorStatus, { color: d.text2, marginTop: 2, textAlign: isRTL ? "right" : "left" }]}>
               {lifecycleLine(donor.lifecycle, (k) => t(k as any))}
             </Text>
           ) : null}
@@ -327,9 +327,9 @@ function AvailabilityNotifyButton({
       </Text>
     </Pressable>
   );
-  if (!subscribed) return button;
+  if (!subscribed) return <View style={{ marginTop: 8 }}>{button}</View>;
   return (
-    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+    <View style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
       <View
         testID="avail-alert-on"
         style={{ flexDirection: isRTL ? "row-reverse" : "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, borderColor: d.okBorder, backgroundColor: d.okBg, paddingHorizontal: 10, paddingVertical: 4 }}
@@ -372,7 +372,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
-    marginTop: 8,
   },
   notifyText: {
     ...textStyle("label", "semibold"),

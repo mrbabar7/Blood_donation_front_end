@@ -25,7 +25,7 @@ export default function AppHeader() {
   const { user } = useAuth();
   const { t, isRTL } = useLanguage();
   const unread = useUnreadCount();
-  const narrow = useWindowDimensions().width < NARROW;
+  const narrow = useWindowDimensions().width < NARROW || fontScale > 1.05;
   const [open, setOpen] = useState(false);
   return (
     <View style={{ backgroundColor: d.canvas, paddingTop: insets.top }}>

@@ -33,7 +33,7 @@ export default function WelcomeCard({ line, place, bloodGroup, name, ref }: Welc
     <View ref={ref} collapsable={false} testID="welcome-card" style={[styles.card, { backgroundColor: d.heroCard }]}>
       <View style={[styles.top, { flexDirection: row }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <AppText variant="h2" weight="bold" numberOfLines={1} accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[styles.hello, isRTL && styles.helloUrdu, { textAlign: align }]}>
+          <AppText variant="h2" weight="bold" numberOfLines={2} accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[styles.hello, isRTL && styles.helloUrdu, { textAlign: align }]}>
             {first ? t("homeHello").replace("{name}", first) : t("welcomeBack")}
           </AppText>
           {line === null ? (

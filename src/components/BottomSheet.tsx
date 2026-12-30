@@ -122,7 +122,7 @@ function Panel({ onClose, children, testID, error, busy = false, action, height,
           <View style={[styles.handle, { backgroundColor: d.border }]} />
           {heading ? (
             <View style={[styles.head, { flexDirection: row }, isRTL ? { paddingRight: SIDE, paddingLeft: 12 } : { paddingLeft: SIDE, paddingRight: 12 }]}>
-              <AppText variant="h3" weight="bold" accessibilityRole="header" numberOfLines={2} style={[styles.title, { color: d.ink, textAlign: isRTL ? "right" : "left" }, isRTL && { lineHeight: 34 }]}>{heading}</AppText>
+              <AppText variant="h3" weight="bold" accessibilityRole="header" numberOfLines={3} style={[styles.title, { color: d.ink, textAlign: isRTL ? "right" : "left" }, isRTL && { lineHeight: 34 }]}>{heading}</AppText>
               {action ? (
                 <Pressable testID={action.testID} accessibilityRole="button" onPress={action.onPress} style={styles.action}>
                   <AppText variant="button" weight="bold" style={{ color: d.teal }}>{action.label}</AppText>

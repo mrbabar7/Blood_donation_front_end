@@ -382,6 +382,7 @@ export function SmallButton({
   style?: StyleProp<ViewStyle>;
 }) {
   const d = useDesign();
+  const { isRTL } = useLanguage();
   const base: ViewStyle =
     variant === "primary"
       ? { backgroundColor: d.buttonBottom }
@@ -425,7 +426,7 @@ export function SmallButton({
       }}
       style={({ pressed }) => [
         styles.btn,
-        { height, opacity: loading ? 1 : disabled ? 0.5 : 1 },
+        { minHeight: height, paddingVertical: 4, gap: 7, flexDirection: isRTL ? "row-reverse" : "row", opacity: loading ? 1 : disabled ? 0.5 : 1 },
         flex && { flex: 1 },
         base,
         // 3D: filled buttons get a darker ledge that sinks when pressed; outline buttons just dim.
@@ -441,22 +442,20 @@ export function SmallButton({
     >
       <ButtonFace variant={variant} />
       {loading && (
-        <View style={{ marginHorizontal: 7 }}>
-          <ActivityIndicator
-            size="small"
-            color={ink || variant === "outline" ? d.ink : color}
-          />
-        </View>
+        <ActivityIndicator
+          size="small"
+          color={ink || variant === "outline" ? d.ink : color}
+        />
       )}
       {icon && !loading && (
-        <View style={{ marginRight: 7 }}>
-          <Icon symbol={icon} size="small" color={iconColor ?? color} />
-        </View>
+        <Icon symbol={icon} size="small" color={iconColor ?? color} />
       )}
       <Text
         style={{
           ...textStyle("label", "semibold"),
           color: ink || (icon && variant === "outline") ? d.ink : color,
+          flexShrink: 1,
+          textAlign: "center",
         }}
       >
         {label}
@@ -586,7 +585,7 @@ export function DetailHeader({
           ]}
         >
           <Text
-            numberOfLines={1}
+            numberOfLines={2}
             accessibilityRole="header"
             style={[styles.detailTitle, { color: d.ink, textAlign: align, lineHeight: urduLineHeight(26, isRTL) }]}
           >
