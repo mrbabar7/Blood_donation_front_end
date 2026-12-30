@@ -1,33 +1,38 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { RefreshControl, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { knownPosition } from "../../src/location/device";
-import {
-  Avatar,
-  BloodTag,
-  Card as DCard,
-  DetailHeader,
-  LargeButton,
-  SectionLabel,
-  StatusPill,
-} from "../../src/components/DesignKit";
+import { Card, DetailHeader, LargeButton } from "../../src/components/DesignKit";
 import { useDesign } from "../../src/theme/redesign";
-import { F } from "../../src/theme/fonts";
-import KeyboardFormView from "../../src/components/KeyboardFormView";
 import { seekerApi } from "../../src/api/seeker";
 import { apiError } from "../../src/api/client";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useAlert } from "../../src/context/AlertContext";
-import ScreenLoader from "../../src/components/ScreenLoader";
-import { textStyle, textScale } from "../../src/theme/typography";
+import AppText from "../../src/components/AppText";
 import Icon from "../../src/components/Icon";
-import AvailabilitySummary from "../../src/components/AvailabilitySummary";
+import { FooterBar } from "../../src/components/StickyFooter";
+import { SettingsFailed } from "../../src/components/SettingsKit";
 import { useActionToast } from "../../src/components/ActionToast";
 import { lang, pktClock, pktDate, pktKey } from "../../src/utils/lifecycleTime";
 import { lifecycleCardState, lifecycleLine } from "../../src/utils/lifecycleListModel";
 import { isStartMethod } from "../../src/utils/lifecycleStartMethod";
 import { useLifecycleDiscovery } from "../../src/hooks/useLifecycleDiscovery";
 import type { DonorRowData } from "../../src/components/DonorRow";
+import {
+  Appear,
+  DonorHero,
+  DonorHistory,
+  DonorMilestones,
+  DonorNote,
+  donorPage,
+  DonorProfileSkeleton,
+  DonorRatings,
+  DonorRest,
+  type DonorReviews,
+  DonorSection,
+  DonorStats,
+  Nothing,
+} from "../../src/profile/DonorProfileParts";
 
 type Donor = {
   _id: string;
@@ -65,16 +70,7 @@ type Donor = {
     totalDonations: number;
     rank: { scope: string; city: string; position: number } | null;
   };
-  reviews?: {
-    average: number | null;
-    count: number;
-    breakdown: Record<string, number>;
-    recent: {
-      rating: number;
-      date: string | null;
-      reviewerCity: string | null;
-    }[];
-  };
+  reviews?: DonorReviews;
   achievements?: { key: string; threshold: number }[];
   timeline?: { date: string; recipientCity: string | null }[];
 };
@@ -91,7 +87,9 @@ export default function DonorProfile() {
   const discovery = useLifecycleDiscovery(isStartMethod(method) ? method : null, city);
 
   const [donor, setDonor] = useState<Donor | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Why there is no donor to show: it no longer exists, or it could not be loaded
+  const [problem, setProblem] = useState<"gone" | "failed" | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   // "Notify me when available" (resting donors). `null` = use what the server said.
   const [subscribedOverride, setSubscribedOverride] = useState<boolean | null>(
     null,
@@ -121,10 +119,12 @@ export default function DonorProfile() {
         : 0;
       setSubscribedOverride(null);
       setDonor(fresh);
-    } catch {
-      // falls through to the existing "donor not found" state
-    } finally {
-      setLoading(false);
+      setProblem(null);
+    } catch (err: any) {
+      // A profile that is already on the page stays there when only the connection failed
+      const gone = err?.response?.status === 404;
+      if (gone) setDonor(null);
+      setProblem(gone ? "gone" : "failed");
     }
   }, [id]);
 
@@ -206,42 +206,34 @@ export default function DonorProfile() {
     });
   };
 
-  if (loading) return <ScreenLoader />;
-
-  const align = isRTL ? ("right" as const) : ("left" as const);
-  const rowDir = isRTL ? ("row-reverse" as const) : ("row" as const);
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/guided-search");
+  const page = (content: React.ReactNode) => (
+    <View style={{ flex: 1, backgroundColor: d.canvas }}>
+      <DetailHeader title={t("donorProfileTitle")} onBack={goBack} />
+      {content}
+    </View>
+  );
 
   if (!donor) {
-    return (
-      <View style={{ flex: 1, backgroundColor: d.canvas }}>
-        <DetailHeader title={t("donorProfileTitle")} onBack={goBack} />
-        <View style={{ padding: 16 }}>
-          <DCard style={{ padding: 16 }}>
-            <Text
-              style={{ ...textStyle("body"), color: d.text2, textAlign: align }}
-            >
-              {t("donorNotFoundLabel")}
-            </Text>
-          </DCard>
-        </View>
-      </View>
+    if (!problem) return page(<DonorProfileSkeleton />);
+    return page(
+      <View style={donorPage}>
+        {problem === "gone" ? (
+          <Nothing icon="person-outline">{t("donorNotFoundLabel")}</Nothing>
+        ) : (
+          <Card style={{ padding: 0 }}>
+            <SettingsFailed testID="donor-failed" title={t("dpLoadFailed")} body={t("setLoadFailedBody")} onRetry={() => { setProblem(null); load(); }} />
+          </Card>
+        )}
+      </View>,
     );
   }
 
-  const onlineText = (
-    donor.isOnline ? t("onlineNowLabel") : t("offlineLabel")
-  ).replace(/^●\s*/, "");
-  const dateLocale = language === "ur" ? "ur-PK" : "en-GB";
-  const fmtDate = (iso: string | null | undefined) =>
-    iso
-      ? new Date(iso).toLocaleDateString(dateLocale, {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : "—";
+  const align = isRTL ? ("right" as const) : ("left" as const);
+  const first = (donor.fullName ?? "").trim().split(/\s+/)[0];
+  const date = (iso: string) =>
+    new Date(iso).toLocaleDateString(language === "ur" ? "ur-PK" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
   const clockMs = nowMs + serverOffsetRef.current;
   const avail = donor.availability;
   const resting = !!avail?.isResting;
@@ -252,836 +244,140 @@ export default function DonorProfile() {
   // request, whose refusal explains them.
   const notNow = !resting && (!donor.isAvailable || !!avail?.alertOffered);
   const requestState = lifecycleCardState(donor, clockMs);
+  const open = requestState === "open";
   const blockedUntil = requestState === "blocked" ? Date.parse(donor.lifecycle!.rejectionBlockUntil!) : null;
-  const requestLine = donor.lifecycle ? lifecycleLine(donor.lifecycle, (k) => t(k as any)) : "";
-  const canAlert = subscribed || resting || !!avail?.alertOffered;
+  // The donor's workload; Seekability stands with the other numbers
+  const workload = donor.lifecycle ? lifecycleLine({ ...donor.lifecycle, seekability: null }, (k) => t(k as any)) : "";
+  const canAlert = !open && (resting || notNow) && (subscribed || resting || !!avail?.alertOffered);
   const cancelledOn =
     cancelledAt ?? (avail?.alert?.state === "cancelled" ? avail.alert.at : null);
-  const alertControls = canAlert ? (
-    <>
-      {subscribed ? (
-        <View
-          testID="avail-alert-on"
-          style={{
-            flexDirection: rowDir,
-            alignItems: "center",
-            alignSelf: isRTL ? "flex-end" : "flex-start",
-            gap: 6,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: d.okBorder,
-            backgroundColor: d.okBg,
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            marginBottom: 10,
-          }}
-        >
-          <Icon name="notifications" size="small" color={d.okIcon} />
-          <Text style={{ ...textStyle("label", "semibold"), color: d.okText }}>
-            {t("availAlertOn")}
-          </Text>
-        </View>
-      ) : null}
-      {subscribed ? (
-        <Text style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginBottom: 10 }}>{t("availAlertAppOnly")}</Text>
-      ) : cancelledOn ? (
-        <Text
-          testID="avail-alert-cancelled"
-          style={{
-            ...textStyle("label", "regular"),
-            color: d.text2,
-            textAlign: align,
-            marginBottom: 10,
-          }}
-        >
-          {t("availAlertCancelledOn").replace(
-            "{date}",
-            pktDate(cancelledOn, lang(language)),
-          )}
-        </Text>
-      ) : null}
-      <LargeButton
-        label={
-          subscribed ? t("availCancelAlert") : t("notifyMeWhenAvailable")
-        }
-        variant={subscribed ? "outline" : "primary"}
-        onPress={toggleNotify}
-        disabled={notifyBusy}
-        icon={
-          <Icon
-            name={
-              subscribed ? "notifications-off-outline" : "notifications-outline"
-            }
-            size="medium"
-            color={subscribed ? d.teal : "#FFFFFF"}
-          />
-        }
-      />
-    </>
-  ) : null;
-  const totalDonations = donor.stats?.totalDonations ?? donor.livesSaved ?? 0;
   const rank = donor.stats?.rank;
-  const distanceText =
-    donor.distanceKm != null
-      ? t("distanceAwayTemplate").replace("{d}", String(donor.distanceKm))
-      : donor.distanceBand
-        ? t("distanceBandAwayTemplate").replace("{band}", donor.distanceBand)
-        : null;
+  const seekability = donor.lifecycle?.seekability;
 
-  // Countdown + progress, from the real stored window (last -> next donation date).
-  const nextMs = avail?.nextAvailableDate
-    ? Date.parse(avail.nextAvailableDate)
-    : NaN;
-  const remainingMs = Number.isFinite(nextMs)
-    ? Math.max(0, nextMs - clockMs)
-    : 0;
-  const cdD = Math.floor(remainingMs / DAY_MS);
-  const cdH = Math.floor((remainingMs % DAY_MS) / 3600000);
-  const cdM = Math.floor((remainingMs % 3600000) / 60000);
-  const lastMs = avail?.lastDonationDate
-    ? Date.parse(avail.lastDonationDate)
-    : NaN;
-  const startMs = Number.isFinite(lastMs)
-    ? lastMs
-    : Number.isFinite(nextMs) && avail?.intervalDays
-      ? nextMs - avail.intervalDays * DAY_MS
-      : NaN;
-  const progressPct =
-    Number.isFinite(startMs) && Number.isFinite(nextMs) && nextMs > startMs
-      ? Math.min(
-          100,
-          Math.max(
-            0,
-            Math.round(((clockMs - startMs) / (nextMs - startMs)) * 100),
-          ),
-        )
-      : (avail?.progressPercent ?? 0);
-  const noteCard = (text: string) => (
-    <DCard style={{ padding: 16 }}>
-      <Text style={{ ...textStyle("body"), color: d.text2, textAlign: align }}>
-        {text}
-      </Text>
-    </DCard>
+  const untilMs = avail?.nextAvailableDate ? Date.parse(avail.nextAvailableDate) : NaN;
+  const lastMs = avail?.lastDonationDate ? Date.parse(avail.lastDonationDate) : NaN;
+  const fromMs = Number.isFinite(lastMs) || !avail?.intervalDays ? lastMs : untilMs - avail.intervalDays * DAY_MS;
+
+  const small = (text: string, testID?: string, urdu = isRTL) => (
+    <AppText testID={testID} variant="label" weight="regular" style={{ color: d.text2, textAlign: align, paddingHorizontal: 4 }}>{urdu ? `\u200F${text}` : text}</AppText>
   );
-  const sectionLine = (text: string) => (
-    <View style={[styles.sectionLine, { flexDirection: rowDir }]}>
-      <SectionLabel>{text}</SectionLabel>
-      <View
-        style={[
-          styles.hairline,
-          { backgroundColor: d.divider },
-          isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-        ]}
+  const similar = (main: boolean) => (
+    <LargeButton
+      label={t("findSimilarDonors")}
+      variant={main ? "primary" : "outline"}
+      onPress={findSimilar}
+      icon={<Icon symbol="search" size={20} color={main ? d.btnInk : d.teal} />}
+    />
+  );
+
+  // What can be done now, always in reach at the bottom
+  const action = open ? (
+    <LargeButton testID="donor-open-request" label={t("lc2OpenRequest")} onPress={() => discovery.onOpenCard(donor.lifecycle!.openCardId!)} />
+  ) : canAlert ? (
+    <LargeButton
+      testID="donor-alert"
+      label={t(subscribed ? "availCancelAlert" : "notifyMeWhenAvailable")}
+      variant={subscribed ? "outline" : "primary"}
+      onPress={toggleNotify}
+      disabled={notifyBusy}
+      icon={<Icon name={subscribed ? "notifications-off-outline" : "notifications-outline"} size={20} color={subscribed ? d.teal : d.btnInk} />}
+    />
+  ) : resting || notNow ? (
+    similar(true)
+  ) : (
+    <View style={{ gap: 8 }}>
+      {blockedUntil != null
+        ? small(
+            t(pktKey(blockedUntil) === pktKey(clockMs) ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow")
+              .replace("{name}", first)
+              .replace("{time}", pktClock(blockedUntil)),
+            "donor-blocked-line",
+          )
+        : null}
+      {/* Opened from a delivered alert: the alert itself sent nothing (UI/UX R) */}
+      {avail?.alert?.state === "delivered" ? small(t("availNothingSent").replace("{name}", first), "avail-nothing-sent") : null}
+      <LargeButton
+        testID="donor-send"
+        label={t("sendBloodRequestBtn")}
+        disabled={blockedUntil != null}
+        onPress={() => discovery.onSend(donor)}
+        icon={<Icon name="water" size={20} color={blockedUntil != null ? d.btnOffInk : d.btnInk} />}
       />
     </View>
   );
-  return (
-    <View style={{ flex: 1, backgroundColor: d.canvas }}>
-      <DetailHeader title={t("donorProfileTitle")} onBack={goBack} />
+
+  return page(
+    <>
       {toast}
-      <KeyboardFormView
-        style={{ flex: 1, backgroundColor: d.canvas }}
-        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+      <ScrollView
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={[donorPage, { flex: undefined }]}
+        refreshControl={<RefreshControl refreshing={refreshing} tintColor={d.teal} colors={[d.teal]} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
-        {/* Identity: name, location, online / offline */}
-        <DCard style={styles.hero}>
-          <Avatar
-            letter={donor.fullName ?? "?"}
-            uri={donor.profilePicture}
-            size={72}
-            fontSize={28}
+        <Appear at={0}>
+          <DonorHero
+            name={donor.fullName}
+            photo={donor.profilePicture}
+            group={donor.bloodType}
+            place={[donor.district, donor.province].filter(Boolean).join(", ")}
+            distance={
+              donor.distanceKm != null
+                ? t("distanceAwayTemplate").replace("{d}", String(donor.distanceKm))
+                : donor.distanceBand
+                  ? t("distanceBandAwayTemplate").replace("{band}", donor.distanceBand)
+                  : null
+            }
+            standing={resting ? "resting" : donor.isAvailable && (open || !notNow) ? "available" : "not_now"}
+            online={donor.isOnline}
+            verified={!!donor.verification?.verified}
+            rank={rank ? t("rankInCityTemplate").replace("{n}", String(rank.position)).replace("{city}", rank.city) : null}
           />
-          <Text numberOfLines={2} style={[styles.name, { color: d.ink }]}>
-            {donor.fullName}
-          </Text>
-          <View
-            style={{
-              flexDirection: rowDir,
-              alignItems: "center",
-              marginTop: 8,
-              gap: 8,
-              flexWrap: "wrap",
-              justifyContent: "center",
-            }}
-          >
-            <BloodTag group={donor.bloodType} big />
-            {donor.verification?.verified ? (
-              <StatusPill
-                kind="ok"
-                icon="verified"
-                label={t("verifiedDonorBadge")}
-              />
-            ) : null}
-          </View>
-          <View
-            style={{
-              flexDirection: rowDir,
-              alignItems: "center",
-              marginTop: 8,
-            }}
-          >
-            <Icon symbol="locationOn" size="small" tone="secondary" />
-            <Text
-              style={[
-                styles.location,
-                { color: d.text2 },
-                isRTL ? { marginRight: 6 } : { marginLeft: 6 },
-              ]}
-            >
-              {[
-                [donor.district, donor.province].filter(Boolean).join(", "),
-                distanceText,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-          </View>
-          {rank ? (
-            <Text
-              style={{ ...textStyle("label"), color: d.teal, marginTop: 6 }}
-            >
-              {t("rankInCityTemplate")
-                .replace("{n}", String(rank.position))
-                .replace("{city}", rank.city)}
-            </Text>
-          ) : null}
-          <View
-            style={{
-              flexDirection: rowDir,
-              alignItems: "center",
-              marginTop: 10,
-            }}
-          >
-            <View
-              style={[
-                styles.statusDot,
-                { backgroundColor: donor.isOnline ? d.okIcon : d.muted },
-              ]}
-            />
-            <Text
-              style={[
-                styles.onlineText,
-                { color: donor.isOnline ? d.okIcon : d.muted },
-                isRTL ? { marginRight: 6 } : { marginLeft: 6 },
-              ]}
-            >
-              {onlineText}
-            </Text>
-          </View>
-        </DCard>
+        </Appear>
+        <Appear at={1}>
+          <DonorStats
+            items={[
+              { key: "donations", value: String(donor.stats?.totalDonations ?? donor.livesSaved ?? 0), label: t("donationsLabel") },
+              ...(donor.reviews?.count && donor.reviews.average != null ? [{ key: "rating", value: donor.reviews.average.toFixed(1), label: t("dpRating"), star: true }] : []),
+              ...(seekability != null ? [{ key: "seekability", value: `${seekability}%`, label: t("lc2SortSeekability") }] : []),
+            ]}
+          />
+        </Appear>
 
-        {/* Blood group · lives saved · availability */}
-        <DCard style={[styles.statsCard, { flexDirection: rowDir }]}>
-          {[
-            {
-              v: donor.bloodType,
-              l: t("bloodGroupLabel2"),
-              color: d.red,
-              mono: true,
-            },
-            {
-              v: String(totalDonations),
-              l: t("donationsLabel"),
-              color: d.ink,
-              mono: false,
-            },
-            {
-              v: donor.isAvailable ? t("yesLabel") : t("restingLabel"),
-              l: t("availableLabelWord"),
-              color: donor.isAvailable
-                ? d.okIcon
-                : resting
-                  ? d.warnIcon
-                  : d.muted,
-              mono: false,
-            },
-          ].map((it, i) => (
-            <View
-              key={it.l}
-              style={[
-                styles.statCell,
-                i > 0 &&
-                  (isRTL
-                    ? { borderRightWidth: 1, borderRightColor: d.divider }
-                    : { borderLeftWidth: 1, borderLeftColor: d.divider }),
-              ]}
-            >
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.statValue,
-                  {
-                    color: it.color,
-                    fontFamily: it.mono ? F.monoSemi : F.sansSemi,
-                  },
-                ]}
-              >
-                {it.v}
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={[styles.statLabel, { color: d.muted }]}
-              >
-                {it.l}
-              </Text>
-            </View>
-          ))}
-        </DCard>
-
-        {/* Resting donors: the same availability summary as their list card, right under the stats. */}
-        {resting && requestState !== "open" ? (
-          <DCard
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              marginBottom: 12,
-              backgroundColor: d.warnBg,
-              borderColor: d.warnBorder,
-            }}
-          >
-            <AvailabilitySummary
-              nextAvailableDate={avail?.nextAvailableDate}
-              daysRemaining={avail?.daysRemaining}
-            />
-          </DCard>
-        ) : null}
-
-        {requestLine ? (
-          <Text testID="donor-request-line" style={{ ...textStyle("label"), color: d.text2, textAlign: align, marginBottom: 12 }}>
-            {requestLine}
-          </Text>
-        ) : null}
-
-        {requestState === "open" ? (
-          <>
-            <DCard style={{ padding: 16, marginBottom: 12 }}>
-              <Text style={{ ...textStyle("body"), color: d.text2, textAlign: align }}>
-                {t("lc2OpenRequestLine").replace("{name}", (donor.fullName ?? "").split(" ")[0])}
-              </Text>
-            </DCard>
-            <LargeButton label={t("lc2OpenRequest")} onPress={() => discovery.onOpenCard(donor.lifecycle!.openCardId!)} />
-          </>
-        ) : resting ? (
-          <>
-            {/* Calm, positive resting card: orange/blue, never an error state. */}
-            <DCard
-              style={{
-                padding: 16,
-                backgroundColor: d.warnBg,
-                borderColor: d.warnBorder,
-                marginBottom: 12,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: rowDir,
-                  alignItems: "center",
-                  marginBottom: 8,
-                }}
-              >
-                <Icon symbol="hourglass" size="medium" color={d.warnIcon} />
-                <Text
-                  style={[
-                    {
-                      flex: 1,
-                      ...textStyle("h3"),
-                      color: d.warnText,
-                      textAlign: align,
-                    },
-                    isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                  ]}
-                >
-                  {t("restingProfileTitle")}
-                </Text>
-              </View>
-              <Text
-                style={{
-                  ...textStyle("body"),
-                  color: d.warnText,
-                  textAlign: align,
-                  marginBottom: 14,
-                }}
-              >
-                {t("restingProfileIntro").replace(
-                  "{name}",
-                  (donor.fullName ?? "").split(" ")[0],
-                )}
-              </Text>
-
-              <View style={{ flexDirection: rowDir, marginBottom: 14 }}>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      styles.fieldLabel,
-                      { color: d.warnText, textAlign: align, opacity: 0.8 },
-                    ]}
-                  >
-                    {t("lastDonationLabel")}
-                  </Text>
-                  <Text
-                    style={{
-                      ...textStyle("body", "semibold"),
-                      color: d.warnText,
-                      textAlign: align,
-                    }}
-                  >
-                    {fmtDate(avail?.lastDonationDate)}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      styles.fieldLabel,
-                      { color: d.warnText, textAlign: align, opacity: 0.8 },
-                    ]}
-                  >
-                    {t("nextAvailableLabel")}
-                  </Text>
-                  <Text
-                    style={{
-                      ...textStyle("body", "semibold"),
-                      color: d.warnText,
-                      textAlign: align,
-                    }}
-                  >
-                    {fmtDate(avail?.nextAvailableDate)}
-                  </Text>
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.countdownBox,
-                  { backgroundColor: d.infoBg, borderColor: d.infoBorder },
-                ]}
-              >
-                <Text style={{ ...textStyle("label"), color: d.infoText }}>
-                  {t("timeRemainingLabel")}
-                </Text>
-                <Text
-                  style={{
-                    ...textScale("h2"),
-                    fontFamily: F.monoSemi,
-                    color: d.infoIcon,
-                    marginTop: 2,
-                  }}
-                >
-                  {t("countdownTemplate")
-                    .replace("{d}", String(cdD))
-                    .replace("{h}", String(cdH))
-                    .replace("{m}", String(cdM))}
-                </Text>
-              </View>
-
-              <View style={{ marginTop: 14 }}>
-                <View
-                  style={{
-                    flexDirection: rowDir,
-                    justifyContent: "space-between",
-                    marginBottom: 6,
-                  }}
-                >
-                  <Text style={{ ...textStyle("label"), color: d.warnText }}>
-                    {t("recoveryProgressLabel")}
-                  </Text>
-                  <Text
-                    style={{
-                      ...textStyle("label", "semibold"),
-                      color: d.warnText,
-                    }}
-                  >
-                    {t("recoveryPercentTemplate").replace(
-                      "{p}",
-                      String(progressPct),
-                    )}
-                  </Text>
-                </View>
-                <View style={[styles.track, { backgroundColor: d.track }]}>
-                  <View
-                    style={[
-                      styles.trackFill,
-                      { width: `${progressPct}%`, backgroundColor: d.teal },
-                      isRTL ? { alignSelf: "flex-end" } : null,
-                    ]}
-                  />
-                </View>
-              </View>
-
-              <Text
-                style={{
-                  ...textStyle("label", "regular"),
-                  color: d.warnText,
-                  textAlign: align,
-                  marginTop: 12,
-                  opacity: 0.9,
-                }}
-              >
-                {t("restingAvailabilityNote")
-                  .replace("{date}", fmtDate(avail?.nextAvailableDate))
-                  .replace("{group}", donor.bloodType)}
-              </Text>
-            </DCard>
-
-            {alertControls}
-            <LargeButton
-              label={t("findSimilarDonors")}
-              variant="outline"
-              onPress={findSimilar}
-              style={{ marginTop: 10 }}
-              icon={<Icon symbol="search" size="medium" tone="primary" />}
-            />
-          </>
-        ) : notNow ? (
-          <>
-            <View testID="donor-not-now" style={{ marginBottom: 12 }}>
-              {noteCard(t("donorCantTakeRequests"))}
-            </View>
-            {alertControls}
-            <LargeButton
-              label={t("findSimilarDonors")}
-              variant="outline"
-              onPress={findSimilar}
-              style={{ marginTop: 10 }}
-              icon={<Icon symbol="search" size="medium" tone="primary" />}
-            />
-          </>
-        ) : (
-          <>
-            <LargeButton
-              label={t("sendBloodRequestBtn")}
-              variant="primary"
-              disabled={blockedUntil != null}
-              onPress={() => discovery.onSend(donor)}
-            />
-            {blockedUntil != null ? (
-              <Text testID="donor-blocked-line" style={{ ...textStyle("label", "regular"), color: d.text2, textAlign: align, marginTop: 8 }}>
-                {t(pktKey(blockedUntil) === pktKey(clockMs) ? "lc2RejectBlockLine" : "lc2RejectBlockLineTomorrow")
-                  .replace("{name}", (donor.fullName ?? "").split(" ")[0])
-                  .replace("{time}", pktClock(blockedUntil))}
-              </Text>
-            ) : null}
-            {/* Opened from a delivered alert: the alert itself sent nothing (UI/UX R) */}
-            {avail?.alert?.state === "delivered" ? (
-              <Text
-                testID="avail-nothing-sent"
-                style={{
-                  ...textStyle("label", "regular"),
-                  color: d.text2,
-                  textAlign: align,
-                  marginTop: 8,
-                }}
-              >
-                {t("availNothingSent").replace(
-                  "{name}",
-                  (donor.fullName ?? "").split(" ")[0],
-                )}
-              </Text>
-            ) : null}
-          </>
-        )}
-
-        {/* Ratings & reviews - real ratings only; reviewers shown as a city. */}
-        <View style={{ marginTop: 18 }}>
-          {sectionLine(t("profileRatingsSection"))}
-        </View>
-        <DCard style={{ padding: 16 }}>
-          {donor.reviews &&
-          donor.reviews.count > 0 &&
-          donor.reviews.average != null ? (
-            <>
-              <View
-                style={{
-                  flexDirection: rowDir,
-                  alignItems: "center",
-                  marginBottom: 12,
-                }}
-              >
-                <Text
-                  style={{
-                    ...textScale("h1"),
-                    fontFamily: F.sansSemi,
-                    color: d.ink,
-                  }}
-                >
-                  {donor.reviews.average.toFixed(1)}
-                </Text>
-                <View style={isRTL ? { marginRight: 12 } : { marginLeft: 12 }}>
-                  <View style={{ flexDirection: rowDir }}>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Icon
-                        key={n}
-                        name={
-                          n <= Math.round(donor.reviews!.average!)
-                            ? "star"
-                            : "star-outline"
-                        }
-                        size={16}
-                        color={d.amber}
-                      />
-                    ))}
-                  </View>
-                  <Text
-                    style={{
-                      ...textStyle("label"),
-                      color: d.muted,
-                      marginTop: 2,
-                    }}
-                  >
-                    {t("ratingsCountTemplate").replace(
-                      "{n}",
-                      String(donor.reviews.count),
-                    )}
-                  </Text>
-                </View>
-              </View>
-              {(() => {
-                const sum = [1, 2, 3, 4, 5].reduce(
-                  (a, n) => a + (donor.reviews!.breakdown?.[String(n)] ?? 0),
-                  0,
-                );
-                if (sum === 0) return null;
-                return [5, 4, 3, 2, 1].map((n) => {
-                  const c = donor.reviews!.breakdown?.[String(n)] ?? 0;
-                  return (
-                    <View
-                      key={n}
-                      style={{
-                        flexDirection: rowDir,
-                        alignItems: "center",
-                        marginBottom: 6,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          ...textStyle("label", "regular", "mono"),
-                          color: d.text2,
-                          width: 14,
-                          textAlign: "center",
-                        }}
-                      >
-                        {n}
-                      </Text>
-                      <View
-                        style={[
-                          styles.track,
-                          {
-                            flex: 1,
-                            marginHorizontal: 8,
-                            backgroundColor: d.track,
-                          },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.trackFill,
-                            {
-                              width: `${Math.round((c / sum) * 100)}%`,
-                              backgroundColor: d.amber,
-                            },
-                            isRTL ? { alignSelf: "flex-end" } : null,
-                          ]}
-                        />
-                      </View>
-                      <Text
-                        style={{
-                          ...textStyle("label", "regular", "mono"),
-                          color: d.muted,
-                          width: 24,
-                          textAlign: "center",
-                        }}
-                      >
-                        {c}
-                      </Text>
-                    </View>
-                  );
-                });
-              })()}
-              {donor.reviews.recent.length > 0 ? (
-                <View
-                  style={{
-                    marginTop: 10,
-                    borderTopWidth: 1,
-                    borderTopColor: d.divider,
-                    paddingTop: 10,
-                  }}
-                >
-                  {donor.reviews.recent.map((r, i) => (
-                    <View
-                      key={i}
-                      style={{
-                        flexDirection: rowDir,
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        paddingVertical: 6,
-                      }}
-                    >
-                      <View
-                        style={{
-                          flexDirection: rowDir,
-                          alignItems: "center",
-                          flex: 1,
-                        }}
-                      >
-                        <Icon name="star" size={14} color={d.amber} />
-                        <Text
-                          style={[
-                            { ...textStyle("body", "semibold"), color: d.ink },
-                            isRTL ? { marginRight: 4 } : { marginLeft: 4 },
-                          ]}
-                        >
-                          {r.rating}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            {
-                              ...textStyle("label", "regular"),
-                              color: d.text2,
-                              flex: 1,
-                            },
-                            isRTL
-                              ? { marginRight: 10, textAlign: "right" }
-                              : { marginLeft: 10 },
-                          ]}
-                        >
-                          {r.reviewerCity
-                            ? t("reviewerTemplate").replace(
-                                "{city}",
-                                r.reviewerCity,
-                              )
-                            : t("reviewerAnon")}
-                        </Text>
-                      </View>
-                      <Text
-                        style={{
-                          ...textStyle("label", "regular"),
-                          color: d.muted,
-                        }}
-                      >
-                        {fmtDate(r.date)}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
+        {workload || open || resting || notNow ? (
+          <Appear at={2}>
+            <View style={{ gap: 12 }}>
+              {open ? <DonorNote icon="document-text-outline">{t("lc2OpenRequestLine").replace("{name}", first)}</DonorNote> : null}
+              {!open && resting ? (
+                <DonorRest first={first} group={donor.bloodType} last={avail?.lastDonationDate ?? null} next={avail?.nextAvailableDate ?? null} from={fromMs} until={untilMs} now={clockMs} percent={avail?.progressPercent} date={date} />
               ) : null}
-            </>
-          ) : (
-            <Text
-              style={{ ...textStyle("body"), color: d.text2, textAlign: align }}
-            >
-              {t("donorNoReviewsYet")}
-            </Text>
-          )}
-        </DCard>
-
-        {/* Achievements: donation milestones reached, derived from the real count. */}
-        {donor.achievements && donor.achievements.length > 0 ? (
-          <>
-            <View style={{ marginTop: 18 }}>
-              {sectionLine(t("profileAchievementsSection"))}
+              {!open && notNow ? <DonorNote testID="donor-not-now" icon="pause-circle-outline" tone="warn">{t("donorCantTakeRequests")}</DonorNote> : null}
+              {canAlert && subscribed ? (
+                <>
+                  <DonorNote testID="avail-alert-on" icon="notifications" tone="ok">{t("availAlertOn")}</DonorNote>
+                  {small(t("availAlertAppOnly"))}
+                </>
+              ) : canAlert && cancelledOn ? (
+                small(t("availAlertCancelledOn").replace("{date}", pktDate(cancelledOn, lang(language))), "avail-alert-cancelled")
+              ) : null}
+              {workload ? small(workload, "donor-request-line", false) : null}
+              {canAlert ? similar(false) : null}
             </View>
-            <View style={{ flexDirection: rowDir, flexWrap: "wrap", gap: 8 }}>
-              {donor.achievements.map((a) => (
-                <StatusPill
-                  key={a.key}
-                  kind="ok"
-                  icon="volunteerActivism"
-                  label={
-                    a.threshold === 1
-                      ? t("milestoneFirstDonation")
-                      : t("milestoneTemplate").replace(
-                          "{n}",
-                          String(a.threshold),
-                        )
-                  }
-                />
-              ))}
-            </View>
-          </>
+          </Appear>
         ) : null}
 
-        {/* Donation timeline: recipients are anonymised to a city. */}
-        <View style={{ marginTop: 18 }}>
-          {sectionLine(t("profileHistorySection"))}
-        </View>
-        <DCard style={{ padding: 16 }}>
-          {donor.timeline && donor.timeline.length > 0 ? (
-            donor.timeline.map((e, i) => (
-              <View
-                key={i}
-                style={{
-                  flexDirection: rowDir,
-                  alignItems: "center",
-                  paddingVertical: 7,
-                }}
-              >
-                <View style={[styles.statusDot, { backgroundColor: d.teal }]} />
-                <Text
-                  style={[
-                    {
-                      flex: 1,
-                      ...textStyle("body"),
-                      color: d.ink,
-                      textAlign: align,
-                    },
-                    isRTL ? { marginRight: 10 } : { marginLeft: 10 },
-                  ]}
-                >
-                  {e.recipientCity
-                    ? t("donatedToTemplate").replace("{city}", e.recipientCity)
-                    : t("donatedToAnon")}
-                </Text>
-                <Text
-                  style={{ ...textStyle("label", "regular"), color: d.muted }}
-                >
-                  {fmtDate(e.date)}
-                </Text>
-              </View>
-            ))
-          ) : (
-            <Text
-              style={{ ...textStyle("body"), color: d.text2, textAlign: align }}
-            >
-              {t("noHistoryYet")}
-            </Text>
-          )}
-        </DCard>
-      </KeyboardFormView>
-    </View>
+        {donor.achievements?.length ? (
+          <Appear at={3}>
+            <DonorSection title={t("profileAchievementsSection")}><DonorMilestones thresholds={donor.achievements.map((a) => a.threshold)} /></DonorSection>
+          </Appear>
+        ) : null}
+        <Appear at={3}>
+          <DonorSection title={t("profileRatingsSection")}><DonorRatings reviews={donor.reviews} date={date} /></DonorSection>
+        </Appear>
+        <Appear at={4}>
+          <DonorSection title={t("profileHistorySection")}><DonorHistory entries={donor.timeline} date={date} /></DonorSection>
+        </Appear>
+      </ScrollView>
+      <FooterBar>{action}</FooterBar>
+    </>,
   );
 }
-
-const styles = StyleSheet.create({
-  hero: {
-    alignItems: "center",
-    paddingVertical: 22,
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  name: { ...textStyle("h2"), marginTop: 12, textAlign: "center" },
-  location: { ...textStyle("body") },
-  onlineText: { ...textStyle("label") },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  statsCard: { marginBottom: 12, overflow: "hidden" },
-  statCell: {
-    flex: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  statValue: { ...textScale("h2") },
-  statLabel: { ...textStyle("bodySmall"), marginTop: 1 },
-  fieldLabel: { ...textStyle("body", "semibold"), marginBottom: 6 },
-  sectionLine: { alignItems: "center", marginBottom: 10 },
-  hairline: { flex: 1, height: 1 },
-  countdownBox: {
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    alignItems: "center",
-  },
-  track: { height: 8, borderRadius: 4, overflow: "hidden" },
-  trackFill: { height: 8, borderRadius: 4 },
-});

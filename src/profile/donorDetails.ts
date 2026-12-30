@@ -91,3 +91,20 @@ export function donorChanges(d: MyDonor, edit: DonorEdit, place: PlaceValue): Re
   }
   return Object.keys(out).length ? out : null;
 }
+
+const DAY = 86400000;
+/**
+ * What is left of the rest after a donation, and the share that is over; null when the end is not
+ * known. `percent` is the server's own share, used when the start is not known.
+ */
+export function recoveryClock(from: number, until: number, now: number, percent?: number | null): { days: number; hours: number; minutes: number; percent: number | null } | null {
+  if (!Number.isFinite(until)) return null;
+  const left = Math.max(0, until - now);
+  const share = Number.isFinite(from) && until > from ? ((now - from) / (until - from)) * 100 : percent;
+  return {
+    days: Math.floor(left / DAY),
+    hours: Math.floor((left % DAY) / 3600000),
+    minutes: Math.floor((left % 3600000) / 60000),
+    percent: share == null ? null : Math.min(100, Math.max(0, Math.round(share))),
+  };
+}
