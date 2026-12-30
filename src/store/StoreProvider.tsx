@@ -34,7 +34,7 @@ function SessionBridge() {
     if (left || (!userId && unconfirmed !== "offline")) {
       void clearDonorSearchCache();
       void clearChatCache();
-      void clearChatNotifications();
+      clearChatNotifications();
     }
     if (left) endAllLiveShares();
     previous.current = userId;

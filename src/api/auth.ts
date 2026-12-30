@@ -110,12 +110,10 @@ export const authApi = {
       sessionExpiresAt: string;
       user: AuthUser;
     }>("/api/auth/google/exchange", { code, codeVerifier }),
-  /** chatPushVersion 2: this app draws grouped chat notifications itself (services/chatPush.ts). */
-  savePushToken: (token: string, chatPushVersion?: number) => {
+  savePushToken: (token: string) => {
     phoneTokens.pushToken = token;
     return apiClient.post("/auth/save-push-token", {
       token,
-      ...(chatPushVersion ? { chatPushVersion } : {}),
     });
   },
   // Expo push token (ExponentPushToken[...]) — chat pushes prefer it when present.

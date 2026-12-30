@@ -2,6 +2,7 @@
 // Chat notifications go through the central router (fix P-3).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { onPresence, registerActiveChat, setChatBannerLive } from "../src/utils/chatPresence.ts";
 import {
   parseChatNotificationPayload,
   chatAccessOutcome,
@@ -56,6 +57,26 @@ test("chat taps are queued (never navigated directly) and de-duplicated across s
   assert.equal((takeNextNotificationTap() as any).kind, "chat");
   // Non-chat data is not claimed.
   assert.equal(enqueueChatTap({ type: "request_received" }, "push"), false);
+});
+
+test("a tap that the phone gives once is never taken for a repeat", () => {
+  clearPendingNotificationTaps();
+  const key = `r_${"e".repeat(24)}`;
+  for (let i = 0; i < 2; i += 1) enqueueChatTap({ type: "chat_v2", key, once: true }, "push");
+  assert.deepEqual([takeNextNotificationTap(), takeNextNotificationTap()].map((tap: any) => tap?.chat.key), [key, key]);
+});
+
+test("the phone's notifications know which chat is on screen and whether the app's banner works", () => {
+  const told: [string, boolean][] = [];
+  onPresence((...now) => told.push(now));
+  setChatBannerLive(true);
+  const first = registerActiveChat("r_1");
+  const second = registerActiveChat("s_2");
+  first(); // the screen below goes later and changes nothing
+  assert.deepEqual(told.at(-1), ["s_2", true]);
+  second();
+  setChatBannerLive(false);
+  assert.deepEqual(told, [["", false], ["", true], ["r_1", true], ["s_2", true], ["", true], ["", false]]);
 });
 
 test("request taps share the same queue", () => {

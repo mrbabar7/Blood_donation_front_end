@@ -1,7 +1,7 @@
-# In-app calls
+# Calls and chat notifications
 
 The backend owns every call (`services/callLifecycleService.js` there). Pushes and socket events only say that
-something changed: the phone asks the server before it rings, accepts or rejects.
+something changed: a phone that shows a call asks the server about it at once, and only the server accepts it.
 
 ## Parts
 | Where | What |
@@ -17,13 +17,21 @@ Every place that calls uses `calls.callPerson(...)` or `calls.callSupport(...)`.
 
 ## An incoming call
 1. The backend sends a data-only, high priority push that lives as long as the call rings (45 s), and `call:incoming` on the socket. Both lead to the same native call, once.
-2. The native side checks `GET /calls/:id/state` with this phone's own call key (`X-Call-Key`, given by `POST /calls/device`, stored encrypted, valid only for this session's calls).
+2. The native side shows it at once and at the same time asks `POST /calls/:id/ringing`: a call that is over stops, the time left is corrected. A push that is more than 8 seconds old is shown only after that answer. The request carries this phone's own call key (`X-Call-Key`, given by `POST /calls/device`, stored encrypted, valid only for this session's calls).
 3. Reject calls `POST /calls/:id/decline` without opening the app. Accept calls `POST /calls/:id/accept`; only when the server agrees is the app opened, where the engine takes over.
 4. A call that expired, was cancelled or was answered on another phone stops ringing and says so. A missed call becomes part of one notification for all missed calls, which opens the Calls list.
 
+The backend logs how long each step took: search its log for `[call] <call id> timing`.
+
+## A chat message (Android)
+1. The backend sends one data-only push per conversation change to every signed-in phone: the last lines, the number of unread messages, and a number that counts up (`services/chat/push.js` there).
+2. `pk.blooddonation.chats` in `modules/incoming-calls` draws it without starting JavaScript: one notification per conversation, one total. Older and repeated pushes are ignored by their number.
+3. A push that waited while the phone was offline is not shown as it is: the phone asks `GET /chats/notifications` once and shows what is unread now.
+4. Reading a conversation anywhere removes its notification. A tap gives the conversation to `NotificationRouter`.
+
 ## What a phone can prevent
 - Android 13+: without the notification permission calls ring only while the app is open. Android 14+: without the full-screen permission a locked phone shows a notification instead of the whole screen.
-- Some makers stop apps in the background. "Force stop" blocks every push until the app is opened again. No app can change that, so nothing in the app promises that every call rings.
+- Some makers stop apps in the background. Swiping the app out of the recent apps does not stop pushes on standard Android; "Force stop" blocks every push until the app is opened again. No app can change that, so nothing in the app promises that every call rings.
 
 ## Backend settings
 | Variable | Meaning |

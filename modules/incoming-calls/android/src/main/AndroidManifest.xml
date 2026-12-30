@@ -19,6 +19,16 @@
         <action android:name="com.google.android.c2dm.intent.RECEIVE" />
       </intent-filter>
     </receiver>
+    <!-- Chat pushes, the same way -->
+    <receiver
+      android:name="pk.blooddonation.chats.ChatPushReceiver"
+      android:exported="true"
+      android:permission="com.google.android.c2dm.permission.SEND">
+      <intent-filter>
+        <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="pk.blooddonation.chats.ChatDismissedReceiver" android:exported="false" />
     <!-- Reject, Hang up and dismissing the missed calls notification -->
     <receiver android:name=".CallActionReceiver" android:exported="false" />
     <!-- The one incoming call screen. It is the only screen of the app that a call opens over the lock screen by itself. -->

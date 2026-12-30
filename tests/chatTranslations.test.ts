@@ -15,7 +15,7 @@ test("English and Urdu have the same texts with the same placeholders", () => {
 
 test("every text the chat screens name exists", () => {
   const dir = "src/components/chat/";
-  const files = [...readdirSync(dir).map((f) => dir + f), "app/(tabs)/chats.tsx", "src/chat/context.ts", "src/chat/model.ts", "src/chat/notificationModel.ts", "src/components/ChatMessageBanner.tsx"];
+  const files = [...readdirSync(dir).map((f) => dir + f), "app/(tabs)/chats.tsx", "src/chat/context.ts", "src/chat/model.ts", "src/components/ChatMessageBanner.tsx"];
   for (const f of files)
     for (const [, key] of readFileSync(f, "utf8").matchAll(/"((?:chat|sg)[A-Z][A-Za-z0-9]*(?:_[a-z_]+)?)"/g)) assert.ok(key in en || chatTextIn("en", key) !== key, `${f}: ${key}`);
 });

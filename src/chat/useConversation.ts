@@ -57,7 +57,7 @@ export function useConversation(key: string) {
 
   const markRead = useCallback((upTo = ms(live.current.messages.find((m) => !m.local)?.createdAt)) => {
     if (!onScreen.current || AppState.currentState !== "active") return;
-    void cancelChatNotification(key, upTo);
+    cancelChatNotification(key, upTo);
     if (reading.current) return;
     reading.current = true;
     chatsApi
@@ -91,7 +91,7 @@ export function useConversation(key: string) {
         if (page.unread) {
           setUnreadMark((mark) => mark ?? (page.firstUnreadId ? { id: page.firstUnreadId, count: page.unread as number } : null));
           markRead(newest);
-        } else if (onScreen.current && AppState.currentState === "active") void cancelChatNotification(key, newest);
+        } else if (onScreen.current && AppState.currentState === "active") cancelChatNotification(key, newest);
       }
       setLoaded(true);
     } catch (err) {

@@ -16,13 +16,12 @@ import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import type { ChatMessage } from "../api/chats";
-import { CHAT_KEY } from "../chat/notificationModel";
 import { previewOf } from "../chat/model";
 import { useChatText } from "../i18n/chatTranslations";
 import { loadNotificationGate, NotificationGate, resetNotificationGate } from "../services/notificationGate";
 import { freeBannerSlot, takeBannerSlot } from "../utils/bannerSlot";
-import { isActiveChat, registerBannerChannel } from "../utils/chatPresence";
-import { enqueueChatTap } from "../utils/notificationRouting";
+import { isActiveChat, registerBannerChannel, setChatBannerLive } from "../utils/chatPresence";
+import { CHAT_KEY, enqueueChatTap } from "../utils/notificationRouting";
 import { radii, typography } from "../theme/tokens";
 import { textScale, textStyle, sansWeight } from "../theme/typography";
 import { chatClock } from "../chat/context";
@@ -278,7 +277,17 @@ export default function ChatMessageBannerHost() {
   // so the OS presentation is suppressed only when it would be a duplicate.
   useEffect(() => {
     if (!socket || !user?.userId) return;
-    return registerBannerChannel(() => !!socket.connected && AppState.currentState === "active");
+    const live = () => setChatBannerLive(!!socket.connected);
+    live();
+    socket.on("connect", live);
+    socket.on("disconnect", live);
+    const unregister = registerBannerChannel(() => !!socket.connected && AppState.currentState === "active");
+    return () => {
+      unregister();
+      socket.off("connect", live);
+      socket.off("disconnect", live);
+      setChatBannerLive(false);
+    };
   }, [socket, user?.userId]);
 
   // Warm the gate so the first message of a session doesn't wait on a request.

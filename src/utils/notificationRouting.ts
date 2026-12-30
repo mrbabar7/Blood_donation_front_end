@@ -95,7 +95,7 @@ export const cardTarget = (cardId: string, campaignId?: string): RouteTarget =>
     ? { pathname: "/lifecycle/campaign/[requestId]", params: { requestId: campaignId } }
     : { pathname: "/lifecycle/card/[cardId]", params: { cardId } };
 
-const CHAT_KEY = /^[rso]_[a-f0-9]{24}$/;
+export const CHAT_KEY = /^[rso]_[a-f0-9]{24}$/;
 
 const parseParams = (raw: any): Record<string, any> => {
   if (!raw) return {};
@@ -170,7 +170,7 @@ export function enqueueChatTap(raw: any, source: TapSource): boolean {
   const now = Date.now();
   const last = recentlySeen.get(key);
   // The same tap can reach us twice (listener + cold-start, expo + FCM).
-  if (last !== undefined && now - last < DUPLICATE_WINDOW_MS && source !== "banner") return true;
+  if (last !== undefined && now - last < DUPLICATE_WINDOW_MS && source !== "banner" && !raw.once) return true;
   recentlySeen.set(key, now);
   pending.push({ kind: "chat", chat, source });
   listeners.forEach((l) => l());

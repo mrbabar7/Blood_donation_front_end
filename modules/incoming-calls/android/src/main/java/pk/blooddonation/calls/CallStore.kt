@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** What a call needs while the app's JavaScript is not running. */
+/** What notifications of calls and chats need while the app's JavaScript is not running. */
 internal class CallStore(context: Context) {
   private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences("incoming_calls", Context.MODE_PRIVATE)
 
@@ -32,9 +32,10 @@ internal class CallStore(context: Context) {
   val key: String? get() = prefs.getString("key", null)?.let { cipher.open(it) }
 
   fun signIn(session: String, key: String): Boolean {
-    val sealed = cipher.seal(key) ?: return false
+    val sealed = cipher.seal(key)
+    // Also without a usable key this phone is signed in, and gets its notifications
     prefs.edit().putString("session", session).putString("key", sealed).commit()
-    return true
+    return sealed != null
   }
 
   fun signOut() {
@@ -53,6 +54,15 @@ internal class CallStore(context: Context) {
   var missedAt: Long
     get() = prefs.getLong("missedAt", 0)
     set(v) = prefs.edit().putLong("missedAt", v).apply()
+
+  /** The backend answered with this time. The phone's own clock may be wrong. */
+  fun serverIsNow(at: Long) {
+    val offset = at - System.currentTimeMillis()
+    // Its clock counts in whole seconds, so small differences mean nothing
+    if (kotlin.math.abs(offset - prefs.getLong("clock", 0)) > 2000) prefs.edit().putLong("clock", offset).apply()
+  }
+  /** How long ago, in ms, the backend sent something. Below 0: this phone's clock is not known well enough. */
+  fun ageOf(sentAt: Long) = System.currentTimeMillis() + prefs.getLong("clock", 0) - sentAt
 
   internal interface Sealer {
     fun seal(plain: String): String?

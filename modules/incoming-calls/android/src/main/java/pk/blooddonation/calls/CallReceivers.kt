@@ -21,7 +21,8 @@ class CallPushReceiver : BroadcastReceiver() {
     when (type) {
       "INCOMING_CALL" -> if (ID.matches(id)) {
         val done = finisher(8000)
-        CallCenter.incoming(context, id, intent.getStringExtra("callerName").orEmpty(), "", intent.getStringExtra("ttlMs")?.toLongOrNull()?.coerceIn(0, 60_000) ?: 0, done)
+        CallCenter.incoming(context, id, intent.getStringExtra("callerName").orEmpty(), intent.getStringExtra("photo").orEmpty(),
+          intent.getStringExtra("ttlMs")?.toLongOrNull()?.coerceIn(0, 60_000) ?: 0, intent.getStringExtra("sentAt")?.toLongOrNull() ?: 1, done)
       }
       "CALL_CANCELLED" -> if (ID.matches(id)) CallCenter.cancelled(context, id, intent.getStringExtra("reason").orEmpty())
       "MISSED_CALLS" -> CallNotifications(context).showMissed(
@@ -57,7 +58,7 @@ class CallActionReceiver : BroadcastReceiver() {
 }
 
 /** Keeps the process awake until the returned function runs, or for as long as Android allows. */
-private fun BroadcastReceiver.finisher(limitMs: Long): () -> Unit {
+internal fun BroadcastReceiver.finisher(limitMs: Long): () -> Unit {
   val pending: BroadcastReceiver.PendingResult? = goAsync()
   val open = AtomicBoolean(true)
   val finish = { if (open.getAndSet(false)) pending?.finish() }

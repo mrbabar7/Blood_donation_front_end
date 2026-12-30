@@ -89,6 +89,7 @@
         }
       ],
       "./plugins/withFirebaseNotificationColor.js",
+      "./plugins/withNativePushes.js",
       [
         "expo-location",
         {

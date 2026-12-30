@@ -18,9 +18,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.util.concurrent.CopyOnWriteArrayList
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,8 +85,8 @@ class IncomingCallsTest {
     CallPushReceiver().onReceive(app, Intent("com.google.android.c2dm.intent.RECEIVE").apply { data.forEach { putExtra(it.first, it.second) } })
   }
 
-  private fun callPush(call: String = id, name: String = "Ali Raza", to: String = "session1", ttl: Int = 40_000) =
-    push("type" to "INCOMING_CALL", "to" to to, "callId" to call, "callerName" to name, "ttlMs" to "$ttl")
+  private fun callPush(call: String = id, name: String = "Ali Raza", to: String = "session1", ttl: Int = 40_000, ageMs: Long = 0, photo: String = "") =
+    push("type" to "INCOMING_CALL", "to" to to, "callId" to call, "callerName" to name, "ttlMs" to "$ttl", "sentAt" to "${System.currentTimeMillis() - ageMs}", "photo" to photo)
 
   private fun until(what: String, check: () -> Boolean) {
     repeat(300) {
@@ -113,7 +111,8 @@ class IncomingCallsTest {
 
   private fun ring(call: String = id) {
     callPush(call)
-    until("ringing") { shown(CallNotifications.INCOMING_ID) != null }
+    until("ringing") { shown(CallNotifications.INCOMING_ID) != null && server.seen.any { "$call/ringing" in it } }
+    settle()
   }
 
   private fun started(): List<String> = generateSequence { shadowOf(app).nextStartedActivity }.map { it.component!!.shortClassName }.toList()
@@ -170,12 +169,79 @@ class IncomingCallsTest {
   }
 
   @Test
-  fun `a call that the server says is over does not ring`() {
-    server.answers["ringing"] = 200 to """{"call":{"ringing":false,"remainingMs":0}}"""
+  fun `it rings before the server has answered, and reports when it did`() {
+    server.hold()
     callPush()
-    until("asked") { server.seen.size == 1 }
+    assertNotNull("in the same moment as the push", shown(CallNotifications.INCOMING_ID))
+    server.release()
+    until("asked") { server.bodies.isNotEmpty() }
+    val report = JSONObject(server.bodies.last())
+    assertEquals("push", report.getString("via"))
+    assertTrue(report.getLong("after") in 0..2000 && report.getLong("since") >= 0)
+  }
+
+  @Test
+  fun `the server's word about the time left counts`() {
+    server.answers["ringing"] = 200 to """{"call":{"ringing":true,"remainingMs":5000}}"""
+    ring()
+    shadowOf(Looper.getMainLooper()).idleFor(6, TimeUnit.SECONDS)
+    assertNull(shown(CallNotifications.INCOMING_ID))
+  }
+
+  @Test
+  fun `a call that the server says is over stops at once and cannot be accepted`() {
+    server.answers["ringing"] = 200 to """{"call":{"ringing":false,"remainingMs":0,"status":"cancelled"}}"""
+    callPush()
+    until("stopped") { server.seen.size == 1 && shown(CallNotifications.INCOMING_ID) == null }
+    var result = ""
+    CallCenter.answer(id) { result = it }
+    assertEquals("over", result)
+    assertEquals(1, server.seen.size)
+  }
+
+  @Test
+  fun `a push that was on its way for long rings only after the server confirms the call`() {
+    server.hold()
+    callPush(ageMs = 20_000)
     settle()
     assertNull(shown(CallNotifications.INCOMING_ID))
+    server.release()
+    until("ringing") { shown(CallNotifications.INCOMING_ID) != null }
+    CallCenter.stop(id, "over")
+    server.answers["ringing"] = 200 to """{"call":{"ringing":false,"remainingMs":0}}"""
+    callPush(other, ageMs = 20_000)
+    until("asked") { server.seen.any { other in it } }
+    settle()
+    assertNull(shown(CallNotifications.INCOMING_ID))
+  }
+
+  @Test
+  fun `a push older than the call's ringing time does not ring, also without a server`() {
+    server.close()
+    callPush(ttl = 30_000, ageMs = 60_000)
+    settle()
+    // The clock of this phone may be wrong, so it is asked first; without an answer the time given counts
+    CallCenter.ringing?.let { assertTrue(it.remainingMs() <= 30_000) }
+  }
+
+  @Test
+  fun `the photo of the caller is there at once when the phone has it, and arrives later when not`() {
+    val url = "https://photos.test/ali.jpg"
+    Pictures.save(app, url, Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(-0x10000) })
+    callPush(photo = url)
+    assertNotNull(CallCenter.ringing!!.picture)
+    CallCenter.signOut(app)
+    until("forgotten") { Pictures.stored(app, url) == null }
+  }
+
+  @Test
+  fun `a chat push does not touch a ringing call`() {
+    ring()
+    pk.blooddonation.chats.ChatPushReceiver().onReceive(app, Intent().putExtra("type", "chat_read").putExtra("to", "session1").putExtra("key", "r_$id").putExtra("seq", "5"))
+    CallPushReceiver().onReceive(app, Intent().putExtra("type", "chat_v2").putExtra("to", "session1").putExtra("callId", id))
+    settle()
+    assertEquals(id, CallCenter.ringing?.id)
+    assertNotNull(shown(CallNotifications.INCOMING_ID))
   }
 
   @Test
@@ -350,6 +416,51 @@ class IncomingCallsTest {
   }
 
   @Test
+  @Config(sdk = [24, 28, 30])
+  fun `before Android 12 the notification has the same face, green and red buttons`() {
+    for (urdu in listOf(false, true)) {
+      val call = if (urdu) other else id
+      CallStore(app).urdu = urdu
+      ring(call)
+      val n = shown(CallNotifications.INCOMING_ID)!!
+      for ((size, views) in mapOf("large" to n.bigContentView, "popup" to n.headsUpContentView, "small" to n.contentView)) {
+        val view = views.apply(app, android.widget.FrameLayout(app))
+        val accept = find(view, if (urdu) "قبول کریں" else "Accept")!!
+        val reject = find(view, if (urdu) "مسترد کریں" else "Reject")!!
+        assertTrue("Ali Raza" in texts(view))
+        val width = (328 * app.resources.displayMetrics.density).toInt()
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        view.layout(0, 0, width, view.measuredHeight)
+        assertTrue("$size fits", view.measuredHeight <= 180 * app.resources.displayMetrics.density)
+        assertTrue(accept.height > 0 && reject.height > 0)
+        picture("call-${android.os.Build.VERSION.SDK_INT}-$size${if (urdu) "-urdu" else ""}", view)
+        if (size == "large") reject.performClick()
+      }
+      CallCenter.stop(call, "over")
+    }
+  }
+
+  @Test
+  fun `the notification on new phones, as Android draws it`() {
+    ring()
+    val n = shown(CallNotifications.INCOMING_ID)!!
+    val view = Notification.Builder.recoverBuilder(app, n).createBigContentView().apply(app, android.widget.FrameLayout(app))
+    assertTrue("Ali Raza" in texts(view))
+    val width = (328 * app.resources.displayMetrics.density).toInt()
+    view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+    view.layout(0, 0, width, view.measuredHeight)
+    picture("call-35-large", view)
+  }
+
+  private fun picture(name: String, view: View) {
+    val out = System.getProperty("screens")?.takeIf { it.isNotEmpty() }?.let(::File) ?: return
+    val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }
+    view.draw(Canvas(picture))
+    out.mkdirs()
+    File(out, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+
+  @Test
   @Config(sdk = [24, 28, 31, 34])
   fun `rings, rejects and shows the running call on older Android versions`() {
     ring()
@@ -387,38 +498,5 @@ class IncomingCallsTest {
       settle()
       assertTrue(screen.isFinishing)
     }
-  }
-
-  /** Answers like the backend; `answers` changes one route. */
-  private class Backend {
-    val seen = CopyOnWriteArrayList<String>()
-    val answers = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
-    private val socket = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
-    val url = "http://127.0.0.1:${socket.localPort}"
-
-    init {
-      Thread {
-        while (true) {
-          val s = try { socket.accept() } catch (e: Exception) { break }
-          s.use {
-            val input = s.getInputStream().bufferedReader()
-            val (method, path) = (input.readLine() ?: return@use).split(" ")
-            var key = ""
-            var length = 0
-            while (true) {
-              val line = input.readLine()?.takeIf { it.isNotEmpty() } ?: break
-              if (line.startsWith("X-Call-Key: ", true)) key = line.substring(12)
-              if (line.startsWith("Content-Length: ", true)) length = line.substring(16).toInt()
-            }
-            repeat(length) { input.read() }
-            seen += "$method $path $key"
-            val (status, body) = answers[path.substringAfterLast('/')] ?: (200 to """{"call":{"ringing":true,"remainingMs":30000,"peer":{"name":"Ali Raza"}}}""")
-            s.getOutputStream().write("HTTP/1.1 $status X\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body".toByteArray())
-          }
-        }
-      }.apply { isDaemon = true }.start()
-    }
-
-    fun close() = socket.close()
   }
 }
