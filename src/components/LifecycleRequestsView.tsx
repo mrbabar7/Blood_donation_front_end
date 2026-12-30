@@ -292,6 +292,10 @@ export default function LifecycleRequestsView({
     </View>
   );
 
+  // The guidance explains the first card only when it is true of it: one this donor can accept, one with a deadline for the seeker
+  const top = items[0];
+  const topExplains = !!top && (role === "donor" ? !isCampaignItem(top) && top.allowedActions.some((a) => a.action === "accept" && a.enabled) : !!itemCountdown(top, Date.now(), l));
+
   const roundButton = (testID: string, label: string, onPress: () => void, icon: React.ReactNode, badge = 0) => (
     <Pressable
       testID={testID}
@@ -310,8 +314,6 @@ export default function LifecycleRequestsView({
   );
   const heading = (k: string) => <AppText variant="caption" weight="bold" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>{tr(k)}</AppText>;
   const narrowed = !!search.trim() || !!filters;
-  // The guidance explains a card it is true of: one this donor can accept, one with a deadline for the seeker
-  const coachCard = items.findIndex((x) => (role === "donor" ? !isCampaignItem(x) && x.allowedActions.some((a) => a.action === "accept" && a.enabled) : !!itemCountdown(x, Date.now(), l)));
   const empty = failed ? (
     <LifecycleMessage testID="lc-list-failed" symbol="error" title={tr("lc2ListFailed")} action={{ label: tr("retryLabel"), onPress: () => { setLoading(true); reload(); } }} />
   ) : narrowed ? (
@@ -349,7 +351,7 @@ export default function LifecycleRequestsView({
           contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
           ListHeaderComponent={header}
           renderItem={({ item, index }) => (
-            <View ref={index === coachCard ? cardCoachRef : undefined} collapsable={false}>
+            <View ref={index ? undefined : cardCoachRef} collapsable={false}>
               <LifecycleItemRow item={item} live="full" onCard={replaceCard} onReload={reload} />
             </View>
           )}
@@ -420,8 +422,8 @@ export default function LifecycleRequestsView({
         steps={[
           { id: "needs-you", title: tr("lc2CoachRequestsTitle"), description: tr("lc2CoachRequestsBody"), target: needsYouCoachRef },
           role === "donor"
-            ? { id: "accept", title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody"), target: cardCoachRef }
-            : { id: "deadline", title: tr("lc2CoachDeadlineTitle"), description: tr("lc2CoachDeadlineBody"), target: cardCoachRef },
+            ? { id: "accept", title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody"), target: cardCoachRef, when: topExplains }
+            : { id: "deadline", title: tr("lc2CoachDeadlineTitle"), description: tr("lc2CoachDeadlineBody"), target: cardCoachRef, when: topExplains },
           { id: "history", title: tr("lc2CoachHistoryTitle"), description: tr("lc2CoachHistoryBody"), target: historyCoachRef, when: !!page?.tabs.history },
         ]}
       />
