@@ -98,7 +98,7 @@ class IncomingCallActivity : Activity() {
     avatar.removeAllViews()
     val picture = call.picture
     avatar.addView(
-      if (picture != null) ImageView(this).apply { setImageDrawable(BitmapDrawable(resources, CallNotifications.round(picture))) }
+      if (picture != null) ImageView(this).apply { setImageDrawable(BitmapDrawable(resources, Pictures.round(picture))) }
       else label(call.name.trim().take(1).uppercase().ifEmpty { "•" }, 44f, look.teal, true).apply { gravity = Gravity.CENTER; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
       FrameLayout.LayoutParams(-1, -1),
     )

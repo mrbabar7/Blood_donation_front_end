@@ -25,6 +25,10 @@ import {
 import { chatSide, isTab, linkSide, NotificationSide, planOpen } from "../utils/notificationPlan";
 import { closeScreensBelow, hasScreensAbove, resetTo } from "../navigation/stackReset";
 import { currentLink, signedInStart } from "../navigation/workspaceStore";
+import { isActiveChat } from "../utils/chatPresence";
+import { within } from "../utils/within";
+
+const CHAT_CHECK_MS = 1500;
 
 export default function NotificationRouter() {
   const router = useRouter();
@@ -99,6 +103,8 @@ export default function NotificationRouter() {
   // Chat: re-check with the server that this conversation is still open to
   // this user (participant, not blocked, chat readable) before navigating. A
   // read-only conversation still opens; the screen shows it as read-only.
+  // Without an answer in a moment it opens too: the conversation screen makes
+  // the same check, and says so itself when it can't load.
   const handleChat = useCallback(
     async (tap: ChatNotificationTap) => {
       const { chat } = tap;
@@ -109,18 +115,19 @@ export default function NotificationRouter() {
         await openList();
         return;
       }
-      let status: number | undefined;
-      let failure: any = null;
-      try {
-        await chatsApi.get(chat.key);
-        status = 200;
-      } catch (err: any) {
-        failure = err;
-        status = err?.response?.status;
-      }
-      const outcome = chatAccessOutcome(status === undefined ? null : { status });
+      if (isActiveChat(chat.key)) return; // already on screen, where it refreshes itself
+      const answer = await within(
+        CHAT_CHECK_MS,
+        chatsApi.get(chat.key).then(
+          () => ({ status: 200, failure: null as any }),
+          (failure: any) => ({ status: failure?.response?.status as number | undefined, failure }),
+        ),
+        { status: undefined, failure: null },
+      );
+      const outcome = chatAccessOutcome(answer);
       const path = pathRef.current || "";
-      if (outcome === "open") {
+      if (outcome !== "unavailable") {
+        if (isActiveChat(chat.key)) return;
         const target = chatTarget(chat.key);
         // Already inside a (different) conversation: swap it instead of
         // stacking chat screens, so Back still returns to where the user was.
@@ -130,7 +137,7 @@ export default function NotificationRouter() {
       }
       alert(
         t("chatUnavailable"),
-        outcome === "unavailable" ? apiError(failure).message : t("requestOpenFailedBody"),
+        apiError(answer.failure).message,
       );
       // An organization's chats are not in the person's own list.
       if (!path.startsWith("/chats") && chatSide(chat.key) !== "services" && !hasScreensAbove(navigation)) await openList();

@@ -20,7 +20,6 @@ import { APP_NAME } from "../constants/brand";
 import { endedElsewhere } from "../utils/sessionEnd";
 import { bumpDataVersion, onServerEvent } from "../api/requestSharing";
 import { isKnownRoute } from "../utils/notificationLinks";
-import { chatPushVersion } from "../services/chatPush";
 import { enqueueNotificationTap, enqueueChatTap } from "../utils/notificationRouting";
 import { getMessagingApi } from "../services/firebaseMessaging";
 import { registerForCalls } from "../calls/device";
@@ -107,7 +106,7 @@ const registerPushToken = async (channelName: string): Promise<boolean> => {
       if (deviceToken) {
         registerForCalls(deviceToken);
         await authApi
-          .savePushToken(deviceToken, chatPushVersion())
+          .savePushToken(deviceToken)
           .then(() => console.log("[push] FCM token saved on server"))
           .catch((e: any) =>
             console.warn(

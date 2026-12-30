@@ -4,8 +4,8 @@
 //
 //  1. WHICH CONVERSATION IS ON SCREEN right now (if any), by its key ("r_<card>",
 //     "s_<service conversation>", "o_<...>"). src/chat/useConversation.ts registers it
-//     while the screen is FOCUSED. The in-app banner, the Chats list and the push
-//     handlers ask "is this message for the conversation the user is looking at?".
+//     while the screen is FOCUSED. The in-app banner, the Chats list and the phone's
+//     own notifications ask "is this message for the conversation the user is looking at?".
 //
 //  2. WHETHER THE IN-APP BANNER CHANNEL IS LIVE (socket connected, app in the
 //     foreground, user signed in). The foreground push handler uses it to avoid
@@ -16,6 +16,20 @@
 
 let activeChat: { token: symbol; key: string } | null = null;
 
+// The native chat notifications are told of every change (services/chatPush.ts).
+let presenceListener: ((activeKey: string, bannerLive: boolean) => void) | null = null;
+let chatBannerLive = false;
+const tellPresence = () => presenceListener?.(activeChat?.key ?? "", chatBannerLive);
+export function onPresence(listener: (activeKey: string, bannerLive: boolean) => void) {
+  presenceListener = listener;
+  tellPresence();
+}
+/** The chat banner host: whether new messages reach it. Being on screen is checked natively. */
+export function setChatBannerLive(live: boolean) {
+  chatBannerLive = live;
+  tellPresence();
+}
+
 /**
  * Marks a conversation as the one on screen. Returns the unregister function. A newer
  * registration replaces an older one, and a stale unregister never clears it.
@@ -23,8 +37,11 @@ let activeChat: { token: symbol; key: string } | null = null;
 export function registerActiveChat(key: string): () => void {
   const token = Symbol("active-chat");
   activeChat = { token, key };
+  tellPresence();
   return () => {
-    if (activeChat && activeChat.token === token) activeChat = null;
+    if (activeChat?.token !== token) return;
+    activeChat = null;
+    tellPresence();
   };
 }
 

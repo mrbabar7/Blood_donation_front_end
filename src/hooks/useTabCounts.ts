@@ -51,11 +51,11 @@ export function useTabCounts(refreshKey: unknown, { share = false } = {}): TabCo
     };
     const loadChats = async () => {
       try {
-        const shown = await shownChatNotifications();
+        const shown = shownChatNotifications();
         const { unreadMessages, unreadKeys } = await chatsApi.summary();
         setChats(unreadMessages);
         // Chats read on another device leave the notification area too
-        void keepChatNotifications(shown, unreadKeys);
+        keepChatNotifications(shown, unreadKeys);
       } catch {
         // Keep the last known count (see above).
       }

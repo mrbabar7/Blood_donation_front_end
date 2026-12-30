@@ -5,7 +5,6 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -13,13 +12,14 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.WindowManager
 import java.lang.ref.WeakReference
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import pk.blooddonation.chats.ChatCenter
 
-internal class RingingCall(val id: String, val name: String, private val until: Long) {
+internal class RingingCall(val id: String, val name: String, var until: Long) {
   var picture: Bitmap? = null
+  /** When this phone began to show it. */
+  val shownAt = SystemClock.elapsedRealtime()
   /** The notification is up, and it makes the sound. */
   var notified = false
   /** The volume key was pressed: it goes on without sound. */
@@ -32,7 +32,10 @@ internal class RingingCall(val id: String, val name: String, private val until: 
  * closed, the app's own connection, or both. One call rings once, in one place:
  *  - app on screen: the call screen opens over it;
  *  - otherwise: the notification, which Android turns into the call screen on a locked phone.
- * All state is kept on the main thread.
+ *
+ * It shows as soon as it is announced, and the server is asked at the same time: a call that is over
+ * stops at once, and Accept is decided by the server in any case. Only an announcement that was on
+ * its way for long waits for the answer first. All state is kept on the main thread.
  */
 internal object CallCenter {
   var ringing: RingingCall? = null
@@ -60,46 +63,82 @@ internal object CallCenter {
 
   // ---- an incoming call ------------------------------------------------------------------------
 
-  /** `done` runs once it is decided whether to ring. */
-  fun incoming(context: Context, id: String, name: String, photo: String, remainingMs: Long, done: () -> Unit = {}) = main.post {
+  /** Now when already on the main thread: a push must not queue behind the start of the app. */
+  private fun onMain(job: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) job() else main.post(job) }
+
+  /** `sentAt`: when the server sent the push, or 0 for the live connection. `done` runs once the server was asked. */
+  fun incoming(context: Context, id: String, name: String, photo: String, remainingMs: Long, sentAt: Long = 0, done: () -> Unit = {}) = onMain {
     use(context)
-    if (CallStore(app).isOver(id) || ringing?.id == id || !checking.add(id) || OngoingCallService.call != null || remainingMs <= 0) {
-      done()
-      return@post
-    }
+    val store = CallStore(app)
+    val age = if (sentAt > 0) store.ageOf(sentAt) else 0
+    val left = remainingMs - maxOf(0, age).let { if (it < remainingMs) it else 0 }
+    if (store.isOver(id) || ringing != null || id in checking || OngoingCallService.call != null || left <= 0) return@onMain done()
+    checking += id
     val receivedAt = SystemClock.elapsedRealtime()
+    if (age in -FRESH_MS..FRESH_MS) ring(RingingCall(id, name, receivedAt + left), photo)
+    check(id, name, photo, receivedAt, receivedAt + left, if (sentAt > 0) "push" else "socket", 0, done)
+  }
+
+  private fun check(id: String, name: String, photo: String, receivedAt: Long, until: Long, via: String, attempt: Int, done: () -> Unit) {
+    val after = ringing?.takeIf { it.id == id }?.let { it.shownAt - receivedAt }
     io.execute {
-      // The push or socket message only says that there may be a call. The server knows. When it can't
-      // be reached the phone rings for the time it was given: answering asks the server again anyway.
       val api = CallApi(app)
-      val answer = if (api.ready) api.ringing(id) else null
+      val answer = if (api.ready) api.ringing(id, after, SystemClock.elapsedRealtime() - receivedAt, via) else null
       val call = answer?.call
       main.post {
-        checking.remove(id)
+        checking -= id
         val refused = answer != null && (answer.status in 400..499) && !answer.retry && answer.status != 401
-        if (call?.optBoolean("ringing") == false || refused) CallStore(app).markOver(id)
-        else if (!CallStore(app).isOver(id) && ringing == null) {
+        if (call?.optBoolean("ringing") == false || refused) {
+          stop(id, if (call?.optString("status") == "accepted") "answered" else "over")
+        } else if (!CallStore(app).isOver(id)) {
           val peer = call?.optJSONObject("peer")
-          val left = call?.optLong("remainingMs") ?: (receivedAt + remainingMs - SystemClock.elapsedRealtime())
-          if (left > 0) ring(RingingCall(id, peer?.optString("name").orEmpty().ifEmpty { name }, SystemClock.elapsedRealtime() + left), peer?.optString("photo").orEmpty().ifEmpty { photo })
+          val face = peer?.optString("photo").orEmpty().ifEmpty { photo }
+          // When the server can't be reached the phone rings for the time it was given
+          val end = call?.optLong("remainingMs")?.let { SystemClock.elapsedRealtime() + it } ?: until
+          val now = ringing
+          if (now?.id == id) {
+            if (call != null) {
+              now.until = end
+              expireAt(now)
+              if (photo.isEmpty()) loadPicture(now, face)
+            }
+          } else if (now == null && OngoingCallService.call == null && end > SystemClock.elapsedRealtime()) {
+            ring(RingingCall(id, peer?.optString("name").orEmpty().ifEmpty { name }, end), face)
+          }
+          // The caller hears that it rings, and a cancelled call stops, as soon as the server can be reached
+          if (call == null && answer != null && attempt < CHECK_AGAIN_MS.size) main.postDelayed({
+            if (ringing?.id == id && checking.add(id)) check(id, name, photo, receivedAt, until, via, attempt + 1) {}
+          }, CHECK_AGAIN_MS[attempt])
         }
         done()
       }
     }
   }
 
-  private fun ring(call: RingingCall, photo: String) {
-    ringing = call
+  private fun expireAt(call: RingingCall) {
     main.removeCallbacks(expire)
     main.postDelayed(expire, call.remainingMs())
+  }
+
+  private fun ring(call: RingingCall, photo: String) {
+    ringing = call
+    call.picture = Pictures.stored(app, photo)
     if (AppVisibility.visible) app.startActivity(IncomingCallActivity.intent(app, ACTION_SHOW, call.id))
     else notifyRinging()
-    if (photo.startsWith("https://")) io.execute {
-      val picture = download(photo) ?: return@execute
+    expireAt(call)
+    loadPicture(call, photo)
+  }
+
+  private fun loadPicture(call: RingingCall, photo: String) {
+    if (call.picture != null || !photo.startsWith("https://")) return
+    io.execute {
+      val picture = Pictures.load(app, photo) ?: return@execute
       main.post {
         if (ringing !== call) return@post
         call.picture = picture
         screen?.get()?.show(call)
+        // Before Android 12 a changed notification starts its ringtone again; the photo is there next time
+        if (call.notified && Build.VERSION.SDK_INT >= 31) notifications().showIncoming(call)
       }
     }
   }
@@ -131,7 +170,7 @@ internal object CallCenter {
   }
 
   /** A push says the call is over. It may have been answered here, with the app asleep since. */
-  fun cancelled(context: Context, id: String, reason: String) = main.post {
+  fun cancelled(context: Context, id: String, reason: String) = onMain {
     use(context)
     stop(id, reason)
     if (OngoingCallService.call?.id == id) {
@@ -212,21 +251,13 @@ internal object CallCenter {
     ringing?.let { stop(it.id, "over") }
     notifications().cancelMissed(0)
     CallStore(app).signOut()
+    ChatCenter.clear(app)
+    io.execute { Pictures.clear(app) }
   }
 
-  private fun download(url: String): Bitmap? = try {
-    val http = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 4000 }
-    try {
-      val bytes = http.inputStream.use { it.readBytes() }
-      val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
-      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = maxOf(1, minOf(size.outWidth, size.outHeight) / 384) })
-    } finally {
-      http.disconnect()
-    }
-  } catch (e: Exception) {
-    null
-  }
+  /** Older or stranger than this, and the server is asked before the phone rings. */
+  private const val FRESH_MS = 8_000L
+  private val CHECK_AGAIN_MS = longArrayOf(1500, 4000, 8000)
 }
 
 /** Whether the app is on screen, and showing it over the lock screen during a call only. */

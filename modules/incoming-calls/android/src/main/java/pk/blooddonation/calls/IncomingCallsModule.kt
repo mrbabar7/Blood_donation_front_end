@@ -15,6 +15,9 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import pk.blooddonation.chats.ChatCenter
+import pk.blooddonation.chats.EXTRA_CHAT
+import pk.blooddonation.chats.EXTRA_TAP
 
 /** The JavaScript side is modules/incoming-calls/index.ts. */
 class IncomingCallsModule : Module() {
@@ -102,18 +105,21 @@ class IncomingCallsPackage : Package {
     object : ReactActivityLifecycleListener {
       override fun onCreate(activity: Activity, savedInstanceState: Bundle?) {
         AppVisibility.use(activity)
-        if (savedInstanceState == null) opened(activity.intent)
+        if (savedInstanceState == null) opened(activity, activity.intent)
       }
       override fun onResume(activity: Activity) = AppVisibility.use(activity)
       override fun onNewIntent(intent: Intent): Boolean {
-        opened(intent)
+        opened(activityContext, intent)
         return false
       }
     },
   )
 
-  private fun opened(intent: Intent?) {
+  private fun opened(context: Context, intent: Intent?) {
     val what = intent?.getStringExtra(EXTRA_OPEN) ?: return
+    // Opened again from the list of recent apps: that is not a new tap
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+    if (what == "chat" || what == "chats") return ChatCenter.tapped(context, what, intent.getStringExtra(EXTRA_CHAT).orEmpty(), intent.getLongExtra(EXTRA_TAP, 0))
     if (what != "history") return
     CallCenter.opened = what
     CallCenter.listener?.invoke("opened", "")

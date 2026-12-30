@@ -8,15 +8,13 @@ import android.app.Person
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
 import org.json.JSONArray
 
 internal const val EXTRA_CALL = "pk.blooddonation.calls.CALL"
@@ -60,9 +58,14 @@ internal class CallNotifications(private val context: Context) {
     OLD_CHANNELS.forEach(manager::deleteNotificationChannel)
   }
 
-  /** The ringing call. Its sound repeats until it is answered, rejected or over. */
+  /**
+   * The ringing call. Its sound repeats until it is answered, rejected or over. Android 12 and
+   * later draw it as a call (CallStyle: the caller's face, a green and a red button). Before that
+   * the app brings the same look itself, as far as Android gives a notification room for it.
+   */
   fun showIncoming(call: RingingCall) {
-    createChannels()
+    // Normally there since the app was opened; asking for one is quicker than making five
+    if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(if (call.silenced) ONGOING else INCOMING) == null) createChannels()
     val screen = activity(ACTION_SHOW, call.id)
     val n = builder(if (call.silenced) ONGOING else INCOMING)
       .setContentTitle(call.name.ifEmpty { text.someone })
@@ -76,11 +79,20 @@ internal class CallNotifications(private val context: Context) {
       .setVisibility(Notification.VISIBILITY_PRIVATE)
       .setPublicVersion(builder(INCOMING).setContentTitle(text.incoming).setCategory(Notification.CATEGORY_CALL).build())
       .also { b ->
-        call.picture?.let { b.setLargeIcon(it) }
         val reject = broadcast(ACTION_REJECT, call.id)
         val answer = activity(ACTION_ANSWER, call.id)
-        if (Build.VERSION.SDK_INT >= 31) b.setStyle(Notification.CallStyle.forIncomingCall(person(call.name, call.picture), reject, answer))
-        else b.addAction(action(android.R.drawable.ic_menu_close_clear_cancel, text.reject, reject)).addAction(action(android.R.drawable.ic_menu_call, text.accept, answer))
+        if (Build.VERSION.SDK_INT >= 31) {
+          b.setStyle(
+            Notification.CallStyle.forIncomingCall(person(call.name, call.picture), reject, answer).setIsVideo(false)
+              .setAnswerButtonColorHint(ACCEPT).setDeclineButtonColorHint(REJECT),
+          )
+        } else {
+          val face = Pictures.face(call.picture, call.name)
+          b.setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(views(R.layout.incoming_call_small, call, face, reject, answer))
+            .setCustomBigContentView(views(R.layout.incoming_call_large, call, face, reject, answer))
+            .setCustomHeadsUpContentView(views(R.layout.incoming_call_large, call, face, reject, answer))
+        }
         // The phone removes it at the end of the ringing time even if this process is gone
         if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(call.remainingMs())
         else if (!call.silenced) legacySound(b)
@@ -166,7 +178,23 @@ internal class CallNotifications(private val context: Context) {
     Notification.Action.Builder(Icon.createWithResource(context, icon), label, intent).build()
 
   private fun person(name: String, picture: Bitmap?) =
-    Person.Builder().setName(name.ifEmpty { text.someone }).setImportant(true).apply { picture?.let { setIcon(Icon.createWithBitmap(round(it))) } }.build()
+    Person.Builder().setName(name.ifEmpty { text.someone }).setImportant(true).setIcon(Icon.createWithBitmap(Pictures.face(picture, name))).build()
+
+  private fun views(layout: Int, call: RingingCall, face: Bitmap, reject: PendingIntent, answer: PendingIntent) =
+    RemoteViews(context.packageName, layout).apply {
+      setInt(R.id.call_root, "setLayoutDirection", if (text.urdu) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
+      setImageViewBitmap(R.id.call_face, face)
+      setTextViewText(R.id.call_name, call.name.ifEmpty { text.someone })
+      setTextViewText(R.id.call_text, text.incoming)
+      for ((id, label, press) in listOf(Triple(R.id.call_reject, text.reject, reject), Triple(R.id.call_accept, text.accept, answer))) {
+        setOnClickPendingIntent(id, press)
+        setContentDescription(id, label)
+      }
+      if (layout == R.layout.incoming_call_large) {
+        setTextViewText(R.id.call_reject_label, text.reject)
+        setTextViewText(R.id.call_accept_label, text.accept)
+      }
+    }
 
   private val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
@@ -192,20 +220,14 @@ internal class CallNotifications(private val context: Context) {
     const val INCOMING_ID = 710001
     const val ONGOING_ID = 710002
     const val MISSED_ID = 710003
+    // As on the call screen
+    val ACCEPT = Color.parseColor("#0A7A66")
+    val REJECT = Color.parseColor("#C4223B")
     val VIBRATION = longArrayOf(0, 700, 400, 700, 1200)
 
     /** Opens the app itself: "call" to show the call, "history" for the call history. */
     fun appIntent(context: Context, open: String): Intent =
       (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent())
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(EXTRA_OPEN, open)
-
-    fun round(source: Bitmap): Bitmap {
-      val size = minOf(source.width, source.height)
-      val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-      val square = Bitmap.createBitmap(source, (source.width - size) / 2, (source.height - size) / 2, size, size)
-      val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-      Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, paint)
-      return out
-    }
   }
 }

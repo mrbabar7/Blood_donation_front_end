@@ -60,7 +60,7 @@ export function configureForegroundNotifications() {
       handleNotification: async (notification) => {
         const data: any = notification?.request?.content?.data;
         if (data?.engine === "v2" || data?.type === "donor_available") return isBannerChannelLive("notice") ? HIDDEN : SHOWN;
-        // Chats with an ordinary notification (iOS). Android draws its own: services/chatPush.ts.
+        // Chats with an ordinary notification (iOS). Android draws its own: modules/incoming-calls.
         const chat = parseChatNotificationPayload(data);
         if (!chat || data.type === "chat_v2" || isActiveChat(chat.key)) return HIDDEN;
         return isBannerChannelLive() ? HIDDEN : SHOWN;

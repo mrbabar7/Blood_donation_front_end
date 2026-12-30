@@ -224,11 +224,7 @@ const en = {
   chatPrefOnline: "Show when I'm online",
   chatPrefOnlineDesc: "People you share an accepted request with can see when you're online or were last here.",
   // Phone notifications
-  chatChannel: "Chat messages",
   chatNotifHidden: "New message",
-  chatNotifService: "New message about {title}",
-  chatNotifSummary: "{n} new messages in {c} chats",
-  chatNotifCount: "{n} new messages",
   // Suggested messages
   sgThanksWhen: "Thank you for accepting. When can you come?",
   sgStillAvailable: "Are you still available to donate?",
@@ -481,11 +477,7 @@ const ur: Record<ChatTextKey, string> = {
   chatPrefPreviewsDesc: "فون کی اطلاع میں پیغام کے الفاظ دکھائیں۔ بلڈ بینک، ایمبولینس اور ہسپتال کی چیٹس میں یہ کبھی نہیں دکھائے جاتے۔",
   chatPrefOnline: "میرا آن لائن ہونا دکھائیں",
   chatPrefOnlineDesc: "جن لوگوں کے ساتھ آپ کی قبول شدہ درخواست ہے وہ دیکھ سکتے ہیں کہ آپ آن لائن ہیں یا آخری بار کب آئے تھے۔",
-  chatChannel: "چیٹ کے پیغامات",
   chatNotifHidden: "نیا پیغام",
-  chatNotifService: "{title} کے بارے میں نیا پیغام",
-  chatNotifSummary: "{c} چیٹس میں {n} نئے پیغامات",
-  chatNotifCount: "{n} نئے پیغامات",
   sgThanksWhen: "قبول کرنے کا شکریہ۔ آپ کب آ سکتے ہیں؟",
   sgStillAvailable: "کیا آپ اب بھی خون دے سکتے ہیں؟",
   sgUrgent: "مریض کو خون کی فوری ضرورت ہے۔",

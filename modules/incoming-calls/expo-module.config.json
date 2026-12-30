@@ -1,5 +1,5 @@
 {
   "platforms": ["android", "apple"],
-  "android": { "modules": ["pk.blooddonation.calls.IncomingCallsModule"] },
+  "android": { "modules": ["pk.blooddonation.calls.IncomingCallsModule", "pk.blooddonation.chats.ChatNotificationsModule"] },
   "apple": { "modules": ["IncomingCallsModule"], "appDelegateSubscribers": ["IncomingCallsAppDelegate"] }
 }
