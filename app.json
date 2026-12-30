@@ -141,7 +141,7 @@
       ]
     ],
     "extra": {
-      "apiUrl": "https://blooddonation.pk/api",
+      "apiUrl": "https://blooddonationbackend-production-d21d4279.up.railway.app",
       "turnUrl": "turn:global.metered.ca:443?transport=tcp",
       "turnUsername": "9b67e6a8a7464dc297cae76c",
       "turnCredential": "oLvlhbUfq0shrFz+",
