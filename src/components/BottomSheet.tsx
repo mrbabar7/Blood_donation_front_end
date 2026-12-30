@@ -1,9 +1,10 @@
 // The app's bottom sheet. Every sheet is this one, so all of them behave the same way:
 //  * the title and the main button (<StickyFooter>) stay in place while the content scrolls;
-//  * nothing is hidden behind the keyboard or the phone's own buttons;
+//  * while typing, the sheet rises until the keyboard covers only its footer;
+//  * nothing is hidden behind the phone's own buttons;
 //  * the scrim, the close button, a drag down and Android Back close it, unless `busy`;
 //  * when something is refused, the reason is shown inside the sheet, where it is seen.
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Dimensions, Modal, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppButton from "./AppButton";
@@ -79,6 +80,7 @@ function Panel({ onClose, children, testID, error, busy = false, action, height,
   const insets = useSafeAreaInsets();
   const typing = useKeyboardShown();
   const near = useNearEndScope();
+  const [foot, setFoot] = useState(0);
   const heading = titleSlot.useFilled();
   const row = isRTL ? "row-reverse" : "row";
 
@@ -111,7 +113,7 @@ function Panel({ onClose, children, testID, error, busy = false, action, height,
 
   const body = <near.NearEndScope>{children}</near.NearEndScope>;
   return (
-    <KeyboardSafeView style={{ justifyContent: "flex-end", paddingTop: insets.top + 12 }}>
+    <KeyboardSafeView under={foot} style={{ justifyContent: "flex-end", paddingTop: insets.top + 12 }}>
       <Pressable testID={`${testID}-scrim`} accessibilityRole="button" accessibilityLabel={t("closeLabel")} disabled={busy} style={[StyleSheet.absoluteFill, { backgroundColor: d.scrim }]} onPress={onClose} />
       <Animated.View
         testID={testID}
@@ -150,7 +152,9 @@ function Panel({ onClose, children, testID, error, busy = false, action, height,
         ) : (
           <View style={{ flexShrink: 1, flexGrow: height ? 1 : 0, paddingHorizontal: SIDE }}>{body}</View>
         )}
-        <StickyFooterOutlet padding={SIDE} />
+        <View onLayout={(e) => setFoot(e.nativeEvent.layout.height)}>
+          <StickyFooterOutlet padding={SIDE} />
+        </View>
       </Animated.View>
     </KeyboardSafeView>
   );

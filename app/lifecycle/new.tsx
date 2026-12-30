@@ -472,20 +472,7 @@ export default function NewLifecycleRequest() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={tr(METHOD_LOOK[method].name)} onBack={back} />
-      <KeyboardSafeView>
-        <KeyboardScroll ref={scroll} {...scrollProps} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}>
-          <View testID={`lc-step-${step}`} accessible accessibilityLabel={tr("newStepOf", { n: at + 1, name: tr(STEPS[at].label) })} style={{ flexDirection: row, gap: 6 }}>
-            {STEPS.map((x, i) => (
-              <View key={x.key} style={{ flex: 1, gap: 4 }}>
-                <View style={{ height: 5, borderRadius: 3, backgroundColor: i <= at ? d.teal : d.track }} />
-                <AppText variant="caption" weight="bold" style={{ color: i <= at ? d.teal : d.muted, textAlign: "center" }}>{tr(x.label)}</AppText>
-              </View>
-            ))}
-          </View>
-          <NearEndScope>
-            <FadeUp key={step} style={{ gap: 14 }}>{step === "details" ? details : step === "donors" ? donors : review}</FadeUp>
-          </NearEndScope>
-        </KeyboardScroll>
+      <KeyboardSafeView footer={
         <FooterBar>
           {step === "review" ? (
             <LifecycleButton
@@ -504,6 +491,20 @@ export default function NewLifecycleRequest() {
             </>
           )}
         </FooterBar>
+      }>
+        <KeyboardScroll ref={scroll} {...scrollProps} contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}>
+          <View testID={`lc-step-${step}`} accessible accessibilityLabel={tr("newStepOf", { n: at + 1, name: tr(STEPS[at].label) })} style={{ flexDirection: row, gap: 6 }}>
+            {STEPS.map((x, i) => (
+              <View key={x.key} style={{ flex: 1, gap: 4 }}>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: i <= at ? d.teal : d.track }} />
+                <AppText variant="caption" weight="bold" style={{ color: i <= at ? d.teal : d.muted, textAlign: "center" }}>{tr(x.label)}</AppText>
+              </View>
+            ))}
+          </View>
+          <NearEndScope>
+            <FadeUp key={step} style={{ gap: 14 }}>{step === "details" ? details : step === "donors" ? donors : review}</FadeUp>
+          </NearEndScope>
+        </KeyboardScroll>
       </KeyboardSafeView>
     </View>
   );

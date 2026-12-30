@@ -636,7 +636,22 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
           ]}
         />
       </View>
-      <KeyboardSafeView>
+      <KeyboardSafeView footer={
+        step !== "review" && (
+          <FooterBar>
+            <View style={{ flexDirection: rowDir, alignItems: "center", gap: 10 }}>
+              {stepIndex > 0 && <SmallButton label={t("backLabel")} onPress={back} disabled={saving} height={48} />}
+              <LargeButton
+                label={saving ? t("saving") : t("saveAndContinue")}
+                onPress={next}
+                loading={saving}
+                disabled={saving}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </FooterBar>
+        )
+      }>
         <KeyboardScroll
           contentContainerStyle={styles.content}
          
@@ -650,20 +665,6 @@ function OtherApplication({ work, app, form }: { work: ApplicationForm; app: Org
           )}
           {body[step]}
         </KeyboardScroll>
-        {step !== "review" && (
-          <FooterBar>
-            <View style={{ flexDirection: rowDir, alignItems: "center", gap: 10 }}>
-              {stepIndex > 0 && <SmallButton label={t("backLabel")} onPress={back} disabled={saving} height={48} />}
-              <LargeButton
-                label={saving ? t("saving") : t("saveAndContinue")}
-                onPress={next}
-                loading={saving}
-                disabled={saving}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </FooterBar>
-        )}
       </KeyboardSafeView>
     </View>
   );
