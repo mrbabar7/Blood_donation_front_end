@@ -9,8 +9,7 @@ import BlockedRow from "../src/components/BlockedRow";
 import BlockedOrganizations from "../src/components/chat/BlockedOrganizations";
 import { DetailHeader } from "../src/components/DesignKit";
 import Icon from "../src/components/Icon";
-import ScreenLoader from "../src/components/ScreenLoader";
-import { SettingsCard, SettingsFailed, settingsPage } from "../src/components/SettingsKit";
+import { SettingsCard, SettingsFailed, SettingsRowsLoading, settingsPage } from "../src/components/SettingsKit";
 import { useAlert } from "../src/context/AlertContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import { useToast } from "../src/context/ToastContext";
@@ -55,37 +54,35 @@ export default function BlockedUsers() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("blockedUsersTitle")} onBack={() => router.back()} />
-      {people === undefined ? (
-        <ScreenLoader />
-      ) : (
-        <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
-          <AppText variant="body" style={{ color: d.text2, textAlign: isRTL ? "right" : "left", marginBottom: 14 }}>{t("blockedUsersNote")}</AppText>
-          <SettingsCard>
-            {people === null ? (
-              <SettingsFailed testID="blocked-failed" title={t("blockedLoadFailed")} body={t("setLoadFailedBody")} onRetry={retry} />
-            ) : people.length === 0 ? (
-              <View style={{ alignItems: "center", gap: 12, paddingVertical: 28, paddingHorizontal: 20 }}>
-                <Icon symbol="block" size={28} color={d.muted} />
-                <AppText variant="body" style={{ color: d.text2, textAlign: "center" }}>{t("noBlockedUsers")}</AppText>
-              </View>
-            ) : (
-              people.map((person, i) => (
-                <BlockedRow
-                  key={person.userId}
-                  name={shown(person.name)}
-                  detail={[person.bloodType && `\u2066${person.bloodType}\u2069`, person.city].filter(Boolean).join(" · ")}
-                  busy={busyId === person.userId}
-                  disabled={!!busyId}
-                  last={i === people.length - 1}
-                  onUnblock={() => unblock(person)}
-                />
-              ))
-            )}
-          </SettingsCard>
-          <BlockedOrganizations />
-          <BottomInset />
-        </ScrollView>
-      )}
+      <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
+        <AppText variant="body" style={{ color: d.text2, textAlign: isRTL ? "right" : "left", marginBottom: 14 }}>{t("blockedUsersNote")}</AppText>
+        <SettingsCard>
+          {people === undefined ? (
+            <SettingsRowsLoading testID="blocked-loading" rows={3} />
+          ) : people === null ? (
+            <SettingsFailed testID="blocked-failed" title={t("blockedLoadFailed")} body={t("setLoadFailedBody")} onRetry={retry} />
+          ) : people.length === 0 ? (
+            <View style={{ alignItems: "center", gap: 12, paddingVertical: 28, paddingHorizontal: 20 }}>
+              <Icon symbol="block" size={28} color={d.muted} />
+              <AppText variant="body" style={{ color: d.text2, textAlign: "center" }}>{t("noBlockedUsers")}</AppText>
+            </View>
+          ) : (
+            people.map((person, i) => (
+              <BlockedRow
+                key={person.userId}
+                name={shown(person.name)}
+                detail={[person.bloodType && `\u2066${person.bloodType}\u2069`, person.city].filter(Boolean).join(" · ")}
+                busy={busyId === person.userId}
+                disabled={!!busyId}
+                last={i === people.length - 1}
+                onUnblock={() => unblock(person)}
+              />
+            ))
+          )}
+        </SettingsCard>
+        <BlockedOrganizations />
+        <BottomInset />
+      </ScrollView>
     </View>
   );
 }

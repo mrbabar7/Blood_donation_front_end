@@ -9,7 +9,7 @@ import KeyboardFormView from "../src/components/KeyboardFormView";
 import LocationFields from "../src/components/location/LocationFields";
 import RequireAuth from "../src/components/RequireAuth";
 import RequireMode from "../src/components/RequireMode";
-import ScreenLoader from "../src/components/ScreenLoader";
+import Skeleton, { SkeletonGroup } from "../src/components/Skeleton";
 import { SettingsCard, SettingsFailed, SettingsHeading, settingsPage } from "../src/components/SettingsKit";
 import { FooterBar } from "../src/components/StickyFooter";
 import { apiError } from "../src/api/client";
@@ -38,7 +38,7 @@ function EditProfileScreen() {
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("editDonorProfile")} onBack={leave} />
       {mine.status === "loading" ? (
-        <ScreenLoader />
+        <FormLoading />
       ) : (
         <ScrollView contentContainerStyle={settingsPage}>
           {mine.status === "failed" ? (
@@ -50,6 +50,37 @@ function EditProfileScreen() {
           )}
         </ScrollView>
       )}
+    </View>
+  );
+}
+
+/** The form while the saved answers are on the way: the name and number, then the blood groups. */
+function FormLoading() {
+  const { t, isRTL } = useLanguage();
+  const row = isRTL ? "row-reverse" : "row";
+  return (
+    <View testID="edit-donor-loading" style={settingsPage}>
+      <SettingsHeading>{t("edContact")}</SettingsHeading>
+      <SkeletonGroup>
+        <Card style={[styles.card, { alignItems: isRTL ? "flex-end" : "flex-start" }]}>
+          {[0, 1].map((i) => (
+            <React.Fragment key={i}>
+              <Skeleton width="34%" height={13} />
+              <Skeleton height={50} radius={14} />
+            </React.Fragment>
+          ))}
+        </Card>
+      </SkeletonGroup>
+      <View style={styles.section}>
+        <SettingsHeading>{t("bloodGroupLabel2")}</SettingsHeading>
+        <SkeletonGroup style={{ gap: 10 }}>
+          {[0, 1].map((i) => (
+            <View key={i} style={{ flexDirection: row, gap: 10 }}>
+              {[0, 1, 2, 3].map((j) => <Skeleton key={j} height={48} radius={14} style={{ flex: 1 }} />)}
+            </View>
+          ))}
+        </SkeletonGroup>
+      </View>
     </View>
   );
 }

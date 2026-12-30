@@ -7,8 +7,8 @@ import AppText from "../src/components/AppText";
 import DeleteAccountModal from "../src/components/DeleteAccountModal";
 import { DetailHeader, SmallButton } from "../src/components/DesignKit";
 import Icon from "../src/components/Icon";
-import ScreenLoader from "../src/components/ScreenLoader";
-import { SettingsCard, SettingsFailed, SettingsRow, SettingsSection, settingsPage } from "../src/components/SettingsKit";
+import { SettingsCard, SettingsFailed, SettingsRow, SettingsRowsLoading, SettingsSection, settingsPage } from "../src/components/SettingsKit";
+import Skeleton, { SkeletonGroup } from "../src/components/Skeleton";
 import UserAvatar from "../src/components/UserAvatar";
 import { ContactSheet, NameSheet, PasswordSheet } from "../src/account/AccountSheets";
 import { apiError } from "../src/api/client";
@@ -104,7 +104,16 @@ export default function AccountSettings() {
   };
 
   const page = () => {
-    if (account === undefined) return <ScreenLoader />;
+    if (account === undefined)
+      return (
+        <View testID="account-loading" style={settingsPage}>
+          <SkeletonGroup style={[styles.photo, { gap: 14 }]}>
+            <Skeleton width={88} height={88} radius={44} />
+            <Skeleton width={110} height={16} />
+          </SkeletonGroup>
+          <SettingsSection title={t("accPersonal")}><SettingsRowsLoading rows={3} tile /></SettingsSection>
+        </View>
+      );
     if (account === null)
       return (
         <View style={[settingsPage, { paddingTop: 16 }]}>

@@ -7,7 +7,7 @@ import React, { useCallback, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
-import ScreenLoader from "../../../src/components/ScreenLoader";
+import { RequestPageSkeleton } from "../../../src/components/LifecycleSkeleton";
 import AppText from "../../../src/components/AppText";
 import LifecycleAppointmentCalendar from "../../../src/components/LifecycleAppointmentCalendar";
 import { AppointmentTimeline } from "../../../src/components/LifecycleAppointmentTimes";
@@ -135,7 +135,13 @@ export default function AppointmentScreen() {
     router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId } });
   };
 
-  if (loading) return <ScreenLoader />;
+  if (loading)
+    return (
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
+        <AuthHeader title={t("lc2ApptTitle")} onBack={() => router.back()} />
+        <RequestPageSkeleton />
+      </View>
+    );
   if (!a)
     return (
       <View style={{ flex: 1, backgroundColor: d.canvas }}>

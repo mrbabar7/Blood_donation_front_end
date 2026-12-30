@@ -5,7 +5,6 @@ import { useRouter } from "expo-router";
 import { apiError } from "../src/api/client";
 import { userApi, type NotificationPrefs } from "../src/api/user";
 import { DetailHeader } from "../src/components/DesignKit";
-import ScreenLoader from "../src/components/ScreenLoader";
 import { SettingsCard, SettingsFailed, SettingsNote, SettingsSection, SettingsSwitch, settingsPage } from "../src/components/SettingsKit";
 import { useAlert } from "../src/context/AlertContext";
 import { useRole } from "../src/context/RoleContext";
@@ -44,7 +43,7 @@ export default function NotificationPreferences() {
   const { mode } = useRole();
   const alert = useAlert();
   const router = useRouter();
-  // undefined: loading, null: could not be loaded, so no switch is shown in a made-up position
+  // undefined: loading, null: could not be loaded
   const [prefs, setPrefs] = useState<NotificationPrefs | null | undefined>(undefined);
 
   const load = useCallback(() => {
@@ -67,29 +66,25 @@ export default function NotificationPreferences() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("notificationPreferencesTitle")} onBack={() => router.back()} />
-      {prefs === undefined ? (
-        <ScreenLoader />
-      ) : (
-        <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
-          {mode === "donor" && <SettingsNote symbol="emergency" tone="warn">{t("notifEmergencyBanner")}</SettingsNote>}
-          {prefs === null ? (
-            <View style={{ marginTop: 16 }}>
-              <SettingsCard>
-                <SettingsFailed testID="prefs-failed" title={t("notifLoadFailed")} body={t("setLoadFailedBody")} onRetry={load} />
-              </SettingsCard>
-            </View>
-          ) : (
-            SECTIONS.map(({ title, rows }) => (
-              <SettingsSection key={title} title={t(title)}>
-                {rows.map(([key, label, hint], i) => (
-                  <SettingsSwitch key={key} testID={`pref-${key}`} label={t(label)} hint={t(hint)} value={prefs[key] !== false} onChange={(v) => change(key, v)} last={i === rows.length - 1} />
-                ))}
-              </SettingsSection>
-            ))
-          )}
-          <BottomInset />
-        </ScrollView>
-      )}
+      <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
+        {mode === "donor" && <SettingsNote symbol="emergency" tone="warn">{t("notifEmergencyBanner")}</SettingsNote>}
+        {prefs === null ? (
+          <View style={{ marginTop: 16 }}>
+            <SettingsCard>
+              <SettingsFailed testID="prefs-failed" title={t("notifLoadFailed")} body={t("setLoadFailedBody")} onRetry={load} />
+            </SettingsCard>
+          </View>
+        ) : (
+          SECTIONS.map(({ title, rows }) => (
+            <SettingsSection key={title} title={t(title)}>
+              {rows.map(([key, label, hint], i) => (
+                <SettingsSwitch key={key} testID={`pref-${key}`} label={t(label)} hint={t(hint)} value={prefs && prefs[key] !== false} onChange={(v) => change(key, v)} last={i === rows.length - 1} />
+              ))}
+            </SettingsSection>
+          ))
+        )}
+        <BottomInset />
+      </ScrollView>
     </View>
   );
 }

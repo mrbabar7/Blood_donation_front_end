@@ -13,7 +13,8 @@ import AppButton from "../../../src/components/AppButton";
 import LifecycleButton from "../../../src/components/LifecycleButton";
 import AddressCard, { AddressCardSkeleton } from "../../../src/components/location/AddressCard";
 import AddressPreview from "../../../src/components/location/AddressPreview";
-import ScreenLoader from "../../../src/components/ScreenLoader";
+import LifecycleMessage from "../../../src/components/LifecycleMessage";
+import Skeleton, { SkeletonGroup } from "../../../src/components/Skeleton";
 import { useDesign } from "../../../src/theme/redesign";
 import { useLanguage } from "../../../src/context/LanguageContext";
 import { useAlert } from "../../../src/context/AlertContext";
@@ -36,6 +37,7 @@ export default function EditLifecycleRequest() {
 
   const [card, setCard] = useState<LcCardView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false); // not loaded, which is not the same as closed
   const [addresses, setAddresses] = useState<Address[] | null>(null);
   const [addressFailed, setAddressFailed] = useState(false);
   const known = useRef<Set<string> | null>(null);
@@ -50,12 +52,13 @@ export default function EditLifecycleRequest() {
       setCard(live);
       setNotes(live.notes ?? "");
       setAddressId(live.requestEdit?.addressId ?? null);
+      setFailed(false);
     } catch (err: any) {
-      alert(t("errorTitle"), apiError(err).message);
+      const status = err?.response?.status;
+      setFailed(status !== 403 && status !== 404);
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardId]);
 
   useEffect(() => {
@@ -106,7 +109,16 @@ export default function EditLifecycleRequest() {
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={t("lc2EditRequest")} onBack={() => router.back()} />
       {loading ? (
-        <ScreenLoader />
+        <SkeletonGroup testID="lc-edit-loading" style={{ padding: 16, gap: 16, alignItems: isRTL ? "flex-end" : "flex-start" }}>
+          <Skeleton height={62} radius={14} />
+          <Skeleton width="30%" height={14} />
+          <Skeleton height={96} radius={18} />
+          <Skeleton width="30%" height={14} />
+          <Skeleton height={100} radius={14} />
+          <Skeleton height={52} radius={26} />
+        </SkeletonGroup>
+      ) : failed ? (
+        <LifecycleMessage testID="lc-edit-failed" symbol="error" title={t("lc2CardFailed")} action={{ label: t("retryLabel"), onPress: () => { setLoading(true); load(); } }} />
       ) : !card || !canEditRequest(card) ? (
         <AppText variant="body" style={{ color: d.muted, textAlign: "center", marginTop: 40, paddingHorizontal: 24 }}>
           {t("lc2EditClosed")}

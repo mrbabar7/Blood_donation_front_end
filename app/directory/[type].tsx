@@ -929,7 +929,8 @@ function SharedDirectoryList() {
           }
           ListEmptyComponent={
             hasMore ? (
-              <ActivityIndicator style={{ marginVertical: 24 }} color={d.teal} />
+              // More pages may hold a match; when one fails, the footer says so and offers Retry
+              moreError ? null : <DirectoryCardSkeleton d={d} />
             ) : (
             <Card style={{ padding: 16 }}>
               <Text

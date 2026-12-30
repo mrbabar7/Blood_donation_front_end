@@ -674,10 +674,6 @@ export const translations = {
     notifLeaveBody: "This notification opens in another part of the app. Anything you haven't sent or saved on this page will be lost.",
     notifLeaveStay: "Stay here",
     notifLeaveOpen: "Open it",
-    requestUnavailableBody:
-      "This request was deleted or you no longer have access to it. Here are your requests.",
-    requestOpenFailedBody:
-      "We couldn't open that request right now. Here are your requests instead.",
 
     // Track ambulance
 
@@ -782,6 +778,7 @@ export const translations = {
     lc2CampaignDeadline: "Campaign Deadline",
     lc2NextCheckin: "Unlimited · next check-in",
     lc2CampaignFailed: "Couldn't load this campaign.",
+    lc2CardFailed: "Couldn't load this request. Check your connection and try again.",
     lc2DecideNow: "Decide now",
     lc2DecideBy: "Decide by {when} PKT · {left} left",
     lc2DecisionState: "{k} of {n} units done. Pending cards are frozen, and donors can't choose until you decide. Committed cards carry on.",
@@ -2741,10 +2738,6 @@ export const translations = {
     notifLeaveBody: "یہ اطلاع ایپ کے دوسرے حصے میں کھلے گی۔ اس صفحے پر جو کچھ آپ نے بھیجا یا محفوظ نہیں کیا وہ ضائع ہو جائے گا۔",
     notifLeaveStay: "یہیں رہیں",
     notifLeaveOpen: "کھولیں",
-    requestUnavailableBody:
-      "یہ درخواست حذف ہو چکی ہے یا آپ کو اس تک رسائی نہیں رہی۔ یہ آپ کی درخواستیں ہیں۔",
-    requestOpenFailedBody:
-      "ابھی وہ درخواست نہیں کھل سکی۔ اس کے بجائے آپ کی درخواستیں دکھائی جا رہی ہیں۔",
 
     // Track ambulance
 
@@ -2849,6 +2842,7 @@ export const translations = {
     lc2CampaignDeadline: "مہم کی آخری تاریخ",
     lc2NextCheckin: "لامحدود · اگلی تصدیق",
     lc2CampaignFailed: "یہ مہم لوڈ نہیں ہو سکی۔",
+    lc2CardFailed: "یہ درخواست لوڈ نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
     lc2DecideNow: "ابھی فیصلہ کریں",
     lc2DecideBy: "{when} PKT تک فیصلہ کریں · {left} باقی",
     lc2DecisionState: "{n} میں سے {k} یونٹ مکمل۔ زیر التوا درخواستیں رکی ہوئی ہیں اور آپ کے فیصلے تک عطیہ دہندگان انتخاب نہیں کر سکتے۔ طے شدہ عطیات جاری رہیں گے۔",

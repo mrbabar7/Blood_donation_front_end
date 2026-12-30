@@ -14,7 +14,7 @@ import Chip from "./Chip";
 import LifecycleMessage from "./LifecycleMessage";
 import { DetailHeader } from "./DesignKit";
 import Icon from "./Icon";
-import ScreenLoader from "./ScreenLoader";
+import { RequestCardsSkeleton } from "./LifecycleSkeleton";
 import LifecycleItemRow from "./LifecycleItemRow";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
@@ -148,7 +148,7 @@ export default function LifecycleRequestsView({
   }, [search]);
 
   const loadMore = async () => {
-    if (!page?.nextCursor || loadingMore.current) return;
+    if (loading || !items.length || !page?.nextCursor || loadingMore.current) return;
     loadingMore.current = true;
     try {
       const res = await requestsV2Api.listCards({ ...params(current()), chip: page.chip, cursor: page.nextCursor });
@@ -202,6 +202,7 @@ export default function LifecycleRequestsView({
     if (next === tab) return;
     setTab(next);
     setChip(null);
+    setItems([]); // never the other tab's requests, also when this one cannot be loaded
     setLoading(true);
     reload({ tab: next, chip: null });
   };
@@ -215,6 +216,8 @@ export default function LifecycleRequestsView({
   const strip = role === "donor" ? eligibilityStrip(page?.eligibility) : null;
   const stripColor = strip ? (strip.tone === "ok" ? d.teal : strip.tone === "warn" ? d.amber : d.muted) : d.muted;
 
+  /** The page these requests came from. While another tab loads, or could not be loaded, only the tabs' own counts still hold. */
+  const shown = loading || (failed && !items.length) ? null : page;
   const header = (
     <View style={{ gap: 12, paddingBottom: 8 }}>
       {/* Donor eligibility strip (G.1) */}
@@ -274,19 +277,19 @@ export default function LifecycleRequestsView({
       </View>
 
       {/* Chip row: counts, empty chips hidden (G.2) */}
-      {page && page.chips.length > 1 ? (
+      {shown && shown.chips.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
-          {page.chips.map((c) => (
+          {shown.chips.map((c) => (
             <View key={c.chip} ref={c.chip === "needs_you" ? needsYouCoachRef : undefined} collapsable={false}>
-            <CountChip label={tr(chipLabelKey(c.chip))} count={c.count} dot={c.chip === "needs_you"} selected={page.chip === c.chip} onPress={() => pickChip(c.chip)} />
+            <CountChip label={tr(chipLabelKey(c.chip))} count={c.count} dot={c.chip === "needs_you"} selected={shown.chip === c.chip} onPress={() => pickChip(c.chip)} />
             </View>
           ))}
         </ScrollView>
       ) : null}
 
-      {page && page.total ? (
+      {shown?.total ? (
         <AppText variant="caption" style={{ color: d.muted, textAlign: isRTL ? "right" : "left" }}>
-          {tr(page.chip === "needs_you" ? "lc2ShowingNeedYou" : "lc2ShowingSorted").replace("{n}", String(page.total)).replace("{sort}", tr(sortLabelKey(page.sort)))}
+          {tr(shown.chip === "needs_you" ? "lc2ShowingNeedYou" : "lc2ShowingSorted").replace("{n}", String(shown.total)).replace("{sort}", tr(sortLabelKey(shown.sort)))}
         </AppText>
       ) : null}
     </View>
@@ -310,7 +313,9 @@ export default function LifecycleRequestsView({
   );
   const heading = (k: string) => <AppText variant="caption" weight="bold" style={{ color: d.text2, textAlign: isRTL ? "right" : "left" }}>{tr(k)}</AppText>;
   const narrowed = !!search.trim() || !!filters;
-  const empty = failed ? (
+  const empty = loading ? (
+    <RequestCardsSkeleton count={3} />
+  ) : failed ? (
     <LifecycleMessage testID="lc-list-failed" symbol="error" title={tr("lc2ListFailed")} action={{ label: tr("retryLabel"), onPress: () => { setLoading(true); reload(); } }} />
   ) : narrowed ? (
     <LifecycleMessage symbol="search" title={tr("lc2ListEmptyFiltered")} action={{ label: tr("lc2Clear"), onPress: () => { firstSearch.current = true; setSearch(""); setSearching(false); setSort(null); setDays(null); setMethods([]); setRange(NO_DATES); setChip(null); reload({ q: "", sort: null, days: null, methods: [], range: NO_DATES, chip: null }); } }} />
@@ -337,29 +342,25 @@ export default function LifecycleRequestsView({
           </View>
         }
       />
-      {loading ? (
-        <ScreenLoader />
-      ) : (
-        <FlatList
-          {...coachScroll.props}
-          data={items}
-          keyExtractor={(x) => x.id}
-          contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
-          ListHeaderComponent={header}
-          renderItem={({ item, index }) => (
-            <View ref={index ? undefined : cardCoachRef} collapsable={false}>
-              <LifecycleItemRow item={item} live="full" onCard={replaceCard} onReload={reload} />
-            </View>
-          )}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setRefreshes((n) => n + 1); reload(); }} />}
-          ListEmptyComponent={empty}
-          ListFooterComponent={
-            role === "seeker" ? <BloodBankRequests tab={tab} refreshKey={refreshes} /> : null
-          }
-        />
-      )}
+      <FlatList
+        {...coachScroll.props}
+        data={loading ? [] : items}
+        keyExtractor={(x) => x.id}
+        contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
+        ListHeaderComponent={header}
+        renderItem={({ item, index }) => (
+          <View ref={index ? undefined : cardCoachRef} collapsable={false}>
+            <LifecycleItemRow item={item} live="full" onCard={replaceCard} onReload={reload} />
+          </View>
+        )}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setRefreshes((n) => n + 1); reload(); }} />}
+        ListEmptyComponent={empty}
+        ListFooterComponent={
+          role === "seeker" && !loading ? <BloodBankRequests tab={tab} refreshKey={refreshes} /> : null
+        }
+      />
 
       {/* Filter and sort sheet (board 14): method, sort, date (Pick dates opens the calendar). */}
       <BottomSheet

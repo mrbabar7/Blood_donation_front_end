@@ -7,8 +7,7 @@ import { apiError } from "../src/api/client";
 import { donorApi } from "../src/api/donor";
 import { userApi } from "../src/api/user";
 import { DetailHeader } from "../src/components/DesignKit";
-import ScreenLoader from "../src/components/ScreenLoader";
-import { SettingsCard, SettingsChoice, SettingsFailed, SettingsHeading, SettingsNote, SettingsRow, SettingsSection, SettingsSwitch, settingsPage } from "../src/components/SettingsKit";
+import { SettingsCard, SettingsChoice, SettingsFailed, SettingsHeading, SettingsNote, SettingsRow, SettingsRowsLoading, SettingsSection, SettingsSwitch, settingsPage } from "../src/components/SettingsKit";
 import { useAlert } from "../src/context/AlertContext";
 import { useLanguage } from "../src/context/LanguageContext";
 import type { TranslationKey } from "../src/i18n/translations";
@@ -68,6 +67,7 @@ export default function PrivacyData() {
     ]);
 
   const whoCanSeeMe = () => {
+    if (donor.status === "loading") return <SettingsCard><SettingsRowsLoading testID="privacy-loading" rows={CHOICES.length} /></SettingsCard>;
     if (donor.status === "none") return <SettingsNote symbol="info">{t("privNotDonor")}</SettingsNote>;
     if (donor.status !== "ready")
       return (
@@ -105,30 +105,26 @@ export default function PrivacyData() {
   return (
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <DetailHeader title={t("privacyAndData")} onBack={() => router.back()} />
-      {donor.status === "loading" ? (
-        <ScreenLoader />
-      ) : (
-        <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
-          <View style={{ marginTop: 8 }}>
-            <SettingsHeading>{t("privSecWho")}</SettingsHeading>
-            {whoCanSeeMe()}
-          </View>
+      <ScrollView contentContainerStyle={settingsPage} showsVerticalScrollIndicator={false}>
+        <View style={{ marginTop: 8 }}>
+          <SettingsHeading>{t("privSecWho")}</SettingsHeading>
+          {whoCanSeeMe()}
+        </View>
 
-          <SettingsSection title={t("privSecData")}>
-            <SettingsRow symbol="download" label={t("privDownload")} hint={t("privDownloadDesc")} onPress={askForData} />
-            <SettingsRow testID="privacy-blocked" symbol="block" label={t("blockedUsersTitle")} value={blocked ? String(blocked) : undefined} onPress={() => router.push("/blocked-users")} />
-            <SettingsRow symbol="history" label={t("privLocationHistory")} value={t("privNotStored")} />
-            <SettingsRow icon="document-text-outline" label={t("readPrivacyPolicy")} onPress={() => router.push("/legal/privacy")} last />
-          </SettingsSection>
+        <SettingsSection title={t("privSecData")}>
+          <SettingsRow symbol="download" label={t("privDownload")} hint={t("privDownloadDesc")} onPress={askForData} />
+          <SettingsRow testID="privacy-blocked" symbol="block" label={t("blockedUsersTitle")} value={blocked ? String(blocked) : undefined} onPress={() => router.push("/blocked-users")} />
+          <SettingsRow symbol="history" label={t("privLocationHistory")} value={t("privNotStored")} />
+          <SettingsRow icon="document-text-outline" label={t("readPrivacyPolicy")} onPress={() => router.push("/legal/privacy")} last />
+        </SettingsSection>
 
-          <SettingsNote symbol="shield" style={{ marginTop: 16, marginBottom: 24 }}>{t("privNote")}</SettingsNote>
+        <SettingsNote symbol="shield" style={{ marginTop: 16, marginBottom: 24 }}>{t("privNote")}</SettingsNote>
 
-          <SettingsCard>
-            <SettingsRow testID="privacy-delete" icon="trash-outline" danger label={t("deleteMyAccount")} hint={t("privDeleteHint")} onPress={() => router.push("/account-settings")} last />
-          </SettingsCard>
-          <BottomInset />
-        </ScrollView>
-      )}
+        <SettingsCard>
+          <SettingsRow testID="privacy-delete" icon="trash-outline" danger label={t("deleteMyAccount")} hint={t("privDeleteHint")} onPress={() => router.push("/account-settings")} last />
+        </SettingsCard>
+        <BottomInset />
+      </ScrollView>
     </View>
   );
 }
