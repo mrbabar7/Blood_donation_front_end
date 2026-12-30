@@ -61,3 +61,17 @@ test("a sheet closes with Android's Back, its X and a tap outside, but not while
   assert.match(sheet, /testID=\{`\$\{testID\}-close`\}[^>]*disabled=\{busy\}/);
   assert.match(sheet, /!live\.current\.busy/);
 });
+
+test("the keyboard opens over the main buttons: they never move up with the form", () => {
+  const safe = read("src/components/KeyboardSafeView.tsx");
+  assert.match(safe, /\{content\}\s*\{footer\}/); // beside the part that rises, not inside it
+  assert.match(safe, /overlap - under/);
+  assert.match(safe, /\.measure\(/); // from the top of the screen, like the keyboard's own place
+  assert.match(read("src/components/BottomSheet.tsx"), /<KeyboardSafeView under=\{foot\}/);
+  assert.doesNotMatch(read("src/components/StickyFooter.tsx"), /useKeyboardShown/);
+  // No form puts its bar inside the rising part
+  for (const f of using(/<KeyboardSafeView\b/)) {
+    const inside = read(f).match(/<KeyboardSafeView\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*>([\s\S]*?)<\/KeyboardSafeView>/)?.[1] ?? "";
+    assert.doesNotMatch(inside, /<(FooterBar|BankFooter)\b/, f);
+  }
+});

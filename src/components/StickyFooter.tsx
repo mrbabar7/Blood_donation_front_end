@@ -4,7 +4,6 @@
 import React from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useKeyboardShown } from "../hooks/useKeyboardShown";
 import { useDesign } from "../theme/redesign";
 import { createSlot } from "./slot";
 
@@ -17,10 +16,10 @@ export function StickyFooterOutlet({ padding }: { padding?: number }) {
   return node ? <FooterBar testID="lc-sticky-footer" padding={padding}>{node}</FooterBar> : <BottomInset />;
 }
 
-/** Clear of the phone's own buttons; the open keyboard already covers those. */
+/** Clear of the phone's own buttons. The same with the keyboard open, so nothing above it moves. */
 export function BottomInset() {
   const { bottom } = useSafeAreaInsets();
-  return <View style={{ height: useKeyboardShown() ? 0 : bottom }} />;
+  return <View style={{ height: bottom }} />;
 }
 
 /** The bar at the bottom of a screen that keeps its main button in reach. */

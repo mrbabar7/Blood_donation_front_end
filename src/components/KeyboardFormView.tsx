@@ -9,18 +9,17 @@ import { useAppTheme } from "../theme/ThemeContext";
 // keyboard, and a tap on a button works on the first tap while the keyboard is open.
 export default function KeyboardFormView({ scrollRef, footer, children, ...rest }: ScrollViewProps & {
   scrollRef?: React.Ref<ScrollView>;
-  /** A bar under the form; it stays above the keyboard too. Null when the screen has the tab bar
+  /** A bar under the form; it keeps its place and the keyboard covers it. Null when the screen has the tab bar
    *  below it; left out, the end of the page stays clear of the phone's own buttons. */
   footer?: React.ReactNode;
 }) {
   const { theme } = useAppTheme();
   return (
-    <KeyboardSafeView style={{ backgroundColor: theme.bg }}>
+    <KeyboardSafeView style={{ backgroundColor: theme.bg }} footer={footer}>
       <KeyboardScroll ref={scrollRef} {...rest}>
         {children}
         {footer === undefined ? <BottomInset /> : null}
       </KeyboardScroll>
-      {footer}
     </KeyboardSafeView>
   );
 }
