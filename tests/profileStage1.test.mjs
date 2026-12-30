@@ -108,3 +108,9 @@ test("the main push switch is saved on the account, not on the donor profile", (
 test("Profile claims no verification", () => {
   for (const f of ["app/(tabs)/profile.tsx", "src/profile/ProfileSections.tsx"]) assert.doesNotMatch(read(f), /verified/i, f);
 });
+
+test("while logging out, the text keeps its space inside the dialog", () => {
+  const modal = readFileSync(new URL("../src/components/AppModal.tsx", import.meta.url), "utf8");
+  assert.match(modal, /contentContainerStyle=\{\[styles\.body, busy && styles\.bodyAlone\]\}/);
+  assert.match(modal, /bodyAlone: \{ paddingBottom: 2\d \}/);
+});

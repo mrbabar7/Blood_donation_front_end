@@ -48,7 +48,7 @@ export function LogoutProvider({ children }: { children: React.ReactNode }) {
         visible={open}
         busy={busy}
         onClose={() => setOpen(false)}
-        tone="danger"
+        tone={busy ? "primary" : "danger"}
         icon="log-out-outline"
         title={t(busy ? "loggingOutTitle" : "logOutAskTitle")}
         message={t(busy ? "loggingOutBody" : "logOutAskBody")}
