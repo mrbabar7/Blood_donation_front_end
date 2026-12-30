@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import AppText from "./AppText";
 import Icon from "./Icon";
 import { Card, LargeButton, Toggle } from "./DesignKit";
+import Skeleton, { SkeletonGroup } from "./Skeleton";
 import { useDesign } from "../theme/redesign";
 import { useLanguage } from "../context/LanguageContext";
 import type { MaterialSymbolName } from "../theme/materialSymbolPaths";
@@ -114,7 +115,8 @@ export function SettingsRow({ label, onPress, symbol, icon, hint, value, valueTo
   );
 }
 
-export function SettingsSwitch({ label, hint, value, onChange, disabled, last, testID }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean; last?: boolean; testID?: string }) {
+/** `value` undefined: not known yet, so no switch is shown in a made-up position. */
+export function SettingsSwitch({ label, hint, value, onChange, disabled, last, testID }: { label: string; hint?: string; value: boolean | undefined; onChange: (v: boolean) => void; disabled?: boolean; last?: boolean; testID?: string }) {
   const d = useDesign();
   const { align, row } = useSide();
   return (
@@ -123,7 +125,11 @@ export function SettingsSwitch({ label, hint, value, onChange, disabled, last, t
         <AppText variant="button" style={{ color: d.ink, textAlign: align }}>{label}</AppText>
         {!!hint && <AppText variant="label" weight="regular" style={{ color: d.muted, textAlign: align }}>{hint}</AppText>}
       </View>
-      <Toggle label={label} value={value} onChange={onChange} disabled={disabled} />
+      {value === undefined ? (
+        <SkeletonGroup><Skeleton width={52} height={28} radius={14} /></SkeletonGroup>
+      ) : (
+        <Toggle label={label} value={value} onChange={onChange} disabled={disabled} />
+      )}
     </View>
   );
 }
@@ -167,6 +173,25 @@ export function SettingsNote({ children, symbol, icon, tone = "info", style }: {
       <Icon symbol={symbol} name={icon} size={19} color={c.icon} />
       <AppText variant="label" weight="regular" style={{ flex: 1, color: c.text, textAlign: align }}>{children}</AppText>
     </View>
+  );
+}
+
+/** The rows of a card whose content is on the way; `tile` when they start with a picture. */
+export function SettingsRowsLoading({ rows, tile, testID }: { rows: number; tile?: boolean; testID?: string }) {
+  const d = useDesign();
+  const { isRTL, row } = useSide();
+  return (
+    <SkeletonGroup testID={testID}>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={[styles.row, { flexDirection: row, borderBottomColor: d.divider, borderBottomWidth: i === rows - 1 ? 0 : 1 }]}>
+          {tile ? <Skeleton width={40} height={40} radius={12} /> : null}
+          <View style={[styles.text, { gap: 8, alignItems: isRTL ? "flex-end" : "flex-start" }]}>
+            <Skeleton width={i % 2 ? "40%" : "52%"} height={14} />
+            <Skeleton width={i % 2 ? "72%" : "62%"} height={11} />
+          </View>
+        </View>
+      ))}
+    </SkeletonGroup>
   );
 }
 

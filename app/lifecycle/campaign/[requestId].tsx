@@ -8,7 +8,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { BottomInset } from "../../../src/components/StickyFooter";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
-import ScreenLoader from "../../../src/components/ScreenLoader";
+import { RequestPageSkeleton } from "../../../src/components/LifecycleSkeleton";
 import AppText from "../../../src/components/AppText";
 import CoachMarks from "../../../src/components/CoachMarks";
 import { useCoachScroll } from "../../../src/hooks/useCoachScroll";
@@ -190,7 +190,13 @@ export default function CampaignScreen() {
     router.push({ pathname: "/lifecycle/card/[cardId]", params: { cardId } });
   };
 
-  if (loading) return <ScreenLoader />;
+  if (loading)
+    return (
+      <View style={{ flex: 1, backgroundColor: d.canvas }}>
+        <AuthHeader title={t("lc2CampaignTitle")} onBack={() => router.back()} />
+        <RequestPageSkeleton />
+      </View>
+    );
   if (!c)
     return (
       <View style={{ flex: 1, backgroundColor: d.canvas }}>

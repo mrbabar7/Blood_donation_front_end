@@ -6,7 +6,7 @@ import AppButton from "../../../src/components/AppButton";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AuthHeader } from "../../../src/components/AuthKit";
 import { StickyFooterOutlet, StickyFooterScope } from "../../../src/components/StickyFooter";
-import ScreenLoader from "../../../src/components/ScreenLoader";
+import { RequestCardsSkeleton } from "../../../src/components/LifecycleSkeleton";
 import AppText from "../../../src/components/AppText";
 import { useDesign } from "../../../src/theme/redesign";
 import { useNearEndScope } from "../../../src/hooks/useNearEnd";
@@ -78,7 +78,7 @@ export default function LifecycleCardScreen() {
     <View style={{ flex: 1, backgroundColor: d.canvas }}>
       <AuthHeader title={t("lc2RequestCard")} onBack={() => router.back()} />
       {loading ? (
-        <ScreenLoader />
+        <View style={{ padding: 16 }}><RequestCardsSkeleton /></View>
       ) : (
         <StickyFooterScope>
         <ScrollView
@@ -99,7 +99,7 @@ export default function LifecycleCardScreen() {
           ) : failed ? (
             <View testID="lc-card-failed" style={{ alignItems: "center", gap: 14, marginTop: 40 }}>
               <AppText variant="body" style={{ color: d.muted, textAlign: "center" }}>
-                {t(failed === "gone" ? "requestUnavailableBody" : "requestOpenFailedBody")}
+                {t(failed === "gone" ? "lc2RequestGone" : "lc2CardFailed")}
               </AppText>
               {failed === "error" ? <AppButton label={t("retryLabel")} variant="outline" height={46} onPress={() => { setLoading(true); load(); }} /> : null}
             </View>

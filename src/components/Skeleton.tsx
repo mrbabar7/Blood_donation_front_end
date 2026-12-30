@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, ViewStyle, DimensionValue } from "react-native";
-import { useAppTheme } from "../theme/ThemeContext";
+import { Animated, StyleProp, View, ViewStyle, DimensionValue } from "react-native";
+import { useLanguage } from "../context/LanguageContext";
+import { useReduceMotion } from "../hooks/useReduceMotion";
+import { useDesign } from "../theme/redesign";
 import { radii } from "../theme/tokens";
 
 // Lightweight shimmering placeholder — plain Animated (no extra native deps)
@@ -16,26 +18,38 @@ export default function Skeleton({
   radius?: number;
   style?: ViewStyle;
 }) {
-  const { theme } = useAppTheme();
-  const opacity = useRef(new Animated.Value(0.35)).current;
+  const d = useDesign();
+  const still = useReduceMotion();
+  const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    if (still) return opacity.setValue(1);
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 650, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.35, duration: 650, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.45, duration: 750, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 750, useNativeDriver: true }),
       ])
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity]);
+  }, [opacity, still]);
 
   return (
     <Animated.View
       style={[
-        { width, height, borderRadius: radius, backgroundColor: theme.surfaceAlt, opacity },
+        { width, height, borderRadius: radius, backgroundColor: d.track, opacity },
         style,
       ]}
     />
+  );
+}
+
+/** The placeholders of one page or card, read by a screen reader as a single "Loading". */
+export function SkeletonGroup({ children, style, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const { t } = useLanguage();
+  return (
+    <View testID={testID} accessible accessibilityLabel={t("loading")} accessibilityState={{ busy: true }} style={style}>
+      {children}
+    </View>
   );
 }

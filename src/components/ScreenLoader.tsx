@@ -2,8 +2,8 @@ import React from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { useAppTheme } from "../theme/ThemeContext";
 
-// Full-screen, centred loading state. Replaces the plain "Loading.." text
-// that used to sit at the extreme top-left of a screen while data fetched.
+// Full-screen, centred loading state, for the moments when it is not known yet which screen to
+// show (signed in or not, donor or seeker). A screen that is known shows its header and Skeletons.
 export default function ScreenLoader() {
   const { theme } = useAppTheme();
   return (
