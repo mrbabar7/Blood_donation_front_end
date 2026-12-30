@@ -3417,7 +3417,7 @@ export const translations = {
     lc2OpenRequestLine: "{name} کے ساتھ آپ کی ایک فعال درخواست پہلے سے موجود ہے۔ اس کے ختم ہونے کے بعد آپ دوسری بھیج سکتے ہیں۔",
     lc2RejectBlockLine: "{name} آپ کی پچھلی درخواست میں مدد نہیں کر سکے۔ آپ آج {time} کے بعد دوبارہ درخواست کر سکتے ہیں۔",
     lc2RejectBlockLineTomorrow: "{name} آپ کی پچھلی درخواست میں مدد نہیں کر سکے۔ آپ کل {time} کے بعد دوبارہ درخواست کر سکتے ہیں۔",
-    lc2CountsLine: "{p} Pending · {a} Accepted",
+    lc2CountsLine: "{p} زیر التوا · {a} قبول شدہ",
     lc2Seekability: "درخواست کی گنجائش {n}%",
     lc2StatActiveRequests: "فعال درخواستیں",
     lc2DockSwipeHint: "اگلی درخواست دیکھنے کے لیے دائیں یا بائیں سوائپ کریں",

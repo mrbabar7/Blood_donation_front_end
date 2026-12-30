@@ -339,11 +339,13 @@ export default function FilterSheet({
 
           <View ref={locationCoachRef} collapsable={false}>
           <SectionLabel style={{ marginBottom: 10 }}>{t("fsLocation")}</SectionLabel>
-          <View style={[styles.dropRow, { flexDirection: rowDir }]}>
-            <View style={{ flex: 1 }}>
+          {/* One under the other: the longest names, such as Khyber Pakhtunkhwa, don't fit side by side */}
+          <View style={styles.dropRow}>
+            <View>
               <Dropdown
                 compact
                 label={t("provinceLabel")}
+                placeholder={t("locProvincePlaceholder")}
                 value={province}
                 options={regions.provinces}
                 optionLabel={provinceLabel}
@@ -359,10 +361,11 @@ export default function FilterSheet({
                 </Pressable>
               )}
             </View>
-            <View style={{ flex: 1 }}>
+            <View>
               <Dropdown
                 compact
                 label={t("cityLabel")}
+                placeholder={t("locCityPlaceholder")}
                 value={city}
                 options={province ? regions.cities[province] ?? [] : []}
                 optionLabel={(c) => cityLabel(province ?? "", c)}
@@ -391,13 +394,15 @@ export default function FilterSheet({
               if (distanceOn) byArea(province, city);
               else if (!locating) enableDistance();
             }}
+            testID="fs-live"
             accessibilityRole="button"
             style={[styles.locBtn, { borderColor: distanceOn ? d.teal : d.border, flexDirection: rowDir }]}
           >
             <Icon name={distanceOn ? "checkmark-circle-outline" : "locate-outline"} size="medium" tone="active" />
-            <Text style={[styles.locText, { color: d.teal }, isRTL ? { marginRight: 10 } : { marginLeft: 10 }]}>
-              {locating ? t("gettingLocation") : distanceOn ? [t("fsUsingCurrent"), geoCity ? cityLabel(geoProvince ?? "", geoCity) : ""].filter(Boolean).join(isRTL ? "\u200F · \u200F" : " · ") : t("fsUseCurrent")}
-            </Text>
+            <View style={styles.locWords}>
+              <Text style={[styles.locText, { color: d.teal }]}>{t(locating ? "gettingLocation" : distanceOn ? "fsUsingCurrent" : "fsUseCurrent")}</Text>
+              {distanceOn && !locating && geoCity ? <Text style={[styles.locCity, { color: d.text2 }]}>{cityLabel(geoProvince ?? "", geoCity)}</Text> : null}
+            </View>
           </Pressable>
           </View>
 
@@ -435,7 +440,7 @@ export default function FilterSheet({
                     accessibilityState={{ selected: on }}
                     style={[styles.groupBtn, { flex: 1, backgroundColor: on ? d.buttonBottom : d.surface, borderColor: on ? d.buttonBottom : d.border }]}
                   >
-                    <Text style={{ ...textStyle("button"), color: on ? "#FFFFFF" : d.ink }}>
+                    <Text style={{ ...textStyle("button"), color: on ? "#FFFFFF" : d.ink, textAlign: "center" }}>
                       {t(k === "distance" ? "lc2SortDistance" : "lc2SortSeekability")}
                     </Text>
                   </Pressable>
@@ -496,16 +501,18 @@ export default function FilterSheet({
 
 const styles = StyleSheet.create({
   groupRow: { gap: 8, marginBottom: 8 },
-  groupBtn: { flex: 1, height: 48, borderRadius: BUTTON_RADIUS, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  groupBtn: { flex: 1, minHeight: 48, paddingHorizontal: 6, paddingVertical: 4, borderRadius: BUTTON_RADIUS, borderWidth: 1, alignItems: "center", justifyContent: "center" },
 
   rule: { height: 1, marginVertical: 14 },
   toggleRow: { alignItems: "center", justifyContent: "space-between" },
   toggleTitle: { ...textStyle("bodyLarge", "semibold") },
   toggleSub: { ...textStyle("label", "regular"), marginTop: 1 },
 
-  dropRow: { gap: 10, marginBottom: 10 },
-  locBtn: { height: 54, borderWidth: 1, borderRadius: BUTTON_RADIUS, alignItems: "center", justifyContent: "center" },
-  locText: { ...textStyle("button") },
+  dropRow: { gap: 10, marginBottom: 12 },
+  locBtn: { minHeight: 54, gap: 10, paddingHorizontal: 18, paddingVertical: 10, borderWidth: 1, borderRadius: BUTTON_RADIUS, alignItems: "center", justifyContent: "center" },
+  locWords: { flexShrink: 1, minWidth: 0 },
+  locText: { ...textStyle("button"), textAlign: "center" },
+  locCity: { ...textStyle("bodySmall"), textAlign: "center" },
 
   distHead: { alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
   distValue: { ...textStyle("bodyLarge", "semibold", "mono") },
