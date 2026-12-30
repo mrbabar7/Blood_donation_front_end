@@ -33,11 +33,11 @@ test("the type is asked only when none was chosen, and nothing remembers it behi
   assert.match(flow, /if \(!method\)\s+return \([\s\S]*testID="lc-method-step"/);
   assert.equal(existsSync(url("src/utils/lifecycleAddTarget.ts")), false);
   assert.ok(!("setStartMethod" in s));
-  // Only a donor card on Seeker Home comes with Simple already selected; the others stay selectable
-  assert.match(read("src/screens/SeekerDashboard.tsx"), /useLifecycleDiscovery\(null, null, "simple"\)/);
-  assert.match(flow, /useState<StartMethod \| null>\(isStartMethod\(params\.preselect\) \? params\.preselect : null\)/);
-  assert.match(flow, /START_METHODS\.map\(\(m\) => \(\s+<LifecycleMethodCard key=\{m\} method=\{m\} selected=\{marked \? m === marked : undefined\}/);
-  for (const f of ["app/guided-search.tsx", "app/donor-profile/[id].tsx", "src/components/LifecycleStartRequest.tsx"]) assert.doesNotMatch(read(f), /preselect/, f);
+  // Asked there, Simple is already selected wherever the request was started; the others stay selectable
+  assert.match(read("src/screens/SeekerDashboard.tsx"), /useLifecycleDiscovery\(\)/);
+  assert.match(flow, /const \[marked, setMarked\] = useState<StartMethod>\("simple"\)/);
+  assert.match(flow, /START_METHODS\.map\(\(m\) => \(\s+<LifecycleMethodCard key=\{m\} method=\{m\} selected=\{m === marked\}/);
+  for (const f of ["app/lifecycle/new.tsx", "src/hooks/useLifecycleDiscovery.ts", "src/screens/SeekerDashboard.tsx", "app/guided-search.tsx", "app/donor-profile/[id].tsx", "src/components/LifecycleStartRequest.tsx"]) assert.doesNotMatch(read(f), /preselect/, f);
   // Guided Search and the donor profile hand the chosen type on
   assert.match(read("app/guided-search.tsx"), /useLifecycleDiscovery\(method, searchedCity\)/);
   assert.match(read("app/donor-profile/[id].tsx"), /useLifecycleDiscovery\(isStartMethod\(method\) \? method : null, city\)/);
