@@ -494,13 +494,15 @@ function DashboardScreen() {
         screen={`org-${org.type}`}
         scroller={coachScroll.scroller}
         steps={[
-          { title: appText("coachOrgAlertsTitle"), description: appText("coachOrgAlertsBody"), target: alertsCoachRef },
+          { id: "alerts", title: appText("coachOrgAlertsTitle"), description: appText("coachOrgAlertsBody"), target: alertsCoachRef },
           {
+            id: "tools",
             title: appText("coachOrgToolsTitle"),
             description: appText(org.type === "ambulance" ? "coachOrgToolsAmbulance" : "coachOrgToolsHospital"),
             target: actionsCoachRef,
+            when: org.type === "ambulance" ? can(you, "dispatch.view") && can(you, "fleet.view") : can(you, "intake.view") && can(you, "departments.view"),
           },
-          { title: appText("coachOrgTilesTitle"), description: appText("coachOrgTilesBody"), target: tilesCoachRef },
+          { id: "today", title: appText("coachOrgTilesTitle"), description: appText("coachOrgTilesBody"), target: tilesCoachRef },
         ]}
       />
     </View>

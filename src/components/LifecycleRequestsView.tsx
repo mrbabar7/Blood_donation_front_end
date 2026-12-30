@@ -31,6 +31,7 @@ import {
   SORT_CHOICES,
   sortLabelKey,
   type DateRange,
+  itemCountdown,
 } from "../utils/lifecycleListModel";
 import type { LcCardView } from "../utils/lifecycleCardModel";
 import { dayMonth, lang, pktDate, pktKey } from "../utils/lifecycleTime";
@@ -62,7 +63,6 @@ export default function LifecycleRequestsView({
   const l = lang(language);
   const tr = (k: string) => t(k as TranslationKey);
   const { user } = useAuth();
-  const tabsCoachRef = useRef<View>(null);
   const needsYouCoachRef = useRef<View>(null);
   const cardCoachRef = useRef<View>(null);
   const historyCoachRef = useRef<View>(null);
@@ -253,7 +253,7 @@ export default function LifecycleRequestsView({
       </View>
       ) : null}
       {/* Active / History tabs with counts */}
-      <View ref={tabsCoachRef} collapsable={false} style={{ flexDirection: row, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 999, padding: 4 }}>
+      <View style={{ flexDirection: row, backgroundColor: d.surface, borderWidth: 1, borderColor: d.border, borderRadius: 999, padding: 4 }}>
         {(["active", "history"] as Tab[]).map((k) => {
           const on = tab === k;
           const count = page ? page.tabs[k] : null;
@@ -294,6 +294,10 @@ export default function LifecycleRequestsView({
       ) : null}
     </View>
   );
+
+  // The guidance explains the first card only when it is true of it: one this donor can accept, one with a deadline for the seeker
+  const top = items[0];
+  const topExplains = !!top && (role === "donor" ? !isCampaignItem(top) && top.allowedActions.some((a) => a.action === "accept" && a.enabled) : !!itemCountdown(top, Date.now(), l));
 
   const roundButton = (testID: string, label: string, onPress: () => void, icon: React.ReactNode, badge = 0) => (
     <Pressable
@@ -417,11 +421,11 @@ export default function LifecycleRequestsView({
         screen={`lc-requests-${role}`}
         scroller={coachScroll.scroller}
         steps={[
-          { title: tr("lc2CoachRequestsTitle"), description: tr("lc2CoachRequestsBody"), target: page?.chips.some((c) => c.chip === "needs_you") ? needsYouCoachRef : tabsCoachRef },
-          ...(role === "donor"
-            ? [{ title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody"), ...(items.length ? { target: cardCoachRef } : {}) }]
-            : [{ title: tr("lc2CoachDeadlineTitle"), description: tr("lc2CoachDeadlineBody"), target: cardCoachRef }]),
-          { title: tr("lc2CoachHistoryTitle"), description: tr("lc2CoachHistoryBody"), target: historyCoachRef },
+          { id: "needs-you", title: tr("lc2CoachRequestsTitle"), description: tr("lc2CoachRequestsBody"), target: needsYouCoachRef },
+          role === "donor"
+            ? { id: "accept", title: tr("lc2CoachAcceptTitle"), description: tr("lc2CoachAcceptBody"), target: cardCoachRef, when: topExplains }
+            : { id: "deadline", title: tr("lc2CoachDeadlineTitle"), description: tr("lc2CoachDeadlineBody"), target: cardCoachRef, when: topExplains },
+          { id: "history", title: tr("lc2CoachHistoryTitle"), description: tr("lc2CoachHistoryBody"), target: historyCoachRef, when: !!page?.tabs.history },
         ]}
       />
     </View>

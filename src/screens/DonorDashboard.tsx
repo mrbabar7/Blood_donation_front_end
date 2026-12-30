@@ -343,10 +343,10 @@ export default function DonorDashboard() {
         screen="donor-home"
         scroller={coachScroll.scroller}
         steps={[
-          { title: t("coachDonorStatusTitle"), description: t("coachDonorStatusBody"), target: statusCoachRef },
-          { title: t("coachDonorSwitchTitle"), description: t("coachDonorSwitchBody"), target: switchCoachRef },
-          { title: t("coachDonorTilesTitle"), description: t("coachDonorTilesBody"), target: tilesCoachRef },
-          { title: t("coachHomeDirectoriesTitle"), description: t("coachHomeDirectoriesBody"), target: servicesCoachRef },
+          { id: "status", title: t("coachDonorStatusTitle"), description: t("coachDonorStatusBody"), target: statusCoachRef },
+          { id: "switch", title: t("coachDonorSwitchTitle"), description: t("coachDonorSwitchBody"), target: switchCoachRef },
+          { id: "requests", title: t("coachDonorTilesTitle"), description: t("coachDonorTilesBody"), target: tilesCoachRef, when: !!summary?.tiles },
+          { id: "services", title: t("coachHomeDirectoriesTitle"), description: t("coachHomeDirectoriesBody"), target: servicesCoachRef },
         ]}
       />
     </View>

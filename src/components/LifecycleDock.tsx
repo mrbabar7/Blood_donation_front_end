@@ -22,8 +22,6 @@ import { dockContent, isCampaignItem, dockItems, swipeIndex } from "../utils/lif
 import { offerHomeLoader, publishHome, publishHomeFailed } from "../utils/lifecycleHomeStore";
 import { lang } from "../utils/lifecycleTime";
 import CoachMarks from "./CoachMarks";
-import { dockCoachTarget } from "./coachTargets";
-import { isGuided, onGuided } from "../utils/coachProgress";
 import { useReleaseAll } from "../hooks/useReleaseAll";
 import { useRequestUpdates } from "../hooks/useRequestUpdates";
 
@@ -38,15 +36,7 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
   const { width } = useWindowDimensions();
   const [summary, setSummary] = useState<LcHomeSummary | null>(null);
   const [open, setOpen] = useState(false);
-  // Its step belongs to the Seeker Home guidance (J.1). When that ran before the first
-  // request existed, the step is shown on its own once the bar appears.
-  const [homeGuided, setHomeGuided] = useState(false);
-  useEffect(() => {
-    if (role !== "seeker") return;
-    const check = () => void isGuided("seeker-home").then(setHomeGuided);
-    check();
-    return onGuided(check);
-  }, [role]);
+  const coachRef = useRef<View>(null);
 
   const load = useCallback(async () => {
     try {
@@ -119,7 +109,7 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
     <>
       {/* 16 on both sides like the cards above it; 20 below keeps clear of the raised tab */}
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, alignItems: "center" }}>
-        <View ref={role === "seeker" ? dockCoachTarget : undefined} collapsable={false} style={{ width: "100%", maxWidth: 520 }}>
+        <View ref={coachRef} collapsable={false} style={{ width: "100%", maxWidth: 520 }}>
           <FadeUp>
             <Pressable
               testID="lc-dock"
@@ -169,13 +159,13 @@ export default function LifecycleDock({ role }: { role: "seeker" | "donor" }) {
           </FadeUp>
         </View>
       </View>
-      {/* Seeker Home step on the dock (J.1), only once a first request exists:
+      {/* The guidance of the dock (J.1), only once a first request exists:
           the dock itself renders only while the seeker has an active card. */}
       {role === "seeker" ? (
         <CoachMarks
-          active={homeGuided && dock.activeCount > 0 && !open}
+          active={dock.activeCount > 0 && !open}
           screen="lc-dock"
-          steps={[{ title: tr("lc2CoachDockTitle"), description: tr("lc2CoachDockBody"), target: dockCoachTarget, fixed: true }]}
+          steps={[{ id: "dock", title: tr("lc2CoachDockTitle"), description: tr("lc2CoachDockBody"), target: coachRef, fixed: true }]}
         />
       ) : null}
 

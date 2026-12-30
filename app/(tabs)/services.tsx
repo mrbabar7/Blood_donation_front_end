@@ -178,9 +178,9 @@ function ServicesHome() {
         screen="org-home"
         scroller={coachScroll.scroller}
         steps={[
-          { title: appText("coachOrgFindTitle"), description: appText("coachOrgFindBody"), target: findRef },
-          { title: appText("coachOrgHomeTitle"), description: appText("coachOrgHomeBody"), target: orgsRef },
-          { title: appText("coachOrgSwitchTitle"), description: appText("coachOrgSwitchBody"), target: switchRef },
+          { id: "find", title: appText("coachOrgFindTitle"), description: appText("coachOrgFindBody"), target: findRef },
+          { id: "organizations", title: appText("coachOrgHomeTitle"), description: appText("coachOrgHomeBody"), target: orgsRef },
+          { id: "switch", title: appText("coachOrgSwitchTitle"), description: appText("coachOrgSwitchBody"), target: switchRef },
         ]}
       />
     </View>
